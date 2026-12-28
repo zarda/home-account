@@ -1,11 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { MatCard } from '@angular/material/card';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { EMPTY, Subject } from 'rxjs';
 import { provideAppCharts } from '../../../core/config/chart.config';
 
 import { ForecastComponent } from './forecast.component';
+import { ChartDataTableComponent } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -849,6 +851,35 @@ describe('ForecastComponent, through its own template', () => {
       expect(toggle().textContent?.trim()).withContext('the words, open').toBe('common.hideTable');
       expect(toggle().hasAttribute('aria-expanded')).withContext('no second statement of the state').toBeFalse();
       expect(toggle().getAttribute('aria-controls')).withContext('the region it opened').toBeTruthy();
+    });
+
+    it('builds its rows only while the table is open: no point is formatted before it opens, or after it closes', () => {
+      const end = new Date();
+      component.dateRange = { start: new Date(end.getFullYear(), end.getMonth(), end.getDate() - 5), end };
+      render();
+      const formatter = TestBed.inject(CurrencyService) as jasmine.SpyObj<CurrencyService>;
+      const child = fixture.debugElement.query(By.directive(ChartDataTableComponent)).componentInstance as ChartDataTableComponent;
+      const points = (component.chartData().labels as string[]).length;
+
+      expect(points).toBeGreaterThan(10);
+      expect(child.rows()).withContext('closed, at first').toEqual([]);
+      expect(formatter.formatCurrency.calls.count()).withContext("closed: the summary's figure, and no point's").toBeLessThan(points);
+
+      open();
+      expect(child.rows().length).withContext('open').toBe(points);
+      expect(cellsOf().length).toBe(points);
+
+      toggle().click();
+      fixture.detectChanges();
+      formatter.formatCurrency.calls.reset();
+      component.currency = 'EUR';
+      fixture.detectChanges();
+
+      expect(child.rows()).withContext('closed again').toEqual([]);
+      expect(formatter.formatCurrency.calls.count()).withContext('closed again, after a change that redraws every figure').toBeLessThan(points);
+
+      open();
+      expect(cellsOf().flat().filter(cell => cell).every(cell => cell!.startsWith('EUR '))).withContext('opened again, in the new currency').toBeTrue();
     });
 
     it("captions the table with the Forecast's words and heads its columns with the date and the two series", () => {

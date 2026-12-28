@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 
 import { MatButtonModule } from '@angular/material/button';
 import { ScrollRegionDirective } from '../../directives/scroll-region.directive';
@@ -9,6 +9,9 @@ export interface ChartTableRow {
   readonly header: string;
   readonly cells: readonly (string | null)[];
 }
+
+/** The rows of a table nobody has open: one empty list, so handing it again changes nothing. */
+export const NO_CHART_ROWS: readonly ChartTableRow[] = [];
 
 /** Numbers the instances made, so each table's caption and scroller have ids of their own. */
 let made = 0;
@@ -28,6 +31,7 @@ let made = 0;
  * `columns` (the first heads the row headers' column), and the `rows`, each
  * a header and its cells already formatted. A `null` cell is drawn empty,
  * neither a dash nor a zero. Nothing here formats a value or knows a chart.
+ * The caller that binds `open` hands `NO_CHART_ROWS` while it is false.
  *
  * The table stands in a scroller of bounded block size that scrolls both
  * ways, so a long or a wide table scrolls inside it and never the page; the
@@ -49,11 +53,15 @@ export class ChartDataTableComponent {
   /** The column headers, the row headers' own first. */
   readonly columns = input.required<readonly string[]>();
 
-  /** One row per point of the chart. */
+  /** One row per point of the chart. Read only while the table is open. */
   readonly rows = input.required<readonly ChartTableRow[]>();
 
-  /** Whether the table is shown. */
-  readonly open = signal(false);
+  /**
+   * Whether the table is shown. A caller may bind it both ways and build
+   * its rows only while it is true: a closed table draws none, so up to 200
+   * rows formatted on every change of the chart would be read by nobody.
+   */
+  readonly open = model(false);
 
   private readonly id = made++;
   readonly captionId = `chart-data-table-caption-${this.id}`;

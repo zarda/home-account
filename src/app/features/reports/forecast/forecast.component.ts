@@ -26,7 +26,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { ForecastSeries, buildForecastSeries } from '../../../core/utils/forecast-series.utils';
 import { dateOf, parseDayKey } from '../../../core/utils/transaction-date.utils';
 import { RecurringOccurrence, Transaction } from '../../../models';
-import { ChartDataTableComponent, ChartTableRow } from '../../../shared/components/chart-data-table/chart-data-table.component';
+import { ChartDataTableComponent, ChartTableRow, NO_CHART_ROWS } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -448,4 +448,16 @@ export class ForecastComponent implements OnInit, OnDestroy {
       cells: [format(series.actualCumulative[i]), format(series.projectedCumulative[i])]
     }));
   });
+
+  /** Whether the table under the chart is open. The table writes it. */
+  readonly tableOpen = signal(false);
+
+  /**
+   * What the table is handed: its rows while it is open and none while it is
+   * closed, so `tableRows` is not computed, and no figure formatted, for a
+   * table nobody is reading.
+   */
+  readonly shownTableRows = computed((): readonly ChartTableRow[] =>
+    this.tableOpen() ? this.tableRows() : NO_CHART_ROWS
+  );
 }

@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { Timestamp } from '@angular/fire/firestore';
 import { Chart } from 'chart.js';
 
 import { SpendingAnalysisComponent } from './spending-analysis.component';
+import { ChartDataTableComponent } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { provideAppCharts } from '../../../core/config/chart.config';
 import { Transaction, Category } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -910,6 +912,22 @@ describe('SpendingAnalysisComponent', () => {
       expect(rowHeads()).toEqual(labels);
       expect(heads()).toEqual(['Date', 'Income', 'Total Expenses']);
       expect(bodyRows().every(cells => cells.length === 2)).toBeTrue();
+    });
+
+    it('hands its table rows only while the table is open', async () => {
+      await render('en', monthTransactions(), monthRange);
+      const child = renderFixture.debugElement.query(By.directive(ChartDataTableComponent)).componentInstance as ChartDataTableComponent;
+      const toggle = host().querySelector('app-chart-data-table button') as HTMLButtonElement;
+
+      expect(child.rows().length).withContext('open').toBe(3);
+
+      toggle.click();
+      renderFixture.detectChanges();
+      expect(child.rows()).withContext('closed').toEqual([]);
+
+      toggle.click();
+      renderFixture.detectChanges();
+      expect(rowHeads().length).withContext('opened again').toBe(3);
     });
 
     it('has a row for each month at month granularity, headed Month, with the savings-rate column the chart draws', async () => {
