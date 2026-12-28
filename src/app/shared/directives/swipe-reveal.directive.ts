@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 
 import { SwipeRevealHandle, SwipeRevealRegistry } from './swipe-reveal.registry';
+import { swallowed } from '../../core/utils/swallowed.utils';
 
 /**
  * Slides its host sideways to reveal a drawer of actions parked behind it.
@@ -127,7 +128,8 @@ export class SwipeRevealDirective implements SwipeRevealHandle, AfterViewInit, O
         this.suppressClick = true;
         try {
           this.host.setPointerCapture(event.pointerId);
-        } catch {
+        } catch (error) {
+          swallowed(error, 'a synthetic event has no pointer to capture, and the listeners sit on the surface either way');
         }
       } else {
         return;

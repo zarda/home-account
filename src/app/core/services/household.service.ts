@@ -35,6 +35,7 @@ import {
   sameStamp,
   toMembership
 } from '../utils/household-index.utils';
+import { swallowed } from '../utils/swallowed.utils';
 
 /** firestore.rules, householdNameValid. */
 export const HOUSEHOLD_NAME_MAX_LENGTH = 60;
@@ -113,7 +114,8 @@ function readSelection(uid: string): string | null {
 function writeSelection(uid: string, householdId: string): void {
   try {
     localStorage.setItem(householdSelectionKey(uid), householdId);
-  } catch {
+  } catch (error) {
+    swallowed(error, 'the selection still holds for this session, and only the next visit loses it');
   }
 }
 
@@ -124,7 +126,8 @@ function writeSelection(uid: string, householdId: string): void {
 function forgetSelection(uid: string): void {
   try {
     localStorage.removeItem(householdSelectionKey(uid));
-  } catch {
+  } catch (error) {
+    swallowed(error, 'storage this client cannot reach is storage it cannot erase either');
   }
 }
 

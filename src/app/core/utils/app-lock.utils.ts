@@ -1,4 +1,5 @@
 import { PinRecord } from './pin-hash.utils';
+import { swallowed } from './swallowed.utils';
 
 export const APP_LOCK_STORAGE_PREFIX = 'homeaccount.app-lock';
 
@@ -53,7 +54,8 @@ export function writePinRecord(userId: string, record: PinRecord): boolean {
 export function clearPinRecord(userId: string): void {
   try {
     localStorage.removeItem(appLockStorageKey(userId));
-  } catch {
+  } catch (error) {
+    swallowed(error, 'a store that refuses the removal holds a record that is unreadable either way');
   }
 }
 
@@ -81,7 +83,8 @@ export function writeBiometricOptIn(userId: string, on: boolean): void {
     } else {
       localStorage.removeItem(biometricOptInStorageKey(userId));
     }
-  } catch {
+  } catch (error) {
+    swallowed(error, 'a refused write only costs the opt-in surviving a reload');
   }
 }
 
@@ -89,7 +92,8 @@ export function writeBiometricOptIn(userId: string, on: boolean): void {
 export function clearBiometricOptIn(userId: string): void {
   try {
     localStorage.removeItem(biometricOptInStorageKey(userId));
-  } catch {
+  } catch (error) {
+    swallowed(error, 'a store that refuses the removal cannot be read for the opt-in either');
   }
 }
 
@@ -132,7 +136,8 @@ export function readAttemptState(userId: string): AttemptState {
 export function writeAttemptState(userId: string, state: AttemptState): void {
   try {
     localStorage.setItem(attemptStorageKey(userId), JSON.stringify(state));
-  } catch {
+  } catch (error) {
+    swallowed(error, 'a refused write only costs the backoff surviving a reload');
   }
 }
 
@@ -140,7 +145,8 @@ export function writeAttemptState(userId: string, state: AttemptState): void {
 export function clearAttemptState(userId: string): void {
   try {
     localStorage.removeItem(attemptStorageKey(userId));
-  } catch {
+  } catch (error) {
+    swallowed(error, 'a store that refuses the removal cannot be read for the attempt state either');
   }
 }
 

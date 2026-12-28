@@ -19,6 +19,7 @@ import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { filter, map, Subscription } from 'rxjs';
+import { swallowed } from '../../../core/utils/swallowed.utils';
 
 /** localStorage key: the '?' hint was retired on this device. */
 const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
@@ -498,7 +499,8 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     this.shortcutsHintDismissed.set(true);
     try {
       localStorage.setItem(SHORTCUTS_HINT_KEY, 'true');
-    } catch {
+    } catch (error) {
+      swallowed(error, 'when storage refuses the write the dismissal lasts as long as this header');
     }
   }
 

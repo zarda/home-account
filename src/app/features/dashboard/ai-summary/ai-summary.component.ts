@@ -52,6 +52,7 @@ import {
   focusWhenRendered,
   holdFocusWhenRendered,
 } from '../../../shared/utils/focus-when-rendered';
+import { swallowed } from '../../../core/utils/swallowed.utils';
 
 /** What a summary was written without, because the page could not read it. */
 type LeftOut = 'goals' | 'budgets' | 'goalsAndBudgets';
@@ -477,7 +478,8 @@ export class AiSummaryComponent {
           return { summary: parsed.summary, advice: parsed.advice };
         }
       }
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a cache that cannot be read or parsed counts as no cache');
     }
     return null;
   }
@@ -490,7 +492,8 @@ export class AiSummaryComponent {
         advice,
         timestamp: Date.now()
       }));
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a refused write, a full quota say, only costs asking for the summary again');
     }
   }
 
@@ -498,7 +501,8 @@ export class AiSummaryComponent {
   private clearCache(key: string): void {
     try {
       sessionStorage.removeItem(key);
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a session store that refuses the removal cannot be read for the entry either');
     }
   }
 

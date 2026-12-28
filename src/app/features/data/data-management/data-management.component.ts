@@ -55,6 +55,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../core/services/notification.service';
 import { dialogSize } from '../../../core/config/dialog.config';
+import { swallowed } from '../../../core/utils/swallowed.utils';
 
 /** Numbers each page's reasons, so their ids are the only ones in the document. */
 let reasonSeq = 0;
@@ -700,7 +701,8 @@ export class DataManagementComponent implements OnInit, OnDestroy {
     try {
       await terminate(this.firestore);
       await clearIndexedDbPersistence(this.firestore);
-    } catch {
+    } catch (error) {
+      swallowed(error, 'the hard reload that follows drops the state either way, and the deleted account cannot reach the cache');
     }
   }
 

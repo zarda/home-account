@@ -69,6 +69,7 @@ import {
   sumByCurrency,
   wholeImportFailureKey,
 } from '../../../../core/utils/import-review.utils';
+import { swallowed } from '../../../../core/utils/swallowed.utils';
 
 /** What a door puts in its navigation's state when it hands a review over. */
 interface HandOffState {
@@ -1479,7 +1480,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       if (this.processedBatches.some(b => b.fileType === 'receipt_image')) {
         try {
           this.analytics.trackReceiptConfirm(buildReceiptConfirmPayload(door, diagnostics, result));
-        } catch {
+        } catch (error) {
+          swallowed(error, 'the import has landed, and a throw from its analytics event must not report it as failed');
         }
       }
 
@@ -1597,7 +1599,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     const { importResult: _consumed, ...rest } = (history.state ?? {}) as Record<string, unknown>;
     try {
       history.replaceState(rest, '');
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a browser that refuses the history write leaves the handoff in place, and the import goes on');
     }
   }
 

@@ -42,6 +42,7 @@ import {
 } from '../utils/transaction-date.utils';
 import { recurringCoverageFingerprint } from '../utils/recurring-conversion.utils';
 import { fnv1a32 } from '../utils/transaction-aggregation.utils';
+import { swallowed } from '../utils/swallowed.utils';
 
 /** Trailing months the detectors look back over. */
 export const INSIGHT_WINDOW_MONTHS = RAG_TIER_CONFIGS.standard.baselineWindowMonths;
@@ -311,7 +312,8 @@ export class InsightsService {
   private writeCache(key: string, entry: CachedComputation): void {
     try {
       sessionStorage.setItem(key, JSON.stringify(entry));
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a full quota or a disabled store only costs a recomputation, which is cheap');
     }
   }
 
@@ -328,7 +330,8 @@ export class InsightsService {
           sessionStorage.removeItem(key);
         }
       }
-    } catch {
+    } catch (error) {
+      swallowed(error, 'with the session store unavailable there is nothing cached to clear');
     }
   }
 }
