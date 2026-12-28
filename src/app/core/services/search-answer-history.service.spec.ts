@@ -15,6 +15,7 @@ import { createTransaction, createUser } from './testing/test-data';
 import {
   AggregateAnswer,
   SEARCH_ANSWER_SCHEMA_VERSION,
+  SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH,
   SearchAnswerRecord,
   SearchRecord,
 } from '../../models';
@@ -390,6 +391,34 @@ describe('SearchAnswerHistoryService', () => {
       await service.recordAnswer('a brand new question', { operation: 'sum', limit: 3 }, sumAnswer());
 
       expect(mockFirestoreService.deleteDocument).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a scope whose category id is longer than the rules store (#693)", () => {
+    const AT_THE_BOUND = 'c'.repeat(SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH);
+    const PAST_IT = `${AT_THE_BOUND}c`;
+
+    it('holds the bound the rules hold a stored scope to, 64 characters', () => {
+      expect(SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH).toBe(64);
+    });
+
+    it('stores an answer and a filter whose category id stands at the bound', async () => {
+      await service.recordAnswer('how much on food', { operation: 'sum', limit: 3 }, sumAnswer({
+        scope: { ...sumAnswer().scope, categoryId: AT_THE_BOUND },
+      }));
+      await service.recordFilter('food last month', { ...sumAnswer().scope, categoryId: AT_THE_BOUND });
+
+      expect(mockFirestoreService.addDocument.calls.allArgs().map(([, fields]) => (fields as { scope: { categoryId: string } }).scope.categoryId))
+        .toEqual([AT_THE_BOUND, AT_THE_BOUND]);
+    });
+
+    it('sends no answer and no filter whose category id is a character longer, which the rules would refuse', async () => {
+      await service.recordAnswer('how much on food', { operation: 'sum', limit: 3 }, sumAnswer({
+        scope: { ...sumAnswer().scope, categoryId: PAST_IT },
+      }));
+      await service.recordFilter('food last month', { ...sumAnswer().scope, categoryId: PAST_IT });
+
+      expect(mockFirestoreService.addDocument).not.toHaveBeenCalled();
     });
   });
 

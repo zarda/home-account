@@ -7,6 +7,7 @@ import { StaleReadsService } from './stale-reads.service';
 import {
   AggregateAnswer,
   AggregateOperation,
+  SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH,
   SearchAnswerRecord,
   SearchRecord,
   TransactionFilters,
@@ -136,6 +137,7 @@ export class SearchAnswerHistoryService {
     if (!userId) return;
 
     const fields = buildAnswerFields(query, intent, answer, this.baseCurrencyFor(answer));
+    if (!this.storable(fields)) return;
     const existing = this.findByIdentity(fields);
     if (existing) {
       await this.writeSnapshot(existing.id, answer);
@@ -159,6 +161,7 @@ export class SearchAnswerHistoryService {
     if (!userId) return;
 
     const fields = buildFilterFields(query, filters);
+    if (!this.storable(fields)) return;
     const existing = this.findByIdentity(fields);
     if (existing) {
       await this.touch(existing.id);
@@ -166,6 +169,17 @@ export class SearchAnswerHistoryService {
     }
 
     await this.create(userId, fields);
+  }
+
+  /**
+   * Whether the rules would store the record: a scope whose category id is
+   * longer than they hold one to (SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH) is
+   * refused there, so it is not sent. The question was answered all the
+   * same; it only takes no slot in the history. Cutting the id instead
+   * would store a scope the figures were not computed over.
+   */
+  private storable(fields: SearchAnswerSnapshot | SearchFilterSnapshot): boolean {
+    return (fields.scope.categoryId?.length ?? 0) <= SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH;
   }
 
   private findByIdentity(

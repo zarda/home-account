@@ -1287,6 +1287,64 @@ describe('firestore.rules (emulator smoke test)', () => {
       );
     });
 
+    describe("the scope's category id, bounded at 64 characters as a plan's category ids are (#693)", () => {
+      const scopedTo = (categoryId: string) => ({ startDate: '2026-08-01', endDate: '2026-08-31', categoryId });
+
+      it('accepts an answer and a filter scoped to a category id of 64 characters', async () => {
+        await expectAllowed(
+          setDoc(doc(firestore, path('searchAnswers')), validAnswer({ scope: scopedTo('c'.repeat(64)) })),
+          'an answer at the bound'
+        );
+        await expectAllowed(
+          setDoc(doc(firestore, path('searchAnswers')), validFilter({ scope: scopedTo('c'.repeat(64)) })),
+          'a filter at the bound'
+        );
+      });
+
+      it('rejects an answer and a filter scoped to a category id of 65 characters', async () => {
+        await expectDenied(
+          setDoc(doc(firestore, path('searchAnswers')), validAnswer({ scope: scopedTo('c'.repeat(65)) })),
+          'an answer past the bound'
+        );
+        await expectDenied(
+          setDoc(doc(firestore, path('searchAnswers')), validFilter({ scope: scopedTo('c'.repeat(65)) })),
+          'a filter past the bound'
+        );
+      });
+
+      it('rejects a category id that is no string', async () => {
+        await expectDenied(
+          setDoc(doc(firestore, path('searchAnswers')), validFilter({ scope: { categoryId: ['food'] } })),
+          'a list for a category id'
+        );
+      });
+
+      it('still accepts a scope with an empty category id, which names no category, and one with none', async () => {
+        await expectAllowed(
+          setDoc(doc(firestore, path('searchAnswers')), validFilter({ scope: scopedTo('') })),
+          'an empty category id'
+        );
+        await expectAllowed(
+          setDoc(doc(firestore, path('searchAnswers')), validFilter({ scope: {} })),
+          'no category id'
+        );
+      });
+
+      it('leaves a record stored before the bound, its category id longer, refreshable and pinnable: the scope is frozen, not judged again', async () => {
+        const p = path('searchAnswers');
+        await setDoc(doc(firestore, p), validAnswer({ pinned: false }));
+        await patchFieldsAsOwner(p, {
+          scope: mapField({
+            startDate: stringField('2026-08-01'),
+            endDate: stringField('2026-08-31'),
+            categoryId: stringField('c'.repeat(80)),
+          }),
+        });
+        await expectAllowed(updateDoc(doc(firestore, p), { pinned: true }), 'a pin on an older record');
+        await expectAllowed(updateDoc(doc(firestore, p), { value: 12, computedAt: Timestamp.now() }), 'a refresh of an older record');
+      });
+    });
+
     it('rejects a field outside the closed set', async () => {
       await expectDenied(
         setDoc(doc(firestore, path('searchAnswers')), validAnswer({ extremeTransaction: { id: 'tx-1' } })),
