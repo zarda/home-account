@@ -57,6 +57,8 @@ import {
   provideNoMotion,
   quietConsole,
 } from './core/services/testing';
+import { outlineClippedBy } from './core/services/testing/focus-indicator';
+import { inView } from './shared/utils/focus-when-rendered';
 import { ImportHistoryComponent } from './features/ai/import/import-history/import-history.component';
 import { SearchAnswerHistoryComponent } from './features/ai/search-history/search-answer-history.component';
 import { BudgetsComponent } from './features/budgets/budgets.component';
@@ -297,6 +299,12 @@ interface HeldRetry {
   tabStop?: boolean;
   /** True for a hold the page is not scrolled to. */
   withoutScroll?: boolean;
+  /**
+   * True for a landing that can stand a screen away from its Retry, as a
+   * tab's label does from a table under it: the surface is then read in a
+   * scroll port 120px high, where the landing is out of view.
+   */
+  farLanding?: boolean;
   answer: () => unknown[];
   landing: string;
 }
@@ -311,6 +319,7 @@ function holdsFocusOnItsHeading({
   hold,
   tabStop = false,
   withoutScroll = false,
+  farLanding = false,
   answer,
   landing,
 }: HeldRetry): void {
@@ -399,36 +408,48 @@ function holdsFocusOnItsHeading({
     expect(document.activeElement).withContext('focus, once the read answered').toBe(elsewhere);
   });
 
-  if (tabStop) {
-    it('leaves a reader who went elsewhere and came back to its heading, a tab stop, on it once the read answers', async () => {
-      const second = await failedThenHeld();
+  it('leaves a reader who held focus elsewhere at the press and went to its heading while the read was out on it, the hold having never stood', async () => {
+    const second = await failedThenHeld();
+    focusElsewhere();
 
-      await press(retry);
-      expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
-      focusElsewhere();
-      held().focus();
-      expect(document.activeElement).withContext('focus, brought back by the reader').toBe(held());
+    found(retry).click();
+    await settle();
+    held().focus();
+    expect(document.activeElement).withContext('focus, put on the heading by the reader').toBe(held());
 
-      second.emit(answer());
-      await settle();
+    second.emit(answer());
+    await settle();
 
-      expect(document.activeElement).withContext('focus, once the read answered').toBe(held());
-    });
+    expect(document.activeElement).withContext('focus, once the read answered').toBe(held());
+  });
 
-    it('leaves that reader on its heading when the retried read fails again', async () => {
-      const second = await failedThenHeld();
+  it(`leaves a reader who went elsewhere and came back to its heading${tabStop ? ', a tab stop,' : ''} on it once the read answers`, async () => {
+    const second = await failedThenHeld();
 
-      await press(retry);
-      focusElsewhere();
-      held().focus();
+    await press(retry);
+    expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
+    focusElsewhere();
+    held().focus();
+    expect(document.activeElement).withContext('focus, brought back by the reader').toBe(held());
 
-      second.fail(coded('unavailable'));
-      await settle();
+    second.emit(answer());
+    await settle();
 
-      expect(document.activeElement).withContext('focus, once the read failed again').toBe(held());
-    });
+    expect(document.activeElement).withContext('focus, once the read answered').toBe(held());
+  });
 
-  }
+  it('leaves that reader on its heading when the retried read fails again', async () => {
+    const second = await failedThenHeld();
+
+    await press(retry);
+    focusElsewhere();
+    held().focus();
+
+    second.fail(coded('unavailable'));
+    await settle();
+
+    expect(document.activeElement).withContext('focus, once the read failed again').toBe(held());
+  });
 
   if (tabStop && heldAgain) {
     it('still hands focus on from a second Retry after a reader came back to its heading on the first', async () => {
@@ -447,6 +468,55 @@ function holdsFocusOnItsHeading({
       await settle();
 
       expect(document.activeElement).withContext('focus, once the second read answered').toBe(found(landing));
+    });
+  }
+
+  if (!tabStop) {
+    it("draws the app's one focus indicator whole on its heading while the retried read is out", async () => {
+      await failedThenHeld();
+
+      await press(retry);
+
+      const title = held();
+      expect(document.activeElement).withContext('focus, while the read is out').toBe(title);
+      expect(title.matches(':focus-visible')).withContext('the heading, focused by the keyboard').toBeTrue();
+      const style = getComputedStyle(title);
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-primary)';
+      title.appendChild(probe);
+      const primary = getComputedStyle(probe).color;
+      probe.remove();
+      expect(style.outlineStyle).withContext('the outline').toBe('solid');
+      expect(style.outlineWidth).withContext("the outline's width").toBe('2px');
+      expect(style.outlineOffset).withContext("the outline's offset").toBe('2px');
+      expect(style.outlineColor).withContext("the outline's colour").toBe(primary);
+      expect(outlineClippedBy(title)).withContext('the boxes that cut the outline off').toEqual([]);
+    });
+  }
+
+  if (farLanding) {
+    it('focuses a landing that stands out of view where it stands, and leaves the page where the reader pressed', async () => {
+      const second = await failedThenHeld();
+      const port = root();
+      port.style.display = 'block';
+      port.style.height = '120px';
+      port.style.overflowY = 'auto';
+      await settle();
+
+      await press(retry);
+      expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
+      second.emit(answer());
+      const before = port.scrollTop;
+      const focus = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
+      await settle();
+
+      const target = found(landing);
+      expect(document.activeElement).withContext('focus, once the read answered').toBe(target);
+      expect(focus.calls.all().filter(call => call.object === target).map(call => call.args))
+        .withContext("the landing's focus")
+        .toEqual([[{ preventScroll: true }]]);
+      expect(inView(target)).withContext('the landing, in view').toBeFalse();
+      expect(port.scrollTop).withContext('the port, where it stood as the read answered').toBe(before);
     });
   }
 
@@ -1162,8 +1232,94 @@ describe("A period's read that fails at its listener (#564)", () => {
         retry: '.reports-tabs .mat-mdc-tab-body-active .load-failed-retry',
         hold: 'h1.page-title',
         withoutScroll: true,
+        farLanding: true,
         answer: lunch,
         landing: '.reports-tabs .mat-mdc-tab-body-active app-chart-data-table button',
+      });
+
+      /** The period's first read failed, its Retry pressed with focus on it, and the retried read left out. */
+      async function retriedAndOut(): Promise<void> {
+        const first = line(thisMonth());
+        mount(ReportsComponent);
+        fail(first, 'unavailable');
+        await landed();
+        line(thisMonth());
+        press('.reports-tabs .load-failed-retry');
+        await landed();
+        expect(document.activeElement).withContext('focus, while the retried read is out').toBe(host().querySelector('h1.page-title'));
+      }
+
+      const lastMonthsLunch = (): unknown[] => [
+        createTransaction({
+          id: 'supper',
+          amount: 42.5,
+          date: Timestamp.fromDate(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15)),
+        }),
+      ];
+
+      it('hands focus on from its heading once the read that replaced the retried one answers, where the period was changed by a tap that took no focus', async () => {
+        await retriedAndOut();
+        const replacing = line(lastMonth());
+
+        host().querySelector<HTMLElement>('app-period-selector mat-button-toggle[value="lastMonth"] button')!.click();
+        await landed();
+        expect(document.activeElement).withContext('focus, while the replacing read is out').toBe(host().querySelector('h1.page-title'));
+
+        replacing.emit(lastMonthsLunch());
+        await landed();
+
+        const landing = body().querySelector<HTMLElement>('app-chart-data-table button');
+        expect(landing).withContext("the body's first control").not.toBeNull();
+        expect(document.activeElement).withContext('focus, once the replacing read answered').toBe(landing);
+      });
+
+      it('hands focus from its heading to Retry when the read that replaced the retried one fails', async () => {
+        await retriedAndOut();
+        const replacing = line(lastMonth());
+
+        host().querySelector<HTMLElement>('app-period-selector mat-button-toggle[value="lastMonth"] button')!.click();
+        await landed();
+        fail(replacing, 'unavailable');
+        await landed();
+
+        const again = host().querySelector<HTMLElement>('.load-failed-retry');
+        expect(again).withContext('the Retry, shown again').not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(again);
+      });
+
+      it('leaves focus on the period control a reader changed the period with, when the read that replaced the retried one answers', async () => {
+        await retriedAndOut();
+        const replacing = line(lastMonth());
+
+        choosePeriod('lastMonth');
+        await landed();
+        const pressed = document.activeElement;
+        expect(pressed?.closest('app-period-selector')).withContext('focus, on the period selector').not.toBeNull();
+        replacing.emit(lastMonthsLunch());
+        await landed();
+
+        expect(document.activeElement).withContext('focus').toBe(pressed);
+      });
+
+      it('owes no landing to a period change that follows a retried read which answered', async () => {
+        const first = line(thisMonth());
+        mount(ReportsComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const second = line(thisMonth());
+        press('.reports-tabs .load-failed-retry');
+        second.emit(lunch());
+        await landed();
+        const heading = host().querySelector<HTMLElement>('h1.page-title')!;
+        heading.focus();
+        const replacing = line(lastMonth());
+
+        host().querySelector<HTMLElement>('app-period-selector mat-button-toggle[value="lastMonth"] button')!.click();
+        await landed();
+        replacing.emit(lastMonthsLunch());
+        await landed();
+
+        expect(document.activeElement).withContext('focus, the reader\'s own on the heading').toBe(heading);
       });
     });
 
@@ -1403,6 +1559,62 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(document.activeElement).withContext('focus').toBe(container);
       });
 
+      it("hands focus to Monthly Details' table at a width the app gives, the table keeping its 500px floor, where the returning column takes it 6px past its container", async () => {
+        if (TestBed.inject(BreakpointObserver).isMatched(APP_BREAKPOINTS.mobile)) {
+          pending('a phone-wide window never draws the returning column');
+          return;
+        }
+        const scrolledBy = (box: HTMLElement): number => box.scrollWidth - box.clientWidth;
+        const FLOOR_PX = 500;
+        const PAST_PX = 6;
+        const face = "Verdana, 'DejaVu Sans', sans-serif";
+        const pinFace = (): void => {
+          host().style.fontFamily = face;
+          for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+            host().style.setProperty(token, face);
+          }
+        };
+        /** The narrowest the table can be laid, read with its floor and its width taken off for the reading alone. */
+        const narrowest = (table: HTMLElement): number => {
+          const { minWidth, width } = table.style;
+          table.style.minWidth = '0';
+          table.style.width = 'min-content';
+          const read = table.offsetWidth;
+          table.style.minWidth = minWidth;
+          table.style.width = width;
+          return read;
+        };
+
+        const wide = await retryTheComparison(1100, async () => pinFace());
+        const withColumn = narrowest(wide.querySelector<HTMLElement>('table')!);
+        fixture.destroy();
+        if (withColumn - PAST_PX < FLOOR_PX) {
+          pending(`this face lays the table with its column in ${withColumn}px, under the 500px floor that would then absorb the column`);
+          return;
+        }
+
+        const container = await retryTheComparison(1100, async () => {
+          pinFace();
+          const without = host().querySelector<HTMLElement>('app-monthly-comparison .table-container')!;
+          host().style.width = `${host().offsetWidth - without.clientWidth + withColumn - PAST_PX}px`;
+          await afterTwoFrames();
+          settle();
+
+          expect(without.clientWidth).withContext('the container, px').toBe(withColumn - PAST_PX);
+          expect(getComputedStyle(without.querySelector('table')!).minWidth).withContext("the table's floor, as the app sets it").toBe(`${FLOOR_PX}px`);
+          expect(scrolledBy(without)).withContext('the table without the column, past its container, px').toBeLessThanOrEqual(1);
+          expect(without.hasAttribute('tabindex')).withContext('the container without the column, a tab stop').toBeFalse();
+        });
+
+        expect(container.querySelector<HTMLElement>('th:last-child')!.textContent?.trim())
+          .withContext('the returned column')
+          .toBe(say('reports.yoyChange'));
+        expect(scrolledBy(container)).withContext('the table with the column, past its container, px').toBeGreaterThan(1);
+        expect(container.getAttribute('tabindex')).withContext('the container, a tab stop').toBe('0');
+        expect(container.getAttribute('role')).withContext("the container's role").toBe('region');
+        expect(document.activeElement).withContext('focus').toBe(container);
+      });
+
       it('hands focus back to its Retry when the retried read fails again', async () => {
         const before = failingListener<unknown>();
         await mountOnMonthly(before);
@@ -1432,6 +1644,7 @@ describe("A period's read that fails at its listener (#564)", () => {
           retry: 'app-monthly-comparison .prior-year-failed .load-failed-retry',
           hold: 'app-monthly-comparison #monthly-details-title',
           withoutScroll: true,
+          farLanding: true,
           answer: lunchLastYear,
           landing: '.reports-tabs [role="tab"][aria-selected="true"]',
         });
@@ -1773,6 +1986,7 @@ describe("A period's read that fails at its listener (#564)", () => {
         ...onTheDashboard(() => thisMonth()),
         retry: '.period-load-failed .load-failed-retry',
         hold: 'h1.page-title',
+        farLanding: true,
         answer: lunch,
         landing: 'app-period-selector .mat-button-toggle-checked button',
       });
