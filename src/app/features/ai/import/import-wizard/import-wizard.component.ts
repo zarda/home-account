@@ -1403,6 +1403,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * a first-file rule would let one stray photo relabel a 200-row CSV. Ties
    * keep the first kind processed. The size covers every file imported, not
    * just the first; the camera flow reports what the capture handed over.
+   * The count of images is the capture's, or the upload's own when it is two
+   * or more files and every one of them is an image; a mixed batch has none.
    */
   private batchDescriptor(): {
     source: ImportSource; fileType: ImportFileType; fileName: string; fileSize: number; imageCount?: number;
@@ -1420,7 +1422,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       null as { source: ImportSource; fileType: ImportFileType; rows: number } | null
     );
 
-    const imageCount = fromCamera ? this.cameraImportResult!.imageCount : undefined;
+    const selected = this.selectedFiles();
+    const imageCount = fromCamera
+      ? this.cameraImportResult!.imageCount
+      : selected.length > 1 && selected.every(f => looksLikeImageFile(f)) ? selected.length : undefined;
 
     return dominant
       ? { source: dominant.source, fileType: dominant.fileType, fileName, fileSize, imageCount }

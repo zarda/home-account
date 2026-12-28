@@ -33,9 +33,11 @@ export interface ImportHistory {
   source: ImportSource;
   fileType: ImportFileType;
   /**
-   * The file a record is named by. A record made from several images holds
-   * the first image's name here and their count in `imageCount`, and its
-   * heading words the two from the catalog. A record stored before the count
+   * The file a record is named by. A record made from several images and
+   * nothing else, at the camera or in the upload area, holds the first
+   * image's name here and their count in `imageCount`, and its heading words
+   * the two from the catalog. A batch that mixes images with another kind of
+   * file is named by its first file alone. A record stored before the count
    * was kept holds an English name written whole, *3 images* or *3 images
    * (first.jpg, ...)*, and is read as stored.
    */

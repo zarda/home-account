@@ -1331,6 +1331,23 @@ describe('ImportWizardComponent', () => {
       expect(args[4]).toBe('receipt_image');
     });
 
+    it('records the count of an upload made of images alone, two or more, and none for one image or a mixed batch', async () => {
+      const imgA = new File(['aa'], 'a.png', { type: 'image/png' });
+      const imgB = new File(['bbb'], 'b.png', { type: 'image/png' });
+      const csv = new File(['bbbb'], 'rows.csv', { type: 'text/csv' });
+      const countOf = async (files: File[]): Promise<unknown> => {
+        component.selectedFiles.set(files);
+        await component.processFiles();
+        await component.confirmImport();
+        return mockImportService.confirmImport.calls.mostRecent().args[7];
+      };
+
+      expect(await countOf([imgA, imgB])).withContext('two images through the upload door').toBe(2);
+      expect(mockImportService.confirmImport.calls.mostRecent().args[1]).toBe('a.png');
+      expect(await countOf([imgA])).withContext('one image').toBeUndefined();
+      expect(await countOf([imgA, imgB, csv])).withContext('two images beside a CSV').toBeUndefined();
+    });
+
     it('records statement photos as a screenshot import', async () => {
       component.imageKind.set('statement');
       component.selectedFiles.set([new File(['x'], 'stmt.png', { type: 'image/png' })]);
