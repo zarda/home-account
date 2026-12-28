@@ -91,6 +91,8 @@ interface Surface {
   row: { selector: string; text: string };
   /** The control focus lands on once a retried read has brought rows. */
   firstControl: string;
+  /** What focus stands on while a retried read is out, for a page that draws its own heading. */
+  hold?: string;
   /**
    * Another door's read of the same list, for a page that shows a list its
    * service shares: the read that fills the list before the page's own fails.
@@ -165,6 +167,7 @@ const SURFACES: readonly Surface[] = [
     rows: () => [createBudget({ id: 'books', name: 'Books' })],
     row: { selector: 'app-budget-progress-card .budget-name', text: 'Books' },
     firstControl: 'app-budget-progress-card .menu-btn',
+    hold: 'h1.page-title',
     otherDoor: () => TestBed.inject(BudgetService).getBudgets(),
   },
   {
@@ -203,6 +206,7 @@ const SURFACES: readonly Surface[] = [
     rows: () => [imported],
     row: { selector: '.history-item [mat-card-title]', text: 'transactions.csv' },
     firstControl: '.history-item button',
+    hold: 'h1.page-title',
   },
   {
     name: 'the saved answers',
@@ -212,6 +216,7 @@ const SURFACES: readonly Surface[] = [
     rows: () => [answer],
     row: { selector: '.history-row .history-query', text: 'taxi rides this month' },
     firstControl: '.history-row .history-open',
+    hold: 'h1.page-title',
     otherDoor: () => TestBed.inject(SearchAnswerHistoryService).loadAnswers(),
   },
 ];
@@ -597,6 +602,25 @@ describe('A read that fails at its listener (#564)', () => {
         expect(document.activeElement).withContext('focus').toBe(alert);
         expect(reload).not.toHaveBeenCalled();
       });
+
+      const hold = surface.hold;
+      if (hold) {
+        describe('on its Retry', () => {
+          holdsFocusOnItsHeading({
+            failedThenHeld: () => {
+              fail(mountPending(surface), 'unavailable');
+              return line(surface, failingListener<unknown>());
+            },
+            root: host,
+            settle,
+            retry: '.load-failed-retry',
+            hold,
+            withoutScroll: true,
+            answer: surface.rows,
+            landing: surface.firstControl,
+          });
+        });
+      }
 
       const otherDoor = surface.otherDoor;
       if (otherDoor) {
@@ -1008,6 +1032,25 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(document.activeElement).withContext('focus').toBe(body().querySelector('app-chart-data-table button'));
     });
 
+    describe("on the period's Retry", () => {
+      holdsFocusOnItsHeading({
+        failedThenHeld: async () => {
+          const first = line(thisMonth());
+          mount(ReportsComponent);
+          fail(first, 'unavailable');
+          await landed();
+          return line(thisMonth());
+        },
+        root: host,
+        settle: landed,
+        retry: '.reports-tabs .mat-mdc-tab-body-active .load-failed-retry',
+        hold: 'h1.page-title',
+        withoutScroll: true,
+        answer: lunch,
+        landing: '.reports-tabs .mat-mdc-tab-body-active app-chart-data-table button',
+      });
+    });
+
     /**
      * Fails the period's first read, opens the Monthly tab in a page `width`px
      * wide, presses Retry and answers it, and hands back Monthly Details'
@@ -1257,6 +1300,25 @@ describe("A period's read that fails at its listener (#564)", () => {
 
         expect(retryButton()).withContext('the Retry, shown again').not.toBeNull();
         expect(document.activeElement).withContext('focus').toBe(retryButton());
+      });
+
+      describe('on its own Retry', () => {
+        holdsFocusOnItsHeading({
+          failedThenHeld: async () => {
+            const before = failingListener<unknown>();
+            await mountOnMonthly(before);
+            fail(before, 'unavailable');
+            await landed();
+            return line(lastYear());
+          },
+          root: host,
+          settle: landed,
+          retry: 'app-monthly-comparison .prior-year-failed .load-failed-retry',
+          hold: 'app-monthly-comparison #monthly-details-title',
+          withoutScroll: true,
+          answer: lunchLastYear,
+          landing: '.reports-tabs [role="tab"][aria-selected="true"]',
+        });
       });
 
       it('says nothing more once the period is changed', async () => {
