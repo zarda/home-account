@@ -1310,8 +1310,8 @@ describe("A period's read that fails at its listener (#564)", () => {
         press('.reports-tabs .load-failed-retry');
         second.emit(lunch());
         await landed();
-        const heading = host().querySelector<HTMLElement>('h1.page-title')!;
-        heading.focus();
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(document.activeElement).withContext('focus, left on the document before the change').toBe(document.body);
         const replacing = line(lastMonth());
 
         host().querySelector<HTMLElement>('app-period-selector mat-button-toggle[value="lastMonth"] button')!.click();
@@ -1319,7 +1319,9 @@ describe("A period's read that fails at its listener (#564)", () => {
         replacing.emit(lastMonthsLunch());
         await landed();
 
-        expect(document.activeElement).withContext('focus, the reader\'s own on the heading').toBe(heading);
+        expect(document.activeElement)
+          .withContext('focus, still on the document, where an owed landing would have taken it')
+          .toBe(document.body);
       });
     });
 

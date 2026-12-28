@@ -1133,14 +1133,15 @@ describe('HouseholdComponent', () => {
         title.focus();
         expect(document.activeElement).withContext('focus before').toBe(title);
 
+        const focused = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
+
         failMemberships();
         await settleFocus();
-        const retry = button()!;
-        const focused = spyOn(retry, 'focus').and.callThrough();
         await settleFocus();
 
+        expect(button()).withContext('the Retry, drawn').not.toBeNull();
         expect(document.activeElement).withContext('focus, where the reader stood').toBe(title);
-        expect(focused).withContext("the Retry's focus").not.toHaveBeenCalled();
+        expect(focused).withContext('any focus made from code').not.toHaveBeenCalled();
       });
 
       describe('a retry that ends on not loaded on this device', () => {
