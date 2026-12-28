@@ -421,10 +421,11 @@ describe('TransactionsComponent', () => {
       }));
     }));
 
-    it('keeps the window in place when the target is already in range', fakeAsync(() => {
+    it('keeps the window in place when the target is already listed', fakeAsync(() => {
       const txn = createTransaction({ id: 'tx-5' });
       transactionService.getTransactionOnce.and.resolveTo(txn);
       windowSource.isInLoadedRange.and.returnValue(true);
+      windowSource.visibleWindow.set([txn]);
       routeSnapshotParams = { tx: 'tx-5' };
 
       const fixture = build();
@@ -433,6 +434,7 @@ describe('TransactionsComponent', () => {
       tick();
 
       expect(windowSource.jumpTo).not.toHaveBeenCalled();
+      expect(windowSource.refresh).not.toHaveBeenCalled();
       expect(windowSource.requestScrollTo).toHaveBeenCalledWith('tx-5');
       expect(dialog.open).toHaveBeenCalledWith(TransactionFormComponent, jasmine.objectContaining({
         data: { mode: 'edit', transaction: txn },
@@ -1141,6 +1143,94 @@ describe('TransactionsComponent', () => {
         tick();
 
         expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    });
+
+    describe('a row on a day the window holds only part of, with no filter set (#678)', () => {
+      it('jumps to its date once the refresh has not brought it, clears nothing and says nothing', fakeAsync(() => {
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.refresh).toHaveBeenCalledTimes(1);
+        expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(lunch.date);
+        expect(windowSource.refresh).toHaveBeenCalledBefore(windowSource.jumpTo);
+        expect(windowSource.jumpTo).toHaveBeenCalledBefore(windowSource.requestScrollTo);
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('does not jump when the refresh brought the row', fakeAsync(() => {
+        windowSource.refresh.and.callFake(() => {
+          windowSource.visibleWindow.set([lunch]);
+          return Promise.resolve();
+        });
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).not.toHaveBeenCalled();
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('does not jump when the refresh failed: the list says so, and a second read would take its error down', fakeAsync(() => {
+        windowSource.refresh.and.callFake(() => {
+          windowSource.loadError.set('initial');
+          return Promise.resolve();
+        });
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).not.toHaveBeenCalled();
+      }));
+
+      it('does not jump a second time to a date the window did not hold', fakeAsync(() => {
+        windowSource.isInLoadedRange.and.returnValue(false);
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).toHaveBeenCalledTimes(1);
+        expect(windowSource.refresh).not.toHaveBeenCalled();
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('jumps after the clear too, for a row the cleared window still lacks', fakeAsync(() => {
+        standingUnder(hiding);
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        expect(windowSource.jumpTo).withContext('before the cleared set').not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(lunch.date);
+        expect(windowSource.jumpTo).toHaveBeenCalledBefore(windowSource.requestScrollTo);
+        expect(notifications.info).withContext('the one notice, of the clear').toHaveBeenCalledTimes(1);
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('opens no form over the next page when the page is left during that jump', fakeAsync(() => {
+        let land: () => void = () => undefined;
+        windowSource.jumpTo.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        expect(windowSource.jumpTo).withContext('the jump, out').toHaveBeenCalledTimes(1);
+        standing.destroy();
+        land();
+        tick();
+
+        expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
       }));
     });
 

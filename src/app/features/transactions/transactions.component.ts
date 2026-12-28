@@ -705,11 +705,14 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * through the filters panel, one notice names the row they were cleared
    * for, and the landing runs again after the reset the panel's emission
    * causes (onFiltersChanged), told not to clear a second time. A row the
-   * filters let through is missing for another reason, such as a day with
-   * more rows than the window holds: its date is jumped to, and nothing is
-   * cleared or said. Nor is anything while the refresh or the jump has
-   * failed (the window's loadError), since the list then says nothing of
-   * the filters; with no filter set; or for a row already listed.
+   * filters let through, or one missing with no filter set, is missing for
+   * another reason, such as a day with more rows than the window holds, the
+   * window's edge falling inside it: its date is jumped to, and nothing is
+   * cleared or said. That jump is made with a filter set and with none, and
+   * on the pass after a clear as on the first (#678); a date already jumped
+   * to is not jumped to twice. Nothing is cleared, jumped to or said while
+   * the refresh or the jump has failed (the window's loadError), since the
+   * list then says nothing of the filters, nor for a row already listed.
    *
    * The notice says which it was. With dates alone set (onlyDatesSet, read
    * before the clear) it says all dates are shown: the panel opens on this
@@ -761,21 +764,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     }
     if (this.destroyRef.destroyed) return;
     const mayClear = !filtersCleared && !this.hidden().has(id);
-    if (mayClear && !this.isListed(id) && this.hasFilterSet() && !this.windowSource.loadError()) {
-      if (this.filtersHide(transaction)) {
-        const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
-        const datesAlone = onlyDatesSet(this.currentFilters());
-        this.pendingOpenTxId = id;
-        this.pendingOpenClearedFilters = true;
-        this.applyExternalFilters({});
-        const description = quotedTransactionName(transaction.description, t);
-        this.sayForView(
-          datesAlone
-            ? t('transactions.datesWidenedToShow', { description })
-            : t('transactions.filtersClearedToShow', { description })
-        );
-        return;
-      }
+    if (this.stillToFind(id)) {
+      if (mayClear && this.clearedFiltersFor(transaction)) return;
       if (inRange) {
         await this.landed(this.windowSource.jumpTo(transaction.date));
         if (this.destroyRef.destroyed) return;
@@ -788,6 +778,37 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.windowSource.requestScrollTo(id);
     if (this.transactionFormIsOpen()) return;
     this.openEditDialog(transaction);
+  }
+
+  /**
+   * Whether View has yet to find its row and may still look: the window does
+   * not list it, the page does not hide it as a row being deleted, and the
+   * last read did not fail, since the list then shows that error and a
+   * second read would take it down.
+   */
+  private stillToFind(id: string): boolean {
+    return !this.isListed(id) && !this.hidden().has(id) && !this.windowSource.loadError();
+  }
+
+  /**
+   * Clears the filters for a row they hide and says so, parking the row for
+   * the reset the cleared set causes (onFiltersChanged). False, with nothing
+   * done, when no filter is set or the filters let the row through.
+   */
+  private clearedFiltersFor(transaction: Transaction): boolean {
+    if (!this.hasFilterSet() || !this.filtersHide(transaction)) return false;
+    const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
+    const datesAlone = onlyDatesSet(this.currentFilters());
+    this.pendingOpenTxId = transaction.id;
+    this.pendingOpenClearedFilters = true;
+    this.applyExternalFilters({});
+    const description = quotedTransactionName(transaction.description, t);
+    this.sayForView(
+      datesAlone
+        ? t('transactions.datesWidenedToShow', { description })
+        : t('transactions.filtersClearedToShow', { description })
+    );
+    return true;
   }
 
   /**
