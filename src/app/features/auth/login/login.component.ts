@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, InjectionToken, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,6 +8,19 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { introductionPath } from '../../../core/utils/landing-entry.utils';
+import { environment } from '../../../../environments/environment';
+
+/**
+ * Whether this build is served beside the introduction at /welcome/. The production build on the
+ * web is; a development or emulator serve has no such page, and neither has the native app, whose
+ * bundle carries none of it.
+ */
+export const INTRODUCTION_SERVED = new InjectionToken<boolean>('INTRODUCTION_SERVED', {
+  providedIn: 'root',
+  factory: () => environment.production && !Capacitor.isNativePlatform(),
+});
+
 
 /**
  * The sign-in page. Its logo is an SVG written into the template rather than a mat-icon, so a slow
@@ -31,7 +45,18 @@ export class LoginComponent {
   private router = inject(Router);
   private translationService = inject(TranslationService);
 
+  private readonly introductionServed = inject(INTRODUCTION_SERVED);
+
   isLoading = signal(false);
+
+  /**
+   * Where the card's link to the introduction leads, in the reader's language, or null where no
+   * introduction is served. A plain address: the page is not part of the app, so the browser loads
+   * it and the router never sees the click.
+   */
+  protected readonly introduction = computed(() =>
+    this.introductionServed ? introductionPath(this.translationService.currentLocale()) : null,
+  );
   error = signal<string | null>(null);
 
   /**

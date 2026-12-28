@@ -221,6 +221,14 @@ mat-spinner {
   vertical-align: middle;
 }
 
+.introduction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  margin-block-start: 8px;
+}
+
 mat-card-footer {
   border-top: 1px solid var(--border-secondary) !important;
 }

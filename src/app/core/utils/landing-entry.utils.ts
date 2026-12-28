@@ -1,4 +1,4 @@
-import { mapLocaleTag } from '../services/translation.service';
+import { SupportedLocale, mapLocaleTag } from '../services/translation.service';
 
 /**
  * What the page knows about its own load, before anything of the app has
@@ -17,7 +17,12 @@ export interface Arrival {
   storedKeys: () => readonly string[];
 }
 
-const FOLDER = { en: '', ja: 'ja/', tc: 'zh-hant/' } as const;
+const FOLDER: Record<SupportedLocale, string> = { en: '', ja: 'ja/', tc: 'zh-hant/' };
+
+/** The address of the introduction written in a language the app speaks. */
+export function introductionPath(locale: SupportedLocale): string {
+  return `/welcome/${FOLDER[locale]}`;
+}
 
 /** The key Firebase Auth keeps a signed-in user under, on the web, in local storage. */
 const SIGN_IN_KEY = /^firebase:authUser:/;
@@ -55,5 +60,5 @@ export function landingEntry(arrival: Arrival): string | null {
     if (value !== null && value.length <= CAMPAIGN_VALUE_LIMIT) carried.set(key, value);
   }
   const query = carried.toString();
-  return `/welcome/${FOLDER[locale]}${query ? `?${query}` : ''}`;
+  return `${introductionPath(locale)}${query ? `?${query}` : ''}`;
 }
