@@ -48,33 +48,44 @@ const SCROLLING_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Where a scrolling key is the control's own and scrolls no page: a field, where it moves the caret,
- * types a space or changes a choice; a button, which Space presses; and the widgets whose arrows, Home
- * and End move a choice, an option, an item or a tab. A press on one of them, or on anything inside it,
- * is not the reader scrolling.
+ * Where every scrolling key is the control's own and scrolls no page: a field, where it moves the caret,
+ * types a space or changes a choice, and the widgets whose arrows, Home, End and page keys move a
+ * choice, an option or an item. A press on one of them, or on anything inside it, is not the reader
+ * scrolling.
  */
 const KEEPS_ITS_KEYS = [
   'input',
   'textarea',
   'select',
   '[contenteditable]:not([contenteditable="false"])',
-  'button',
   '[role="combobox"]',
   '[role="listbox"]',
   '[role^="menu"]',
-  '[role="tab"]',
 ].join(', ');
 
 /**
+ * Where Space, the arrows, Home and End are the control's own and the page keys are not: a button, which
+ * Space presses, and a tab, whose arrows, Home and End change the tab. Neither takes Page Up or Page
+ * Down, so the browser scrolls the page for them there as anywhere.
+ */
+const KEEPS_ALL_BUT_THE_PAGE_KEYS = 'button, [role="tab"]';
+
+/** The two keys a button and a tab leave to the page (KEEPS_ALL_BUT_THE_PAGE_KEYS). */
+const PAGE_KEYS: ReadonlySet<string> = new Set(['PageUp', 'PageDown']);
+
+/**
  * Whether an event heard between a navigation's two resets is the reader scrolling: any wheel or touch
- * move, and a press of a scrolling key outside a control that keeps the key for itself (KEEPS_ITS_KEYS).
- * With Ctrl or Alt held the key is a shortcut of the browser's or the app's.
+ * move, and a press of a scrolling key outside a control that keeps the key for itself (KEEPS_ITS_KEYS,
+ * and KEEPS_ALL_BUT_THE_PAGE_KEYS for a key that is no page key). A control that keeps every key wins
+ * over a button or a tab around or inside it, as a menu's item is a button. With Ctrl or Alt held the
+ * key is a shortcut of the browser's or the app's.
  */
 function scrollsThePage(event: Event): boolean {
   if (!(event instanceof KeyboardEvent)) return true;
   if (!SCROLLING_KEYS.has(event.key) || event.ctrlKey || event.altKey) return false;
   const target = event.target instanceof Element ? event.target : null;
-  return !target?.closest(KEEPS_ITS_KEYS);
+  if (target?.closest(KEEPS_ITS_KEYS)) return false;
+  return PAGE_KEYS.has(event.key) || !target?.closest(KEEPS_ALL_BUT_THE_PAGE_KEYS);
 }
 
 /**

@@ -205,7 +205,9 @@ pressed outside an `input`, a `textarea`, a `select` and editable content,
 where the same keys move a caret or a choice, and outside a `button` and
 anything with the role of a combobox, a listbox, a menu or one of its
 items, or a tab, where Space presses and the arrows, Home and End move a
-choice the widget keeps. Enter does not count: it is the key that followed
+choice the widget keeps. Page Up and Page Down are heard on a `button` and
+on a tab all the same: neither takes them, and the browser scrolls the page
+for them there. Enter does not count: it is the key that followed
 the link, and often still down.
 
 ### Cases
@@ -245,7 +247,8 @@ only once it has landed, which is what the list's follow rests on.
 `header.component.spec.ts` holds each scrolling key, the keys that are no
 scroll, and the same keys pressed in a field, in editable content, on a
 button and on each widget role, with a heading and a link as the places
-where the key is still heard.
+where the key is still heard, and Page Up and Page Down heard on a button
+and on a tab.
 
 `failed-reads.smoke.spec.ts` reads two landings over the emulators: a
 reader who leaves the budgets page's heading and comes back is still on it
@@ -313,7 +316,7 @@ scroll container, takes focus there with the page not taken down to it.
   comparison's was read in a page at a phone's height.
 - **An arrow on a plain button is not heard.** A browser scrolls the page
   for an arrow, Home or End pressed with focus on a button that keeps no
-  such key. Every button is left out, since nothing on a button says whether
+  such key. Page Up and Page Down are heard there, and on a tab. Every button is left out, since nothing on a button says whether
   a widget around it takes the key, so that scroll, in the one render after
   a navigation, is undone.
 - **Keys that scroll are a list.** A key remapped by the reader's software,

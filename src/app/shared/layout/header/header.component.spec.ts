@@ -320,6 +320,45 @@ describe('HeaderComponent', () => {
       });
     }
 
+    for (const [name, tag, role] of [
+      ['a button', 'button', null],
+      ['a tab', 'div', 'tab'],
+    ] as const) {
+      for (const key of ['PageDown', 'PageUp']) {
+        it(`hears ${key} pressed on ${name}, which keeps Space and the arrows and leaves that key to the page`, () => {
+          const el = arriveWith();
+          const widget = el.appendChild(document.createElement(tag));
+          if (role) widget.setAttribute('role', role);
+          const inside = widget.appendChild(document.createElement('span'));
+
+          inside.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+          el.scrollTop = 300;
+          TestBed.tick();
+
+          expect(el.scrollTop).toBe(300);
+        });
+      }
+    }
+
+    for (const [name, tag, role] of [
+      ['a field', 'input', null],
+      ['a listbox, whose Page Down moves its option', 'div', 'listbox'],
+      ['a menu item, a button inside a menu', 'button', 'menuitem'],
+      ['a combobox drawn as a button', 'button', 'combobox'],
+    ] as const) {
+      it(`still resets after Page Down pressed on ${name}`, () => {
+        const el = arriveWith();
+        const widget = el.appendChild(document.createElement(tag));
+        if (role) widget.setAttribute('role', role);
+
+        widget.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(0);
+      });
+    }
+
     for (const [name, tag] of [['a heading that took the arrival\'s focus', 'h1'], ['a link', 'a']] as const) {
       it(`hears a scrolling key pressed on ${name}`, () => {
         const el = arriveWith();
