@@ -475,6 +475,11 @@ export class OfflineQueueService implements OnDestroy {
    *
    * `landed`, when given, is how many of the receipt's rows the caller knows
    * to be in the ledger; the entry keeps the larger of it and what it held.
+   *
+   * The answer is about the write alone. The recount of the badge that
+   * follows it is caught and logged here: once the `put` has landed the
+   * status did change, and a throw from the recount would tell the caller it
+   * had not.
    */
   async updateImageStatus(id: string, status: QueueStatus, error?: string, landed?: number): Promise<boolean> {
     if (!this.db) {
@@ -495,7 +500,9 @@ export class OfflineQueueService implements OnDestroy {
     }
     if (landed !== undefined && landed > (image.landed ?? 0)) image.landed = landed;
     await this.db.put('pending-images', image);
-    await this.updatePendingCount();
+    await this.updatePendingCount().catch(recountError => {
+      console.error('[OfflineQueue] Failed to recount pending items:', recountError);
+    });
     return true;
   }
 

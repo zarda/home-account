@@ -208,6 +208,18 @@ describe('OfflineQueueService', () => {
       expect(stored?.retryCount).toBe(2);
     });
 
+    it('answers true for a mark that landed when the recount after it throws, and logs the recount', async () => {
+      const id = await service.queueImage(imageFile());
+      const logged = spyOn(console, 'error');
+      const counter = service as unknown as { updatePendingCount(): Promise<void> };
+      spyOn(counter, 'updatePendingCount').and.rejectWith(new Error('refused'));
+
+      await expectAsync(service.updateImageStatus(id, 'failed', 'boom')).toBeResolvedTo(true);
+
+      expect((await service.peekQueuedImage(id))?.status).toBe('failed');
+      expect(logged).toHaveBeenCalledOnceWith('[OfflineQueue] Failed to recount pending items:', jasmine.any(Error));
+    });
+
     it('reports a status update for a record that is gone', async () => {
       const consoleWarnSpy = spyOn(console, 'warn');
       expect(await service.updateImageStatus('missing', 'completed')).toBeFalse();
