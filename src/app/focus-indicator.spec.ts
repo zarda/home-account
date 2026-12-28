@@ -38,6 +38,8 @@ import {
   outranks,
   pressKey,
   provideNoMotion,
+  cornersCut,
+  indicatorCornersCutBy,
   readIndicator,
   selectorsOf,
   specificityOf,
@@ -1007,6 +1009,35 @@ describe('the focus indicator of other Material controls', () => {
           layerPart: '',
         }));
       }
+    });
+
+    it("loses no corner to its group's or its panel's rounding: a toggle group's first and last segment, and a panel's header open or closed", () => {
+      const read: [string, HTMLElement | null, Element | null][] = [];
+      for (const dataCase of ['toggle-on', 'toggle-off']) {
+        const button = byCase(dataCase)?.querySelector<HTMLElement>('button.mat-button-toggle-button') ?? null;
+        read.push([`the toggle ${dataCase}`, button, button]);
+      }
+      for (const dataCase of ['panel-open', 'panel-closed']) {
+        const header = byCase(dataCase)?.querySelector<HTMLElement>('mat-expansion-panel-header') ?? null;
+        read.push([`the header of ${dataCase}`, header, header]);
+      }
+      for (const [label, control, indicator] of read) {
+        expect(control).withContext(label).not.toBeNull();
+        if (!control || !indicator) continue;
+        focusByKeyboard(control);
+        fixture.detectChanges();
+        expect(getComputedStyle(indicator, '::before').content).withContext(`${label}: its indicator, shown`).toBe('""');
+        expect(indicatorCornersCutBy(indicator)).withContext(`${label}: corners a rounded ancestor cuts`).toEqual([]);
+      }
+    });
+
+    it('reads a square line in a round clip as cut at each corner, and a line rounded with it as whole', () => {
+      const clip = { left: 0, top: 0, right: 100, bottom: 40, radii: [12, 12, 12, 12] as const };
+      expect(cornersCut(clip, { left: 0, top: 0, right: 100, bottom: 40, radii: [0, 0, 0, 0] }))
+        .toEqual(['top left', 'top right', 'bottom right', 'bottom left']);
+      expect(cornersCut(clip, { left: 0, top: 0, right: 100, bottom: 40, radii: [12, 12, 12, 12] })).toEqual([]);
+      expect(cornersCut(clip, { left: 4, top: 4, right: 96, bottom: 36, radii: [8, 8, 8, 8] })).toEqual([]);
+      expect(cornersCut(clip, { left: 0, top: 0, right: 50, bottom: 40, radii: [4, 0, 0, 4] })).toEqual(['top left', 'bottom left']);
     });
 
     const cellParts = (control: HTMLElement): IndicatorParts => {
