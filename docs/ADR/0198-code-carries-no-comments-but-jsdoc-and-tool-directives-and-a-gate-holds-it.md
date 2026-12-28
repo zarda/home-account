@@ -677,14 +677,25 @@ another record's, and no reading turned on a comment the strip took.
   names `src/`, `scripts/`, `functions/src/`, the tool scripts under
   `docs/`, the root, the worker, and shell and Swift files anywhere; a new
   top-level folder of scripts would have to be added to `populationOf`.
+  *Closed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  a listed file of a read kind the scope does not reach fails the
+  default mode.*
 - **Nothing checks that a catch which swallows says why.** `allowEmptyCatch`
   passes any empty `catch`, 35 of them under `src` today, and no lint guard
   pins the option.
+  *Closed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  the option is off and pinned, and each of the 34 calls `swallowed`
+  with its reason.*
 
 ### What the readers cannot see
 
 - **A `//` in a component's `host:` bindings** is read as text, though
   Angular drops it as it does in a template.
+  *Closed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  a `[…]` or `(…)` key's value is read as the expression it is.*
 - **A JSDoc TypeScript leaves unattached**, after a decorator or inside a
   one-line object literal, is reported as a comment, which is what
   TypeScript makes of it too.
@@ -694,6 +705,10 @@ another record's, and no reading turned on a comment the strip took.
   delimiter in `$'…'` holding an escape bash decodes, `\n` or `\x41`, as the
   letters written, so it runs the heredoc on past the line where bash ends
   it, and a comment in that stretch is not found; nothing in it is cut.
+  *Narrowed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  the three are read as bash reads them; a `#` in arithmetic is still
+  misread.*
 - **The Swift and shell proofs share the gate's lexers.** Text a lexer took
   for a comment by mistake is blanked in one version and gone from the other,
   and the two compare equal; the self-test's literal cases hold the lexers,
@@ -704,6 +719,9 @@ another record's, and no reading turned on a comment the strip took.
   compared with the build before shows them.
 - **The self-test does not run the loops** of the default mode, `--report`
   or `--to-jsdoc`, only the evaluators behind them.
+  *Closed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  each loop is run over the scratch repository.*
 
 ### The `--added` mode
 

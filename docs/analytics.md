@@ -398,7 +398,11 @@ above all agree — in both directions, so a deleted call site fails as loudly a
 an undocumented one. It also re-derives the screen table from `app.routes.ts`.
 It reads the taxonomy by transpiling `analytics-events.ts` alone and loading
 the `ANALYTICS_EVENTS` it exports, so that file imports nothing, a type
-included; one that imports anything fails the check, naming what it imports.
+included; one that imports anything fails the check, naming what it imports. A
+taxonomy that does not parse fails at its first syntax error. Where the
+error is something left out, a comma after an event's closing brace, the
+line named is the one it was left out of, not the line of the token after
+it, which may stand past blank lines and a JSDoc block.
 
 The call sites are read from the app's own code: every non-spec `.ts` file
 under `src/app` but the service's own files, the taxonomy, and a testing
@@ -426,13 +430,24 @@ taxonomy as well, as *Parameter values* says. A word no event declares for the
 parameter fails, as
 `` `setting` lists `date_format`, which no event declares ``
 would, and so does a declared value the cell leaves out, as
-`` `type` omits declared `expense` `` would, each at its row's line. The cell
+`` `type` omits declared `expense` `` would, each at its row's line. A digit range in a cell stands for each of
+its numbers, written with an en dash or a hyphen, between two backticked
+numbers (`` `0`–`5` ``, `` `0`-`5` ``) or inside one pair of backticks
+(`` `0-5` ``). Only digits on both sides make a range: `` `a-b` `` is one
+value, and so is a pair of numbers the parameter declares as written. The cell
 is compared with every value any event declares for its parameter, not event
 by event, so a word the `action` cell files under the wrong event passes. The
 script's `--self-test`, which `npm run analytics:check` runs first, feeds
 synthetic files and documents to those comparisons, the senders' graph, the
 testing helpers, the template rule and the loader: each way they can drift,
-and the cases that must stay quiet.
+and the cases that must stay quiet. It also runs the whole check, `run()`,
+over a small synthetic tree handed in through the reader `run()` takes: once
+agreeing, then once for each early stop (a taxonomy that does not parse or
+declares nothing, a skipped path that is gone, a table without its markers
+or its rows) and once for each comparison with the one thing changed that it
+exists to catch, so a loop deleted from `run()` fails the self-test. And it
+holds each file, directory and skipped path `run()` reads by name to one
+that exists ([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)).
 
 It deliberately does **not** verify which parameters a call site passes. The
 payload is an object literal spanning lines with values computed from signals;
@@ -448,12 +463,18 @@ a wrapper that takes a boolean or a number in place of the listed strings
 (`has_tags`, `receipt_image_count`), still get past the type, so
 `AnalyticsService` drops anything outside the allowlist at runtime.
 
-It does verify that every value the taxonomy declares is written by something
-its event's senders import. An event's senders are the files that call its
-wrapper, and its graph is those files and every file they reach by relative
-imports, re-exports and `import()`, to any depth: `./x` lands on `x.ts`, else
-on `x/index.ts`, and the app names its own files only relatively (tsconfig
-declares no `paths`). The graph never enters a testing helper, the service's
+It does verify that every value the taxonomy declares is written by one of
+its event's senders, a file one imports, or a file one of those imports. An
+event's senders are the files that call its
+wrapper, and its graph is those files, the files they name in a relative
+import, re-export or `import()`, and the files those name in turn, and no
+further: `./x` lands on `x.ts`, else on `x/index.ts`, and the app names its
+own files only relatively (tsconfig declares no `paths`). Two imports is the
+least that holds today's tree: the doors `receipt_import` is handed and the
+severities `budget_exceeded_viewed` reads are spelled out two imports from
+their senders, and no declared value is first written further off. A value
+written only three imports from every sender fails, and is then written, or
+typed, nearer. The graph never enters a testing helper, the service's
 own files or the taxonomy, which quotes every value. Each value must appear as
 a quoted literal in a file of that graph (comments blanked), or the check
 fails naming the event, the parameter and the value, sited at the taxonomy and
@@ -468,9 +489,11 @@ An event no file sends is left to the check that every listed event is sent.
 The graph is still a floor, not a proof that the sender can produce the value.
 A quoted literal counts wherever it stands in the graph, a type included.
 `receipt_confirm` and `budget_exceeded_viewed` are handed values a helper or a
-model file wrote, so the graph follows imports to any depth, type-only ones
-included, and a common word has several writers inside one graph: `none` has
-four writers in `receipt_import`'s graph alone. The graph runs down from the
+model file wrote, so the graph follows imports two steps out, type-only ones
+included, and a common word still has more than one writer inside one graph:
+`none` has three writers within `receipt_import`'s 39 files, where the
+unbounded graph had four in 51. The eleven events' graphs hold 39 to 171 of
+the 368 source files, where they held 51 to 232. The graph runs down from the
 file that calls the wrapper, never up to its callers, so a value a sender's
 callers hand in passes only because a type in the graph spells it out.
 `receipt_import`'s `path` (`camera`, `wizard` and `form`, which the camera, the

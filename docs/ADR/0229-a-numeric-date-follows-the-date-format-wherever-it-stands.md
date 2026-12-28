@@ -196,5 +196,8 @@ caption was not read at 375px.
 
 - **No gate bans `toLocaleDateString` in feature code.** A new numeric date
   written that way, or through `localeDate:'short'`, passes every check.
+  *Closed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  `dates:check` counts both against a baseline that may only shrink.*
 - **`pdfPeriod` does not order reversed ends** as `formatRange` does. Its
   callers always pass them in order.

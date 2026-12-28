@@ -123,11 +123,32 @@ reworded, and a class a template starts to use is recorded in the same
 commit. A recorded token the layer no longer ships fails too, so the record
 follows the sheet. The record holds the incidental utilities as well
 (`.blur` from the templates' `(blur)` bindings, `.filter`, `.static`), and
-nothing is tolerated beside it. A live run prints `Tailwind's layer ships
-the 128 class selectors scripts/check-stylesheet.mjs records, built in …
-ms.`, and its `--self-test`, 27 cases, pins each of the four `content`
-exclusions with a fixture tree of its own
-([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md#stylesheetcheck-holds-tailwinds-layer-to-a-record)).
+nothing is tolerated beside it.
+
+The layer is one half of the global stylesheet. The other is what
+`src/styles.scss` writes itself, with the partials under `src/theme` it
+loads and Material's theme: the gate compiles it with Sass (`sass`, a
+devDependency `package.json` declares at the version the build compiles
+with), with the load paths the build uses (`node_modules` and
+`angular.json`'s `includePaths`), in a second or two, and holds the class
+selectors of its rules to a second sorted record, `OWN`, 80 of them, by the
+same three rules. A class the stylesheet writes a rule for that the layer
+ships too fails, since the two rules would meet on one class. The compiled
+stylesheet must ask Tailwind for `base`, `components` and `utilities`, once
+each and in that order, and hold no `@apply`, `@layer`, `@screen`,
+`@variants`, `@responsive` or `@config`: its rules are read before Tailwind
+runs, so a directive Tailwind expands would ship something unread, and the
+run stops there. A live run prints `Tailwind's layer ships the 121 class
+selectors scripts/check-stylesheet.mjs records, built in … ms.` and
+`src/styles.scss writes rules for the 80 class selectors it records beside
+them, compiled in … ms.`, and its `--self-test`, 41 cases, pins each of the
+four `content` exclusions and the build's include path with a fixture tree
+of its own. The files that spell a word are listed with node's own
+`fs.globSync` and `path.matchesGlob` (Node 22 or newer), files only, a link
+to a file among them, no dot file: no package is asked for the listing
+([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md),
+extending
+[ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md#stylesheetcheck-holds-tailwinds-layer-to-a-record)).
 
 `tailwind.config.js` block-lists `container` and `!container`. Two locals
 named `container` and negated, in `notification-tap.service.ts` and
@@ -139,8 +160,8 @@ its things. It took twelve rules out of the initial stylesheet, 520 bytes
 (`styles-*.css` from 32,786 to 32,266, at `b71aaa84`). At the gate's commit
 the record held 129 class selectors, where the branch's base had shipped
 139: the blocklist took two, and eight had left with the branch's template
-commits. It holds 128 since the comment strip took the template comment that
-alone spelled `sticky` (`f730cf43`).
+commits. It held 128 once the comment strip took the template comment that
+alone spelled `sticky` (`f730cf43`), and holds 121 today.
 
 ## What a component declares
 
@@ -1440,12 +1461,11 @@ The real run needs a production build, so it is local only
   that put it there only 100 bytes are attributed ([the budget](#the-budget)). While it does, the
   build's warning is on every production build, so it cannot tell a new
   overrun from the old one: only the exact total can.
-- `stylesheet:check` holds Tailwind's layer, not the stylesheet the build
-  ships: `styles.scss`'s own rules and Material's are not read. The
-  incidental utilities its record holds (`.blur`, `.filter`, `.static` and
-  the rest) still ship bytes no template asks for, and its file lister is
-  the fast-glob tailwindcss installs, not a declared dependency, so a
-  Tailwind release without it breaks the gate's listing (ADR 0205). Three
+- `stylesheet:check` holds the global stylesheet, Tailwind's layer and
+  `styles.scss`'s own rules, not everything the build ships: Material's
+  own stylesheets and each component's are not read. The incidental
+  utilities its record holds (`.blur`, `.filter`, `.static` and the rest)
+  still ship bytes no template asks for (ADR 0205, ADR 0314). Three
   of the four `content` exclusions (`*.testing.ts`,
   `core/services/testing/**`, `test-main.ts`) still remove nothing today;
   the gate's fixture cases now pin each.

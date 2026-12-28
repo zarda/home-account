@@ -782,7 +782,9 @@ its `message` under the arc, and a control takes its name from all it holds,
 so an arc named by the same words would say them twice. With `inControl` the
 arc carries a literal `aria-hidden="true"` and no `aria-label`, and the drawn
 words alone name the control; it needs a `message`, or the control is left
-with no words. Two controls use it: the transaction form's receipt preview,
+with no words. A control that carries its own `aria-label` or
+`aria-labelledby` takes no name from what it holds, so a shared spinner
+there says nothing twice and needs neither. Two controls use it: the transaction form's receipt preview,
 *Receipt image 2 of 2 Converting…* while it works, and `/data`'s import
 dropzone, *Processing file…*. A shared spinner outside a control keeps its
 name
@@ -809,10 +811,14 @@ did not tell them apart
 
 **A spinner inside a control takes no focus.** Material gives the spinner's
 host `tabindex="-1"`, which makes it a focusable element inside a button,
-axe's `nested-interactive`. Each spinner drawn in a button or a
-`role="button"` takes the attribute off with `[attr.tabindex]="null"`, and
+axe's `nested-interactive`. Each spinner drawn in a control that takes
+what it holds as its own content (a button, a link, a button toggle, a chip
+that acts, an expansion panel's header, or an element with a control's
+literal role) takes the attribute off with `[attr.tabindex]="null"`, and
 so does the one in `LoadingSpinnerComponent`, which stands in the
-transaction form's receipt preview and in `/data`'s import dropzone. Every
+transaction form's receipt preview and in `/data`'s import dropzone.
+Material gives `mat-progress-bar` the same `tabindex="-1"`, and a bar in
+such a control takes the same binding; none stands in one today. Every
 such control also carries `aria-busy` while it waits. Each one's spec reads
 its busy state through `expectBusyControl(control, name, label)`
 (`busy-control.ts`): the name, `aria-busy`, no `tabindex` on the spinner,
@@ -1182,13 +1188,20 @@ list it keeps is empty:
   time(s) an element around one reads its reference in a (click) or an
   on-click*
   ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md));
-- a `mat-spinner` or `mat-progress-spinner` inside a `<button>`, an `<a>` or
-  an element with a literal `role="button"`, at any depth, carries
+- a `mat-spinner`, `mat-progress-spinner` or `mat-progress-bar` inside a
+  control that takes what it holds, at any depth, carries
   `[attr.tabindex]="null"` or its `bind-attr.` spelling, so the control
-  holds no second focusable element (`scanFocusableSpinners`). Nothing is
-  frozen. The run reads *Checked 15 spinner(s) inside a button, a link or a
-  role="button" across 107 template(s): 0 of them take focus*
-  ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md));
+  holds no second focusable element (`scanFocusableSpinners`). Such a
+  control is a `<button>`, an `<a>`, a `mat-button-toggle`, a chip that acts
+  (`mat-chip-option`, `mat-chip-row` and their `mat-basic-` spellings), a
+  `mat-expansion-panel-header`, or an element with a literal role of
+  `button`, `link`, `checkbox`, `switch`, `radio`, `menuitem` or `tab`, the
+  roles the sixth and ninth rules count as a control's. A static `mat-chip`,
+  a toggle group and a panel's body are none. Nothing is frozen. The run
+  reads *Checked 15 spinner(s) and progress bar(s) inside a control that
+  takes what it holds across 107 template(s): 0 of them take focus*
+  ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md),
+  [ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md));
 - a `mat-icon` with a tooltip, bound or literal, and a literal
   `aria-hidden="true"`, in either quote, that stands inside a control stands
   in one that carries `appOpenFlagTooltip`, the attribute of the directive
@@ -1199,19 +1212,26 @@ list it keeps is empty:
   attribute on a control further out, or on an element that is no control,
   opens nothing for the control the keyboard lands on. Only the whole
   attribute counts, not a longer name or the name inside another attribute's
-  value. Nothing is frozen. The run reads *Checked 5 hidden tooltip icon(s)
+  value. Nothing is frozen. The run reads *Checked 6 hidden tooltip icon(s)
   inside a control across 107 template(s): 0 of them stand in a control that
   does not open them*
   ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md));
-- an `app-loading-spinner` inside a `<button>`, an `<a>` or an element with a
-  literal `role="button"`, at any depth, carries exactly
-  `[inControl]="true"` and a `message`, bound or literal, so the control says
-  its busy words once (`scanDoubleNamingSpinners`). `false`, another
-  expression, the literal `inControl` and `bind-inControl` fail, and so does
-  an empty literal `message`. Nothing is frozen. The run reads *Checked 2
-  shared spinner(s) inside a button, a link or a role="button" across 107
-  template(s): 0 of them lack [inControl]="true" or a message*
-  ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md)).
+- an `app-loading-spinner` inside a control that takes what it holds, the
+  thirteenth rule's set, at any depth, carries exactly `[inControl]="true"`
+  and a `message`, bound or literal, so the control says its busy words once
+  (`scanDoubleNamingSpinners`). `false`, another expression, the literal
+  `inControl` and `bind-inControl` fail, and so do a blank literal `message`
+  and a `[message]` bound to an empty literal: `''`, `""`, `null` or
+  `undefined`, in any parentheses. A control that names itself is let
+  through: one with a literal `aria-label` or `aria-labelledby` that is not
+  blank, or a bound one that is no empty literal and no ternary with an
+  empty branch, takes no name from what it holds, so its spinner says
+  nothing twice. Only the innermost control's own label counts. Nothing is
+  frozen. The run reads *Checked 2 shared spinner(s) inside a control that
+  takes what it holds across 107 template(s), 0 of them in a control that
+  names itself: 0 of the rest lack [inControl]="true" or a message*
+  ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md),
+  [ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)).
 
 It reads the markup, so it cannot tell a useful label from a useless one, nor
 whether the control a hidden indicator sits in really announces the state;
@@ -1271,8 +1291,11 @@ guards itself in `onZoneClick`, a `<label>` that wraps the input or names
 it, a bound `type`, an element HTML closes implicitly, or a `<` in a
 block's parameters. The thirteenth cannot see a spinner another component's
 template draws, as the shared `app-loading-spinner`, whose own spec holds its
-binding; one in an `<ng-template>` written outside the button that stamps it;
-a role bound or set by a host; or a `mat-progress-bar`. The fourteenth
+binding; one in an `<ng-template>` written outside the control that stamps
+it through `ngTemplateOutlet`; a role bound or set by a host; or a control
+of another kind: `role="option"`, a `mat-checkbox`, `mat-slide-toggle` or
+`mat-radio-button`, a `mat-option`, a `mat-tab` label, and a Material host
+written as an attribute. The fourteenth
 cannot see a hidden flag inside no control; a bound `aria-hidden`; a tooltip
 icon with no `aria-hidden` attribute at all, which `MatIcon` hides itself; a
 second tooltip in one control, of which the directive opens the first; a
@@ -1280,10 +1303,13 @@ component that carries the attribute and does not list the directive in its
 imports, which its spec holds when it renders the component with its own
 imports; a flag in an `<ng-template>` written outside the control that stamps
 it, which the directive does not find either; or a role bound or set by a
-host. The fifteenth cannot see a bound message that is empty when drawn; a
-shared spinner another component stamps inside the control, or one in an
-`<ng-template>` written outside it; or a control of any other kind, a role
-bound or set by a host among them. The script's header lists each limit, and
+host. The fifteenth cannot see a bound message that is empty when drawn,
+from a method, a signal or a ternary; a bound label that is empty when
+drawn, or an `aria-labelledby` that points inside the control, either of
+which lets the spinner through; a shared spinner another component stamps
+inside the control, or one in an `<ng-template>` written outside it; or a
+control outside the thirteenth rule's set, a role bound or set by a host
+among them. The script's header lists each limit, and
 for the last five what to do about it.
 
 ### A dialog is named by its title alone
@@ -1924,12 +1950,21 @@ all, a suggestion or the save-search box takes the pressed control away
 told apart*, and by *the two text boxes' ring (real template)*. A
 suggestion's own remove still drops focus (*Known gaps*).
 
-`npm run lint` refuses a focus call inside `afterNextRender` in app code,
+`npm run lint` refuses a focus moved inside a render hook in app code,
 anywhere in the hook's arguments, a phase object included, unless it stands
-in the function declared as `focusWhenRendered`; the rule sits in the app's
-block of `eslint.config.js` and again in the analytics transport's, and
-`scripts/check-lint-guards.mjs` holds both, its self-test passing 109
-cases. Upcoming Bills focuses a bill row from a render hook through a
+in the function declared as `focusWhenRendered`. A render hook is
+`afterNextRender`, `afterEveryRender` or `afterRenderEffect`, the three
+Angular exports, by its bare name or off a namespace. What is refused
+inside one is a member named `focus` or `focusVia`, plain or computed
+(`el['focus']`), used as a function: called, an optional call included;
+with `.call`, `.apply` or `.bind` taken off it; or handed on as an argument
+(`afterNextRender(el.focus)`). A member only read through passes, since a
+component keeps its focus context in a field named `focus` and a hook reads
+`this.focus.injector` off it, and so does that context handed to
+`focusWhenRendered`. The rule sits in the list every block of
+`eslint.config.js` over the app's `.ts` files takes, and
+`scripts/check-lint-guards.mjs` holds it in all four, its self-test passing
+181 cases ([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)). Upcoming Bills focuses a bill row from a render hook through a
 method, which the rule does not read, and stays outside the helper by
 decision: the row is `tabindex="-1"`, which a held key cannot press, and
 moving it would need focus options and a callback the helper does not take
@@ -3724,14 +3759,36 @@ resting opacity* and before *Check colour contrast*.
   `font: { size: 18px }`; Material's `icon-size` tokens, some of which size
   a glyph's font with its box and the rest a box alone, and its system
   tokens, whose names end in a bare `size`; a size set from TypeScript,
-  `element.style.fontSize` among them, which `FitTextDirective` writes in
-  px from the size it measures, down to a 12px floor, a host binding,
-  `[ngStyle]`, a `[style.font-size]` bound to anything but one quoted
+  which lint holds instead (below), a host binding, `[ngStyle]`, a `[style.font-size]` bound to anything but one quoted
   literal, and a class named in code and not in a template; text that is
   not CSS text, a chart's labels, which Chart.js draws on a canvas, and an
   SVG `font-size` attribute; Tailwind's own scale, since
   `tailwind.config.js` is outside `src`; a `template:` that is not a
   string literal; and a spec's host template.
+
+`font-size:check` reads no TypeScript, so `npm run lint` holds the two ways
+code writes a size on a style: an assignment to a member named `fontSize`,
+plain or computed (`el.style.fontSize = …`, `style['font-size'] = …`),
+whatever it is written on, so a style object held in a variable is read
+too; and a `setProperty('font-size', …)`. Both are `no-restricted-syntax`
+selectors in the list every `.ts` file under `src/app` but a spec is held
+to. Two populations are exempt, each by a block of `eslint.config.js` that
+restates the rest of the list and carries its reason:
+`shared/directives/fit-text.directive.ts`, the one place in the app's own
+code that fits text to its box, in px from the size it measured and down to
+a 12px floor
+([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md));
+and the helpers under `core/services/testing`, which only specs compile and
+one of which sizes a probe to read what a size token computes to
+(`icon-box.ts`). `scripts/check-lint-guards.mjs` holds both exemptions in
+both directions and proves, by fixture, that each exempt file is still
+under every other selector. Lint does not read a `font` shorthand
+(`style.font`, or a canvas context's `font`), `cssText`,
+`setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, or a
+custom property set from code that a stylesheet then reads as a size.
+Chart.js sizes its canvas text from option objects (`font: { size: 12 }`),
+which are no style and stay unread by either gate
+([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)).
 
 | File | Rule | Size | What it is |
 |---|---|---|---|
@@ -3744,8 +3801,9 @@ resting opacity* and before *Check colour contrast*.
 
 The run reads *Checked 117 stylesheets and 108 templates, inline ones
 included, for font sizes set in px (6 recorded: 6 that stay, none due to
-move to the type scale)*; its self-test has 148 cases. A finding names its
-file, its line and the rule it stands in, and the advice under it is to set
+move to the type scale)*; its self-test has 153 cases. A finding names its
+file, its line and the rule it stands in, an unquoted `url(…)`'s address
+shown in both as the source holds it, and the advice under it is to set
 the size in rem or em, or take a step of the scale, and give a glyph a `1em`
 box.
 
@@ -3834,10 +3892,11 @@ border under its component's compiled stylesheet, and
 ([testing.md](testing.md)). `npm run colors:check` fails a `color-mix()`
 written in a border or an outline outside the mixin, and holds the mixin's
 hue to a declared `var()` or `currentColor`. It fails two other ways to
-the same edge as well: a Sass variable the file declares as a
-`color-mix()` and gives to a border or an outline, and a ring, a
+the same edge as well: a Sass variable that holds a `color-mix()` where
+a border or an outline reads it, found by Sass's scope, and a ring, a
 `box-shadow` layer over a `color-mix()` with no offset and no blur
-([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
+([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md),
+[ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)).
 `contrast:check` cannot read a `color-mix()`, so the 3:1 is the painted
 cases'.
 
@@ -4329,9 +4388,18 @@ quietly widen. Adding, removing or moving a marker edits that row in the
 same commit.
 
 **What the gate fails**, over `src/app/**/*.{scss,html,ts}` (specs and
-`testing/` helpers aside) and `src/styles.scss` (a theme token's own
-declaration aside). A component's inline `styles:` is read as the
-stylesheet it is, so every rule below applies to it:
+`testing/` helpers aside), `src/styles.scss` (a theme token's own
+declaration aside) and every stylesheet under `src/theme`, the partials
+the others load. Two of those partials define colour, and each has a row
+in the script's `TOKEN_SOURCES` naming the one rule it is let off, how
+many hits that is and why: `_theme-colors.scss`, the 106 hexes of the
+tonal palettes `mat.theme()` builds Material's system colours from, and
+`_tinted-edge.scss`, the one `color-mix()` a tinted edge is written with.
+The count is held both ways, so a tone added to a palette or taken from
+it edits its row, and every other rule still applies there: a hex in the
+mixin, or a mix among the palettes, fails. The eight other partials are
+read with no exemption and hold no hit. A component's inline `styles:` is
+read as the stylesheet it is, so every rule below applies to it:
 
 - a Tailwind palette utility, in an `@apply`, a stylesheet value, a
   template's class bindings or any TypeScript string, and an alias given an
@@ -4355,10 +4423,21 @@ stylesheet it is, so every rule below applies to it:
   fallback or `currentColor`;
 - two more ways to a tinted edge
   ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
-  A Sass variable the file itself declares with a `color-mix()` fails, as
-  `edge-mix`, where a `border*` or `outline*` declaration or an
-  edge-named custom property uses it, interpolated or not, declared before
-  or after; the same variable in a fill passes. And a `box-shadow` or
+  A Sass variable that holds a `color-mix()` fails, as `edge-mix`, where a
+  `border*` or `outline*` declaration or an edge-named custom property
+  reads it, interpolated or not, declared before or after; the same
+  variable in a fill passes. Which variable a name is, is read by Sass's
+  scope and not by file ([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)):
+  a block's own `$c` is not a sibling block's nor the file's, and shadows
+  the file's inside that block and the blocks nested in it, and nowhere
+  else; `!global` in a block writes the file's; a declaration under `@if`,
+  `@else`, `@each`, `@for` or `@while` writes the variable of the block the
+  rule stands in; a declaration in a block nested in one that declares the
+  name writes that outer variable, as Sass assigns to a local already in
+  scope; and a mixin's or a function's arguments, and a loop's variables,
+  are that block's own, an argument holding a mix when its default does.
+  Order is not read: a variable holds a mix when any declaration that
+  writes it does. And a `box-shadow` or
   `-webkit-box-shadow` layer over a `color-mix()` fails, as `ring-mix`,
   when its offsets and its blur are zero as written and its spread is
   written and is not zero, `inset` or not, since all it paints is a line
@@ -4366,9 +4445,10 @@ stylesheet it is, so every rule below applies to it:
   bar's *Add* button's `0 4px 12px` for one; so does a layer whose offset
   or blur is a `var()` or a `calc()`, which the gate cannot read; and so
   does one with no spread or a spread written as zero, which paints
-  nothing. The tree holds no hit
-  of either, and `src/app` and `src/styles.scss` declare no Sass variable,
-  so the self-test's rows are the variable rule's only proof;
+  nothing. The tree holds no hit of either. The only Sass variables that
+  hold a colour are the tinted-edge mixin's own `$colour`, which its
+  interpolated `#{$border}` property keeps out of the edge rule, and the
+  palettes, so the self-test's rows are the variable rule's only proof;
 - a colour bound in a template (`[style.color]`, `[style.background]`,
   `[style.background-image]`, `[style.filter]`, `[style]`, `[attr.fill]`,
   …), in any spelling Angular compiles to the same binding:
@@ -4387,6 +4467,13 @@ items are a colour assembled at runtime or read from data, a colour set from
 code (a host binding, `Renderer2`, a custom property bound as
 `[style.--name]`), and whether a token is the right one:
 `var(--text-muted)` on a tint passes here and may still fail AA.
+
+The live run ends *Colours are where the baseline says: 0 frozen in 0
+file(s), 146 marked in 17, 107 defined in 2 token source(s).*, after
+*Checked 106 stylesheets, 97 templates and 374 TypeScript sources*; its
+self-test has 224 cases. The script runs through a link to it as it does
+by its own path: it resolves both before comparing them, where it used to
+print nothing and exit 0.
 
 **How a colour is tested.** A spec that holds a colour renders the real
 template and measures what is painted, in both themes, through
@@ -4502,7 +4589,10 @@ opacity* step.
   still fades `.a:hover`. One lexer blanks comments and steps past an
   unquoted `url(…)` alike, blanking its address in code alone, so the `//`
   of `url(http://…)` opens no comment, and a `url(` inside a comment stays
-  comment: `/* url(x */ .a { opacity: .5; } /* ) */` reads the fade between
+  comment. What a finding prints, its statement and the rules above it, is
+  cut at the same offsets from a second mask that keeps the address, as the
+  five other gates that read stylesheets print theirs:
+  `/* url(x */ .a { opacity: .5; } /* ) */` reads the fade between
   the two comments
   ([ADR 0195](ADR/0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md)).
 - **What it reads.** Every `.scss`, `.css` and `.html` under `src`, and
@@ -4539,11 +4629,13 @@ opacity* step.
   host template.
 
 The run reads *Checked 117 stylesheets and 108 templates, inline ones
-included, for resting fades (1 recorded)*; its self-test has 153 cases. The
+included, for resting fades (1 recorded)*; its self-test has 158 cases. The
 five other gates that read stylesheets, `direction:check`, `grid:check`,
 `motion:check`, `colors:check` and `truncation:check`, now step over an
 unquoted `url(…)` the same way, each with its own copy of the step
-([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)). Of
+([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md));
+`font-size:check` is a seventh copy and takes the same step
+([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md)). Of
 the 24 fractional `opacity` declarations the stylesheets held before the
 change, the 13 left were all exempt: four keyframe frames, three disabled
 controls and six drag states. Two of those drag states, the upload area's
@@ -5370,17 +5462,25 @@ did not describe
   lint rule does not see it. After a reminder's tap on the device the row
   was in view with no indicator drawn, and whether its focus landed is open
   (device journey D4 in [e2e.md](e2e.md#device-journeys)).
-- **What the lint rule cannot see:** a focus call made through a method, a
-  function held in a variable or passed by reference, `el['focus']()`,
-  `.focus.call(el)`, a method of another name such as the CDK's
-  `FocusMonitor.focusVia`, `afterNextRender` imported under another name or
-  called off a namespace, `afterEveryRender` and `afterRenderEffect`; and any
-  function declared as `focusWhenRendered` is spared, whatever file it
-  stands in.
+- **What the lint rule cannot see:** a focus a hook reaches through a
+  method, through a function held in a variable and passed by its name, or
+  through a member destructured first; a focus moved by a method of another
+  name (the CDK's `setActiveItem`, `focusInitialElement`); and a hook
+  imported under another name. Any function declared as `focusWhenRendered`
+  is spared, whatever file it stands in. It refuses one thing that moves
+  nothing: a focus context handed, inside a hook, to a function other than
+  the helper.
 - **A hand-off made inside an Enter `keydown` lands before that press's
   `keypress`**, which then presses the landing. The review card's editors
-  were the instances found, and cancel their committing Enter now; no rule
-  finds another.
+  were the instances found, and cancel their committing Enter now. Lint
+  finds one shape of another: a template binding that moves focus in its
+  own expression without cancelling the Enter,
+  `(keydown.enter)="next.focus()"`, fails, and passes once the expression
+  also calls `preventDefault()`. A handler method that hands focus on is
+  not read, and that is the shape every Enter binding in the app has:
+  whether `(keydown.enter)="commit($event)"` cancels its Enter is a fact
+  about the method's body and the methods it calls, in another file from
+  the binding.
 - **A recap link followed from the shell's navigation, on a dashboard
   already open, leaves focus there.** Focus outside the dashboard counts as
   standing nowhere on the page, so the recap takes it only from the page's

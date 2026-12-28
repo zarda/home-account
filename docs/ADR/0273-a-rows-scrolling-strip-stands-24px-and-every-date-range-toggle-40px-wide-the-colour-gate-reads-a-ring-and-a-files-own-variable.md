@@ -389,7 +389,10 @@ what the paragraph above lists.
   and passes.
 - **The variable rule reads one file.** It does not see:
   - a variable brought in by `@use`, `@forward` or `@import`, nor anything
-    under `src/theme`, which the gate does not scan;
+    under `src/theme`, which the gate does not scan
+    (*narrowed by
+    [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+    the partials under `src/theme` are scanned*);
   - one step of indirection, `$b: $a`, a `map.get` of the file's own map
     given to a second variable among them;
   - a mix returned by a `@function`, a mixin's argument or its default, a
@@ -401,4 +404,7 @@ what the paragraph above lists.
 - **The variable rule ignores scope and order**, an over-reach: a name
   declared with a mix anywhere in the file fails in every border of the
   file, a block that redeclares it with a token among them.
+  *Narrowed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  a name is found by Sass's scope; order is still not read.*
 - **The contrast gate still cannot read `color-mix`**, as 0265 says.

@@ -446,7 +446,10 @@ side goes through `signedFigure`, never a `+` or `-` written before an
 interpolation. If you find
 yourself writing `toLocaleDateString()`, `toLocaleTimeString()`,
 `toLocaleString()` or a `new Intl.…` in feature code, the question is which
-of the two kinds above it is. Rendered values belong here. Stored or matched
+of the two kinds above it is. `npm run dates:check` counts
+`toLocaleDateString(` and a `localeDate:'short'` against a baseline that may
+only shrink ([dates.md](dates.md#a-date-printed-past-the-date-writers)).
+Rendered values belong here. Stored or matched
 values belong pinned, with JSDoc saying so, since the code carries no
 comment ([code-comments.md](code-comments.md)) — the three sites that called
 `toLocale*` with no argument at all were following the *browser's* locale,

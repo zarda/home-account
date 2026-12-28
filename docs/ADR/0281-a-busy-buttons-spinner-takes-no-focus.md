@@ -243,6 +243,9 @@ light, 6.48 to 1, and `rgb(8, 33, 138)` on `rgb(186, 195, 255)` in dark,
   control. The shared spinner is one, held by its own case.
 - **The gate does not read `mat-progress-bar`.** Material gives it the same
   `tabindex`; no control holds one today.
+  *Closed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  the thirteenth rule reads it.*
 - **A spinner in an `<ng-template>` written outside the control** that
   stamps it is not read either; the tags are read where they are written.
 - **A role that is bound, or set by a host, is not read as a control** by

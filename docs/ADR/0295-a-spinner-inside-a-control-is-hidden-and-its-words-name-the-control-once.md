@@ -155,6 +155,9 @@ reads a file. The three component specs and the gate above hold it.
 - **The wider set of controls**, the one the fourteenth rule reads, a
   `mat-button-toggle` and the other control roles among them. This rule
   stands beside the thirteenth and reads the same three.
+  *Superseded by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  #708 asked for the wider set, and both rules read it.*
 
 ## Consequences
 
@@ -224,6 +227,9 @@ change; 375 wide; the arc turning; what a screen reader says.
 - **A bound message that is empty when drawn passes the gate**, and leaves
   the control without the spinner's words. Binding a catalog key through
   `translate` avoids it.
+  *Narrowed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  a message bound to an empty literal fails.*
 - **A shared spinner another component stamps inside a control is not
   read**, nor is one in an `<ng-template>` written outside the control that
   stamps it. Such a spinner needs the binding where it is written, and a
@@ -231,6 +237,10 @@ change; 375 wide; the arc turning; what a screen reader says.
 - **Only a `<button>`, an `<a>` and a literal `role="button"` count as
   controls.** A role that is bound or set by a host, and a control of
   another kind, are not read by this rule.
+  *Narrowed by
+  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-spinner-in-a-wider-set-of-controls-and-an-empty-catch.md):
+  a button toggle, a chip that acts, a panel header and six more
+  literal roles count.*
 - **A loading line outside a control still has its words twice**, as the
   arc's name and as drawn text, which
   [0282](0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)
