@@ -778,6 +778,29 @@ describe('HouseholdService', () => {
       expect(service.memberships().map(m => m.householdId)).toEqual([HID]);
     });
 
+    it('reads an own member listener aborted on a client that shut down as unavailable, when the memberships read was held stale and could not say so itself', () => {
+      goLive();
+      index$.error(firebaseError('internal'));
+      TestBed.inject(ClientGoneService).mark();
+
+      own$.error(firebaseError('aborted'));
+
+      expect(service.status()).toBe('unavailable');
+      expect(service.membershipsFailed()).toBeTrue();
+      expect(household$.observed).withContext('the household listener').toBeFalse();
+      expect(members$.observed).withContext('the members listener').toBeFalse();
+      expect(service.lostAccess()).toBeFalse();
+    });
+
+    it('still reads an own member listener aborted on a client that stands as no household', () => {
+      goLive();
+
+      own$.error(firebaseError('aborted'));
+
+      expect(service.status()).toBe('none');
+      expect(service.membershipsFailed()).toBeFalse();
+    });
+
     it('reads an index listener refused as it opens on a client that shut down as unavailable', () => {
       TestBed.inject(ClientGoneService).mark();
       service.connect();

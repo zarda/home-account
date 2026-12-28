@@ -826,13 +826,18 @@ export class HouseholdService {
   private indexListenerFailed(error: unknown): void {
     this.quietly(error, 'memberships');
     if (readFailed(error) || this.client.gone() || this.refusedWhileSignedIn(error)) {
-      this.indexFailed.set(true);
-      this.followed = null;
-      this.closeMembership();
+      this.membershipsUnknown();
       return;
     }
     this.index.set([]);
     this.followSelection();
+  }
+
+  /** Nothing can say which households the account is in: `unavailable`, with the selected household's listeners closed. */
+  private membershipsUnknown(): void {
+    this.indexFailed.set(true);
+    this.followed = null;
+    this.closeMembership();
   }
 
   /**
@@ -907,12 +912,26 @@ export class HouseholdService {
       .subscribe({
         next: ({ data, fromCache, hasPendingWrites }) =>
           this.onOwnMember(uid, householdId, data, !fromCache && !hasPendingWrites),
-        error: error => {
-          this.quietly(error, 'membership');
-          this.detachMembership();
-          this.setOwnMemberDoc(null);
-        }
+        error: error => this.ownListenerFailed(error)
       });
+  }
+
+  /**
+   * The own member listener ended with an error that was not held: a
+   * refusal or an abort, which read as the membership being over. On a
+   * client that shut down every listener ends that way, and the memberships
+   * read, when it stands held stale after a late failure, has no listener
+   * left to say so (`indexListenerFailed`), so the ending is read here as
+   * that one would be: `unavailable`, never the set-up.
+   */
+  private ownListenerFailed(error: unknown): void {
+    this.quietly(error, 'membership');
+    if (this.client.gone()) {
+      this.membershipsUnknown();
+      return;
+    }
+    this.detachMembership();
+    this.setOwnMemberDoc(null);
   }
 
   private onOwnMember(uid: string, householdId: string, data: HouseholdMember | null, confirmed: boolean): void {
