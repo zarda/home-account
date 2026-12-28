@@ -958,6 +958,9 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
   chip and a panel header, in dark only.
 - **Forced colours are read on macOS alone**, by a run CI never makes; the
   FAB and the mini FAB were not read in them.
+  *Narrowed by
+  [0317](0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md):
+  the FAB and the mini FAB are read; the lane is still one Mac's.*
 - **A form field's focus outline stays 2px under high contrast**, where every
   other control's is 3px: filed as
   [F9 of the audit ledger](../ui-audit/ledger-2026-11.md#f9-high-contrast-leaves-materials-own-lines-and-surfaces-as-they-were-and-the-dashboards-cards-come-in-two-looks).

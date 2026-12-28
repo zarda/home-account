@@ -1699,16 +1699,21 @@ runs `**/*.forced-colors.spec.ts` under `karma.forced-colors.conf.cjs`, the
 builder's Karma configuration with a ChromeHeadless launcher started with
 `--force-high-contrast`, which forces colours on macOS, and without the
 HTML reporter, as every run is; `test:ci` leaves the
-pattern out, so CI never runs it. The lane holds three files and fifteen
-cases. `focus-indicator.forced-colors.spec.ts` holds six: *runs in forced
+pattern out, so CI never runs it. The lane holds three files and eighteen
+cases. `focus-indicator.forced-colors.spec.ts` holds nine: *runs in forced
 colours*, red where the launcher forces nothing; *a focused Material button
 keeps an outline*, for the text, flat, stroked, raised and icon buttons,
 which Material outlines in a solid line there; *a focused link draws its
 indicator 2px or more inside the outline that marks the page's own link*;
-two under *a button in forced colours*, which hold a resting filled button's
+five under *a button in forced colours*, which hold a resting filled button's
 boundary, Material's 1px solid outline off its face, on a flat, a warn and a
 raised one, and a warn button's boundary and words to its primary twin's
-([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)); and the narrow toggle row's band (*Active state is never conveyed
+([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)), a resting stroked button's one line, its 1px border
+with no outline round it, a resting FAB's, mini FAB's and the transactions
+page's Add's boundary, the transparent border Material lays on `::before`,
+which forced colours paint, and the solid line over a dialog's row of
+buttons, each off the surface it stands on
+([ADR 0317](ADR/0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)); and the narrow toggle row's band (*Active state is never conveyed
 by colour alone*). `state-cues.forced-colors.spec.ts` holds six: its own
 *runs in forced colours*, and the four states of *A state shows without its
 colour*, the saved row once in the phone list and once in the table, each

@@ -781,6 +781,9 @@ The typed confirm of delete all was not entered.
   `CanvasText` in forced colours, by one class; the shared rule's line,
   one class and one element, out-ranks it there too. The forced-colours
   lane has not read a dialog's row.
+  *Closed by
+  [0317](0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md):
+  the lane reads the row's line.*
 - **Widths in ja and tc with a stroked *Cancel*.** Export's, the
   camera's and the household dialogs' width cases have not been run in
   Japanese and Chinese with the stroked *Cancel* under a narrower face

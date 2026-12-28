@@ -905,6 +905,11 @@ lays nothing out inline, and reads the off-screen host's `display` as
   *Narrowed by
   [0232](0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md):
   `<html lang>` is read and put back, quietly, as a scroll is.*
+  *Narrowed by
+  [0316](0316-the-page-guard-puts-back-and-names-six-more-things-a-spec-leaves-and-fails-no-run-for-them.md):
+  nodes in body, an open overlay, focus, `dir`, the title and the
+  theme-color meta are read, put back and named, failing no run; a timer,
+  storage and a class on body are still unread.*
 - **A scroll left behind is put back, never failed**, and the files that
   leave one are not fixed.
 - **The spec named is the one a change landed in.** A class or a scale that
@@ -922,6 +927,9 @@ lays nothing out inline, and reads the off-screen host's `display` as
   the guard was written about eighteen to twenty-three layout and colour
   specs did too; the whole suite has never run under it. A machine with
   Reduce Motion on may fail the unit run.
+  *Closed by
+  [0317](0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md):
+  the whole suite runs under it, green, in a local lane.*
 - **A seed replays only the same command's order.**
 
 ### The stylesheet gate

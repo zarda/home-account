@@ -262,6 +262,7 @@ Local only:
 | `npm test` | Run unit tests, watching. Results are in the terminal: the Karma window lists no specs unless the run adds `-- --reporters=progress,kjhtml`, which also fails the one case that holds the reporter off the page ([docs/testing.md](docs/testing.md)) |
 | `npm run test:ios` | Run AppTests, the Swift logic tests (share seams, biometric outcome, the widget snapshot's decoder, faces and tap URL), in the iOS Simulator — CI never builds iOS; edit the destination if iPhone 17 is not installed |
 | `npm run test:forced-colors` | Run the forced-colours specs (`*.forced-colors.spec.ts`) in ChromeHeadless started with `--force-high-contrast`, which on macOS turns forced colours on (`karma.forced-colors.conf.cjs`) — local only: `test:ci` excludes them and CI never runs them ([docs/testing.md](docs/testing.md)) |
+| `npm run test:reduced-motion` | Run the whole unit suite in ChromeHeadless started with `--force-prefers-reduced-motion` (`karma.reduced-motion.conf.cjs`), the page a machine with Reduce Motion on gives `test:ci`; the test page ends a transition at once there, and a case that reads motion while it runs is pending — local only: CI never runs it ([docs/testing.md](docs/testing.md)) |
 | `npx firebase deploy --only hosting,firestore,storage` | Manual web deploy — merges to `main` deploy automatically ([docs/deploy.md](docs/deploy.md)) |
 
 ## Continuous Integration

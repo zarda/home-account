@@ -25,7 +25,9 @@ it means a coverage target can never be met by writing smoke specs. A
 `*.forced-colors.spec.ts` is a unit spec that needs a browser rendering
 forced colours, so `test:ci`'s second `--exclude` leaves it out and
 `npm run test:forced-colors` runs it, locally (*Forced colours, in a lane of
-their own*, below).
+their own*, below). `npm run test:reduced-motion` is no tier of its own: it
+runs the unit tier again, whole, on a page that asks for reduced motion,
+locally too (*Reduced motion, in a lane of its own*, below).
 
 A smoke spec imports the Firebase SDK through `@angular/fire`
 (`@angular/fire/app`, `/auth`, `/firestore`, `/firestore/lite`, `/storage`),
@@ -1005,6 +1007,8 @@ exclusion the config holds*).
 | `expectGroupHeldToRow({ fixture, row, width, scale, group })`, `expectLabelWhole(group, segment, name)`, `brokenWords(label)`, `pinToggleFace(host)`, `atTextSize(fixture, scale)`, `atExtraLarge(fixture)` | `toggle-row.ts` | A toggle group held to its row ([layout.md](layout.md#a-toggle-group-in-a-narrow-row)). `expectGroupHeldToRow` pins the face, sizes the row that names the container to `width`, sets the text size, then checks each segment in turn and fails unless, with it checked, the group is no wider than its row, every segment's words are whole and the checked label is at weight 600. `atTextSize` sets *Large* (1.15) or *Extra large* (1.3) through the service and checks the root's size; `atExtraLarge` is its 1.3. `brokenWords` lists the words of a label laid across two lines, a one-word CJK label counting as one word; `expectLabelWhole` fails on a group that clips its content or a label past its segment's edge. `pinToggleFace` pins `Verdana, 'DejaVu Sans', sans-serif` on the host and on the font tokens the toggles read (*Karma serves no fonts*, below). `atExtraLarge` sets the Extra large scale through the `AccessibilityService` the page builds, since a scale stamped on `<html>` before the page is built is taken off by the service's first pass, and expects a 20.8px root. The specs of the four groups that take the narrow rule, the theme toggle's overflow spec, the period strip's and the bottom bar's read them ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)). |
 | `iconBox(icon)`, `iconSquare(token)`, `glyphBox(icon)`, `expectGlyphSquare(icon, size, name)`, `overflowOf(holder)`, `expectIconHeld(holder, icon, name, allowed?)`, `expectIconCentred(holder, icon, name)` | `icon-box.ts` | A glyph's size, and its place in what holds it, at any text size ([accessibility.md](accessibility.md#font-size-is-a-variable-not-a-class)). `iconBox` reads a `mat-icon`'s font size, its line box and its laid-out width and height, each rounded to a hundredth of a pixel, and `iconSquare` gives the four alike for an icon sized by a font-size token. `glyphBox` is `iconBox` with the icon's own padding taken off: Material pads a form field's suffix icon 12px a side, outside the `1em` its rule gives it, so `iconBox` reads 40px wide for a 16px glyph. `expectGlyphSquare` holds the four readings of `glyphBox` to `size`, each to a tenth of a pixel, and `name` says which glyph at which text size in the failure. `expectIconHeld` holds the glyph's box inside its holder's on every side, to half a pixel, and the holder's content to running no further past it than `allowed`, which is nothing unless the case read one: Material's icon button and its chip carry a touch target larger than themselves, and a field's wrapper holds such a button, so each overflows by a few px with its glyph well inside, and a case on one reads `overflowOf` at the default text size and passes it for the reading at Extra large. `expectIconCentred` holds the room before the glyph and after it alike, and above it and below it, to half a pixel. Two pitfalls. A rect snaps to a sixty-fourth of a pixel, so an 18px glyph at Extra large reads 23.39 and not 23.4: `expect(iconBox(icon)).toEqual(iconSquare('--text-lg'))` is exact to a hundredth and fails there, and a case compares with the figure, to a tenth, through `expectGlyphSquare`. And a table of sizes that multiplies prints a float in its case's title, `18 * 1.3` being `23.400000000000002`, so a row carries both figures written out (`size: 18, large: 23.4`). Twelve specs read a glyph this way, the bottom bar's two, the import review's and `phone-rows.smoke.spec.ts` among them ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)). |
 | `afterTwoFrames()` | `frames.ts` | A wait for work that lands in a frame's rendering steps, after that frame's animation callbacks have run: a `ResizeObserver`'s report, and a render hook's focus fix-up. One `requestAnimationFrame` callback runs ahead of both and finds neither; the second frame's runs after the first frame has finished. The tab strip's spec, `budgets.overflow.spec.ts`, and the household plans section's spec and its budget dialog's read it, and the scroll region directive's spec waits with it for the size reports its host's attributes follow. |
+| `keepTheTitleWhereFound()` | `page-title.ts` | Called in a describe's body: a `beforeEach` records the document's title and an `afterEach` puts it back. For a describe that navigates through the real route table, whose title strategy writes the title and never takes it back; the page guard names a spec that leaves one (*The page guard*, below) |
+| `needsMotion()` | `no-motion.ts` | Called first in a case that reads a transition or an animation while it runs: marks the case pending, with the reason, on a page that answers `(prefers-reduced-motion: reduce)`, where the test page ends every transition at once, and does nothing on any other (*Reduced motion, in a lane of its own*, below) |
 | `keepThePageWhereFound()` | `page-scroll.ts` | Called in a describe's body: a `beforeEach` records the page's scroll and an `afterEach` puts it back, both ways, so a case that scrolls the page leaves it where it found it rather than at its top (*The page a spec starts on*, below). `page-scroll.spec.ts` holds it. |
 | `pressKey(target, key, { repeat, legacyKeyCode })` | `key-press.ts` | A key as the browser delivers it to a focused control: a keydown that bubbles and can be cancelled, then the button's own click for the press its keypress or keyup makes, unless the keydown was cancelled, since a synthetic keydown presses nothing. `key` is Enter, Space, End, Home, Escape or ArrowRight; End and Home only move, a key manager to its last item and its first, a scroll region to its end and its start, and press nothing. Escape and ArrowRight press nothing either: Escape is taken by whatever stands open over the control, and an arrow moves within a group. A synthetic keydown scrolls nothing either: what the browser would have scrolled is read from whether the keydown came back cancelled (*A spec's key reaches a handler, and scrolls nothing*, below). `repeat` is a held key's auto-repeat: a repeated Enter presses as the first one did, and a repeated Space presses nothing by itself, but arms the button it reaches for the keyup that ends the hold. It stops at the keydown, so it presses nothing for a repeated Space; a case that lets the key go sends its own keyup. `legacyKeyCode` puts on the keydown the `keyCode` Chrome sends with it (Enter 13, Escape 27, Space 32, End 35, Home 36, ArrowRight 39), which Material and the CDK still read in places: a key manager moves on it, a menu trigger notes from it that the keyboard opened its menu, an open tooltip closes on Escape's, and a button toggle group moves on an arrow's. It is off unless asked for, so a case written without it reads the keydown it always did, and an Escape or an arrow sent without it reaches neither the tooltip nor the group. `key-press.spec.ts` pins the codes of all six keys both ways, that End, Home, Escape and ArrowRight press nothing, and that whatever takes Home on the way can cancel it. The upload area's, the filter panel's, the review card's, the dashboard layout settings', the household members' and the focus hand-off's specs read it, the scroll region directive's and Monthly Comparison's read it for Home and End, the hidden flags' cases (`open-flag-tooltip.directive.spec.ts`, the review card's and the transaction form's specs, `import-wizard.smoke.spec.ts` and `routes-arrival.smoke.spec.ts`) close a flag's sentence with its Escape, `legacyKeyCode` on, and `delete-undo.smoke.spec.ts` deletes a row through its menu and the real confirm with it, `legacyKeyCode` on. |
 | `dragByHandle(fixture, dragged, over, during)`, `fileRowOf(root, name)`, `mouse(target, type, x, y)` | `drag-by-handle.ts` | A real drag of a photo by its handle onto the row that shows another file, the way a mouse makes one, on the upload area a fixture drew, alone or inside the wizard. The handle is scrolled into view, and the press lands on what a pointer at its middle hits, which must be the handle or inside it: a handle covered, cut off or deaf to the pointer throws, naming what the pointer would press. The press carries a button held and a click count, or CDK takes it for a screen reader's; the first move goes past CDK's 5px start threshold and the second holds the pointer in the middle of the row it is dragged over, where one render runs. A drag that did not start, with no preview lifted, throws before `during` runs. `during` runs once the pointer has been held past the 200ms glide of the rows CDK slides aside, so a row's drawn place is the one a user sees. The release always follows, and no render runs until the preview has gone, since the drop lands only once the dragged row has glided into its slot, a transition `provideNoMotion` does not reach. `fileRowOf` finds a listed row by its file name, never the slot or the preview a drag leaves; `mouse` is one mouse event with the left button held from its press until its release. The upload area's spec and `import-wizard.smoke.spec.ts` read it. `dragByTouch(fixture, dragged, over, during)` makes the same drag with a finger: the same handle, places, waits and refusals, its touch events built as CDK's own test fakes build theirs, the finger numbered 0, not the -1 CDK takes for a screen reader's. CDK tells a touch from a mouse by the event's type alone, so Karma's Chrome, with no touch screen, runs CDK's touch path, which takes the lifted finger for the release. It sets nothing on the page but the scroll that brings the handle into view, which the calling spec puts back. For 800ms after a touch drag starts, CDK ignores a mouse press on that row, so a `dragByHandle` on it waits that long. The upload area's spec reads it (*reorders photos by a touch drag on the handle, the CSV held still*), with a window `touchmove` listener that reads each move cancelled by CDK, so the page does not pan under the finger; a WebKit finger on a device is the iPhone simulator's run D1 in [e2e.md](e2e.md#d1-a-touch-drag-in-the-upload-list), where neither the page nor the list scrolled. |
@@ -2183,7 +2187,8 @@ than 3,000px by a run's end. `angular.json`'s test options therefore hold
   the viewport's scrollbar drawn, so a fixture is
   748px wide whether or not the page overflows. The rule lives in
   `core/services/testing/test-page.scss`, which only the test target's
-  `styles` lists.
+  `styles` lists. The sheet holds one more rule since, for a page that
+  asks for reduced motion (*Reduced motion, in a lane of its own*, below).
 - **A spec holds both.** `test-page.spec.ts`, *the page a spec starts on*:
   *holds no HTML reporter, which would grow the page by a node a spec* and
   *scrolls its body, as the page did under jasmine's stylesheet*. With the
@@ -2241,15 +2246,48 @@ above its fixture on purpose.
 
 **The page guard.** `core/services/testing/page-guard.ts`, imported by the
 test main alone, puts the page back before every spec of every run, Karma
-and smoke alike, and fails the run a spec left changed
-([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)):
+and smoke alike, fails the run a spec left a class or the font scale
+changed in, and names the spec that left one of six other things
+([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md),
+[ADR 0316](ADR/0316-the-page-guard-puts-back-and-names-six-more-things-a-spec-leaves-and-fails-no-run-for-them.md)):
 
 - **What it reads.** Before each spec, a top-level `beforeEach` compares
   `<html>`'s app classes (`light-theme`, `dark-theme`, `high-contrast` and
   `reduced-motion`, `APP_CLASSES` in `page-state.ts`), the font scale
   (`--app-font-scale` on `<html>`'s own style), `<html lang>` and the
   page's scroll with what the spec before started from, puts them back, and
-  remembers which spec left them.
+  remembers which spec left them. It reads six more things the same way:
+  `<body>`'s own child nodes and what stands in each `.cdk-overlay-container`,
+  both by identity; the element that holds focus; `<html dir>`; the
+  document's title; and each `theme-color` meta with its content.
+- **What is named and fails nothing.** A node left on `<body>` is taken
+  off, an overlay left open is taken out of its container, focus left on a
+  node is blurred, and the direction, the title and the theme-color metas
+  are put back as they were. Each spec that left one is named in one line
+  the run prints at its end, through the console Karma captures:
+  *[page guard] N specs left the page changed beside what fails a run. Each
+  was put back before the next spec; fix each at its cause:*, then a line a
+  spec. A run that names none prints nothing. None of the six fails a
+  run, and no lane fails on the line, so it is read at the end of a run by
+  whoever made it. A node taken off `<body>` and focus gone back to
+  `<body>` are no change.
+- **A module kept between cases is exempt from the six.** A spec that sets
+  `teardown: { destroyAfterEach: false }` never lets its injector go, so its
+  overlay container, what is open in it, its router's title and what holds
+  focus stand for its later cases; every emulator spec's page is one. The
+  guard's top-level `afterEach` runs before TestBed's own, while the module
+  still stands, and asks TestBed whether it is kept (`keepsItsModule`).
+  After such a spec the six are neither put back nor named, and the page as
+  it stands is what the next spec starts from; its classes, scale, language
+  and scroll are read as any spec's are.
+- **A spec that navigates puts the title back.** The real route table hands
+  each page's name to `AppTitleStrategy`, which writes the document's
+  title, and nothing takes it back when the module goes.
+  `keepTheTitleWhereFound()` (`page-title.ts`), called in a describe's
+  body, records the title before each case and puts it back after;
+  `page-arrival.service.spec.ts`, `app.routes.spec.ts` and
+  `dashboard-shutdown.smoke.spec.ts` call it, the three the guard named,
+  41 cases between them.
 - **What the page starts with.** As the guard's module loads, before
   jasmine runs a spec, `stampHostScheme` gives `<html>` the theme class
   `ThemeService` resolves to with no saved preference: `dark-theme` on a
@@ -2305,11 +2343,18 @@ and smoke alike, and fails the run a spec left changed
   need goes in a `beforeEach` and is put back in an `afterEach`; a change
   its `afterAll` leaves is named as left by its last spec.
 - **What it does not watch.** `cdk-global-scrollblock`, which comes and goes
-  with a dialog's overlay (*reads cdk-global-scrollblock as no change*);
-  `<html>`'s `dir`; classes on `<body>`, the notice's
-  `action-notice-shown` among them; the `theme-color` meta; open overlays;
-  timers; storage; the document's title; and focus. `ThemeService`'s
-  listener on the system scheme is never removed. `page-state.spec.ts` holds
+  with a dialog's overlay (*reads cdk-global-scrollblock as no change*) and
+  stays when the guard takes out the overlay that set it; classes on
+  `<body>`, the notice's `action-notice-shown` among them; timers; storage;
+  a node moved or changed inside; and an overlay the CDK lays beside its
+  trigger, outside any container. `page-state.spec.ts` holds the six
+  readings under *what a spec leaves beside `<html>`'s classes*, one case
+  for each reading and its put-back, with *leaves what a module kept
+  between cases left, unnamed and where it is, and still puts a class
+  back*, *asks TestBed whether the running spec keeps its module* and
+  *prints the specs once, through the log it is given, and fails nothing*.
+  A step of the guard on a page that did not change takes about 3 µs,
+  some 45 ms over a run of 16,330 cases. `page-state.spec.ts` also holds
   what it reads, puts back and names (*names a theme class left on
   `<html>`*, *names a font scale left on `<html>`*, *names a language left
   on `<html>`, and puts it back as found, unset included*, *names a scroll the case
@@ -2891,7 +2936,7 @@ That flag turns `(forced-colors: active)` on in ChromeHeadless on macOS, and
 so does `--blink-settings=inForcedColors=true`; `--force-prefers-contrast`
 and `--enable-features=ForcedColors` turn nothing on. `test:ci` leaves these
 specs out with its second `--exclude`, and CI never runs them: the lane is
-local, like `test:ios`. Three files, fifteen cases.
+local, like `test:ios`. Three files, eighteen cases.
 `focus-indicator.forced-colors.spec.ts` first reads that it *runs in forced
 colours*, so a run in a browser that renders none fails rather than passes,
 then that *a focused Material button keeps an outline*, every kind the app
@@ -2899,7 +2944,14 @@ holds; that a sidebar link's indicator stands inside the outline that marks
 the page's own link; that a resting filled button, flat, warn or raised,
 keeps the 1px solid outline Material's own sheet draws round it there, off
 its face, and a warn button the boundary and words of its primary twin
-([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)); and that a narrow toggle row keeps Material's band on its checked
+([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)); that a resting stroked button draws one line, its 1px border
+on every side in one colour off the surface, with no outline round it;
+that a resting FAB, a mini FAB and the transactions page's own Add are
+bounded by the transparent 1px border Material lays over the face on
+`::before`, which forced colours paint, off the surface around it, the
+glyph off the face; that the line over a dialog's row of buttons is solid,
+a pixel or more, off the dialog's surface
+([ADR 0317](ADR/0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)); and that a narrow toggle row keeps Material's band on its checked
 segment. `state-cues.forced-colors.spec.ts` reads its own *runs in forced
 colours*, then the four state cues through the real components, each mark
 against the surface painted under it (`paintedBackground`, every colour
@@ -2913,6 +2965,41 @@ solid edge of a pixel or more on all four sides in one opaque colour that
 is not that surface, with its words off it too; the stale line's *Refresh*
 keeps an outline on four sides. At rest each box reads an edge `0px` wide
 ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+
+**Reduced motion, in a lane of its own.** `npm run test:reduced-motion`
+runs the whole unit suite, `test:ci`'s two excludes kept and no coverage
+taken, through `karma.reduced-motion.conf.cjs`: the forced-colours
+configuration with one launcher changed, ChromeHeadless started with
+`--force-prefers-reduced-motion`, which turns
+`(prefers-reduced-motion: reduce)` on for `matchMedia` and for every
+`@media` rule. It is the page a machine with Reduce Motion on gives
+`test:ci`. The lane is local, like `test:forced-colors`, and CI never runs
+it ([ADR 0317](ADR/0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)).
+
+- **The test page ends a transition at once there.** Under the query, and
+  under its own `reduced-motion` class, `styles.scss` gives every element
+  `transition-duration: 0.01ms !important`, so a property with no
+  transition of its own has one, and a width, a padding or a font size is
+  read in the task that set it at the value it had before. The first run
+  under the launcher failed 378 cases for that. `test-page.scss` therefore
+  holds a second rule, under the same query, that gives every element, and
+  every element under the class, `transition-duration: 0s !important`; it
+  comes after the app's sheet and wins the tie. The class is named because
+  the real `AccessibilityService` stamps it where the page answers the
+  query. On a page that answers `no-preference` the rule applies to
+  nothing. `test-page.spec.ts` holds it: *ends a transition at once on a
+  machine that asks for reduced motion, after the 0.01ms the app gives
+  every element there*.
+- **A case that reads motion while it runs calls `needsMotion()` first.**
+  The helper (`no-motion.ts`) marks the case pending, with the reason, on a
+  page that answers the query and does nothing on any other. Nineteen
+  cases call it: ten of the returning header's tooltip, four of
+  `painted-contrast.spec.ts`, the list's two-second flash twice, two of the
+  axe harness's and the period selector's tick. A case whose code asks
+  `matchMedia` for the feature stands in for the answer instead, as the
+  review card's two scroll cases do.
+- **The run.** 16,309 passed and 22 were skipped, the nineteen and the three
+  the suite already skips, in about three minutes.
 
 ### An option or a menu item in a state
 
