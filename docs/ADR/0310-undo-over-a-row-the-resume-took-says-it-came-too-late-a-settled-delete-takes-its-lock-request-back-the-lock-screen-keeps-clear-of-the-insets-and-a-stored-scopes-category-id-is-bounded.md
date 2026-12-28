@@ -75,7 +75,7 @@ delete, and 0278's landed mark.
   `AccessibilityService` removes its own. Each spec that built the service
   left one more on the page's media query.
 - **`/lock` on a notched device.** `.app-lock` set `padding: 24px` and
-  `min-height: 100vh`. In the installed iOS app the web view runs under the
+  `min-height: 100dvh`. In the installed iOS app the web view runs under the
   status bar and the home indicator, and every other full-page surface pads
   by `max(<gutter>, var(--safe-*))`.
 - **Lines no case ran.** `app.config.spec.ts` held what
@@ -101,9 +101,35 @@ for the row:
 
 | The finish's delete | Undo |
 |---|---|
-| made, or landed with its budget owed | the row stays hidden and the delete settles as `deleted`; an error notice says *Couldn't restore {description}: it was already deleted* (`transactions.undoTooLate`) |
-| failed | the row is restored, as before |
+| made, or landed with its budget owed | the row stays hidden and the delete settles as `too-late`; an error notice says *Couldn't restore {description}: it was already deleted* (`transactions.undoTooLate`) |
+| failed | the row is restored, as before, while the account that asked is still the one signed in; with nobody or another account signed in by then nothing is announced, the delete settles `signed-out` and its record is forgotten, since its reader took it back |
 | none kept for the row | the row is restored, as before |
+
+The window ending, or a flush, asks the same question before it deletes
+(`finish`):
+
+| The finish's delete | The page's own delete |
+|---|---|
+| made | none is sent; the delete settles as `deleted` and its record goes |
+| landed with its budget owed | none is sent; the delete settles as `deleted` and its record ends marked landed, for the next start to recalculate (0278) |
+| failed | the row still stands and is deleted here, for the account still signed in |
+| none kept for the row | deleted, as before |
+
+The wait for the finish's delete stands among the deletes a flush waits on,
+so a sign-out door still signs out after it. A second
+`deleteTransaction` over the row would have read it as gone, recalculated
+nothing and forgotten the record a budget step still owed.
+
+`too-late` is an outcome of its own because the row left the server before
+it, not with it. The page marks a deleted row against the count reads
+started so far and lets it go once a later read lands
+(`hiddenCounted`, 0203); after a too-late Undo the published count already
+lacked the row and no mutation followed to start another, so the header
+stayed one too low. The page now refreshes the window on `too-late`, and
+tells the list (`deleteTooLate`), which hands on the focus the Undo notice
+drops as it leaves: to the neighbours of the place the row left from, as a
+row leaving does (`focusAfterDelete`), and only focus that dropped or was
+in that notice.
 
 The sentence goes through `reportFailures`, as a failed delete's does, so
 it waits while another row's Undo is up and never takes that Undo down. An
@@ -127,8 +153,8 @@ same release.
 ### The lock screen pads by the larger of its gutter and the inset
 
 `.app-lock` pads each edge `max(24px, var(--safe-<edge>))` and is at least
-`100dvh` tall, with `100vh` before it for a browser with no `dvh`. With no
-inset it draws as it did.
+`100dvh` tall, as it was, with a `100vh` declaration added before it for a
+browser with no `dvh`. With no inset it draws as it did.
 
 ### A stored scope's category id is held to 64 characters
 
@@ -136,17 +162,22 @@ inset it draws as it did.
 `planCategoryAt` holds a plan's category ids to. An empty id still passes:
 it names no category. The scope is frozen on update, so a record stored
 before the bound keeps its pin and its refresh.
-`SearchAnswerHistoryService.recordAnswer` and `recordFilter` store nothing
-when the scope's id is longer than `SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH`
-(`search-answer.model.ts`); the question is answered all the same and takes
-no slot in the history.
+`SearchAnswerHistoryService.recordAnswer` and `recordFilter` create no
+record when the scope's id is longer than
+`SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH` (`search-answer.model.ts`); the
+question is answered all the same and takes no slot in the history. The
+length is asked only before a create, after the lookup of a record of the
+same question and scope: one already stored with a longer id is refreshed
+when its question is asked again, as the rules allow.
 
 ### Where it is held
 
 | Line | Spec | Case |
 |---|---|---|
-| Undo too late | `pending-delete.service.spec.ts`, *a row whose kept delete the resume makes real under its Undo* | seven cases: made, still running at the press, failed, landed with its budget owed, another row's Undo up, a row confirmed after the finish's delete failed or never touched by it, and a delete forgotten with no Undo over it |
-| | `pending-delete-resume.spec.ts` | the finish hands its delete to the service before it awaits it |
+| Undo too late | `pending-delete.service.spec.ts`, *a row whose kept delete the resume makes real under its Undo* | twelve cases: made, still running at the press, failed, failed with another account or nobody signed in by then, landed with its budget owed, *owed, then the window ends*, *made, then the window ends*, a flush that waits for a delete still running, another row's Undo up, a row confirmed after the finish's delete failed or never touched by it, and a delete forgotten with no Undo over it |
+| | `pending-delete-resume.spec.ts` | the finish hands its delete to the service before it awaits it; a row confirmed again while the finish deletes it is deleted once |
+| The count after a too-late Undo | `transactions.component.spec.ts`, *a deleted row* | the count read before the press already lacked the row; the press refreshes the window and the header reads right |
+| Focus after a too-late Undo | `transaction-list.component.spec.ts` | focus in the leaving notice goes to the row that followed; focus the reader moved stays |
 | The request taken back | `pending-delete.service.spec.ts` | a `FakeLocks` that heeds the signal; two cases on the browser's own `navigator.locks`, read through `query()` |
 | The listener | `theme.service.spec.ts` | *follows the system preference while it lives, and takes its listener off once its injector goes* |
 | The insets | `app-lock.component.spec.ts` | each edge's padding with `--safe-*` set, the larger and never the sum, and the card's top below a notch |
@@ -156,7 +187,7 @@ no slot in the history.
 | | `app-lock.smoke.spec.ts` | the screen the guard opened, in both schemes, its headings in order |
 | A session ended under a page | `dashboard-shutdown.smoke.spec.ts` | the shutdown case run a second time with `signOut` on the SDK: every listener ends `permission-denied`, the cards read as before, no notice, stale line or failed state is drawn at any moment |
 | The bound | `firestore-rules.smoke.spec.ts`, *the scope's category id* | 64 allowed, 65 denied, for an answer and a filter; a list denied; empty and absent allowed; a longer stored id still pinned and refreshed |
-| | `search-answer-history.service.spec.ts` | the constant is 64; an id at the bound is stored; one longer is not sent |
+| | `search-answer-history.service.spec.ts` | the constant is 64; an id at the bound is stored; one longer is not sent; a record already stored with a longer id is refreshed |
 
 `transactions.component.spec.ts` also clears the account's kept deletes
 after every case, where one describe did: the case that leaves the page
@@ -203,9 +234,11 @@ that case counted two records.
 
 ## Known gaps
 
-- **The page's own delete still runs for a row the finish deleted.** When
-  the window ends with no Undo, `deleteTransaction` is called a second time
-  for a row already gone; it settles as any delete of a missing row does.
+- **An Undo pressed while the finish is still running does not survive the
+  page closing.** The press waits for the finish's delete to say how it
+  went, and the device keeps the record meanwhile. A page closed before
+  that commit leaves the record, and the next start deletes a row its
+  reader took back.
 - **A row the finish found already gone tells the page nothing.**
   `finishOne` clears such a record without a delete of its own, so an Undo
   over it still says the row was restored.

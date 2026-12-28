@@ -319,8 +319,13 @@ resume tells the page of each delete it makes
 (`PendingDeleteService.finishingKept`), and an Undo pressed over such a row
 waits for that delete: made, or landed with its budget owed, the row stays
 gone and an error notice says *Couldn't restore {{description}}: it was
-already deleted* (`transactions.undoTooLate`); failed, the row is restored
-as ever. The page's request for a row's lock carries an abort signal, so a
+already deleted* (`transactions.undoTooLate`), the delete ends `too-late`,
+and the page refreshes its window so the header's count is read again and
+hands focus on from the notice; failed, the row is restored as ever, for
+the account that asked. A window that ends, or a flush, waits for that
+delete too and sends none of its own unless it failed: made, the page's
+delete ends as carried out; with its budget owed, its record ends marked
+`landed`. The page's request for a row's lock carries an abort signal, so a
 request still queued behind another holder when the delete settles leaves
 the queue, and another tab's start no longer skips the row for it
 ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
