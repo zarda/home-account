@@ -49,6 +49,9 @@ import { dialogSize } from '../../core/config/dialog.config';
 /** The tab strip's sections, in the order the template lays them out. */
 export const BUDGET_TABS = ['budgets', 'recurring', 'goals'] as const;
 
+/** The heading focus stands on while the read a Retry opened is out. */
+const PAGE_HEADING = 'h1.page-title';
+
 @Component({
   selector: 'app-budgets',
   standalone: true,
@@ -269,20 +272,34 @@ export class BudgetsComponent implements OnInit, OnDestroy {
 
   /** Runs the budgets read again, on a new listener, as a first load runs. */
   retry(): void {
+    this.holdFocusOnHeading();
     this.loadFailed.set(false);
     this.budgetsSub?.unsubscribe();
     this.loadBudgets(true);
   }
 
   /**
-   * Once the read a Retry opened has landed, focus, dropped as the Retry
-   * left the page, goes to the first card's menu button; with no budget, to
-   * the empty state's Add Budget; and to the Retry again if the read
+   * Stands focus on the page's heading as the Retry leaves the page with
+   * focus on it, until the read lands and hands focus on (focusAfterRetry).
+   * Called before the read is opened: one that answers as it is subscribed to
+   * queues both landings for one render, and they run in the order they were
+   * queued. The heading stands above everything the read draws, so the page
+   * is not scrolled to it. Focus the reader holds anywhere else stays there.
+   */
+  private holdFocusOnHeading(): void {
+    focusWhenRendered(this.focus, PAGE_HEADING, { onlyIfDropped: true, preventScroll: true });
+  }
+
+  /**
+   * Once the read a Retry opened has landed, focus, held on the page's
+   * heading meanwhile, goes to the first card's menu button; with no budget,
+   * to the empty state's Add Budget; and to the Retry again if the read
    * failed again. Focus the reader has put anywhere else stays there.
    */
   private focusAfterRetry(): void {
     focusWhenRendered(this.focus, ['.budget-grid .menu-btn', 'app-empty-state button', '.load-failed-landing'], {
       onlyIfDropped: true,
+      from: this.focus.host.querySelector(PAGE_HEADING),
     });
   }
 

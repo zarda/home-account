@@ -64,6 +64,12 @@ export const REPORT_TABS = ['analysis', 'categories', 'monthly', 'insights', 'fo
 /** Numbers each page's Export reason, so its id is the only one in the document. */
 let exportHintSeq = 0;
 
+/** The heading focus stands on while the read the period's Retry opened is out. */
+const PAGE_HEADING = 'h1.page-title';
+
+/** The heading focus stands on while the read the comparison's own Retry opened is out. */
+const COMPARISON_HEADING = 'app-monthly-comparison #monthly-details-title';
+
 @Component({
   selector: 'app-reports',
   standalone: true,
@@ -491,12 +497,27 @@ export class ReportsComponent implements OnInit, OnDestroy {
 
   /** Runs the read of the year before again, alone, on a new listener. */
   retryPriorYear(): void {
+    this.holdFocusOn(COMPARISON_HEADING);
     this.loadPriorYear(true);
   }
 
   /**
-   * Once the read the comparison's Retry opened has landed, focus, dropped
-   * as its sentence left, goes to Monthly Details' table where that is a
+   * Stands focus on `heading` as a Retry leaves the page with focus on it,
+   * until its read lands and hands focus on: the page's heading for the
+   * period's Retry, whose spinner replaces the tab strip and every body, and
+   * Monthly Details' own for the comparison's, which stands right above the
+   * sentence that left. Called before the read is opened: one that answers
+   * as it is subscribed to queues both landings for one render, and they run
+   * in the order they were queued. The page is not scrolled to either, and
+   * focus the reader holds anywhere else stays there.
+   */
+  private holdFocusOn(heading: string): void {
+    focusWhenRendered(this.focus, heading, { onlyIfDropped: true, preventScroll: true });
+  }
+
+  /**
+   * Once the read the comparison's Retry opened has landed, focus, held on
+   * Monthly Details' heading meanwhile, goes to Monthly Details' table where that is a
    * scroll region, a tab stop of its own; where the table fits, to the
    * Monthly tab's label. A read that failed again draws the Retry again, and
    * focus goes back to it. Focus the reader has put anywhere else stays
@@ -517,18 +538,19 @@ export class ReportsComponent implements OnInit, OnDestroy {
         'app-monthly-comparison .table-container[tabindex="0"]',
         '.mat-mdc-tab[aria-selected="true"]',
       ],
-      { onlyIfDropped: true }
+      { onlyIfDropped: true, from: this.focus.host.querySelector(COMPARISON_HEADING) }
     );
   }
 
   /** Runs the selected period's reads again, on new listeners, as a period change runs them. */
   retry(): void {
+    this.holdFocusOn(PAGE_HEADING);
     this.loadData(true);
   }
 
   /**
-   * Once the read a Retry opened has landed, focus, dropped as the strip gave
-   * way to the spinner, goes to the first control in the body of the tab
+   * Once the read a Retry opened has landed, focus, held on the page's
+   * heading while the strip gave way to the spinner, goes to the first control in the body of the tab
    * shown; where that body has none, to the tab's own label in the strip.
    * A read that failed again draws the Retry as that first control. Focus
    * the reader has put anywhere else stays there.
@@ -538,7 +560,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
     focusWhenRendered(
       this.focus,
       [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-landing'],
-      { onlyIfDropped: true }
+      { onlyIfDropped: true, from: this.focus.host.querySelector(PAGE_HEADING) }
     );
   }
 

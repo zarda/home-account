@@ -218,6 +218,135 @@ const SURFACES: readonly Surface[] = [
 
 const coded = (code: string): Error => Object.assign(new Error(code), { code });
 
+/** A Retry, the read it reopens, and where focus stands while that read is out and after. */
+interface HeldRetry {
+  /** Mounts the surface with its read failed, and hands back the listener its Retry opens. */
+  failedThenHeld: () => FailingListener<unknown> | Promise<FailingListener<unknown>>;
+  /** The mounted surface, or the host it was mounted in: every selector is looked for under it. */
+  root: () => HTMLElement;
+  /** Lets a render and its hooks run. */
+  settle: () => void | Promise<void>;
+  retry: string;
+  /** What focus stands on while the read is out: a selector under `root`, or the element itself. */
+  hold: string | (() => HTMLElement | null);
+  /** True for a hold that is a tab stop of its own, as a panel's header is: its tabindex is not read. */
+  tabStop?: boolean;
+  /** True for a hold the page is not scrolled to. */
+  withoutScroll?: boolean;
+  answer: () => unknown[];
+  landing: string;
+}
+
+/** The cases every Retry answers alike, from its press to its read's landing. */
+function holdsFocusOnItsHeading({
+  failedThenHeld,
+  root,
+  settle,
+  retry,
+  hold,
+  tabStop = false,
+  withoutScroll = false,
+  answer,
+  landing,
+}: HeldRetry): void {
+  const found = (selector: string): HTMLElement => {
+    const element = root().querySelector<HTMLElement>(selector);
+    expect(element).withContext(selector).not.toBeNull();
+    return element!;
+  };
+
+  const held = (): HTMLElement => {
+    if (typeof hold === 'string') return found(hold);
+    const element = hold();
+    expect(element).withContext('what focus stands on meanwhile').not.toBeNull();
+    return element!;
+  };
+
+  async function press(selector: string): Promise<void> {
+    const control = found(selector);
+    control.focus();
+    control.click();
+    await settle();
+  }
+
+  const putElsewhere: HTMLElement[] = [];
+  afterEach(() => putElsewhere.splice(0).forEach(element => element.remove()));
+
+  /** A control of the reader's outside the page, holding focus. */
+  function focusElsewhere(): HTMLElement {
+    const elsewhere = document.createElement('button');
+    document.body.appendChild(elsewhere);
+    putElsewhere.push(elsewhere);
+    elsewhere.focus();
+    expect(document.activeElement).withContext('focus, put elsewhere').toBe(elsewhere);
+    return elsewhere;
+  }
+
+  it(`stands focus on its heading${tabStop ? '' : ', no tab stop,'} while the retried read is out, and hands it on once the read answers`, async () => {
+    const second = await failedThenHeld();
+
+    await press(retry);
+
+    expect(root().querySelector(retry)).withContext('the Retry, while the read is out').toBeNull();
+    expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
+    if (!tabStop) expect(held().tabIndex).withContext("the heading's tabindex").toBe(-1);
+
+    second.emit(answer());
+    await settle();
+
+    expect(document.activeElement).withContext('focus, once the read answered').toBe(found(landing));
+  });
+
+  it('hands focus from its heading back to Retry when the retried read fails again', async () => {
+    const second = await failedThenHeld();
+
+    await press(retry);
+    expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
+    second.fail(coded('unavailable'));
+    await settle();
+
+    expect(document.activeElement).withContext('focus, once the read failed again').toBe(found(retry));
+  });
+
+  it('leaves focus the reader moved off its heading while the retried read is out', async () => {
+    const second = await failedThenHeld();
+
+    await press(retry);
+    const elsewhere = focusElsewhere();
+    second.emit(answer());
+    await settle();
+
+    expect(document.activeElement).withContext('focus').toBe(elsewhere);
+  });
+
+  it('moves no focus from a Retry pressed while the reader holds focus elsewhere', async () => {
+    const second = await failedThenHeld();
+    const elsewhere = focusElsewhere();
+
+    found(retry).click();
+    await settle();
+    expect(root().querySelector(retry)).withContext('the Retry, while the read is out').toBeNull();
+    expect(document.activeElement).withContext('focus, while the read is out').toBe(elsewhere);
+
+    second.emit(answer());
+    await settle();
+
+    expect(document.activeElement).withContext('focus, once the read answered').toBe(elsewhere);
+  });
+
+  if (withoutScroll) {
+    it('stands focus on its heading without scrolling the page to it', async () => {
+      await failedThenHeld();
+      const focus = spyOn(held(), 'focus').and.callThrough();
+
+      await press(retry);
+
+      expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
+      expect(focus.calls.allArgs()).withContext("the heading's focus").toEqual([[{ preventScroll: true }]]);
+    });
+  }
+}
+
 describe('A read that fails at its listener (#564)', () => {
   let firestore: MockFirestoreService;
   let listen: jasmine.Spy;
@@ -1295,15 +1424,6 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(host().querySelector('app-budget-progress')?.textContent).withContext('Budget Progress').toContain('Books');
     }
 
-    /** A Retry of the page's, the read it reopens, and where focus stands while that read is out and after. */
-    interface HeldRetry {
-      read: () => string;
-      retry: string;
-      heading: string;
-      answer: () => unknown[];
-      landing: string;
-    }
-
     const found = (selector: string): HTMLElement => {
       const element = host().querySelector<HTMLElement>(selector);
       expect(element).withContext(selector).not.toBeNull();
@@ -1319,72 +1439,12 @@ describe("A period's read that fails at its listener (#564)", () => {
       return line(read);
     }
 
-    /** A control of the reader's outside the page, holding focus. */
-    function focusElsewhere(): HTMLElement {
-      const elsewhere = document.createElement('button');
-      document.body.appendChild(elsewhere);
-      putElsewhere.push(elsewhere);
-      elsewhere.focus();
-      expect(document.activeElement).withContext('focus, put elsewhere').toBe(elsewhere);
-      return elsewhere;
-    }
-
-    const putElsewhere: HTMLElement[] = [];
-    afterEach(() => putElsewhere.splice(0).forEach(element => element.remove()));
-
-    /** The cases every Retry of the page answers alike, from its press to its read's landing. */
-    function holdsFocusOnItsHeading({ read, retry, heading, answer, landing }: HeldRetry): void {
-      it('stands focus on its heading, no tab stop, while the retried read is out, and hands it on once the read answers', async () => {
-        const second = await failedThenHeld(read());
-
-        press(retry);
-
-        expect(host().querySelector(retry)).withContext('the Retry, while the read is out').toBeNull();
-        expect(document.activeElement).withContext('focus, while the read is out').toBe(found(heading));
-        expect(found(heading).tabIndex).withContext("the heading's tabindex").toBe(-1);
-
-        second.emit(answer());
-        settle();
-
-        expect(document.activeElement).withContext('focus, once the read answered').toBe(found(landing));
-      });
-
-      it('hands focus from its heading back to Retry when the retried read fails again', async () => {
-        const second = await failedThenHeld(read());
-
-        press(retry);
-        expect(document.activeElement).withContext('focus, while the read is out').toBe(found(heading));
-        fail(second, 'unavailable');
-
-        expect(document.activeElement).withContext('focus, once the read failed again').toBe(found(retry));
-      });
-
-      it('leaves focus the reader moved off its heading while the retried read is out', async () => {
-        const second = await failedThenHeld(read());
-
-        press(retry);
-        const elsewhere = focusElsewhere();
-        second.emit(answer());
-        settle();
-
-        expect(document.activeElement).withContext('focus').toBe(elsewhere);
-      });
-
-      it('moves no focus from a Retry pressed while the reader holds focus elsewhere', async () => {
-        const second = await failedThenHeld(read());
-        const elsewhere = focusElsewhere();
-
-        found(retry).click();
-        settle();
-        expect(host().querySelector(retry)).withContext('the Retry, while the read is out').toBeNull();
-        expect(document.activeElement).withContext('focus, while the read is out').toBe(elsewhere);
-
-        second.emit(answer());
-        settle();
-
-        expect(document.activeElement).withContext('focus, once the read answered').toBe(elsewhere);
-      });
-    }
+    /** The dashboard, mounted over `read` failed, as holdsFocusOnItsHeading takes a surface. */
+    const onTheDashboard = (read: () => string): Pick<HeldRetry, 'failedThenHeld' | 'root' | 'settle'> => ({
+      failedThenHeld: () => failedThenHeld(read()),
+      root: host,
+      settle,
+    });
 
     it("says the period's figures could not be loaded where the totals stood, with no zero, and keeps the cards that read for themselves", () => {
       const period = line(thisMonth());
@@ -1469,9 +1529,9 @@ describe("A period's read that fails at its listener (#564)", () => {
 
     describe("on the period's own Retry", () => {
       holdsFocusOnItsHeading({
-        read: () => thisMonth(),
+        ...onTheDashboard(() => thisMonth()),
         retry: '.period-load-failed .load-failed-retry',
-        heading: 'h1.page-title',
+        hold: 'h1.page-title',
         answer: lunch,
         landing: 'app-period-selector .mat-button-toggle-checked button',
       });
@@ -1630,9 +1690,9 @@ describe("A period's read that fails at its listener (#564)", () => {
       });
 
       holdsFocusOnItsHeading({
-        read: () => NEWEST,
+        ...onTheDashboard(() => NEWEST),
         retry: CARD_RETRY,
-        heading: 'app-recent-transactions h2',
+        hold: 'app-recent-transactions h2',
         answer: lunch,
         landing: 'app-recent-transactions app-transaction-row .row-activate',
       });
@@ -1868,9 +1928,9 @@ describe("A period's read that fails at its listener (#564)", () => {
       });
 
       holdsFocusOnItsHeading({
-        read: () => RULES,
+        ...onTheDashboard(() => RULES),
         retry: CARD_RETRY,
-        heading: 'app-upcoming-bills h2',
+        hold: 'app-upcoming-bills h2',
         answer: rent,
         landing: 'app-upcoming-bills .bill-row',
       });
@@ -2099,9 +2159,9 @@ describe("A period's read that fails at its listener (#564)", () => {
       });
 
       holdsFocusOnItsHeading({
-        read: () => BUDGETS,
+        ...onTheDashboard(() => BUDGETS),
         retry: CARD_RETRY,
-        heading: 'app-budget-progress h2',
+        hold: 'app-budget-progress h2',
         answer: books,
         landing: 'app-budget-progress .view-all-link',
       });
@@ -2873,9 +2933,9 @@ describe("A period's read that fails at its listener (#564)", () => {
       });
 
       holdsFocusOnItsHeading({
-        read: () => GOALS,
+        ...onTheDashboard(() => GOALS),
         retry: NOTE_RETRY,
-        heading: 'app-ai-summary .title',
+        hold: 'app-ai-summary .title',
         answer: () => [goal],
         landing: 'app-ai-summary .title',
       });
