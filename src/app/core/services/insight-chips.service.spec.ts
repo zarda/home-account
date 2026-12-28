@@ -13,6 +13,7 @@ import { TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { Category, CategoryTotal, RAG_TIER_CONFIGS, Transaction, User, baseCurrencyOf } from '../../models';
 import { endOfDay, monthWindow } from '../utils/transaction-date.utils';
+import { fromServer } from './testing/failing-listener';
 import { createCategory, createTimestamp, createTransaction, createUser } from './testing/test-data';
 import { TranslationStub, createTranslationStub } from './testing/translation-stub';
 
@@ -436,7 +437,9 @@ describe('periodCategoryTotals, against the live read of last month it stands in
         CurrencyService,
         {
           provide: FirestoreService,
-          useValue: { subscribeToCollection: (_path: string, options?: QueryOptions) => of(answer(options)) },
+          useValue: {
+            subscribeToCollectionAnswers: (_path: string, options?: QueryOptions) => of(fromServer(answer(options))),
+          },
         },
         { provide: AuthService, useValue: { userId: signal('reader'), currentUser: signal(user) } },
         { provide: StorageService, useValue: {} },

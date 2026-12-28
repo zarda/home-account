@@ -42,7 +42,8 @@ import {
   createMixedTransactions
 } from './testing/test-data';
 import { Timestamp, deleteField } from '@angular/fire/firestore';
-import { expectHeldThroughALateStop } from './testing/held-read';
+import { answeredByServer } from './testing/failing-listener';
+import { expectHeldUntilTheServerAnswers } from './testing/held-read';
 
 silenceFirebaseWarnings();
 
@@ -1604,14 +1605,15 @@ describe('TransactionService', () => {
       const call = mockFirestore.getCollectionFromServerSpy.mostRecent();
       expect(call?.args[0]).toBe(path);
       expect(call?.args[1]).toEqual({ orderBy: [{ field: 'date', direction: 'desc' }] });
+      expect(mockFirestore.subscribeToCollectionAnswersSpy.calls.length).toBe(0);
       expect(mockFirestore.subscribeToCollectionSpy.calls.length).toBe(0);
     });
 
     it('is immune to a live source that would emit a partial window first', async () => {
       const all = createMixedTransactions();
       mockFirestore.setMockCollection(path, all);
-      const listener = spyOn(mockFirestore, 'subscribeToCollection')
-        .and.returnValue(of(all.slice(0, 1)));
+      const listener = spyOn(mockFirestore, 'subscribeToCollectionAnswers')
+        .and.returnValue(answeredByServer(of(all.slice(0, 1))));
 
       const result = await service.exportAll();
 
@@ -1652,6 +1654,7 @@ describe('TransactionService', () => {
 
       expect(result).toEqual(rows);
       expect(mockFirestore.getCollectionSpy.mostRecent()?.args[0]).toBe(path);
+      expect(mockFirestore.subscribeToCollectionAnswersSpy.calls.length).toBe(0);
       expect(mockFirestore.subscribeToCollectionSpy.calls.length).toBe(0);
     });
 
@@ -1671,7 +1674,7 @@ describe('TransactionService', () => {
       service.getTransactionsInRange(start, end).subscribe().unsubscribe();
 
       expect(mockFirestore.getCollectionSpy.mostRecent()?.args[1])
-        .toEqual(mockFirestore.subscribeToCollectionSpy.mostRecent()?.args[1]);
+        .toEqual(mockFirestore.subscribeToCollectionAnswersSpy.mostRecent()?.args[1]);
     });
 
     it('resolves empty signed out without touching the database', async () => {
@@ -1709,7 +1712,7 @@ describe('TransactionService', () => {
 
       const serverOptions = mockFirestore.getCollectionFromServerSpy.mostRecent()?.args[1];
       expect(serverOptions).toEqual(mockFirestore.getCollectionSpy.mostRecent()?.args[1]);
-      expect(serverOptions).toEqual(mockFirestore.subscribeToCollectionSpy.mostRecent()?.args[1]);
+      expect(serverOptions).toEqual(mockFirestore.subscribeToCollectionAnswersSpy.mostRecent()?.args[1]);
     });
 
     it('resolves empty signed out without touching the database', async () => {
@@ -1737,6 +1740,7 @@ describe('TransactionService', () => {
         limit: 1,
       });
       expect(mockFirestore.getCollectionSpy.calls.length).toBe(0);
+      expect(mockFirestore.subscribeToCollectionAnswersSpy.calls.length).toBe(0);
       expect(mockFirestore.subscribeToCollectionSpy.calls.length).toBe(0);
     });
 
@@ -2316,7 +2320,7 @@ describe('TransactionService', () => {
 
     it('should add currency where clause when currency filter is set', (done) => {
       service.getTransactions({ currency: 'USD' }).subscribe(() => {
-        const callArgs = mockFirestore.subscribeToCollectionSpy.mostRecent()?.args ?? [];
+        const callArgs = mockFirestore.subscribeToCollectionAnswersSpy.mostRecent()?.args ?? [];
         const options = callArgs[1] as {
           where?: { field: string; op: string; value: unknown }[];
         } | undefined;
@@ -2344,7 +2348,7 @@ describe('TransactionService', () => {
       service.getTransactions(filters).subscribe().unsubscribe();
 
       const onceCall = mockFirestore.getCollectionSpy.mostRecent();
-      const liveCall = mockFirestore.subscribeToCollectionSpy.mostRecent();
+      const liveCall = mockFirestore.subscribeToCollectionAnswersSpy.mostRecent();
       expect(onceCall?.args[0]).toBe(path);
       expect(onceCall?.args).toEqual(liveCall?.args);
     });
@@ -2379,7 +2383,7 @@ describe('TransactionService', () => {
       mockFirestore.setMockCollection('users/test-user-123/transactions', []);
 
       service.getByDateRange(start, end).subscribe(() => {
-        expect(mockFirestore.subscribeToCollectionSpy.calls.length).toBeGreaterThan(0);
+        expect(mockFirestore.subscribeToCollectionAnswersSpy.calls.length).toBeGreaterThan(0);
         done();
       });
     });
@@ -2447,7 +2451,7 @@ describe('TransactionService', () => {
       mockFirestore.setMockCollection('users/test-user-123/transactions', []);
 
       service.getExpensesInRange(new Date(2026, 0, 1), new Date(2026, 5, 30), 'food').subscribe(() => {
-        const callArgs = mockFirestore.subscribeToCollectionSpy.mostRecent()?.args ?? [];
+        const callArgs = mockFirestore.subscribeToCollectionAnswersSpy.mostRecent()?.args ?? [];
         const options = callArgs[1] as {
           where?: { field: string; op: string; value: unknown }[];
         } | undefined;
@@ -2524,7 +2528,7 @@ describe('TransactionService', () => {
       mockFirestore.setMockCollection('users/test-user-123/transactions', []);
 
       service.getRecentTransactions(5).subscribe(() => {
-        const callArgs = mockFirestore.subscribeToCollectionSpy.mostRecent()?.args ?? [];
+        const callArgs = mockFirestore.subscribeToCollectionAnswersSpy.mostRecent()?.args ?? [];
         const options = callArgs[1] as Record<string, unknown> | undefined;
         expect(options?.['limit']).toBe(5);
         done();
@@ -2535,7 +2539,7 @@ describe('TransactionService', () => {
       mockFirestore.setMockCollection('users/test-user-123/transactions', []);
 
       service.getRecentTransactions().subscribe(() => {
-        const callArgs = mockFirestore.subscribeToCollectionSpy.mostRecent()?.args ?? [];
+        const callArgs = mockFirestore.subscribeToCollectionAnswersSpy.mostRecent()?.args ?? [];
         const options = callArgs[1] as Record<string, unknown> | undefined;
         expect(options?.['limit']).toBe(10);
         done();
@@ -2618,8 +2622,8 @@ describe('TransactionService', () => {
 
     for (const { name, words, read, told, expected } of reads) {
       it(`${name} keeps what it answered, marks it stale and takes newer rows from a refresh`, () => {
-        const heard = expectHeldThroughALateStop<Transaction, unknown>({
-          listener: spyOn(mockFirestore, 'subscribeToCollection'),
+        const heard = expectHeldUntilTheServerAnswers<Transaction, unknown>({
+          listener: spyOn(mockFirestore, 'subscribeToCollectionAnswers'),
           read,
           first: [lunch],
           newer: [lunch, rent],
@@ -2632,8 +2636,8 @@ describe('TransactionService', () => {
     }
 
     it('getByDateRange keeps the shared rows under the mark, being built on getTransactions', () => {
-      const heard = expectHeldThroughALateStop<Transaction, Transaction[]>({
-        listener: spyOn(mockFirestore, 'subscribeToCollection'),
+      const heard = expectHeldUntilTheServerAnswers<Transaction, Transaction[]>({
+        listener: spyOn(mockFirestore, 'subscribeToCollectionAnswers'),
         read: () => service.getByDateRange(start, end),
         first: [lunch],
         newer: [lunch, rent],
@@ -2647,8 +2651,8 @@ describe('TransactionService', () => {
     });
 
     it('opens the refreshed listener on the same path and query', () => {
-      const listener = spyOn(mockFirestore, 'subscribeToCollection');
-      expectHeldThroughALateStop<Transaction, Transaction[]>({
+      const listener = spyOn(mockFirestore, 'subscribeToCollectionAnswers');
+      expectHeldUntilTheServerAnswers<Transaction, Transaction[]>({
         listener,
         read: () => service.getRecentTransactions(5),
         first: [lunch],

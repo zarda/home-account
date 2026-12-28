@@ -55,6 +55,7 @@ import {
   createRecurring,
   createTransaction,
   failingListener,
+  fromServer,
   provideNoMotion,
   quietConsole,
 } from './core/services/testing';
@@ -282,6 +283,13 @@ const SURFACES: readonly Surface[] = [
 ];
 
 const coded = (code: string): Error => Object.assign(new Error(code), { code });
+
+/** A listener lined up for a read, as either of FirestoreService's two collection reads answers it. */
+type LinedUp = Pick<FailingListener<unknown>, 'stream' | 'answers'>;
+
+/** Every call the two stand-ins for FirestoreService's collection reads took. */
+const opened = (...reads: jasmine.Spy[]): [string, QueryOptions | undefined][] =>
+  reads.flatMap(read => read.calls.allArgs() as [string, QueryOptions | undefined][]);
 
 /** A Retry, the read it reopens, and where focus stands while that read is out and after. */
 interface HeldRetry {
@@ -537,7 +545,8 @@ function holdsFocusOnItsHeading({
 describe('A read that fails at its listener (#564)', () => {
   let firestore: MockFirestoreService;
   let listen: jasmine.Spy;
-  let queued: Map<string, Observable<unknown[]>[]>;
+  let listenForAnswers: jasmine.Spy;
+  let queued: Map<string, LinedUp[]>;
   let fixture: ComponentFixture<unknown>;
   let reload: jasmine.Spy;
   /** True for a case set in the native app, which has no page to reload; read as the first failed state is built. */
@@ -553,13 +562,13 @@ describe('A read that fails at its listener (#564)', () => {
    */
   function line<T>(surface: Surface, listener: FailingListener<T>): FailingListener<T> {
     const path = pathOf(surface);
-    queued.set(path, [...(queued.get(path) ?? []), listener.stream as Observable<unknown[]>]);
+    queued.set(path, [...(queued.get(path) ?? []), listener as LinedUp]);
     return listener;
   }
 
   /** How many listeners the surface's collection has been asked for. */
   function listeners(surface: Surface): number {
-    return listen.calls.allArgs().filter(([path]) => path === pathOf(surface)).length;
+    return opened(listen, listenForAnswers).filter(([path]) => path === pathOf(surface)).length;
   }
 
   function settle(): void {
@@ -600,7 +609,10 @@ describe('A read that fails at its listener (#564)', () => {
     queued = new Map();
     firestore = new MockFirestoreService();
     listen = spyOn(firestore, 'subscribeToCollection').and.callFake(
-      ((path: string) => queued.get(path)?.shift() ?? of([])) as never
+      ((path: string) => queued.get(path)?.shift()?.stream ?? of([])) as never
+    );
+    listenForAnswers = spyOn(firestore, 'subscribeToCollectionAnswers').and.callFake(
+      ((path: string) => queued.get(path)?.shift()?.answers ?? of(fromServer([]))) as never
     );
     const auth = new MockAuthService();
     auth.setAuthenticated(true, USER);
@@ -870,7 +882,8 @@ const windowFrom = (start: Date): string => `${TRANSACTIONS}#from:${start.getTim
 
 describe("A period's read that fails at its listener (#564)", () => {
   let listen: jasmine.Spy;
-  let queued: Map<string, Observable<unknown[]>[]>;
+  let listenForAnswers: jasmine.Spy;
+  let queued: Map<string, LinedUp[]>;
   let fixture: ComponentFixture<unknown>;
 
   const say = catalogTranslator('en', { strict: true });
@@ -889,7 +902,7 @@ describe("A period's read that fails at its listener (#564)", () => {
    * answered with. A read with none lined up answers an empty list.
    */
   function line<T>(read: string, listener: FailingListener<T> = failingListener<T>()): FailingListener<T> {
-    queued.set(read, [...(queued.get(read) ?? []), listener.stream as Observable<unknown[]>]);
+    queued.set(read, [...(queued.get(read) ?? []), listener as LinedUp]);
     return listener;
   }
 
@@ -900,12 +913,12 @@ describe("A period's read that fails at its listener (#564)", () => {
    */
   function lineShutDown(read: string): void {
     const refused = throwError(() => coded('failed-precondition'));
-    queued.set(read, [...(queued.get(read) ?? []), refused]);
+    queued.set(read, [...(queued.get(read) ?? []), { stream: refused, answers: refused }]);
   }
 
   /** How many listeners `read` has been asked for. */
   function listeners(read: string): number {
-    return listen.calls.allArgs().filter(([path, options]) => readOf(path, options) === read).length;
+    return opened(listen, listenForAnswers).filter(([path, options]) => readOf(path, options) === read).length;
   }
 
   function settle(): void {
@@ -946,7 +959,11 @@ describe("A period's read that fails at its listener (#564)", () => {
     queued = new Map();
     const firestore = new MockFirestoreService();
     listen = spyOn(firestore, 'subscribeToCollection').and.callFake(
-      ((path: string, options?: QueryOptions) => queued.get(readOf(path, options))?.shift() ?? of([])) as never
+      ((path: string, options?: QueryOptions) => queued.get(readOf(path, options))?.shift()?.stream ?? of([])) as never
+    );
+    listenForAnswers = spyOn(firestore, 'subscribeToCollectionAnswers').and.callFake(
+      ((path: string, options?: QueryOptions) =>
+        queued.get(readOf(path, options))?.shift()?.answers ?? of(fromServer([]))) as never
     );
     const auth = new MockAuthService();
     auth.setAuthenticated(true, USER);
@@ -2090,7 +2107,7 @@ describe("A period's read that fails at its listener (#564)", () => {
 
       it("reads the period before again on the period's own Retry, and stands failed again if that is refused", () => {
         const period = line(thisMonth());
-        queued.set(thisMonth(), [period.stream as Observable<unknown[]>]);
+        queued.set(thisMonth(), [period as LinedUp]);
         const before = line(lastMonth());
         mount(DashboardComponent);
         fail(before, 'unavailable');
