@@ -2,7 +2,7 @@
  * Seeds what the whole-app audit reads and no other seed writes, into the
  * Auth, Firestore and Storage emulators of the demo project, after
  * seed-household.mjs and from the sessions file it wrote:
- * `node seed-audit.mjs <sessions.json outside the repo> [--detected-recurring]`.
+ * `node seed-audit.mjs <sessions.json outside the repo> [--detected-recurring] [--maps-link] [--split] [--more-months]`.
  *
  * For Alex: per-user goals, one custom category with two rows this month, a
  * budget on it that the rows exceed and a paused rule on it, a year of rows
@@ -24,6 +24,15 @@
  * rule, which Reports' Patterns tab finds as a detected monthly payment.
  * Without the flag none of them is written, and every figure a journey pins
  * on this seed stands.
+ *
+ * Three more flags, each alone or with any other, and each writing nothing
+ * without it: `--maps-link` gives the hostile row *Airport transfer* the
+ * coordinates of the place it names, so the row carries a maps link beside
+ * its place on every list it heads (#690); `--split` gives Alex one
+ * purchase of this month split over three categories, the rows an existing
+ * split's edit form opens on; and `--more-months` gives him three rows in
+ * each of the five whole months before this one, which no other seed
+ * reaches once seed.mjs's own July 2026 is behind (#621).
  *
  * Every date is computed from the moment the script runs. Everything is
  * written past the rules, with the owner bypass, to the loopback emulator
@@ -101,6 +110,51 @@ const DETECTED = {
 };
 
 /**
+ * What `--maps-link` adds to one hostile row: the coordinates of the place
+ * its `location` already names. mapsUrl in
+ * src/app/shared/components/transaction-row/transaction-row.component.ts and
+ * in the list's table gives a row its link only when the location holds both
+ * a `lat` and a `lng`, and every other seed writes a name alone.
+ */
+const MAPPED = { flag: '--maps-link', id: 'ovf-004', lat: 37.6213, lng: -122.379 };
+
+/**
+ * The purchase `--split` writes, as TransactionService's split seam leaves
+ * one (src/app/core/services/transaction.service.ts): the first row holds
+ * what is left of the total after the parts, each part holds its own amount
+ * and category, every row carries the purchase's description, date and
+ * creation stamp, and all of them, the first too, carry the first row's id as
+ * `splitGroupId`. The note stays on the first row alone, as the seam leaves
+ * it.
+ */
+const SPLIT = {
+  flag: '--split', desc: 'Hardware store run', total: 96.4, note: 'Shelf, bulbs and a book for the trip',
+  first: { id: 'audit-split-0', cat: 'shopping_homeAndGarden' },
+  parts: [
+    { id: 'audit-split-1', cat: 'bills_electricity', amount: 18.9 },
+    { id: 'audit-split-2', cat: 'education_booksAndSupplies', amount: 22.5 },
+  ],
+};
+
+/**
+ * The rows `--more-months` writes in each of the whole months before this
+ * one, `months` of them counted back: a salary, a grocery run and a power
+ * bill, on fixed days no month lacks. An amount moves a little with the
+ * month, so a trend over them is not flat.
+ */
+const EARLIER = {
+  flag: '--more-months', months: 5,
+  rows: [
+    { key: 'salary', type: 'income', cat: 'employment', desc: 'Salary', amount: 4200, day: 1, step: 0 },
+    { key: 'groceries', cat: 'food_groceries', desc: 'Grocery run', amount: 86.4, day: 9, step: 7.5 },
+    { key: 'power', cat: 'bills_electricity', desc: 'Power bill', amount: 61.2, day: 18, step: -3.1 },
+  ],
+};
+
+/** Every flag the script takes. */
+const FLAGS = [DETECTED.flag, MAPPED.flag, SPLIT.flag, EARLIER.flag];
+
+/**
  * The real path of `p`, or of its nearest existing ancestor with the rest
  * appended. The native call returns the on-disk case: on a case-insensitive
  * volume the JS realpath keeps the case as typed, so a differently-cased path
@@ -154,12 +208,22 @@ function sessionsPath(arg) {
 }
 
 /**
- * The flag is taken out wherever it stands, before or after the path, so the
- * sessions path is the first of what is left.
+ * A flag is taken out wherever it stands, before or after the path, so the
+ * sessions path is the first of what is left. A word that starts as a flag
+ * does and is none of them stops the run before anything is written, so a
+ * mistyped flag is not taken for the path.
  */
 const args = process.argv.slice(2);
+const unknown = args.filter((arg) => arg.startsWith('--') && !FLAGS.includes(arg));
+if (unknown.length > 0) {
+  console.error(`unknown flag ${unknown.join(', ')}: the flags are ${FLAGS.join(', ')}`);
+  process.exit(1);
+}
 const withDetected = args.includes(DETECTED.flag);
-const outPath = sessionsPath(args.find((arg) => arg !== DETECTED.flag));
+const withMapsLink = args.includes(MAPPED.flag);
+const withSplit = args.includes(SPLIT.flag);
+const withEarlier = args.includes(EARLIER.flag);
+const outPath = sessionsPath(args.find((arg) => !FLAGS.includes(arg)));
 const sessions = JSON.parse(fs.readFileSync(outPath, 'utf8'));
 for (const key of ['alex', 'sam', 'kai']) {
   if (!sessions[key]?.value?.uid) {
@@ -296,7 +360,9 @@ const BASE = profile.preferences?.mapValue?.fields?.baseCurrency?.stringValue ??
  * A row as composeRow in src/app/core/services/transaction.service.ts builds
  * it, stamped with the base as the app writes a row today, the shape of
  * src/app/models/transaction.model.ts. A row with photos carries receiptUrl,
- * receiptUrls and receiptCount as the service's upload writes them.
+ * receiptUrls and receiptCount as the service's upload writes them, a row
+ * with `coordinates` the `lat` and `lng` beside its place's name
+ * (TransactionLocation), and a part of a split its `splitGroupId`.
  */
 function rowFields(row) {
   const stamp = row.createdAt ?? row.date;
@@ -309,7 +375,13 @@ function rowFields(row) {
   };
   if (row.note) fields.note = str(row.note);
   if (row.tags) fields.tags = list(row.tags.map(str));
-  if (row.location) fields.location = map({ name: str(row.location) });
+  if (row.location) {
+    fields.location = map({
+      name: str(row.location),
+      ...(row.coordinates ? { lat: num(row.coordinates.lat), lng: num(row.coordinates.lng) } : {}),
+    });
+  }
+  if (row.splitGroupId) fields.splitGroupId = str(row.splitGroupId);
   if (row.receiptUrls) {
     fields.receiptUrl = str(row.receiptUrls[0]);
     fields.receiptUrls = list(row.receiptUrls.map(str));
@@ -706,8 +778,50 @@ async function seedSecurityEvents() {
  */
 async function seedHostileRows() {
   for (const [i, row] of HOSTILE.entries()) {
-    await put(`users/${alex.uid}/transactions/${row.id}`, rowFields({ ...row, date: thisMonth(0.98 - 0.02 * i) }));
+    const coordinates = withMapsLink && row.id === MAPPED.id ? { lat: MAPPED.lat, lng: MAPPED.lng } : undefined;
+    await put(
+      `users/${alex.uid}/transactions/${row.id}`,
+      rowFields({ ...row, date: thisMonth(0.98 - 0.02 * i), ...(coordinates ? { coordinates } : {}) })
+    );
   }
+}
+
+/**
+ * Only under `--split`: SPLIT's purchase, a third of the way into this month
+ * so the hostile rows still head every list. Returns the rows written, the
+ * first row first.
+ */
+async function seedSplit() {
+  const date = thisMonth(0.33);
+  const taken = SPLIT.parts.reduce((sum, part) => sum + part.amount, 0);
+  const shared = { desc: SPLIT.desc, date, splitGroupId: SPLIT.first.id };
+  const rows = [
+    { ...shared, id: SPLIT.first.id, cat: SPLIT.first.cat, amount: cents(SPLIT.total - taken), note: SPLIT.note },
+    ...SPLIT.parts.map((part) => ({ ...shared, id: part.id, cat: part.cat, amount: part.amount })),
+  ];
+  for (const row of rows) await put(`users/${alex.uid}/transactions/${row.id}`, rowFields(row));
+  return rows;
+}
+
+/**
+ * Only under `--more-months`: EARLIER's rows in each of the whole months
+ * before this one, at ten in the morning of a local day. A row's id names
+ * how many months back it stands and what it is, `audit-earlier-1-salary` to
+ * `audit-earlier-5-power`, so a later run moves the same documents.
+ */
+async function seedEarlierMonths() {
+  const rows = [];
+  for (let back = 1; back <= EARLIER.months; back++) {
+    for (const row of EARLIER.rows) {
+      rows.push({
+        id: `audit-earlier-${back}-${row.key}`, type: row.type, cat: row.cat, desc: row.desc,
+        amount: cents(row.amount + row.step * (EARLIER.months - back)),
+        date: new Date(now.getFullYear(), now.getMonth() - back, row.day, 10),
+      });
+    }
+  }
+  for (const row of rows) await put(`users/${alex.uid}/transactions/${row.id}`, rowFields(row));
+  return rows;
 }
 
 /**
@@ -780,6 +894,8 @@ await seedFeedback();
 await seedSecurityEvents();
 await seedHostileRows();
 const detected = withDetected ? await seedDetectedRecurring() : [];
+const split = withSplit ? await seedSplit() : [];
+const earlier = withEarlier ? await seedEarlierMonths() : [];
 const invites = await seedInvites();
 
 const emptyIdp = await signIn(EMPTY);
@@ -798,6 +914,14 @@ if (detected.length > 0) {
   const newest = detected[0];
   const oldest = detected[detected.length - 1];
   console.log(`alex: ${detected.length} payments "${DETECTED.desc}" of ${DETECTED.amount} ${BASE} in ${DETECTED.cat}, ${oldest.id} on ${dayKey(oldest.date)} to ${newest.id} on ${dayKey(newest.date)}, ${DETECTED.everyDays} days apart, under no rule`);
+}
+if (withMapsLink) console.log(`alex: ${MAPPED.id} carries the coordinates ${MAPPED.lat}, ${MAPPED.lng}, so its row has a maps link`);
+if (split.length > 0) {
+  console.log(`alex: "${SPLIT.desc}" of ${SPLIT.total} ${BASE} on ${dayKey(split[0].date)}, split as ${split.map((row) => `${row.id} ${row.amount} in ${row.cat}`).join(', ')}`);
+}
+if (earlier.length > 0) {
+  const oldest = earlier[earlier.length - 1];
+  console.log(`alex: ${earlier.length} rows in the ${EARLIER.months} months before this one, ${monthKey(oldest.date)} to ${monthKey(earlier[0].date)}, ${EARLIER.rows.length} a month`);
 }
 console.log(`sam, kai: one sign-in each, audit-signin-session`);
 for (const i of invites) {
