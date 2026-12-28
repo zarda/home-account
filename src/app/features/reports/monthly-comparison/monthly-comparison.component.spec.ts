@@ -26,6 +26,7 @@ import {
   catalogTranslationStub,
   colourChannels,
   countNear,
+  isNear,
   paintedPixels,
   pixelsOf,
   createTranslationStub,
@@ -500,6 +501,13 @@ describe('MonthlyComparisonComponent', () => {
       expect(expensesLastYear.borderWidth).withContext("last year's expenses edge").toBe(2);
     });
 
+    it("edges last year's bars on every side, the one on the axis too, and leaves this year's as Chart.js draws them", () => {
+      const [income, expenses, incomeLastYear, expensesLastYear] = component.chartData().datasets;
+
+      expect([incomeLastYear.borderSkipped, expensesLastYear.borderSkipped]).withContext("last year's").toEqual([false, false]);
+      expect([income.borderSkipped, expenses.borderSkipped]).withContext("this year's").toEqual([undefined, undefined]);
+    });
+
     it("keeps this year's bars on their 1px edge, so the 2px edge is last year's alone", () => {
       const [income, expenses] = component.chartData().datasets;
 
@@ -806,6 +814,41 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       .toBeTrue();
     expect(items[3].fillStyle).withContext("last year's expenses swatch").toBeInstanceOf(CanvasPattern);
     expect(items.map(item => item.lineWidth)).withContext('swatch edges').toEqual([1, 1, 2, 2]);
+  });
+
+  it("paints the bottom edge of last year's hollow income bar, on the axis, and nothing inside it", async () => {
+    const holder = fixture.nativeElement as HTMLElement;
+    holder.style.cssText = 'display: block; inline-size: 800px;';
+    document.body.appendChild(holder);
+    try {
+      render(mockTransactionSet, mockPriorYearSet);
+      const canvas = el().querySelector('.chart-container canvas') as HTMLCanvasElement;
+      const chart = Chart.getChart(canvas) as Chart<'bar'>;
+      chart.resize();
+      chart.update('none');
+      const palette = TestBed.inject(ChartThemeService).palette();
+      const edge = colourChannels(palette.incomeEdge);
+      const bars = chart.getDatasetMeta(2).data.map(bar => bar.getProps(['x', 'y', 'base', 'width'], true));
+      const bar = bars.find(props => props['base'] - props['y'] > 24)!;
+      expect(bar).withContext('a bar of last year tall enough to read inside').toBeDefined();
+      const ratio = chart.currentDevicePixelRatio;
+      chart.draw();
+      const context = canvas.getContext('2d', { willReadFrequently: true })!;
+      const at = (x: number, y: number): [number, number, number, number] => {
+        const [r, g, b, a] = context.getImageData(Math.round(x * ratio), Math.round(y * ratio), 1, 1).data;
+        return [r, g, b, a];
+      };
+
+      expect(isNear(at(bar['x'], bar['y']), edge, 24)).withContext('the top edge').toBeTrue();
+      expect(isNear(at(bar['x'], bar['base'] - 1), edge, 24)).withContext('the bottom edge, on the axis').toBeTrue();
+      const inside = Array.from({ length: Math.floor(bar['base'] - bar['y']) - 8 }, (_, row) => at(bar['x'], bar['y'] + 4 + row));
+      expect(inside.filter(pixel => isNear(pixel, edge, 24)).length).withContext('rows inside the edge painted in its colour').toBe(0);
+      expect(inside.filter(pixel => pixel[3] === 0).length)
+        .withContext('rows inside the edge that are clear, all but the grid lines behind the bar')
+        .toBeGreaterThan(inside.length * 0.9);
+    } finally {
+      holder.remove();
+    }
   });
 
   it('renders one table row per month', () => {

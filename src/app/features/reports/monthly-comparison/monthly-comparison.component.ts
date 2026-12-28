@@ -355,7 +355,9 @@ export class MonthlyComparisonComponent {
    * bars filled and last year's hollow inside a 2px edge, and the kind by
    * hatch, income plain and expenses hatched, densely over a tint this year
    * and sparsely over nothing last year. The legend draws each swatch from
-   * the same fill and edge.
+   * the same fill and edge. Last year's bars are edged on every side
+   * (`borderSkipped: false`): Chart.js leaves the side on the axis undrawn,
+   * which a filled bar hides and a hollow one shows as three sides.
    */
   chartData = computed((): ChartData<'bar'> => {
     const data = this.monthlyData();
@@ -391,6 +393,7 @@ export class MonthlyComparisonComponent {
           backgroundColor: 'transparent',
           borderColor: palette.incomeEdge,
           borderWidth: 2,
+          borderSkipped: false,
           maxBarThickness: 32,
         },
         {
@@ -399,6 +402,7 @@ export class MonthlyComparisonComponent {
           backgroundColor: diagonalHatch(palette.expenseEdge, { density: 'sparse' }),
           borderColor: palette.expenseEdge,
           borderWidth: 2,
+          borderSkipped: false,
           maxBarThickness: 32,
         }
       );
