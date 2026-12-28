@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://home-accounter.web.app/welcome/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://home-accounter.web.app/welcome/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://home-accounter.web.app/welcome/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://home-accounter.web.app/welcome/zh-hant/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://home-accounter.web.app/welcome/"/>
+  </url>
+  <url>
+    <loc>https://home-accounter.web.app/welcome/ja/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://home-accounter.web.app/welcome/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://home-accounter.web.app/welcome/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://home-accounter.web.app/welcome/zh-hant/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://home-accounter.web.app/welcome/"/>
+  </url>
+  <url>
+    <loc>https://home-accounter.web.app/welcome/zh-hant/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://home-accounter.web.app/welcome/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://home-accounter.web.app/welcome/ja/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://home-accounter.web.app/welcome/zh-hant/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://home-accounter.web.app/welcome/"/>
+  </url>
+</urlset>
