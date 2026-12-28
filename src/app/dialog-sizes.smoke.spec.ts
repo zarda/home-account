@@ -53,6 +53,7 @@ import { addDays } from './core/utils/transaction-date.utils';
 import {
   PALETTES,
   type Translator,
+  accessibleDescription,
   accessibleName,
   actionRowLook,
   afterTwoFrames,
@@ -473,7 +474,7 @@ describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => 
   );
 
   it(
-    "names Smart Search's box by the label above it, with no placeholder, in a 320px pane opened from the header",
+    "names Smart Search's box by the label above it and describes it by the examples under it, with no placeholder, in a 320px pane opened from the header",
     async () => {
       await bringOnline('smart-search');
       const say = inEnglish();
@@ -498,6 +499,13 @@ describe('dialog sizes, through the doors of #567 (emulator smoke test)', () => 
         expect(label.htmlFor).withContext('the box the label is for').toBe(box.id);
         expect(box.placeholder).withContext("the box's placeholder").toBe('');
         expect(accessibleName(box)).withContext("the box's name").toBe(say('aiSearch.questionLabel'));
+        const described = (box.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+        expect(described).withContext("the ids the box's description is read from, in the dialog the app opened").toEqual(['ai-search-hint']);
+        expect(described.map(id => !!pane.querySelector(`#${id}`)))
+          .withContext('each of them an element of this pane')
+          .toEqual([true]);
+        expect(accessibleDescription(box)).withContext("the box's description, the examples under it").toBe(say('aiSearch.examplesHint'));
+        expect(say('aiSearch.examplesHint')).withContext('the description, which is words').not.toBe('');
 
         const edge = pane.getBoundingClientRect();
         const words = label.getBoundingClientRect();
