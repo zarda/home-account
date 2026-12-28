@@ -4,6 +4,7 @@ import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent, signal } from '
 import { INTRODUCTION_SERVED, LoginComponent } from './login.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { AuthService } from '../../../core/services/auth.service';
+import { AnalyticsService } from '../../../core/services/analytics.service';
 import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
   PALETTES,
@@ -734,5 +735,54 @@ describe('LoginComponent, the link to the introduction', () => {
     const card = build(false, 'en');
     expect(link(card)).toBeNull();
     expect(card.querySelector('.google-btn')).not.toBeNull();
+  });
+});
+
+describe('LoginComponent, a first sign-in', () => {
+  function build(created: boolean): { component: LoginComponent; trackSignUp: jasmine.Spy; asked: jasmine.Spy } {
+    const trackSignUp = jasmine.createSpy('trackSignUp');
+    const asked = jasmine.createSpy('takeCreatedProfile').and.returnValue(created);
+    TestBed.configureTestingModule({
+      imports: [LoginComponent],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            signInWithGoogle: () => Promise.resolve({ id: 'user-9' }),
+            takeCreatedProfile: asked,
+          },
+        },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: TranslationService, useValue: { t: (key: string) => key } },
+        { provide: AnalyticsService, useValue: { trackSignUp } },
+        provideNoMotion(),
+      ],
+    });
+    const component = TestBed.createComponent(LoginComponent).componentInstance;
+    return { component, trackSignUp, asked };
+  }
+
+  it('reports a sign-up when the sign-in made the account its profile', async () => {
+    const { component, trackSignUp, asked } = build(true);
+    await component.signInWithGoogle();
+
+    expect(asked).toHaveBeenCalledOnceWith('user-9');
+    expect(trackSignUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports nothing when the account already had a profile', async () => {
+    const { component, trackSignUp } = build(false);
+    await component.signInWithGoogle();
+
+    expect(trackSignUp).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing when the sign-in fails', async () => {
+    const { component, trackSignUp, asked } = build(true);
+    TestBed.inject(AuthService).signInWithGoogle = () => Promise.reject({ code: 'auth/popup-blocked' });
+    await component.signInWithGoogle();
+
+    expect(asked).not.toHaveBeenCalled();
+    expect(trackSignUp).not.toHaveBeenCalled();
   });
 });

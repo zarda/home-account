@@ -420,6 +420,54 @@ describe('AnalyticsService', () => {
       expect(logged).toContain('settings_change');
     }));
 
+    it('holds a sign-up reported before collection is on, and sends it once it is', fakeAsync(() => {
+      let release: () => void = () => undefined;
+      transport.enablePending = new Promise<void>(resolve => (release = resolve));
+      currentUser.set(freeUser());
+      const service = build();
+      TestBed.tick();
+      tick();
+
+      service.trackSignUp();
+      tick();
+      expect(transport.events).toEqual([]);
+
+      release();
+      tick();
+      expect(transport.events).toEqual([{ name: 'sign_up', params: {} }]);
+    }));
+
+    it('sends a sign-up at once when collection is already on, and only the once', fakeAsync(() => {
+      currentUser.set(freeUser());
+      const service = build();
+      TestBed.tick();
+      tick();
+
+      service.trackSignUp();
+      tick();
+      currentUser.set({ ...freeUser(), preferences: { language: 'ja' } } as unknown as User);
+      TestBed.tick();
+      tick();
+
+      expect(transport.events).toEqual([{ name: 'sign_up', params: {} }]);
+    }));
+
+    it('drops a held sign-up when the account turns out to have collection off', fakeAsync(() => {
+      const service = build();
+      TestBed.tick();
+      tick();
+
+      service.trackSignUp();
+      currentUser.set(premiumUser(false));
+      TestBed.tick();
+      tick();
+      currentUser.set(premiumUser(true));
+      TestBed.tick();
+      tick();
+
+      expect(transport.events).toEqual([]);
+    }));
+
     it('should send through the typed wrappers', fakeAsync(() => {
       currentUser.set(premiumUser(true));
       const service = build();
