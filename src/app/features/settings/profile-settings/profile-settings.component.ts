@@ -81,7 +81,7 @@ export class ProfileSettingsComponent {
   private changeDetector = inject(ChangeDetectorRef);
 
   /** Which pick on each select the account alone holds is its newest. */
-  private readonly picks = new NewestPick<'currency' | 'dateFormat'>();
+  private readonly picks = new NewestPick<'currency' | 'dateFormat' | 'language'>();
 
   currencies = SUPPORTED_CURRENCIES;
 
@@ -233,22 +233,31 @@ export class ProfileSettingsComponent {
    * boot, on its own error fallback and when preferences sync from the
    * database, none of which is someone changing a setting.
    *
-   * Nothing is saved, and no change reported, unless the page ended on the
-   * language picked (ADR 0305). A catalog that fails leaves the page in the
-   * language it fell back to, and the account would otherwise hold one the
-   * page is not drawn in, which the next sync asks for again. A pick
-   * overtaken by a later one while its catalog was out is not the page's
-   * language either, and the later pick saves its own.
+   * Nothing is saved, and no change reported, for a language whose own
+   * catalog failed, nor for a pick that a later pick followed (ADR 0305). A
+   * catalog that fails leaves the page in the language it fell back to, and
+   * the account would otherwise hold one the page is not drawn in, which the
+   * next sync asks for again. A pick followed by a later one is not the
+   * reader's choice any more, and the later pick saves its own: three picks
+   * made while the catalogs are out are one save and one change reported.
    *
-   * The select is set to the language the service ended on as well as bound
-   * to it: a catalog that fails before the page has drawn the pick leaves the
-   * binding where it began, so it writes nothing, as the currency's refusal
-   * explains.
+   * Whether the page ended on the language picked is not asked. The account's
+   * sync runs on every move of the profile, the landing of another control's
+   * save among them, and asks for the language the profile still holds, which
+   * overtakes a catalog in flight. A pick overtaken that way alone is saved
+   * all the same, and the sync its own save sets off brings the page over.
+   *
+   * A catalog that failed puts the select back to the language the service
+   * ended on as well as leaving it bound: one that fails before the page has
+   * drawn the pick leaves the binding where it began, so it writes nothing,
+   * as the currency's refusal explains.
    */
   async onLanguageChange(event: MatSelectChange): Promise<void> {
     const picked: SupportedLocale = event.value;
-    await this.translationService.setLocale(picked);
-    if (this.language() !== picked) {
+    const newest = this.picks.take('language');
+    const arrived = await this.translationService.setLocale(picked);
+    if (!newest()) return;
+    if (!arrived) {
       event.source.value = this.language();
       this.changeDetector.markForCheck();
       return;

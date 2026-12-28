@@ -86,7 +86,10 @@ describe('ProfileSettingsComponent', () => {
         { code: 'ja', name: 'Japanese', nativeName: '日本語' }
       ]
     });
-    mockTranslationService.setLocale.and.callFake(async locale => requestedLocale.set(locale));
+    mockTranslationService.setLocale.and.callFake(async locale => {
+      requestedLocale.set(locale);
+      return true;
+    });
     mockTranslationService.t.and.callFake((key: string) => key);
 
     serviceTheme = signal<ThemePreference>('light');
@@ -598,7 +601,10 @@ describe('ProfileSettingsComponent', () => {
       }
 
       it('shows the language the page fell back to when the picked catalog did not load', async () => {
-        mockTranslationService.setLocale.and.callFake(async () => requestedLocale.set('en'));
+        mockTranslationService.setLocale.and.callFake(async () => {
+          requestedLocale.set('en');
+          return false;
+        });
 
         pick('settings.language', 'ja');
         await settle();
@@ -608,7 +614,10 @@ describe('ProfileSettingsComponent', () => {
       });
 
       it('saves no language whose catalog did not load, and reports no change of setting', async () => {
-        mockTranslationService.setLocale.and.callFake(async () => requestedLocale.set('en'));
+        mockTranslationService.setLocale.and.callFake(async () => {
+          requestedLocale.set('en');
+          return false;
+        });
         const tracked = spyOn(TestBed.inject(AnalyticsService), 'trackSettingsChange');
 
         pick('settings.language', 'ja');
@@ -636,7 +645,7 @@ describe('ProfileSettingsComponent', () => {
         let landFirst: () => void = () => undefined;
         mockTranslationService.setLocale.and.callFake((locale: SupportedLocale) => {
           requestedLocale.set(locale);
-          return locale === 'ja' ? new Promise<void>(resolve => (landFirst = resolve)) : Promise.resolve();
+          return locale === 'ja' ? new Promise<boolean>(resolve => (landFirst = () => resolve(true))) : Promise.resolve(true);
         });
 
         pick('settings.language', 'ja');

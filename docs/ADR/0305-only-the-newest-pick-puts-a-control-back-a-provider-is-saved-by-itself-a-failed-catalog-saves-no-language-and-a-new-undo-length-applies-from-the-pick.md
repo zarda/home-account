@@ -127,13 +127,30 @@ rules, which already held a dotted update of one provider field. Readers
 lay the map over the defaults, so an account whose map did not exist ends
 with a map of one field and reads the same.
 
-**A language is saved only when the page ended on it.** After `setLocale`
-resolves, `onLanguageChange` returns before the save and before the
-analytics event unless `requestedLocale` reads the language picked. That
-is false after a catalog that failed, since the service put it back, and
-false for a pick that a later pick overtook, since `setLocale` resolves
-only once the newest request has settled. The later pick's handler saves
-its own.
+**A language is saved when its own catalog arrived and no later pick
+followed it.** `setLocale` answers whether the catalog of this request
+arrived, and `onLanguageChange` takes a `'language'` ticket before it asks.
+After `setLocale` resolves, which is once the newest request has settled,
+the handler returns before the save and before the analytics event when a
+later pick was made, and puts the select back and returns when its own
+catalog failed. The later pick's handler saves its own, so three picks made
+while the catalogs are out are one save and one event.
+
+Whether `requestedLocale` reads the language picked is not the test. The
+preferences sync runs on every move of the profile and asks for the
+language the profile still holds, which overtakes a catalog in flight: a
+theme whose save lands while `ja.json` is out moves the profile, the sync
+asks for English, and the page ends in English with the pick neither
+failed nor followed by another. Such a pick is saved all the same. Its
+save moves the profile to the language picked, and the sync that follows
+brings the page over.
+
+| The pick's own catalog | A later pick | What overtook it | The pick is |
+|---|---|---|---|
+| arrived | none | nothing | saved |
+| arrived | none | the account's sync | saved; the sync after its save shows it |
+| arrived or failed | made | that pick | not saved; the later pick decides |
+| failed | none | nothing, or the sync | not saved; the select goes back |
 
 **The window's reader sees a pick before the account does.**
 `UndoWindowService` answers `windowMs()`: a length held since a pick, on
@@ -196,6 +213,15 @@ what the seven specs and two smoke files expect.
   whose catalog did not load, and reports no change of setting*; *saves the
   language once its catalog has loaded*; *saves only the newer of two
   languages picked while the first catalog is out*.
+- `profile-settings.language-sync.spec.ts`, over the real
+  `TranslationService` with the sync run on every move of the profile as
+  `AuthService` runs it: a theme's save landing while the picked catalog is
+  out, the save of an earlier language landing while a newer catalog is
+  out, a catalog that fails after the sync overtook it, and Japanese,
+  English and Japanese again saved once. `translation.service.spec.ts`,
+  under *what a request answers about its own catalog*, holds the answer
+  for a request overtaken by a sync, one that fell back, and one that
+  failed after it was overtaken.
 - `security-settings.component.spec.ts`, under *picks made one after the
   other, their saves out at once*: three flips of the switch with the first
   refused while the third is out, and the timeout in the three orders.
@@ -269,6 +295,10 @@ value read at the refusal is already the newer pick, and they pin that.
 - **A language that was not applied is said by nothing but the select
   going back.** The failed catalog is logged to the console; the reader is
   shown no notice.
+- **A pick the account's sync overtook is not on screen until its save
+  lands.** Between the two the page and the select read the language the
+  profile holds. A save that is refused leaves them there, under the
+  notice that names *Language*.
 - **A refused older pick raises a notice and moves nothing.** For a moment
   the notice says a setting was not saved while its control shows a newer
   pick whose own answer is still out.

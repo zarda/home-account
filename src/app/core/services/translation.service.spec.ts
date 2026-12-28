@@ -307,7 +307,7 @@ describe('TranslationService', () => {
 
   describe('syncFromDatabase', () => {
     it('should sync valid locale', async () => {
-      let promise = service.setLocale('en');
+      let promise: Promise<unknown> = service.setLocale('en');
       httpMock.expectOne('/assets/i18n/en.json').flush(mockTranslations);
       await promise;
 
@@ -355,6 +355,61 @@ describe('TranslationService', () => {
       expect(service.t('word')).withContext('the catalog').toBe(word);
       expect(document.documentElement.lang).withContext('<html lang>').toBe(lang);
     }
+
+    describe('what a request answers about its own catalog', () => {
+      it('answers that its catalog arrived when nothing overtook it', async () => {
+        const asked = service.setLocale('ja');
+        httpMock.expectOne(url('ja')).flush(JA);
+
+        expect(await asked).toBeTrue();
+      });
+
+      it('answers that its catalog arrived when a sync overtook it, with the page in the language of the sync', async () => {
+        const asked = service.setLocale('ja');
+        const ja = httpMock.expectOne(url('ja'));
+        const sync = service.syncFromDatabase('en');
+        const en = httpMock.expectOne(url('en'));
+
+        ja.flush(JA);
+        await settle();
+        en.flush(EN);
+        await sync;
+
+        expect(await asked).withContext('the overtaken request, of its own catalog').toBeTrue();
+        expectOnScreen('en', 'English', 'en');
+      });
+
+      it('answers that its catalog failed when it fell back to the default language', async () => {
+        spyOn(console, 'error');
+        const asked = service.setLocale('ja');
+        httpMock.expectOne(url('ja')).error(new ProgressEvent('error'));
+        await settle();
+        httpMock.expectOne(url('en')).flush(EN);
+
+        expect(await asked).toBeFalse();
+        expectOnScreen('en', 'English', 'en');
+      });
+
+      it('answers that its catalog failed when it failed after being overtaken', async () => {
+        spyOn(console, 'error');
+        const asked = service.setLocale('ja');
+        const ja = httpMock.expectOne(url('ja'));
+        const sync = service.syncFromDatabase('en');
+        httpMock.expectOne(url('en')).flush(EN);
+        await sync;
+        ja.error(new ProgressEvent('error'));
+
+        expect(await asked).toBeFalse();
+      });
+
+      it('answers that the default language failed', async () => {
+        spyOn(console, 'error');
+        const asked = service.setLocale('en');
+        httpMock.expectOne(url('en')).error(new ProgressEvent('error'));
+
+        expect(await asked).toBeFalse();
+      });
+    });
 
     it('asks for English when a Japanese browser syncs to it, and ends in English when en.json lands first', async () => {
       browserSays('ja-JP');
