@@ -171,7 +171,9 @@ const RENDER_HOOK_FOCUS_MESSAGE =
 
 /**
  * A font size written from TypeScript (#671): an assignment to a member named
- * `fontSize`, plain or computed, and a `setProperty('font-size', …)`. Settings'
+ * `fontSize`, plain or computed, a `setProperty('font-size', …)`, and a
+ * `setStyle(el, 'font-size', …)` or `setStyle(el, 'fontSize', …)`, on a
+ * renderer or called bare. Settings'
  * text size scales the root, and every size in a stylesheet or a template is
  * held to `rem` and `em` by font-size:check, which reads no TypeScript; a
  * size set from code is a size that gate never sees. The assignment is matched
@@ -179,10 +181,11 @@ const RENDER_HOOK_FOCUS_MESSAGE =
  * variable (`const s = el.style; s.fontSize = …`) is read too.
  * FitTextDirective is the one writer in the app's own code (ADR 0241), and the
  * helpers under core/services/testing build probes that only specs run; each
- * has a block below that restates the list without this pair. Not read: a
+ * has a block below that restates the list without these three. Not read: a
  * `font` shorthand (`style.font`, a canvas context's `font`), `cssText`,
- * `setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, and a
- * Chart.js option object (`font: { size: 12 }`), which is no style at all.
+ * `setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, a
+ * `setStyle` whose property name is not a string literal, and a Chart.js
+ * option object (`font: { size: 12 }`), which is no style at all.
  * scripts/check-lint-guards.mjs carries its own copies of the strings.
  */
 const FONT_SIZE_ASSIGNMENT_SELECTOR =
@@ -190,6 +193,9 @@ const FONT_SIZE_ASSIGNMENT_SELECTOR =
   ":matches([property.name='fontSize'], [property.value=/^(fontSize|font-size)$/])";
 const FONT_SIZE_SET_PROPERTY_SELECTOR =
   "CallExpression[callee.property.name='setProperty'][arguments.0.value='font-size']";
+const FONT_SIZE_SET_STYLE_SELECTOR =
+  "CallExpression:matches([callee.property.name='setStyle'], [callee.name='setStyle'])" +
+  "[arguments.1.value=/^(fontSize|font-size)$/]";
 const FONT_SIZE_WRITE_MESSAGE =
   "Set a font size in a stylesheet, in rem or em, where font-size:check reads it. " +
   "A size written from TypeScript does not follow Settings' text size unless the code " +
@@ -350,6 +356,10 @@ const APP_SYNTAX_RESTRICTIONS = [
     message: FONT_SIZE_WRITE_MESSAGE,
   },
   {
+    selector: FONT_SIZE_SET_STYLE_SELECTOR,
+    message: FONT_SIZE_WRITE_MESSAGE,
+  },
+  {
     selector: SWALLOWED_REASON_SELECTOR,
     message: SWALLOWED_REASON_MESSAGE,
   },
@@ -493,7 +503,7 @@ module.exports = defineConfig([
     rules: {
       "no-restricted-syntax": [
         "error",
-        ...appSyntaxWithout(FONT_SIZE_ASSIGNMENT_SELECTOR, FONT_SIZE_SET_PROPERTY_SELECTOR),
+        ...appSyntaxWithout(FONT_SIZE_ASSIGNMENT_SELECTOR, FONT_SIZE_SET_PROPERTY_SELECTOR, FONT_SIZE_SET_STYLE_SELECTOR),
       ],
     },
   },
@@ -508,7 +518,7 @@ module.exports = defineConfig([
     rules: {
       "no-restricted-syntax": [
         "error",
-        ...appSyntaxWithout(FONT_SIZE_ASSIGNMENT_SELECTOR, FONT_SIZE_SET_PROPERTY_SELECTOR),
+        ...appSyntaxWithout(FONT_SIZE_ASSIGNMENT_SELECTOR, FONT_SIZE_SET_PROPERTY_SELECTOR, FONT_SIZE_SET_STYLE_SELECTOR),
       ],
     },
   },

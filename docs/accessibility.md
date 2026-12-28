@@ -3761,12 +3761,13 @@ resting opacity* and before *Check colour contrast*.
   `tailwind.config.js` is outside `src`; a `template:` that is not a
   string literal; and a spec's host template.
 
-`font-size:check` reads no TypeScript, so `npm run lint` holds the two ways
+`font-size:check` reads no TypeScript, so `npm run lint` holds the three ways
 code writes a size on a style: an assignment to a member named `fontSize`,
 plain or computed (`el.style.fontSize = …`, `style['font-size'] = …`),
 whatever it is written on, so a style object held in a variable is read
-too; and a `setProperty('font-size', …)`. Both are `no-restricted-syntax`
-selectors in the list every `.ts` file under `src/app` but a spec is held
+too; a `setProperty('font-size', …)`; and a `setStyle(el, 'font-size', …)`
+or `setStyle(el, 'fontSize', …)`, on a renderer or called bare. All three
+are `no-restricted-syntax` selectors in the list every `.ts` file under `src/app` but a spec is held
 to. Two populations are exempt, each by a block of `eslint.config.js` that
 restates the rest of the list and carries its reason:
 `shared/directives/fit-text.directive.ts`, the one place in the app's own
@@ -3779,7 +3780,8 @@ one of which sizes a probe to read what a size token computes to
 both directions and proves, by fixture, that each exempt file is still
 under every other selector. Lint does not read a `font` shorthand
 (`style.font`, or a canvas context's `font`), `cssText`,
-`setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, or a
+`setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, a
+`setStyle` whose property name is not a string literal, or a
 custom property set from code that a stylesheet then reads as a size.
 Chart.js sizes its canvas text from option objects (`font: { size: 12 }`),
 which are no style and stay unread by either gate

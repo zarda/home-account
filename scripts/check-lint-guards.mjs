@@ -98,11 +98,12 @@
  *     holds one. It sits in the app's list and in every block that restates it, so all
  *     four rows below list it.
  *   - A font size written from TypeScript (#671): an assignment to a member
- *     named `fontSize`, plain or computed, and a `setProperty('font-size', …)`.
+ *     named `fontSize`, plain or computed, a `setProperty('font-size', …)`,
+ *     and a `setStyle(el, 'font-size', …)` or `setStyle(el, 'fontSize', …)`.
  *     font-size:check holds every size in a stylesheet and a template to rem
  *     and em and reads no TypeScript, so a size set from code is one it never
  *     sees. FitTextDirective is the one writer in the app's own code (ADR
- *     0241) and has a block that restates the list without the pair; the
+ *     0241) and has a block that restates the list without the three; the
  *     helpers under core/services/testing, which only specs run and one of
  *     which sizes a probe to read a token, have another. Both exemptions are
  *     rows below, asserted in both directions, and the self-test proves each
@@ -233,6 +234,7 @@
  *   - A font size set from TypeScript some other way: the `font` shorthand
  *     (`style.font`, and a canvas context's `font`), `cssText`,
  *     `setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, a
+ *     `setStyle` whose property name is not a string literal, a
  *     custom property a stylesheet then reads as a size, and a Chart.js option
  *     object (`font: { size: 12 }`), which is no style and sizes canvas text in
  *     px all the same.
@@ -447,16 +449,20 @@ const DIALOG_OPEN_SIZE_SELECTOR =
 
 /**
  * A font size written from TypeScript: an assignment to a member named
- * `fontSize`, and a `setProperty('font-size', …)`. Plain strings, not imported,
+ * `fontSize`, a `setProperty('font-size', …)`, and a `setStyle` of either
+ * spelling. Plain strings, not imported,
  * so a drift from eslint.config.js shows up as a resolved-selector mismatch
- * below. The pair rides the app's list and the analytics transport's block,
- * and is left out of FitTextDirective's and the testing helpers'.
+ * below. The three ride the app's list and the analytics transport's block,
+ * and are left out of FitTextDirective's and the testing helpers'.
  */
 const FONT_SIZE_ASSIGNMENT_SELECTOR =
   'AssignmentExpression > MemberExpression.left' +
   ":matches([property.name='fontSize'], [property.value=/^(fontSize|font-size)$/])";
 const FONT_SIZE_SET_PROPERTY_SELECTOR =
   "CallExpression[callee.property.name='setProperty'][arguments.0.value='font-size']";
+const FONT_SIZE_SET_STYLE_SELECTOR =
+  "CallExpression:matches([callee.property.name='setStyle'], [callee.name='setStyle'])" +
+  "[arguments.1.value=/^(fontSize|font-size)$/]";
 
 /**
  * A call of `swallowed` without a reason of at least three words as a string
@@ -533,6 +539,7 @@ const SYNTAX_POPULATIONS = [
       DIALOG_OPEN_SIZE_SELECTOR,
       FONT_SIZE_ASSIGNMENT_SELECTOR,
       FONT_SIZE_SET_PROPERTY_SELECTOR,
+      FONT_SIZE_SET_STYLE_SELECTOR,
       SWALLOWED_REASON_SELECTOR,
     ],
   },
@@ -547,11 +554,12 @@ const SYNTAX_POPULATIONS = [
       DIALOG_OPEN_SIZE_SELECTOR,
       FONT_SIZE_ASSIGNMENT_SELECTOR,
       FONT_SIZE_SET_PROPERTY_SELECTOR,
+      FONT_SIZE_SET_STYLE_SELECTOR,
       SWALLOWED_REASON_SELECTOR,
     ],
   },
   {
-    label: 'FitTextDirective — the app\'s list less the font-size pair',
+    label: 'FitTextDirective — the app\'s list less the font-size three',
     files: ['src/app/shared/directives/fit-text.directive.ts'],
     expectedSelectors: [
       DIRECT_LISTENER_SELECTOR,
@@ -564,7 +572,7 @@ const SYNTAX_POPULATIONS = [
     ],
   },
   {
-    label: 'the testing helpers — the app\'s list less the font-size pair',
+    label: 'the testing helpers — the app\'s list less the font-size three',
     files: [
       'src/app/core/services/testing/icon-box.ts',
       'src/app/core/services/testing/key-press.ts',
@@ -1518,14 +1526,23 @@ async function selfTest() {
       ['export const f = (el: HTMLElement): number => parseFloat(getComputedStyle(el).fontSize);'], []],
     ['a Chart.js font option and a fontSize key in an object pass', fontSizeAppPath,
       ['export const options = { plugins: { legend: { labels: { font: { size: 12 } } } }, fontSize: 12 };'], []],
+    ['a renderer\'s setStyle of font-size in app code is refused once', fontSizeAppPath,
+      ["export const f = (r: { setStyle(el: unknown, name: string, value: string): void }, el: HTMLElement): void => r.setStyle(el, 'font-size', '12px');"], [1]],
+    ['a setStyle of fontSize, called bare, is refused once', fontSizeAppPath,
+      ['declare function setStyle(el: unknown, name: string, value: string): void;', "export const f = (el: HTMLElement): void => setStyle(el, 'fontSize', '12px');"], [2]],
+    ['a setStyle of another property passes', fontSizeAppPath,
+      ["export const f = (r: { setStyle(el: unknown, name: string, value: string): void }, el: HTMLElement): void => r.setStyle(el, 'line-height', '1.2');"], []],
+    ['a removeStyle of font-size passes', fontSizeAppPath,
+      ["export const f = (r: { removeStyle(el: unknown, name: string): void }, el: HTMLElement): void => r.removeStyle(el, 'font-size');"], []],
     ['a setProperty of another property passes', fontSizeAppPath,
       ["export const f = (el: HTMLElement): void => el.style.setProperty('line-height', '1.2');"], []],
-    ['FitTextDirective may write a font size both ways, and a loose type default beside them is refused once', fitTextPath,
+    ['FitTextDirective may write a font size all three ways, and a loose type default beside them is refused once', fitTextPath,
       [
         "export const f = (el: HTMLElement): void => { el.style.fontSize = '12px'; };",
         "export const g = (el: HTMLElement): void => el.style.setProperty('font-size', '12px');",
+        "export const h = (r: { setStyle(el: unknown, name: string, value: string): void }, el: HTMLElement): void => r.setStyle(el, 'font-size', '12px');",
         looseTypeLine,
-      ], [3]],
+      ], [4]],
     ['a testing helper may size a probe, and a loose type default beside it is refused once', testingHelperPath,
       ["export const f = (el: HTMLElement): void => { el.style.fontSize = 'var(--text-sm)'; };", looseTypeLine], [2]],
     ['a style.fontSize assignment in a spec passes', 'src/app/features/about/font-size-fixture.component.spec.ts',
