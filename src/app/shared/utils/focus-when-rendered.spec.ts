@@ -498,6 +498,38 @@ class HeldPageComponent {
   };
 }
 
+/**
+ * The same port over a page whose failed state is a direct child of the
+ * page's own container, as the dashboard's period failure is: once the
+ * Retry has left, the nearest thing still standing around it is the whole
+ * page, some of which is in view wherever the reader has scrolled to.
+ */
+@Component({
+  standalone: true,
+  template: `
+    <div class="port" style="height: 200px; overflow-y: auto; scroll-padding-top: 40px; position: relative">
+      <div class="page-container" style="display: block">
+        <h1 class="title" tabindex="-1" style="margin: 0; height: 30px">Title</h1>
+        <button type="button" class="far-landing" style="display: block; height: 20px">Far</button>
+        <div style="height: 600px"></div>
+        @if (failed()) {
+          <button type="button" class="retry" style="display: block; height: 20px">Retry</button>
+        }
+        <div style="height: 1200px"></div>
+      </div>
+    </div>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+class HeldContainerPageComponent {
+  readonly failed = signal(true);
+  readonly context: FocusContext = {
+    host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+    injector: inject(Injector),
+    destroyRef: inject(DestroyRef)
+  };
+}
+
 describe('holdFocusWhenRendered', () => {
   let fixture: ComponentFixture<HeldPageComponent>;
   let page: HeldPageComponent;
@@ -766,6 +798,81 @@ describe('holdFocusWhenRendered', () => {
       elsewhere.blur();
 
       expect(hold.pressInView()).withContext('the host, some of it in view').toBeTrue();
+    });
+  });
+
+  describe('a press whose control leaves a whole page around it', () => {
+    let tall: ComponentFixture<HeldContainerPageComponent>;
+    let port: HTMLElement;
+    let far: HTMLElement;
+
+    const within = <T extends HTMLElement = HTMLElement>(selector: string): T =>
+      (tall.nativeElement as HTMLElement).querySelector<T>(selector)!;
+
+    function settle(): void {
+      tall.detectChanges();
+      TestBed.tick();
+    }
+
+    function pressItsRetry(): FocusHold {
+      const retry = within('.retry');
+      port.scrollTop = retry.offsetTop - 60;
+      retry.focus({ preventScroll: true });
+      const hold = holdFocusWhenRendered(tall.componentInstance.context, '.title');
+      tall.componentInstance.failed.set(false);
+      settle();
+      return hold;
+    }
+
+    beforeEach(() => {
+      tall = TestBed.createComponent(HeldContainerPageComponent);
+      tall.detectChanges();
+      port = within('.port');
+      far = within('.far-landing');
+    });
+
+    it('is still placed where the Retry stood, and a landing out of view is focused in place while that spot is in view', () => {
+      const hold = pressItsRetry();
+      const before = port.scrollTop;
+      const focused = spyOn(far, 'focus').and.callThrough();
+      expect(within('.retry')).withContext('the Retry, gone with the failure').toBeNull();
+      expect(hold.pressInView()).toBeTrue();
+
+      focusWhenRendered(tall.componentInstance.context, '.far-landing', { onlyIfDropped: true, held: hold });
+      settle();
+
+      expect(focused).toHaveBeenCalledOnceWith({ preventScroll: true });
+      expect(port.scrollTop).withContext('the port, where the reader was reading').toBe(before);
+    });
+
+    it('is out of view once the reader has scrolled two screens on, though the page around it still meets the port', () => {
+      const hold = pressItsRetry();
+      port.scrollTop += 400;
+      const focused = spyOn(far, 'focus').and.callThrough();
+      expect(inView(within('.page-container'))).withContext('the page container, some of it in view').toBeTrue();
+      expect(hold.pressInView()).toBeFalse();
+
+      focusWhenRendered(tall.componentInstance.context, '.far-landing', { onlyIfDropped: true, held: hold });
+      settle();
+
+      expect(document.activeElement).toBe(far);
+      expect(focused).toHaveBeenCalledOnceWith();
+      expect(port.scrollTop).withContext('the port, taken to the landing').toBeLessThan(100);
+    });
+
+    it('is out of view once the spot has passed under the header\'s band', () => {
+      const hold = pressItsRetry();
+      port.scrollTop += 45;
+
+      expect(hold.pressInView()).toBeFalse();
+    });
+
+    it('is in view again for a reader who scrolled away and came back', () => {
+      const hold = pressItsRetry();
+      port.scrollTop += 400;
+      port.scrollTop -= 400;
+
+      expect(hold.pressInView()).toBeTrue();
     });
   });
 

@@ -84,8 +84,11 @@ export interface FocusHold {
   /**
    * Whether the place the Retry was pressed from is in view (inView): the
    * control that held focus at the press, or, once it has left the page,
-   * the nearest element around it that is still there, up to the host. A
-   * press that held no focus under the host is placed on the host.
+   * the spot it stood on, which is its box as the press found it, moved by
+   * however far everything around it has scrolled since. The element left
+   * standing around a control that has gone can be the whole page, some of
+   * which is in view wherever the reader is, so it is not what is asked
+   * about. A press that held no focus under the host is placed on the host.
    */
   pressInView(): boolean;
   /** Ends the hold and its watch. `standing()` answers null from then on. */
@@ -186,7 +189,7 @@ export function holdFocusWhenRendered(
 ): FocusHold {
   previous?.release();
   const { host, destroyRef } = context;
-  const place = placeOfPress(host);
+  const press = pressOf(host);
   let stood: HTMLElement | null = null;
   let watch: AbortController | null = null;
   let released = false;
@@ -218,29 +221,61 @@ export function holdFocusWhenRendered(
   focusWhenRendered(context, target, { onlyIfDropped: true, preventScroll: !scrollTo, unless: () => released, landed: stand });
   return {
     standing: () => stood,
-    pressInView: () => {
-      const drawn = place.find(hasBox) ?? boxAround(host);
-      return !!drawn && inView(drawn);
-    },
+    pressInView: () => pressInView(press, host),
     release,
   };
 }
 
 /**
- * Where a press was made from, narrowest first: the control that holds
- * focus under `host` and each element around it up to the host; the host
- * alone where focus is not under it, as after a tap in a browser that does
- * not focus a tapped button.
+ * Where a press was made from: the control that held focus under the host,
+ * with the box it drew and how far each element around it, up to the
+ * document's root, was scrolled, all as the press found them. No control
+ * where focus was not under the host, as after a tap in a browser that
+ * does not focus a tapped button, or where the control drew no box.
  */
-function placeOfPress(host: HTMLElement): Element[] {
+interface Press {
+  control: Element | null;
+  box: DOMRect | null;
+  around: { element: Element; top: number; left: number }[];
+}
+
+function pressOf(host: HTMLElement): Press {
   const active = host.ownerDocument.activeElement;
-  if (!active || active === host || !host.contains(active)) return [host];
-  const place: Element[] = [];
-  for (let around: Element | null = active; around && around !== host; around = around.parentElement) {
-    place.push(around);
+  if (!active || active === host || !host.contains(active) || !hasBox(active)) {
+    return { control: null, box: null, around: [] };
   }
-  place.push(host);
-  return place;
+  const around: Press['around'] = [];
+  for (let element = active.parentElement; element; element = element.parentElement) {
+    around.push({ element, top: element.scrollTop, left: element.scrollLeft });
+  }
+  return { control: active, box: active.getBoundingClientRect(), around };
+}
+
+/**
+ * Whether the place of `press` is in view. A control still drawn is asked
+ * itself. One that has gone is asked for by the spot it stood on: its box
+ * moved by what each element still around it has scrolled since the press,
+ * and clipped as that element's content is. A press with no control is the
+ * host's, or, for a host that draws no box, the nearest element around it
+ * that does.
+ */
+function pressInView(press: Press, host: HTMLElement): boolean {
+  const { control, box } = press;
+  if (!control || !box) {
+    const drawn = hasBox(host) ? host : boxAround(host);
+    return !!drawn && inView(drawn);
+  }
+  if (hasBox(control)) return inView(control);
+  const standing = press.around.filter(({ element }) => element.isConnected);
+  const nearest = standing[0]?.element;
+  if (!nearest) return false;
+  let down = 0;
+  let across = 0;
+  for (const { element, top, left } of standing) {
+    down += top - element.scrollTop;
+    across += left - element.scrollLeft;
+  }
+  return boxInView(new DOMRect(box.x + across, box.y + down, box.width, box.height), nearest);
 }
 
 /** Whether `element` is on the page and draws a box of some area. */
@@ -270,16 +305,24 @@ function boxAround(host: Element): Element | null {
  * element under that band is not in view, and neither is one with no box.
  */
 export function inView(element: Element): boolean {
-  const view = element.ownerDocument.defaultView;
-  if (!view) return false;
-  const box = element.getBoundingClientRect();
+  return boxInView(element.getBoundingClientRect(), element.parentElement);
+}
+
+/**
+ * Whether any part of `box`, a box in the window's coordinates, can be seen
+ * as content of `within`: inside the window, inside `within` where it clips
+ * or scrolls, and inside every such element around it, as inView reads it.
+ */
+function boxInView(box: DOMRect, within: Element | null): boolean {
+  const view = within?.ownerDocument.defaultView;
+  if (!within || !view) return false;
   if (box.width === 0 || box.height === 0) return false;
-  const root = element.ownerDocument.documentElement;
+  const root = within.ownerDocument.documentElement;
   let top = paddingTopOf(view, root);
   let bottom = root.clientHeight;
   let left = 0;
   let right = root.clientWidth;
-  for (let around = element.parentElement; around && around !== root; around = around.parentElement) {
+  for (let around: Element | null = within; around && around !== root; around = around.parentElement) {
     const style = view.getComputedStyle(around);
     if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
     const port = around.getBoundingClientRect();
