@@ -595,6 +595,56 @@ describe('ForecastComponent, through its own template', () => {
         expect(streams[2].observed).toBeFalse();
       });
 
+      it("opens the read of the horizon drawn again, once, when the Retry of a failed horizon change is refused", () => {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        stop(streams[1], true);
+        expect(el().querySelector('app-load-failed')).withContext('the failed state, after the change').not.toBeNull();
+
+        el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+        fixture.detectChanges();
+        stop(streams[2], false);
+
+        expect(component.horizon()).withContext('the horizon, once the Retry is refused').toBe(30);
+        expect(el().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        expect(asked()).withContext('the horizons read').toEqual([30, 60, 60, 30]);
+        expect(streams[3].observed).withContext('the reopened read, listened to').toBeTrue();
+
+        streams[3].next([occurrenceFor({ amount: 100 }), occurrenceFor({ amount: 25 })]);
+        fixture.detectChanges();
+        expect(component.projectedNet()).withContext('the projected net, with the rule added since').toBe(-125);
+      });
+
+      it('opens nothing more when that reopened read is refused too', () => {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        stop(streams[1], true);
+        el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+        fixture.detectChanges();
+        stop(streams[2], false);
+
+        stop(streams[3], false);
+
+        expect(asked()).withContext('the horizons read, no fifth').toEqual([30, 60, 60, 30]);
+      });
+
+      it('opens nothing again when the first read, or its Retry, is refused: there are no figures to keep live', () => {
+        fixture.detectChanges();
+        stop(streams[0], true);
+        el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+        fixture.detectChanges();
+
+        stop(streams[1], false);
+
+        expect(asked()).withContext('the horizons read').toEqual([30, 30]);
+      });
+
       it('reopens once when the refusal arrives as the read is subscribed to', () => {
         fixture.detectChanges();
         streams[0].next([occurrenceFor({ amount: 100 })]);

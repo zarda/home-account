@@ -113,6 +113,13 @@ export class ForecastComponent implements OnInit, OnDestroy {
   private occurrenceSub: Subscription | null = null;
 
   /**
+   * Whether any read has answered since the tab opened, so that figures
+   * stand behind whatever state is drawn now: a failed state lowered by a
+   * refusal puts them back on screen.
+   */
+  private drawn = false;
+
+  /**
    * Whether the rules read behind the horizon shown failed before it
    * answered (#564): the tab says so, with a Retry, in place of the empty
    * state and of a projection that would add up to zero.
@@ -174,14 +181,17 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * is handed to the Retry, as after a retried read. The first read's
    * failure follows no press, and moves no focus.
    *
-   * A horizon change that is refused leaves the old horizon's figures drawn
-   * with no listener behind them, the old one closed and the new one ended,
-   * so they followed no later change to the rules until a horizon was
-   * pressed (#675). The read of the horizon drawn is opened again, once:
-   * `reopened` marks that read, and a refusal of it opens nothing more, so a
-   * refusal that repeats, as on an account signing out, cannot loop. Its
-   * failure is owned up to as a horizon change's is. A refused first read
-   * or Retry has no figures to keep live and opens nothing.
+   * A refusal that comes once figures have been drawn (`drawn`) leaves them
+   * on screen with no listener behind them, the old one closed and the new
+   * one ended, so they followed no later change to the rules until a
+   * horizon was pressed (#675). That is a refused horizon change, and as
+   * much the refused Retry of a horizon change that failed, whose refusal
+   * lowers the failed state over the old horizon's figures. The read of the
+   * horizon drawn is opened again, once: `reopened` marks that read, and a
+   * refusal of it opens nothing more, so a refusal that repeats, as on an
+   * account signing out, cannot loop. Its failure is owned up to as a
+   * horizon change's is. A refused first read, or the refused Retry of one
+   * that failed, has no figures to keep live and opens nothing.
    *
    * The subscription is held before the read is subscribed to, since a read
    * that ends as it is subscribed to opens the next one from inside that
@@ -201,6 +211,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
         next: occurrences => {
           const first = !answered;
           answered = true;
+          this.drawn = true;
           this.occurrences.set(occurrences);
           this.drawnHorizon.set(horizon);
           this.isLoading.set(false);
@@ -213,7 +224,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
           const refused = !answered && !failed;
           if (refused) this.horizon.set(this.drawnHorizon());
           if (!answered && (retried || (changed && failed))) this.focusAfterRetry(retried);
-          if (refused && changed && !reopened) this.subscribeOccurrences({ changed: true, reopened: true });
+          if (refused && this.drawn && !reopened) this.subscribeOccurrences({ changed: true, reopened: true });
         },
       }));
   }

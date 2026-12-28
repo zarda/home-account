@@ -208,7 +208,11 @@ failed state in place of the whole tab
   the new horizon was pressed. A refusal of the reopened read opens nothing
   more, so a refusal that repeats, as under an account signing out, cannot
   loop; a failure of it draws the failed state with its *Retry*, focus
-  going to the *Retry* as after a horizon change that failed ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+  going to the *Retry* as after a horizon change that failed. The refused
+  *Retry* of a horizon change that failed is reopened the same way: its
+  refusal lowers the failed state over the old horizon's figures, which
+  are as unlistened to. What decides is that some read has answered since
+  the tab opened, not which press opened the refused one ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **While a retried read is out,** focus stands on the heading of the page
   the forecast is drawn in, Reports' `h1.page-title`, found by
   `pageHeadingOf` at the press and taken without a scroll: the forecast
@@ -243,12 +247,13 @@ button the reader was on.
 
 ## Known gaps
 
-- After a horizon change is refused and the read reopened for the horizon
-  drawn is refused too, the tab holds no live read. It keeps its last
-  figures, which follow no later change to the rules until a horizon is
-  pressed. The reopen is bounded at one.
-- A refused first read, or a refused *Retry*, opens nothing again: there
-  are no figures to keep live.
+- After a horizon change is refused, or the *Retry* of a failed one is,
+  and the read reopened for the horizon drawn is refused too, the tab holds
+  no live read. It keeps its last figures, which follow no later change to
+  the rules until a horizon is pressed. The reopen is bounded at one.
+- A refused first read, or the refused *Retry* of a first read that failed,
+  opens nothing again: no read has answered, so there are no figures to
+  keep live.
 - Amounts are taken as scheduled; variable-amount rules (a fluctuating
   utility bill) project at their configured amount.
 - Only *declared* rules project. A detected-but-unconverted subscription
