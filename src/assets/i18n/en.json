@@ -84,6 +84,7 @@
     "month": "Month",
     "showAsTable": "Show as table",
     "hideTable": "Hide table",
+    "tableScrollArea": "{{name}}, scrollable table",
     "type": "Type",
     "category": "Category",
     "loading": "Loading…",

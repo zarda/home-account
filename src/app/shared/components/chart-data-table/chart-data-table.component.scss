@@ -16,7 +16,8 @@
 
 .chart-data-table {
   inline-size: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: var(--text-sm);
 
   caption {
@@ -36,6 +37,10 @@
   }
 
   thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--mat-card-elevated-container-color, var(--mat-sys-surface-container-low));
     font-weight: 600;
     color: var(--text-muted);
     text-align: end;

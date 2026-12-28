@@ -882,6 +882,25 @@ describe('ForecastComponent, through its own template', () => {
       expect(cellsOf().flat().filter(cell => cell).every(cell => cell!.startsWith('EUR '))).withContext('opened again, in the new currency').toBeTrue();
     });
 
+    it("grounds the table's sticky column heads in the card's own colour, whatever the scheme", () => {
+      document.body.appendChild(el());
+      try {
+        render();
+        open();
+        const card = el().querySelector('mat-card') as HTMLElement;
+        const heads = Array.from(table()!.querySelectorAll<HTMLElement>('thead th'));
+
+        expect(heads.length).toBe(3);
+        expect(getComputedStyle(card).backgroundColor).withContext('the card paints a ground').not.toBe('rgba(0, 0, 0, 0)');
+        for (const head of heads) {
+          expect(getComputedStyle(head).position).toBe('sticky');
+          expect(getComputedStyle(head).backgroundColor).toBe(getComputedStyle(card).backgroundColor);
+        }
+      } finally {
+        el().remove();
+      }
+    });
+
     it("captions the table with the Forecast's words and heads its columns with the date and the two series", () => {
       render();
       open();

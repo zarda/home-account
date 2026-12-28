@@ -9,7 +9,8 @@
 </button>
 
 @if (open()) {
-  <div class="chart-data-table-scroller" [id]="regionId" [appScrollRegion]="captionId">
+  <span hidden [id]="regionNameId">{{ 'common.tableScrollArea' | translate: { name: caption() } }}</span>
+  <div class="chart-data-table-scroller" [id]="regionId" [appScrollRegion]="regionNameId">
     <table class="chart-data-table">
       <caption [id]="captionId">{{ caption() }}</caption>
       <thead>

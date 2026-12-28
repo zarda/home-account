@@ -13,7 +13,7 @@ export interface ChartTableRow {
 /** The rows of a table nobody has open: one empty list, so handing it again changes nothing. */
 export const NO_CHART_ROWS: readonly ChartTableRow[] = [];
 
-/** Numbers the instances made, so each table's caption and scroller have ids of their own. */
+/** Numbers the instances made, so each table's caption, scroller and scroller's name have ids of their own. */
 let made = 0;
 
 /**
@@ -35,8 +35,14 @@ let made = 0;
  *
  * The table stands in a scroller of bounded block size that scrolls both
  * ways, so a long or a wide table scrolls inside it and never the page; the
- * scroller is a scroll region named by the caption, a tab stop only while
- * it overflows.
+ * scroller is a scroll region, a tab stop only while it overflows. The
+ * region has a name of its own, the caption's words and that it is a table
+ * that scrolls (`common.tableScrollArea`), held in a hidden element beside
+ * it: named by the caption as the table is, a screen reader that entered
+ * the region said the one name twice. The column heads stay at the top of
+ * the scroller while the rows scroll under them, on the card's own ground;
+ * the table's borders are separate ones with no spacing, since a collapsed
+ * border belongs to the table's grid and scrolls away from a sticky cell.
  */
 @Component({
   selector: 'app-chart-data-table',
@@ -47,7 +53,7 @@ let made = 0;
   styleUrl: './chart-data-table.component.scss',
 })
 export class ChartDataTableComponent {
-  /** The chart's own name, the table's caption and its scroller's name. */
+  /** The chart's own name: the table's caption, and the words its scroller's name starts with. */
   readonly caption = input.required<string>();
 
   /** The column headers, the row headers' own first. */
@@ -66,6 +72,7 @@ export class ChartDataTableComponent {
   private readonly id = made++;
   readonly captionId = `chart-data-table-caption-${this.id}`;
   readonly regionId = `chart-data-table-region-${this.id}`;
+  readonly regionNameId = `chart-data-table-region-name-${this.id}`;
 
   toggle(): void {
     this.open.update(open => !open);

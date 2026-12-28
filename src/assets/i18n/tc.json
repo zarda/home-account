@@ -84,6 +84,7 @@
     "month": "月份",
     "showAsTable": "以表格顯示",
     "hideTable": "隱藏表格",
+    "tableScrollArea": "{{name}}，可捲動的表格",
     "type": "類型",
     "category": "類別",
     "loading": "載入中…",
