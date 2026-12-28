@@ -18,7 +18,9 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
  * on the host's `offline-line-shown` class, which the host carries only
  * while offline and which the shell reads too, to stand the line off the
  * header. It looks as the household page's own offline line does, so the two
- * read as one family.
+ * read as one family, but for an edge round its box in the colour of its
+ * words: the fill alone reads 1.02:1 against the page in light, and no fill
+ * is painted at all in forced colours, where a border still is.
  *
  * The sentence ends by saying that changes are saved when the connection
  * returns, which is not so on every page: the household page's changes need
@@ -46,7 +48,8 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
       display: flex;
       align-items: center;
       gap: 8px 12px;
-      padding: 12px 16px;
+      padding: 11px 15px;
+      border: 1px solid var(--color-warning-text);
       border-radius: var(--radius-md);
       background: var(--color-warning-light);
       color: var(--color-warning-text);

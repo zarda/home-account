@@ -10,7 +10,13 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { type SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
   AUDIT_SCHEMES,
+  PALETTES,
   catalogTranslationStub,
+  channels,
+  expectEdgeFirmInHighContrast,
+  inPalette,
+  paintedBackground,
+  ratio,
   provideNoMotion,
   runAxe,
   standOnThePage,
@@ -212,6 +218,29 @@ describe('StaleLineComponent', () => {
       expect(button()).toBeNull();
     });
   }
+
+  it("draws an edge round its box in the colour of its words, which holds 3:1 against the box's fill and the page under it in both high-contrast palettes", () => {
+    create();
+    mark();
+    const edged = box();
+    const style = getComputedStyle(edged);
+
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      expect(style.getPropertyValue(`border-${side}-width`)).withContext(`${side}, its width`).toBe('1px');
+      expect(style.getPropertyValue(`border-${side}-style`)).withContext(`${side}, its style`).toBe('solid');
+    }
+    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft])
+      .withContext('the padding, a pixel less each way so the box is the size it was')
+      .toEqual(['11px', '15px', '11px', '15px']);
+    expectEdgeFirmInHighContrast(edged, 'border-top-color', "the box's edge", '--color-warning-text');
+    for (const { name, classes } of PALETTES) {
+      inPalette(classes, () => {
+        expect(ratio(channels(getComputedStyle(edged).borderTopColor).rgb, paintedBackground(host().parentElement!)))
+          .withContext(`${name}: the edge against the page under the box`)
+          .toBeGreaterThanOrEqual(3);
+      });
+    }
+  });
 
   it('marks the line with an icon hidden from a screen reader', () => {
     create();
