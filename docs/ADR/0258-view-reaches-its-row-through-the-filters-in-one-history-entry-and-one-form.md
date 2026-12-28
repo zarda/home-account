@@ -111,7 +111,9 @@ cleared, and:
   [0308](0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md):
   a set the panel sends before it has taken the cleared one, a search or
   an amount its own timer commits, leaves the landing parked for the
-  cleared set. No form opens on a set that holds a filter.*;
+  cleared set. A parked id lands on no set that holds a filter, and the
+  pass the cleared set starts opens no form if a filter is set when its
+  reads are over, a search the reader committed meanwhile.*;
 - **never clears twice.** The second pass is told the filters were
   cleared. A row still not listed is scrolled to and opened with no second
   clear and no second notice;

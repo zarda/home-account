@@ -39,7 +39,9 @@ Amends 0258 in one rule. That record's parked landing was let go by *any
 other set that reaches the page first*. It is now let go only when another
 set was handed to the panel in the cleared one's place. Keeps 0258's
 rejection of *landing on whatever set the panel sends next*: a parked id
-still opens only on a set with no filter in it. Keeps 0258's one clear,
+still lands only on a set with no filter in it, and the pass that set
+starts opens nothing if a filter is set when its reads are over. Keeps
+0258's one clear,
 its one notice, its yield to a newer *View* and its open form left alone;
 keeps 0271's two sentences and
 [0284](0284-five-small-holds.md)'s announcement beside a waiting *Undo*;
@@ -110,8 +112,15 @@ window's read has not failed. If so, and the filters are what hide it,
 they are cleared as before. Otherwise, when the first step was a refresh,
 the row's date is jumped to, whether a filter is set or not and on the
 pass after a clear too. A date the first step already jumped to is not
-jumped to again, and nothing follows a read that failed, which would take
-the list's error down.
+jumped to again while the window that settled holds it, and nothing
+follows a read that failed, which would take the list's error down.
+
+A jump of the landing's own can be replaced before it lands: the reader
+flips the date sort, the window is reset under the new order, and the
+jump ends unanswered. The row is then still to find and the settled
+window does not hold its date. The landing asks `isInLoadedRange` again
+there and jumps once more; it used to open the form over a window that
+never went to the row.
 
 ### It looks again after that jump
 
@@ -130,8 +139,22 @@ that object came from the panel before it took the clear: the landing
 stays parked, and the empty set the panel sends next opens the row. When
 the page no longer holds it, an insight chip or another page's filters
 having been handed over in its place, no empty set follows, and the id is
-let go as 0258 decided. In neither case does a form open on a set that
-holds a filter.
+let go as 0258 decided. In neither case does a parked id land on a set
+that holds a filter.
+
+### The pass after a clear opens nothing under a filter
+
+The cleared set lets the parked id go as the second pass begins, and that
+pass still has the transaction and the window to read. A search the
+reader commits meanwhile reaches `onFiltersChanged` with nothing parked,
+so nothing there stops the pass, and it used to open the form over a
+list the reader had just filtered, the row not in it. The pass now looks
+once its last wait is over: told the filters were cleared, and with
+`hasFilterSet()` true, it scrolls to nothing and opens nothing. Nothing
+more is said; the clear already was. So no form is opened by a landing
+that cleared the filters while a filter is set. A form already open when
+a filter is set afterwards stays open, and an arrival's first landing
+opens under whatever set it arrived on, as before.
 
 ### The newest whole-window read lowers the first-load state
 
@@ -146,8 +169,16 @@ so a scroll made while the page was out was read as drift and undone.
 *View*'s smooth scroll to a row near the window's edge crossed the fetch
 that scroll itself set off, and the list was pulled back short of the row.
 Both measurements now add the paging root's `scrollTop`, so only what a
-page pushed the rows by is made up for, and an appended page writes no
-scroll position.
+page pushed the rows by is made up for, and an appended page that trims
+nothing writes no scroll position.
+
+An appended page that trims the head of the window does move the rows, and
+when it takes more above the anchor than it adds the content gets shorter.
+Near the bottom the browser then pulls the root up at layout to fit. Read
+after the render, that pull was taken for the reader's own scroll and the
+trim was made up for twice: the list jumped up. Where the root stood is
+read once the page is in and before it renders, and the drift is added to
+that; a drift under one pixel writes nothing.
 
 ### Where it is held
 
@@ -166,7 +197,11 @@ scroll position.
   clear, and the page left during it; *a row that answers the search by
   its typo pass alone and that the window lacks*, cleared after the jump
   when it came in unlisted, nothing cleared when it came in listed, after
-  a failed jump, or a second time; and, among the parked landing's cases,
+  a failed jump, or a second time, the search typed again during the
+  second pass's jump; *jumps again when its own jump was replaced*, the
+  sort flipped before it landed; *opens no form when the reader's own
+  search is committed while the pass after the clear still reads the
+  window*; and, among the parked landing's cases,
   *keeps the landing when … arrives before the panel has taken the cleared
   set*, for a search, an amount and a type, *lets go of the landing when …
   is handed to the panel in the place of the cleared set*, and two over
@@ -175,7 +210,9 @@ scroll position.
 - **The list.** `transaction-list.component.spec.ts`, *the scroll anchor
   of a page fetch while the list scrolls under it*, in a scrolling box of
   its own: a scroll during an appended page is left alone, a prepended
-  page still moves the box by what it pushed, and both together add up.
+  page still moves the box by what it pushed, both together add up, and
+  an appended page that trims more above the anchor than it adds, the box
+  near its bottom, keeps the anchor row in its place.
 - **On the emulators.** `transaction-overflow.smoke.spec.ts`: the type
   filter's case seeds its row a day down the list and reads that the row
   stands inside the scroller once *View* has landed; *shows a row its own
@@ -243,9 +280,17 @@ length is still not read.
 ## Known gaps
 
 - **A reader who types in the search box just after *View* still loses
-  the form.** A key pressed after the clear and committed after the panel
-  took it reaches the page as a set of the reader's own, and the id is let
-  go, by 0258's rule.
+  the form, or filters the list under it.** A key pressed after the clear
+  is committed after the panel took the cleared set, when the id is no
+  longer parked. Committed while the pass after the clear still reads the
+  window, the search is applied, no form opens and nothing more is said.
+  Committed after that pass ended, the form is already open and the list
+  behind it is filtered, perhaps without the row.
+- **The pass after a clear can still jump the window under a search
+  committed during it.** Only its end looks at the filters; a jump it
+  makes before that moves a list the reader has just filtered.
+- **A jump replaced a second time is not made a third.** The landing then
+  opens the form with nothing scrolled to.
 - **A set the panel sends before it takes the clear is applied for one
   render.** The window is reset under it and then under the empty set, and
   the typed value is gone from the box, as after any clear.
@@ -255,8 +300,9 @@ length is still not read.
 - **`settled()` does not wait for a page fetch,** and a refresh that
   starts after the landing's last look is not seen.
 - **The smooth scroll to a row can still stop short when a prepended page
-  lands under it.** The anchor then writes a scroll position, which ends a
-  smooth scroll in Chrome.
+  lands under it, or an appended page that trims the head of the window.**
+  The anchor then writes a scroll position, which ends a smooth scroll in
+  Chrome.
 - **The transaction form still has no unsaved-change check and does not
   close on Escape,** *View* stays on its notice three seconds, and a
   finger tap on it is unread, as #678 lists them.

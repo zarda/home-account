@@ -412,7 +412,8 @@ dashboard follows either while open and strips both.
   window's edge falling inside it: its date is jumped to, and nothing is
   cleared or said. That jump is made with a filter set and with none, and
   on the pass after a clear; a date already jumped to is not jumped to
-  twice. After it the row is looked for once more, and the filters are
+  twice, unless that jump was replaced before it landed, the date sort
+  flipped, and the window that settled does not hold the date. After it the row is looked for once more, and the filters are
   cleared if it came in unlisted: a row that answers the search by its typo
   pass alone is let through while the window lacks it, and left out once
   the jump brings it in beside a row that answers exactly, since the typo
@@ -429,7 +430,11 @@ dashboard follows either while open and strips both.
   is let go when another set is handed to the panel in the cleared one's
   place, an insight chip or filters from another page, which the page
   knows by no longer holding the cleared set it parked with: no empty set
-  follows then, and no form opens later under filters the reader chose
+  follows then, and no form opens later under filters the reader chose.
+  The cleared set lets the id go as the second pass begins; a search the
+  reader commits while that pass still reads the window is applied, and
+  the pass, finding a filter set when its reads are over, scrolls to
+  nothing and opens nothing
   ([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
   None of those notices, `import.linkedTransactionGone` and
   `transactions.viewFailed` among them, is raised while a delete waits on its
