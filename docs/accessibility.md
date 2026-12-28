@@ -2656,8 +2656,8 @@ raises a notice, and the notice is its one voice
 
 | What | The notice | A failure |
 |---|---|---|
-| A transaction added or edited | *Added {description}* or *Saved {description}* (`transactions.added`, `transactions.saved`), beside one action, **View** | the form's own error, as before |
-| A budget created or edited | *Budget {name} created*, *Budget {name} saved* (`budget.created`, `budget.saved`) | *Couldn't save budget {name}.* (`budget.saveFailed`) |
+| A transaction added or edited | *Added {description}* or *Saved {description}* (`transactions.added`, `transactions.saved`), beside one action, **View**; followed by *Its budgets could not be updated.* (`transactions.budgetsNotUpdated`) when the write landed and the recalculation of its budgets failed ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)) | the form's own error, as before |
+| A budget created or edited | *Budget {name} created*, *Budget {name} saved* (`budget.created`, `budget.saved`); followed by *Its spent amount could not be updated.* (`budget.spentNotUpdated`) when the write landed and the recalculation failed | *Couldn't save budget {name}.* (`budget.saveFailed`) |
 | A budget deleted | *Budget {name} deleted* (`budget.deleted`) | *Couldn't delete budget {name}.* (`budget.deleteFailed`) |
 | A feedback entry deleted | *Feedback of {date} deleted*, or *Feedback deleted* for an entry not yet stamped (`about.feedback.deleted`, `deletedUndated`) | *Couldn't delete your feedback* (`about.feedback.deleteFailed`) |
 | A saved answer deleted, in the search history or the search dialog | *Deleted {query}* (`aiSearch.historyDeleted`) | *Couldn't delete {query}* (`aiSearch.historyDeleteFailed`) |

@@ -192,6 +192,35 @@ ja and tc quote a budget's name in 「」 in the key, as their success
 sentences do; en sets it bare, as *Budget {{name}} saved* does. The global
 error handler keeps `common.error`.
 
+**The two forms say it only of a write that did not land.** A
+transaction's write is followed by the recalculation of its category's
+budgets, and a budget's by the recalculation of its `spent`. Either can
+fail with the write made. The form then stayed open under *Couldn't
+save …*, and a second press of Save on an add wrote a second row.
+`TransactionService.addTransaction`, `addSplitTransaction`,
+`updateTransaction` and `splitTransaction`, and `BudgetService.createBudget`
+and `updateBudget`, now reject such a write with `SaveLandedError`, which
+carries the document's id and the failure as its `cause`, as a delete does
+with `DeleteLandedError`
+([0278](0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)).
+A transaction's write is told (`lastMutation`) before it rejects. Any other
+rejection came before the write.
+
+| What rejected | The form | What is said |
+|---|---|---|
+| the write itself | stays open | *Couldn't save the transaction.*, *Couldn't save budget {{name}}.* |
+| `SaveLandedError`, from an add, an edit or the split after an edit | closes as saved; the add is counted | *Added …* or *Saved …*, then *Its budgets could not be updated.* (`transactions.budgetsNotUpdated`), beside **View**, a sentence longer on screen |
+| `SaveLandedError`, from a budget created or edited | closes as saved; a created budget is counted | *Budget … created* or *saved*, then *Its spent amount could not be updated.* (`budget.spentNotUpdated`), a sentence longer on screen |
+| the split after an edit that landed, for any other reason | stays open on the saved edit | *Couldn't split this purchase* (`transactions.splitFailed`), as a refused split says |
+
+The other callers of those methods take the error as a write made. The
+offline queue counts the row landed and does not write it again bare. The
+receipt-to-note conversion removes the image, since a second run would
+append the details to the note twice. A restore counts the budget
+restored. The import, the CSV import and a restore's rows pass
+`skipBudgetRecalc` and recalculate afterwards under their own catch, so
+they never see it.
+
 **One function builds the failed-save notice, and one helper expects it.**
 `saveFailedNotice(labelKey, t)` in `core/utils/save-failed.utils.ts` is
 called by the seven panels. `saveFailed(setting)` and
@@ -222,6 +251,19 @@ what the seven specs and two smoke files expect.
   under *what a request answers about its own catalog*, holds the answer
   for a request overtaken by a sync, one that fell back, and one that
   failed after it was overtaken.
+- `transaction.service.spec.ts`, under *a save whose write landed while
+  its budget step failed*, and `budget.service.spec.ts`, under *a save
+  whose write landed while its recalculation failed*: the landed error for
+  each of the six methods with its id and cause, and the plain error for a
+  refused write. `transaction-form.component.spec.ts`, under *a write that
+  landed while its budget step failed*: an add, a split purchase, an edit
+  and the split after an edit closed as saved, the split that fails for
+  another reason named as the split, and both sentences in en, ja and tc.
+  `budget-form.component.spec.ts` holds the same for a budget created and
+  edited, and the name read before the write.
+  `offline-queue-processor.service.spec.ts`,
+  `receipt-to-note.service.spec.ts` and `backup-restore.service.spec.ts`
+  hold their callers.
 - `security-settings.component.spec.ts`, under *picks made one after the
   other, their saves out at once*: three flips of the switch with the first
   refused while the third is out, and the timeout in the three orders.
@@ -282,6 +324,13 @@ value read at the refusal is already the newer pick, and they pin that.
   the start. Only cases were added.
 - **One sentence with a slot for the action**, *Couldn't {{action}}*. The
   verb does not come out of a slot in ja or tc.
+- **Saying nothing of a save whose budget step failed**, as 0278 does for
+  a delete. A landed delete keeps a record, and the next start pays the
+  debt; a save keeps none, and the figure stays as it was until the next
+  write in that category or the budget's own stale check. So the notice
+  says it.
+- **Keeping the form open on a save that landed, with a sentence of its
+  own.** On an add the Save button would still write a second row.
 - **Naming the transaction in `transactions.saveFailed`.** The form is
   still open on it.
 - **A sentence for the global error handler.** It catches what no handler
@@ -323,6 +372,14 @@ value read at the refusal is already the newer pick, and they pin that.
   then whatever the profile's read gives.
 - **A look kept after a failed save still lasts only until the next save
   that lands**, as 0293 and 0300 record.
+- **A budget figure left behind by a save that landed is not put right by
+  a record**, as a landed delete's is (0278). The next write in the
+  category recalculates it, and a budget whose period has rolled over is
+  recalculated when it is read; until then the notice is the only sign.
+- **`SaveLandedError` is raised and handled in unit specs only.** No
+  emulator case fails a budget read after a row's commit.
+- **Recurring entries and a household plan's budget write their own rows**
+  and were not changed.
 - **The tickets are held in unit specs only.** No emulator case sends two
   saves of one control and refuses the first.
 - **The emulator's refusal is of the whole profile, not of the value.** The

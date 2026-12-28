@@ -740,6 +740,19 @@ was told would land did not. A save that lands while the waiting form is
 still open closes it and says what was saved, and nothing of waiting
 ([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)).
 
+**A save that landed is never said to have failed.** The step after a
+transaction's write recalculates its category's budgets, and the step after
+a budget's write recalculates its spent amount. When only that step fails
+the services reject with `SaveLandedError`, and the form closes as after
+any save, since on an add a second press of Save would write a second row.
+Its notice says what was saved and then what was not brought up to date:
+*Its budgets could not be updated.* (`transactions.budgetsNotUpdated`) or
+*Its spent amount could not be updated.* (`budget.spentNotUpdated`), on
+screen a sentence longer. On an edit, a split that fails after the update
+landed says *Couldn't split this purchase* and leaves the form open on the
+saved edit, whatever the reason
+([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+
 **A save that fails says which.** The transaction form says *Couldn't save
 the transaction.* (`transactions.saveFailed`) where it has no nearer
 sentence, the split's, the goal link's and the attachment's coming first,
