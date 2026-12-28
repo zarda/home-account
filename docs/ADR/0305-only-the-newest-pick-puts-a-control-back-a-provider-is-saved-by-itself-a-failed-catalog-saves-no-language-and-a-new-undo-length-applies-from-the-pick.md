@@ -17,11 +17,15 @@ control back under the newer save, and nothing moved it when that save
 landed. Now only the newest pick puts a control back. The five provider
 selects wrote their whole map, so a pick on one carried another's to the
 account; each now writes its own field. A language whose catalog failed to
-load was saved all the same; it is no longer saved. A new time to undo a
+load was saved all the same; it is no longer saved, while a pick the
+account's sync overtook is. A new time to undo a
 delete applied only once the account had acknowledged it, offline not
 before the reconnect; it now applies from the pick. The sentence heard for
 a timed Undo named none of the things that end it early; it names all
-three. Nine notices outside Settings said *Error*; each says what failed.
+three. Nine notices outside Settings said *Error*; each says what failed,
+and the two forms among them say it only of a write that did not land: a
+save whose write landed while the budget step after it failed closes the
+form as saved.
 And `settings.saveFailed`, built at seven sites and copied into seven
 specs, is built by one function and expected through one helper. With them,
 the cases the earlier records said nobody had staged. These are lines of
