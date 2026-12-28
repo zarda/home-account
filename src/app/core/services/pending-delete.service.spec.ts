@@ -1547,7 +1547,7 @@ describe('PendingDeleteService', () => {
 
       jasmine.clock().tick(UNDO_WINDOW_MS);
 
-      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await expectAsync(outcome).toBeResolvedTo('deleted-before');
       expect(deleteTransaction).withContext('a second delete, over a row already gone').not.toHaveBeenCalled();
       expect(kept().map(record => [record.id, record.landed])).withContext('for the next start to recalculate').toEqual([['txn-coffee', true]]);
       expect(notificationError).not.toHaveBeenCalled();
@@ -1562,9 +1562,37 @@ describe('PendingDeleteService', () => {
 
       jasmine.clock().tick(UNDO_WINDOW_MS);
 
-      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await expectAsync(outcome).toBeResolvedTo('deleted-before');
       expect(deleteTransaction).not.toHaveBeenCalled();
       expect(kept()).toEqual([]);
+    });
+
+    it('made after the reader signed out, with the Undo pressed before: ends signed out and keeps the record for that account\'s next start', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      userId.set(null);
+      land();
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      await settle();
+      expect(notificationError).withContext('an Undo that came too late, said to nobody').not.toHaveBeenCalled();
+      expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
+      expect(kept().map(record => record.id)).withContext('the record, kept').toEqual(['txn-coffee']);
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('made after the reader signed out, with the window ended before: ends signed out and keeps the record for that account\'s next start', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      userId.set(null);
+      land();
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      expect(deleteTransaction).not.toHaveBeenCalled();
+      expect(kept().map(record => record.id)).withContext('the record, kept').toEqual(['txn-coffee']);
+      expect(locks.held()).toEqual([]);
     });
 
     it('waits, at a flush, for the resume\'s delete still running, and deletes itself only when that one failed', async () => {

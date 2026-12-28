@@ -2270,6 +2270,33 @@ describe('TransactionsComponent', () => {
       tick(UNDO_WINDOW_MS);
     }));
 
+    it('stays gone when its window ends over a delete made before it, and the count is read again, since no mutation follows to start a read', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+      TestBed.inject(PendingDeleteService).finishingKept('rent', Promise.resolve());
+      flushMicrotasks();
+      counted(2);
+      fixture.detectChanges();
+      windowSource.refresh.calls.reset();
+      windowSource.refresh.and.callFake(() => {
+        counted(2);
+        return Promise.resolve();
+      });
+      const noticesBefore = notices.length;
+
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(windowSource.refresh).withContext('a count read started after the row left the server').toHaveBeenCalledTimes(1);
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).withContext('the header, not one too low').toBe('2');
+      expect(notices.length).withContext('a notice more').toBe(noticesBefore);
+      expect(list.deleteTooLate).not.toHaveBeenCalled();
+      expect(list.deleteUndone).not.toHaveBeenCalled();
+      expect(list.deleteFailed).not.toHaveBeenCalled();
+      expect(transactionService.deleteTransaction).withContext('a delete of the page\'s own').not.toHaveBeenCalled();
+    }));
+
     it('is deleted once, as the window runs out', fakeAsync(() => {
       void component.onDeleteTransaction(rent, list);
 

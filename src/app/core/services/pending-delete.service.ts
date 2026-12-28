@@ -36,8 +36,13 @@ export const SIGN_OUT_WAIT_MS = 5_000;
  * delete carried out too, by the kept deletes' finish, with its Undo pressed
  * after: the row is as gone as one deleted, and the caller is told apart
  * since the row left the server before this outcome, not with it.
+ * 'deleted-before' is the same delete with no Undo pressed, its window
+ * ended or flushed: this page sent no delete of its own, so no mutation of
+ * its own follows the outcome, and nothing is said. Either of the two ends
+ * 'signed-out' instead, its record kept, when the kept deletes' finish made
+ * the delete with the account that asked no longer signed in.
  */
-export type PendingDeleteOutcome = 'undone' | 'deleted' | 'too-late' | 'failed' | 'signed-out';
+export type PendingDeleteOutcome = 'undone' | 'deleted' | 'deleted-before' | 'too-late' | 'failed' | 'signed-out';
 
 /** What a kept delete's finish made of its row: deleted, deleted with its budget recalculation owed, or not deleted. */
 type KeptFinish = 'made' | 'owed' | 'failed';
@@ -381,7 +386,10 @@ export class PendingDeleteService {
    * it went. Made, the row is gone: the delete ends 'too-late', its
    * record marked landed when the budget is still owed, and the reader is
    * told the Undo came too late, in an error notice opened as a failed
-   * delete's is, once no Undo notice is up (reportFailures). Failed, the row
+   * delete's is, once no Undo notice is up (reportFailures). Made with the
+   * account that asked no longer signed in, nobody is told and the delete
+   * ends 'signed-out' with its record kept for that account's next start,
+   * which sweeps the receipt and recalculates the budget. Failed, the row
    * still stands and is restored as ever, while the account that asked is
    * still the one signed in. With nobody, or another account, signed in by
    * then, nothing is announced: the delete ends 'signed-out', and its record
@@ -405,6 +413,10 @@ export class PendingDeleteService {
           return;
         }
         if (record.owner) forgetKeptDelete(record.owner, record.id);
+        record.settle('signed-out');
+        return;
+      }
+      if (result === 'made' && this.auth.userId() !== record.owner) {
         record.settle('signed-out');
         return;
       }
@@ -437,8 +449,10 @@ export class PendingDeleteService {
    * delete reads the row as gone, recalculates nothing and forgets the
    * record a budget step still owed, and counts the receipt images out
    * twice. What that delete came to is waited for, in the deletes a flush
-   * waits on: made, this one ends as carried out; made with its budget owed,
-   * its record ends marked landed for the next start to recalculate; failed,
+   * waits on: made, this one ends 'deleted-before', carried out with no
+   * delete of this page's; made with its budget owed, the same, its record
+   * marked landed for the next start to recalculate; made with the account
+   * no longer signed in by then, 'signed-out' with its record kept; failed,
    * the row still stands and is deleted here, for the account still signed
    * in by then.
    */
@@ -455,8 +469,12 @@ export class PendingDeleteService {
     const keptFinish = this.keptFinishes.get(record.id);
     const running = keptFinish
       ? keptFinish.then(result => {
+        if (result === 'made' && !this.signedInFor(record)) {
+          record.settle('signed-out');
+          return undefined;
+        }
         if (result !== 'failed') {
-          record.settle('deleted', result === 'owed');
+          record.settle('deleted-before', result === 'owed');
           return undefined;
         }
         if (this.signedInFor(record)) return this.remove(record);

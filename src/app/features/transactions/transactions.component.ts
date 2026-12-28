@@ -982,6 +982,12 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * after the row left the server, is the one that lets the hidden row go
    * (`hiddenCounted`), where the header would have stayed one too low. The
    * list is told, to hand on the focus the Undo notice drops as it leaves.
+   *
+   * A window that ended over such a row, with no Undo pressed
+   * ('deleted-before'), is the same case with nothing to say: the page sent
+   * no delete, so no mutation follows, and the window is refreshed for the
+   * same count read. No notice is opened and the list is told nothing, the
+   * Undo notice having left on its own.
    */
   async onDeleteTransaction(
     transaction: Transaction,
@@ -989,14 +995,12 @@ export class TransactionsComponent implements OnInit, OnDestroy {
   ): Promise<void> {
     this.hide(transaction);
     const outcome = await this.pendingDelete.defer(transaction);
-    if (outcome === 'deleted' || outcome === 'too-late') {
+    if (outcome === 'deleted' || outcome === 'deleted-before' || outcome === 'too-late') {
       this.markDeleted(transaction.id);
       if (this.destroyRef.destroyed) return;
       void this.readEarliest();
-      if (outcome === 'too-late') {
-        void this.windowSource.refresh();
-        list.deleteTooLate(transaction.id);
-      }
+      if (outcome !== 'deleted') void this.windowSource.refresh();
+      if (outcome === 'too-late') list.deleteTooLate(transaction.id);
       return;
     }
 

@@ -102,6 +102,7 @@ for the row:
 | The finish's delete | Undo |
 |---|---|
 | made, or landed with its budget owed | the row stays hidden and the delete settles as `too-late`; an error notice says *Couldn't restore {description}: it was already deleted* (`transactions.undoTooLate`) |
+| made, with the account that asked no longer the one signed in by then | nothing is said; the delete settles `signed-out` and its record is kept for that account's next start |
 | failed | the row is restored, as before, while the account that asked is still the one signed in; with nobody or another account signed in by then nothing is announced, the delete settles `signed-out` and its record is forgotten, since its reader took it back |
 | none kept for the row | the row is restored, as before |
 
@@ -110,8 +111,9 @@ The window ending, or a flush, asks the same question before it deletes
 
 | The finish's delete | The page's own delete |
 |---|---|
-| made | none is sent; the delete settles as `deleted` and its record goes |
-| landed with its budget owed | none is sent; the delete settles as `deleted` and its record ends marked landed, for the next start to recalculate (0278) |
+| made | none is sent; the delete settles as `deleted-before` and its record goes |
+| made, with the account that asked no longer signed in by then | none is sent; the delete settles `signed-out` and its record is kept for that account's next start |
+| landed with its budget owed | none is sent; the delete settles as `deleted-before` and its record ends marked landed, for the next start to recalculate (0278) |
 | failed | the row still stands and is deleted here, for the account still signed in |
 | none kept for the row | deleted, as before |
 
@@ -130,6 +132,13 @@ tells the list (`deleteTooLate`), which hands on the focus the Undo notice
 drops as it leaves: to the neighbours of the place the row left from, as a
 row leaving does (`focusAfterDelete`), and only focus that dropped or was
 in that notice.
+
+`deleted-before` is the window's own end over the same row. It first
+settled as `deleted`, which the page read as a delete of its own with a
+mutation behind it: none followed, and the header stayed one too low just
+as it had after the late Undo. The outcome is told apart, the page
+refreshes the window on it as on `too-late`, and nothing is said or
+handed on, the Undo notice having left on its own.
 
 The sentence goes through `reportFailures`, as a failed delete's does, so
 it waits while another row's Undo is up and never takes that Undo down. An
