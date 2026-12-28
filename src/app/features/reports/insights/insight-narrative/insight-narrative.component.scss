@@ -67,6 +67,13 @@ mat-card-header {
     margin: 0 0 8px;
     padding-left: 20px;
   }
+
+  ::ng-deep .markdown-code {
+    margin: 0 0 8px;
+    font-size: var(--text-xs);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }
 
 .narrative-note,

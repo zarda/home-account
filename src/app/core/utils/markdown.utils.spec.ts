@@ -85,6 +85,46 @@ describe('markdown.utils', () => {
       expect(markdownToHtml('')).toBe('');
     });
 
+    it('keeps the lines between code fences as written: a `## ` line there is no heading, a `- ` no bullet, a `**` no bold', () => {
+      const html = markdownToHtml('## Plan\n```\n## not a heading\n- not a bullet\n**not bold**\n```\nAfter');
+
+      expect(html).toBe(
+        '<h2 class="markdown-h2">Plan</h2>'
+        + '<pre class="markdown-code"><code>## not a heading\n- not a bullet\n**not bold**</code></pre>'
+        + '<p>After</p>');
+      expect(holdHeadingsUnder(html, 2).match(/<h[1-6]/g)).withContext('one heading in the outline').toEqual(['<h3']);
+    });
+
+    it('reads a fence written with tildes or with a language after it, and one that is indented', () => {
+      expect(markdownToHtml('~~~\n# a\n~~~')).toBe('<pre class="markdown-code"><code># a</code></pre>');
+      expect(markdownToHtml('```ts\n# a\n```')).toBe('<pre class="markdown-code"><code># a</code></pre>');
+      expect(markdownToHtml('  ```\n# a\n  ```')).toBe('<pre class="markdown-code"><code># a</code></pre>');
+    });
+
+    it('closes a fence only by its own mark, so a tilde line inside a backtick fence is code', () => {
+      expect(markdownToHtml('```\n~~~\n# a\n```')).toBe('<pre class="markdown-code"><code>~~~\n# a</code></pre>');
+    });
+
+    it('writes a tag between fences as text, so the parser makes no element of it', () => {
+      const html = markdownToHtml('```\n<h2>a & b</h2>\n```');
+
+      expect(html).toBe('<pre class="markdown-code"><code>&lt;h2&gt;a &amp; b&lt;/h2&gt;</code></pre>');
+      const probe = document.createElement('div');
+      probe.innerHTML = html;
+      expect(probe.querySelector('h2')).toBeNull();
+      expect(probe.textContent).toBe('<h2>a & b</h2>');
+    });
+
+    it('keeps a blank line inside a fence, and runs a fence nothing closes to the end of the text', () => {
+      expect(markdownToHtml('```\na\n\nb\n```')).toBe('<pre class="markdown-code"><code>a\n\nb</code></pre>');
+      expect(markdownToHtml('Before\n```\n## a')).toBe('<p>Before</p><pre class="markdown-code"><code>## a</code></pre>');
+    });
+
+    it('closes a list a fence follows, and keeps inline backticks in prose as they were', () => {
+      expect(markdownToHtml('- one\n```\nx\n```')).toBe('<ul class="markdown-list"><li>one</li></ul><pre class="markdown-code"><code>x</code></pre>');
+      expect(markdownToHtml('Use `## x` here')).toBe('<p>Use `## x` here</p>');
+    });
+
     it('handles a realistic narrative', () => {
       const html = markdownToHtml(
         'Your **groceries** rose 18% over six months.\n- Netflix, monthly\n- Gym, weekly');
