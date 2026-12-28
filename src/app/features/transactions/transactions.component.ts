@@ -710,7 +710,12 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * window's edge falling inside it: its date is jumped to, and nothing is
    * cleared or said. That jump is made with a filter set and with none, and
    * on the pass after a clear as on the first (#678); a date already jumped
-   * to is not jumped to twice. Nothing is cleared, jumped to or said while
+   * to is not jumped to twice. After that jump the row is looked for once
+   * more, and the filters are cleared if it came in unlisted: a row that
+   * answers the search by its typo pass alone is let through while the
+   * window lacks it, and is left out once the jump brings it in beside a row
+   * that answers exactly, the typo pass being read over the whole window
+   * (filtersHide). Nothing is cleared, jumped to or said while
    * the refresh or the jump has failed (the window's loadError), since the
    * list then says nothing of the filters, nor for a row already listed.
    *
@@ -769,6 +774,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       if (inRange) {
         await this.landed(this.windowSource.jumpTo(transaction.date));
         if (this.destroyRef.destroyed) return;
+        if (mayClear && this.stillToFind(id) && this.clearedFiltersFor(transaction)) return;
       }
     }
     if (this.hidden().has(id)) {

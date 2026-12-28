@@ -1048,6 +1048,87 @@ describe('TransactionsComponent', () => {
       expect(notifications.info).toHaveBeenCalledTimes(1);
     }));
 
+    describe("a row that answers the search by its typo pass alone and that the window lacks (#678)", () => {
+      const exact = createTransaction({ id: 'tx-9', description: 'Lunxh bar', categoryId: 'c1' });
+
+      /** The jump brings the row beside one that answers the search exactly, which leaves the typo-only row out. */
+      const jumpBringsItUnlisted = (): void => {
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.window.set([exact, lunch]);
+          return Promise.resolve();
+        });
+      };
+
+      it('looks again after the jump, and clears the filters when the row came in unlisted', fakeAsync(() => {
+        echo();
+        jumpBringsItUnlisted();
+        standingUnder({ searchQuery: 'lunxh' });
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).withContext('the jump, taken since the row alone answers the search').toHaveBeenCalledOnceWith(lunch.date);
+        expect(page.externalFilters()).withContext('the filters, cleared after the jump').toEqual({});
+        expect(notifications.info).toHaveBeenCalledOnceWith(
+          echoTranslation('transactions.filtersClearedToShow', { description: 'Lunch' })
+        );
+        expect(dialog.open).withContext('before the cleared set').not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+
+      it('clears nothing after the jump when the row came in listed', fakeAsync(() => {
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.window.set([lunch]);
+          windowSource.visibleWindow.set([lunch]);
+          return Promise.resolve();
+        });
+        standingUnder({ searchQuery: 'lunxh' });
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('clears nothing after a jump that failed', fakeAsync(() => {
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.window.set([exact, lunch]);
+          windowSource.loadError.set('initial');
+          return Promise.resolve();
+        });
+        standingUnder({ searchQuery: 'lunxh' });
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+      }));
+
+      it('does not clear a second time on the pass after a clear', fakeAsync(() => {
+        jumpBringsItUnlisted();
+        standingUnder({ searchQuery: 'lunxh' });
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        const cleared = page.externalFilters();
+
+        page.onFiltersChanged({ searchQuery: '' });
+        tick();
+
+        expect(page.externalFilters()).withContext('the one clear').toBe(cleared);
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+    });
+
     it('reads a search against the category name the row shows', fakeAsync(() => {
       categoryService.categories.set([createCategory({ id: 'c1', name: 'Eating out' })]);
       standingUnder({ searchQuery: 'eating' });
