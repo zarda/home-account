@@ -27,7 +27,7 @@ import { BatchOp, FirestoreService, QueryOptions } from './firestore.service';
 import { PwaService } from './pwa.service';
 import { defaultCategories, mergeCategories } from '../utils/category-merge.utils';
 import { ProjectableRow, copyDiffers, projectRow } from '../utils/ledger-projection.utils';
-import { errorCode, isRefused } from '../utils/firebase-error.utils';
+import { errorCode, isRefused, readFailed } from '../utils/firebase-error.utils';
 import { HouseholdIndexData, chunked, isStamp, sameStamp, toMembership } from '../utils/household-index.utils';
 import {
   LedgerJournalRow,
@@ -1509,7 +1509,7 @@ export class LedgerShareService {
         error: error => {
           failed = true;
           if (watch && state.categoriesWatch === watch) state.categoriesWatch = undefined;
-          if (!isRefused(error) && errorCode(error) !== 'aborted') {
+          if (readFailed(error)) {
             this.warn('The account\'s categories are no longer heard; the next read starts again', error);
           }
         }

@@ -7,7 +7,7 @@ import { NotificationService } from './notification.service';
 import { PwaService } from './pwa.service';
 import { TranslationService } from './translation.service';
 import { HouseholdIndexData, joinedFirst, toMembership } from '../utils/household-index.utils';
-import { errorCode, isRefused } from '../utils/firebase-error.utils';
+import { readFailed } from '../utils/firebase-error.utils';
 import { ShareChange, ShareTarget } from '../utils/share-change.utils';
 import { MAX_BULK_SHARE, householdIndexPath } from '../../models';
 
@@ -106,7 +106,7 @@ export class RowSharingService {
         .sort(joinedFirst)
         .map(({ householdId, name }) => ({ householdId, name }))),
       catchError(error => {
-        if (answered && (isRefused(error) || errorCode(error) === 'aborted')) return EMPTY;
+        if (answered && !readFailed(error)) return EMPTY;
         console.warn('[RowSharing] The account\'s households were not read; no share controls are offered', error);
         return of([]);
       })
