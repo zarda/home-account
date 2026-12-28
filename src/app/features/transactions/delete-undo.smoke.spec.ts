@@ -1519,6 +1519,26 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
     );
 
     it(
+      "finishes a landed delete from a second client of the account, another tab's on this device, which shares nothing of the page's but the record (#693)",
+      async () => {
+        const { uid, rowPath, budgetPath } = await landWithItsBudgetOwed('delete-landed-second-client');
+        const second = await connect(`delete-landed-second-client-tab-${Date.now()}`, uid);
+        expect(second.app).withContext("the second client's app, not the page's").not.toBe(caseApp!);
+        expect(second.firestore).withContext("the second client's Firestore, not the page's").not.toBe(TestBed.inject(Firestore));
+        const tab = startOn(second, uid);
+        const sweep = spyOn(tab.get(StorageService), 'deleteReceiptSlots').and.callThrough();
+
+        await tab.get(PendingDeleteResume).finishKeptDeletes(uid);
+
+        expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated by the second client from the row left').toBe(4);
+        expect(await getDocumentAsOwner(rowPath)).withContext('the row, still gone').toBeNull();
+        expect(sweep).withContext('receipt slots swept for a delete that had landed').not.toHaveBeenCalled();
+        expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once its budget is right').toBeNull();
+      },
+      SPEC_TIMEOUT
+    );
+
+    it(
       'leaves a row restored under the id of a landed delete stored, and counts it in the budget at the next start',
       async () => {
         const { uid, firestore, rowPath, budgetPath, row, start } = await landWithItsBudgetOwed('delete-landed-restored');
