@@ -351,6 +351,9 @@ what the paragraph above lists.
   scroller that clips it; journey 208 read the overlap wholly past the
   clip. The probes still list it, and the like of it on the period
   strip at 320 and text size 1.3.
+  *Closed by
+  [0315](0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+  the probes cut a control's area to the scroller that clips it.*
 - **The table's sort headers read 20px tall to P3**, at 1024 and 1440
   and text size 1: the button inside each. The 40px cell around it takes
   the press. Older than this change, and not in the plan.
@@ -361,6 +364,9 @@ what the paragraph above lists.
   than this change; not read before.
 - **The probes still count what is scrolled under a fixed bar as one layer
   with it**, as 0260 says.
+  *Closed by
+  [0315](0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+  a fixed bar is a layer of its own.*
 - **CI's face was not run locally.** The cases' widths are this machine's
   faces', and which of the six toggle cases is the guard may differ on the
   runner.

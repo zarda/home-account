@@ -241,6 +241,10 @@ Not read in a browser: the review card's `.extra-remove`; the tag chips at
   with the buttons there, and a field scrolled out of a dialog's content
   with the dialog's close and actions. Each such pair is a false one, and
   is read past by hand.
+  *Closed by
+  [0315](0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+  a fixed bar is a layer of its own, and a control is read by the part its
+  scroller shows.*
 - **Two rows on the dashboard read under 24px**, a date-range toggle and
   the recent rows' `.row-category` beside `.row-head.row-activate`, at 375
   and 1440. They are older than this change.

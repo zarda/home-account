@@ -1050,6 +1050,9 @@ Settings, not written to the profile; WebKit; and a phone.
   en, ja and tc: clean on every route but `/transactions`, whose rows
   both probes name for their swipe actions, by rules this record does
   not change. The probes were not run against `main`.
+  *Narrowed by
+  [0315](0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+  P1 and P2 leave the drawer of swipe actions out of what a row holds.*
 - **A physical margin stays.** `.kind-chip mat-icon` keeps
   `margin-right: 4px`, already in `direction:check`'s baseline
   ([0071](0071-direction-comes-from-the-locale-and-physical-css-is-frozen.md)).

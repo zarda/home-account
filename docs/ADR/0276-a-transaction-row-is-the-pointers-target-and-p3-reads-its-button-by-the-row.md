@@ -192,11 +192,18 @@ these pages and the spec holds; and the journey in view.
   bar's controls**, as it reads any control there. Journey 212 met it on
   the dashboard at 320 and text size 1.3 and on `/transactions` at 375
   and text size 1, one row button each.
+  *Closed by
+  [0315](0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+  the row is cut to its scroller, which ends above the bar, and the bar is
+  a layer of its own.*
 - **P3 reads a control partly scrolled out of a scrolling strip by its
   whole box.** On `/household` at 320 and text size 1.3 the period
   selector's *Year* toggle, 50 by 42, reads as covered by the calendar
   button, though the strip's scroller clips it: 240px of toggles in a
   scroller 216px wide. A probe reading, not paint.
+  *Closed by
+  [0315](0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+  P3 asks its points of the part the scroller shows.*
 - **A keyboard's target is the button**, 24px tall at the default text
   size.
 - **The household overview's rows are static** and have no button.
