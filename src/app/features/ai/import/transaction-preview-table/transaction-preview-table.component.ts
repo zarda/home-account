@@ -1847,10 +1847,18 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
       : this.translationService.t('import.editDescription', { description: row.description });
   }
 
+  /**
+   * The amount button's name. The flag's sentence leads when the reader
+   * doubted the amount: the flag stands inside the button as a hidden icon,
+   * as the date's, the currency's and the type's stand in theirs, so the
+   * button's name is the one place a screen reader hears it, and
+   * `appOpenFlagTooltip` on the button shows it to a keyboard.
+   */
   editAmountLabel(row: CategorizedImportTransaction): string {
-    return amountIsUnfilled(row)
+    const label = amountIsUnfilled(row)
       ? this.translationService.t('import.addAmount')
       : this.translationService.t('import.editAmount', { amount: this.signedAmount(row) });
+    return joinSentences(this.t, this.needsVerification(row, 'amount') ? this.verificationTooltip(row, 'amount') : '', label);
   }
 
   /**

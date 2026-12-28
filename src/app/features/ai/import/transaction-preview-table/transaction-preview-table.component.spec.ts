@@ -1460,15 +1460,37 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     });
   }
 
-  it('lets a screen reader read the amount verification flag', () => {
-    component.transactions = [makeRow({ fieldConfidence: { amount: 0.2 } })];
+  it("marks a doubted amount inside its button, the mark leading the button's name and the icon decorative", () => {
+    const row = makeRow({ fieldConfidence: { amount: 0.2 } });
+    component.transactions = [row];
     component.categories = [];
     fixture.detectChanges();
 
-    const flag = fixture.nativeElement.querySelector('.amount-section .verify-flag') as HTMLElement;
-    expect(flag).withContext('the flag should render for a doubted amount').not.toBeNull();
-    expect(flag.getAttribute('aria-hidden')).toBe('false');
-    expect(flag.getAttribute('aria-label')).toBeTruthy();
+    const button = fixture.nativeElement.querySelector('.amount-section button.inline-edit') as HTMLButtonElement;
+    const flag = button.querySelector('.verify-flag') as HTMLElement | null;
+    expect(flag).withContext('the flag stands inside the button for a doubted amount').not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.amount-section .verify-flag').length).withContext('one flag').toBe(1);
+    expect(flag!.getAttribute('aria-hidden')).withContext('decorative: the button says it').toBe('true');
+    expect(flag!.hasAttribute('aria-label')).withContext('no name of its own').toBeFalse();
+    expect(flag!.hasAttribute('tabindex')).withContext('no tab stop of its own').toBeFalse();
+    expect(button.hasAttribute('appOpenFlagTooltip')).withContext('the button opens the sentence').toBeTrue();
+    const sentence = component.verificationTooltip(row, 'amount');
+    expect(button.getAttribute('aria-label')).toBe(component.editAmountLabel(row));
+    expect(button.getAttribute('aria-label')!.startsWith(sentence)).withContext('the sentence leads the name').toBeTrue();
+    expect(button.getAttribute('aria-label')).toContain('import.editAmount');
+    expect(accessibleDescription(button)).withContext('nothing the name read is read again').toBe('');
+  });
+
+  it("leaves the amount button's name as it was on a row whose amount is not doubted", () => {
+    const row = makeRow({ fieldConfidence: { amount: 0.95 } });
+    component.transactions = [row];
+    component.categories = [];
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector('.amount-section button.inline-edit') as HTMLButtonElement;
+    expect(button.querySelector('.verify-flag')).toBeNull();
+    expect(button.getAttribute('aria-label'))
+      .toBe(`import.editAmount:${JSON.stringify({ amount: component.signedAmount(row) })}`);
   });
 
   /**
@@ -1482,33 +1504,50 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     fixture.detectChanges();
   }
 
-  it('puts the amount flag in the tab order and opens its sentence from the keyboard', async () => {
+  it("opens the amount flag's sentence when the keyboard reaches the amount's button, and closes it when focus leaves", async () => {
     const row = makeRow({ fieldConfidence: { amount: 0.2 } });
     component.transactions = [row];
     component.categories = [];
     fixture.detectChanges();
 
-    const flag = fixture.nativeElement.querySelector('.amount-section .verify-flag') as HTMLElement | null;
-    expect(flag).withContext('the flag renders for a doubted amount').not.toBeNull();
-    expect(flag!.tabIndex).withContext('the flag is in the tab order').toBe(0);
+    const button = fixture.nativeElement.querySelector('.amount-section button.inline-edit') as HTMLButtonElement;
     const tip = fixture.debugElement.query(By.css('.amount-section .verify-flag')).injector.get(MatTooltip);
     expect(tip._isTooltipVisible()).withContext('closed before the keyboard arrives').toBeFalse();
 
-    TestBed.inject(FocusMonitor).focusVia(flag!, 'keyboard');
+    TestBed.inject(FocusMonitor).focusVia(button, 'keyboard');
     await settle();
 
-    expect(tip._isTooltipVisible()).withContext('keyboard focus opens the sentence').toBeTrue();
+    expect(tip._isTooltipVisible()).withContext('keyboard focus of the button opens the sentence').toBeTrue();
     expect(tip.message).toBe(component.verificationTooltip(row, 'amount'));
+
+    button.blur();
+    await settle();
+
+    expect(tip._isTooltipVisible()).withContext('closed once focus has left').toBeFalse();
   });
 
-  it('names the doubted amount of a device reading by the scan on the flag a screen reader hears', () => {
+  it('keeps the flag a named mark with a tab stop of its own while the amount field is open, where no button stands to say it', () => {
+    const row = makeRow({ fieldConfidence: { amount: 0.2 } });
+    component.transactions = [row];
+    component.categories = [];
+    component.startEdit(row, 'amount');
+    fixture.detectChanges();
+
+    const flag = fixture.nativeElement.querySelector('.amount-section .verify-flag') as HTMLElement | null;
+    expect(flag).withContext('the flag beside the open field').not.toBeNull();
+    expect(flag!.getAttribute('aria-hidden')).toBe('false');
+    expect(flag!.getAttribute('aria-label')).toBe(component.verificationTooltip(row, 'amount'));
+    expect(flag!.tabIndex).toBe(0);
+  });
+
+  it("names the doubted amount of a device reading by the scan, in the amount button's name", () => {
     component.transactions = [makeRow({ readOnDevice: true, fieldConfidence: { amount: 0.6, date: 0.9 } })];
     component.categories = [];
     fixture.detectChanges();
 
-    const flag = fixture.nativeElement.querySelector('.amount-section .verify-flag') as HTMLElement | null;
-    expect(flag).withContext('the flag renders for a doubted amount').not.toBeNull();
-    expect(flag!.getAttribute('aria-label')).toBe('import.verifyAmountOnDevice');
+    const button = fixture.nativeElement.querySelector('.amount-section button.inline-edit') as HTMLButtonElement | null;
+    expect(button?.querySelector('.verify-flag')).withContext('the flag renders for a doubted amount').not.toBeNull();
+    expect(button!.getAttribute('aria-label')).toContain('import.verifyAmountOnDevice');
   });
 
   it('marks a doubted type on its toggle, the mark leading the toggle\'s name and the icon decorative', () => {
@@ -3228,11 +3267,11 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
         const hosts = fixture.debugElement.queryAll(By.directive(MatTooltip));
         const reached = hosts.filter(debug => !(debug.nativeElement as Element).closest('[aria-hidden="true"]'));
         expect(hosts.length - reached.length)
-          .withContext('the doubted date, the fallen-back currency and the doubted type, each on a hidden icon')
-          .toBe(3);
+          .withContext('the doubted amount, the doubted date, the fallen-back currency and the doubted type, each on a hidden icon')
+          .toBe(4);
         expect(reached.length)
-          .withContext("two keeps, the doubted amount, the offer, the overrule and each card's category grade")
-          .toBe(9);
+          .withContext("two keeps, the offer, the overrule and each card's category grade")
+          .toBe(8);
         const repeated = reached
           .map(debug => {
             const host = debug.nativeElement as Element;

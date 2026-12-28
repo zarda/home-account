@@ -145,7 +145,9 @@
  * a screen reader's browse mode, and to nobody who reaches the field by Tab.
  * Three flags had that shape — the form's amount and date flags and the review
  * card's amount flag — and their sentence is the whole reason the figure is
- * marked. The rule: a `mat-icon` with a `matTooltip`, a name and a literal
+ * marked. The card's has since moved inside its amount button as a hidden
+ * icon, which the fourteenth rule holds, and keeps this shape only beside the
+ * amount field while that is open, where no button stands. The rule: a `mat-icon` with a `matTooltip`, a name and a literal
  * `aria-hidden="false"` carries a literal `tabindex`.
  *
  *   - **Only an icon that is named and un-hidden.** One with a literal
@@ -6140,6 +6142,23 @@ function selfTest() {
     'a flag deliberately silent inside a control that names itself, the form\'s type flag',
     tooltipLines('<mat-icon class="verify-flag" [matTooltip]="tip()" matTooltipPosition="above" aria-hidden="true">error_outline</mat-icon>'),
     []
+  );
+  const CARD_AMOUNT = (fieldFlag) =>
+    '<div class="amount-section">\n  @if (editing(row)) {\n    ' +
+    fieldFlag +
+    '\n    <input class="amount-input" />\n  } @else {\n' +
+    '    <button type="button" class="inline-edit" appOpenFlagTooltip [attr.aria-label]="name(row)">\n' +
+    '      <mat-icon class="verify-flag" [matTooltip]="tip()" matTooltipPosition="above" aria-hidden="true">error_outline</mat-icon>\n' +
+    '      <span>{{ amount(row) }}</span>\n    </button>\n  }\n</div>';
+  check(
+    'the review card\'s amount flag: hidden inside the button that opens it, and named with a tab stop beside the open field',
+    tooltipLines(CARD_AMOUNT(FLAG.replace('<mat-icon ', '<mat-icon tabindex="0" '))),
+    []
+  );
+  check(
+    'the same card with the open field\'s flag left without a tabindex: that one alone, the button\'s hidden flag still no hit',
+    tooltipLines(CARD_AMOUNT(FLAG)),
+    [3]
   );
   check(
     'a named tooltip icon with no literal aria-hidden is the first rule\'s, and is reported there once',

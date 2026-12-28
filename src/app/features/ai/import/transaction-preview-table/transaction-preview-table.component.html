@@ -106,18 +106,18 @@
               }
             </div>
             <div class="amount-section" [class.income]="row.type === 'income'" [class.expense]="row.type === 'expense'">
-              @if (needsVerification(row, 'amount')) {
-                <mat-icon
-                  class="verify-flag"
-                  [matTooltip]="verificationTooltip(row, 'amount')"
-                  matTooltipPosition="above"
-                  role="img"
-                  aria-hidden="false"
-                  tabindex="0"
-                  [attr.aria-label]="verificationTooltip(row, 'amount')"
-                >error_outline</mat-icon>
-              }
               @if (isEditing(row, 'amount')) {
+                @if (needsVerification(row, 'amount')) {
+                  <mat-icon
+                    class="verify-flag"
+                    [matTooltip]="verificationTooltip(row, 'amount')"
+                    matTooltipPosition="above"
+                    role="img"
+                    aria-hidden="false"
+                    tabindex="0"
+                    [attr.aria-label]="verificationTooltip(row, 'amount')"
+                  >error_outline</mat-icon>
+                }
                 <span class="amount-sign" aria-hidden="true">{{ amountSign(row) }}</span>
                 <input
                   class="inline-input amount-input"
@@ -141,8 +141,17 @@
                   type="button"
                   class="inline-edit"
                   [attr.aria-label]="editAmountLabel(row)"
+                  appOpenFlagTooltip
                   (click)="startEdit(row, 'amount')"
                 >
+                  @if (needsVerification(row, 'amount')) {
+                    <mat-icon
+                      class="verify-flag"
+                      [matTooltip]="verificationTooltip(row, 'amount')"
+                      matTooltipPosition="above"
+                      aria-hidden="true"
+                    >error_outline</mat-icon>
+                  }
                   @if (amountIsUnfilled(row)) {
                     <span class="placeholder">{{ 'import.addAmount' | translate }}</span>
                   } @else {
