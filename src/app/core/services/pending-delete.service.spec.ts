@@ -51,19 +51,22 @@ class CoveringDialog {}
 interface FakeLockRequest {
   readonly name: string;
   readonly options: LockOptions;
-  state: 'waiting' | 'held' | 'released' | 'refused';
+  state: 'waiting' | 'held' | 'released' | 'refused' | 'aborted';
 }
 
 /**
  * A LockManager by shape: it grants a request a turn after it is made, or
  * leaves it waiting until grantWaiting, or refuses it, as `answer` says, and
  * keeps a granted lock until the promise its callback returned settles, as
- * the browser's own does.
+ * the browser's own does. A request still waiting when its signal aborts
+ * leaves the queue and rejects, as the browser's does; `heedsSignal` off
+ * stands for a manager that reads no signal.
  */
 class FakeLocks {
   readonly requests: FakeLockRequest[] = [];
   answer: 'grant' | 'wait' | 'refuse' = 'grant';
-  private readonly waiting: (() => void)[] = [];
+  heedsSignal = true;
+  private waiting: (() => void)[] = [];
 
   request(name: string, ...rest: unknown[]): Promise<unknown> {
     const callback = rest[rest.length - 1] as LockGrantedCallback<unknown>;
@@ -92,6 +95,13 @@ class FakeLocks {
       };
       if (this.answer === 'grant') void Promise.resolve().then(grant);
       else this.waiting.push(grant);
+      if (!this.heedsSignal) return;
+      options.signal?.addEventListener('abort', () => {
+        if (entry.state !== 'waiting') return;
+        entry.state = 'aborted';
+        this.waiting = this.waiting.filter(queued => queued !== grant);
+        reject(new DOMException('The request was aborted.', 'AbortError'));
+      });
     });
   }
 
@@ -1278,8 +1288,44 @@ describe('PendingDeleteService', () => {
       expect(consoleError).withContext('nothing reported as uncaught').not.toHaveBeenCalled();
     });
 
-    it('makes the delete at the window\'s end while another holder keeps the lock, and lets go of one granted late at once', async () => {
+    it('takes its request for the lock back once its delete has settled while another holder kept the lock, so nothing stays queued behind that holder (#621)', async () => {
+      const consoleError = spyOn(console, 'error');
       locks.answer = 'wait';
+
+      const { outcome } = deferred(coffee);
+      await settle();
+      expect(locks.requests.map(request => request.state)).withContext('another holder has it').toEqual(['waiting']);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await settle();
+
+      expect(locks.requests.map(request => request.state)).withContext('the request, once the delete is made').toEqual(['aborted']);
+      locks.grantWaiting();
+      await settle();
+      expect(locks.held()).withContext('a lock granted to a delete long settled').toEqual([]);
+      await nextTask();
+      expect(consoleError).withContext('the aborted request, reported as uncaught').not.toHaveBeenCalled();
+    });
+
+    it('takes its request back on Undo too, and leaves a lock it was granted to its delete', async () => {
+      locks.answer = 'wait';
+      deferred(coffee);
+      await settle();
+      notices[0].press();
+      await settle();
+      expect(locks.requests.map(request => request.state)).withContext('taken back while it waited for the lock').toEqual(['aborted']);
+
+      locks.answer = 'grant';
+      deferred(rent);
+      await settle();
+      expect(locks.held()).withContext('a lock granted, its delete waiting').toEqual(['pending-delete:user-1:txn-rent']);
+      expect((locks.requests[1].options.signal as AbortSignal).aborted).withContext('its signal, while the delete waits').toBeFalse();
+    });
+
+    it('makes the delete at the window\'s end while another holder keeps the lock, and lets go of one granted late at once, under a manager that reads no signal', async () => {
+      locks.answer = 'wait';
+      locks.heedsSignal = false;
 
       const { outcome } = deferred(coffee);
       await settle();
@@ -1358,6 +1404,34 @@ describe('PendingDeleteService', () => {
       notices[0].press();
       await expectAsync(outcome).toBeResolvedTo('undone');
       expect(await heldBy(false)).withContext('taken back').toBeFalse();
+    });
+
+    it('leaves nothing queued in the browser\'s own Web Locks for a row another holder keeps, once its delete is taken back', async () => {
+      build(navigator.locks);
+      const row = createTransaction({ id: 'txn-browser-queued', description: 'Stamps' });
+      const name = 'pending-delete:user-1:txn-browser-queued';
+      let letGo!: () => void;
+      let granted!: () => void;
+      const taken = new Promise<void>(resolve => (granted = resolve));
+      const other = navigator.locks.request(name, () => {
+        granted();
+        return new Promise<void>(resolve => (letGo = resolve));
+      });
+      await taken;
+      const queued = async () => ((await navigator.locks.query()).pending ?? []).some(lock => lock.name === name);
+      const queuedBy = async (want: boolean) => {
+        for (let task = 0; task < 20 && (await queued()) !== want; task++) await nextTask();
+        return queued();
+      };
+
+      const { outcome } = deferred(row);
+      expect(await queuedBy(true)).withContext('queued behind the other holder').toBeTrue();
+
+      notices[0].press();
+      await expectAsync(outcome).toBeResolvedTo('undone');
+      expect(await queuedBy(false)).withContext('once taken back').toBeFalse();
+      letGo();
+      await other;
     });
   });
 });

@@ -310,18 +310,29 @@ export class PendingDeleteService {
    * keeps waiting, leaves the delete to run as it would, and a lock granted
    * after its delete settled is let go at once. Nothing here throws or
    * leaves a rejection unhandled.
+   *
+   * The request carries an abort signal, which letting go raises (#621). A
+   * request still queued behind another holder then leaves the queue, where
+   * it used to stay until it was granted and let go, and another tab's start
+   * meanwhile found the row's lock asked for and skipped the row. A lock
+   * already granted is not touched by the signal: it goes as the promise it
+   * holds resolves.
    */
   private holdLock(owner: string | null, id: string): () => void {
     let letGo!: () => void;
     const held = new Promise<void>(resolve => (letGo = resolve));
+    const asking = new AbortController();
     const release = () => {
       this.heldLocks.delete(release);
       letGo();
+      asking.abort();
     };
     if (!owner || !this.locks) return release;
     this.heldLocks.add(release);
     try {
-      void this.locks.request(pendingDeleteLockName(owner, id), () => held).catch(release);
+      void this.locks
+        .request(pendingDeleteLockName(owner, id), { signal: asking.signal }, () => held)
+        .catch(release);
     } catch {
       release();
     }
