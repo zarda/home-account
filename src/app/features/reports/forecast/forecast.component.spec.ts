@@ -4,6 +4,7 @@ import { MatCard } from '@angular/material/card';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { EMPTY, Subject } from 'rxjs';
+import { Chart, Interaction } from 'chart.js';
 import { provideAppCharts } from '../../../core/config/chart.config';
 
 import { ForecastComponent } from './forecast.component';
@@ -817,6 +818,42 @@ describe('ForecastComponent, through its own template', () => {
     const canvas = el().querySelector('canvas') as HTMLCanvasElement;
     expect(canvas.getAttribute('role')).toBe('img');
     expect(accessibleName(canvas)).toBe('reports.forecast');
+  });
+
+  describe('a point with no value, under a pointer', () => {
+    it("is left out of the tooltip by Chart.js itself: a past day's tooltip holds the actuals alone and a future day's the projection alone, so the empty label is a line nobody is shown", () => {
+      const end = new Date();
+      component.dateRange = { start: new Date(end.getFullYear(), end.getMonth(), end.getDate() - 5), end };
+      el().style.cssText = 'display: block; inline-size: 800px;';
+      document.body.appendChild(el());
+      try {
+        render();
+        const chart = Chart.getChart(el().querySelector('.chart-container canvas') as HTMLCanvasElement) as Chart<'line'>;
+        chart.resize();
+        chart.update('none');
+        const [actual, projected] = chart.data.datasets.map(dataset => dataset.data as (number | null)[]);
+        const past = actual.findIndex((value, at) => value !== null && projected[at] === null);
+        const future = projected.findIndex((value, at) => value !== null && actual[at] === null);
+        const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as (context: unknown) => string;
+        const under = (index: number): number[] => {
+          const x = chart.scales['x'].getPixelForValue(index);
+          const y = (chart.chartArea.top + chart.chartArea.bottom) / 2;
+          return Interaction.modes.index(chart, { x, y, native: null, type: 'mousemove' }, { intersect: false, axis: 'x' }, true)
+            .filter(item => item.index === index)
+            .map(item => item.datasetIndex);
+        };
+
+        expect(past).withContext('a day with actuals and no projection').toBeGreaterThanOrEqual(0);
+        expect(future).withContext('a day with a projection and no actuals').toBeGreaterThanOrEqual(0);
+        expect(under(past)).withContext('series a pointer over the past day reads').toEqual([0]);
+        expect(under(future)).withContext('series a pointer over the future day reads').toEqual([1]);
+        expect(label({ dataset: chart.data.datasets[1], parsed: { y: null } }))
+          .withContext('the label a point with no value would be given, were it ever asked for')
+          .toBe('');
+      } finally {
+        el().remove();
+      }
+    });
   });
 
   describe('its points as a table', () => {
