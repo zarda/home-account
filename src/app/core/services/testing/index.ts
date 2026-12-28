@@ -39,3 +39,4 @@ export * from './component-sheet';
 export * from './spinner-while-out';
 export * from './emulator-page';
 export * from './retry-hold';
+export * from './provider-stand-in';
