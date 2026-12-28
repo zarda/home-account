@@ -1618,6 +1618,49 @@ describe('HouseholdService', () => {
       expect(localStorage.getItem(householdSelectionKey(ME))).toBe(householdId);
     });
 
+    it('opens a memberships read held stale again as it forms a household, and selects the household once that read lists it, where the set-up stayed on screen', async () => {
+      service.connect();
+      index$.next([]);
+      index$.error(firebaseError('internal'));
+      expect(stale.stale()).withContext('the stale mark').toBeTrue();
+      index$ = new Subject();
+      spyOn(firestore, 'generateId').and.returnValue(HID2);
+
+      await service.create('Flat');
+
+      expect(index$.observed).withContext('a second memberships listener').toBeTrue();
+      expect(service.selectedHouseholdId()).withContext('until it answers').toBeNull();
+      index$.next([entry({ id: HID2, role: 'owner', name: 'Flat', since: CREATED2 })]);
+      expect(service.selectedHouseholdId()).toBe(HID2);
+      expect(stale.stale()).withContext('the mark once the server answered').toBeFalse();
+    });
+
+    it('opens a memberships read held stale again as it joins a household, and selects the household once that read lists it', async () => {
+      service.connect();
+      index$.next([]);
+      index$.error(firebaseError('internal'));
+      index$ = new Subject();
+      firestore.setMockDocument(`householdInvites/${HID}_${ME}`, inviteDoc());
+
+      await service.accept(HID);
+
+      expect(index$.observed).withContext('a second memberships listener').toBeTrue();
+      index$.next([entry()]);
+      expect(service.selectedHouseholdId()).toBe(HID);
+      expect(stale.stale()).withContext('the mark once the server answered').toBeFalse();
+    });
+
+    it('opens no listener as it forms a household with no read held stale', async () => {
+      service.connect();
+      index$.next([]);
+      const opened = (firestore.subscribeToCollectionAnswers as jasmine.Spy).calls.count();
+
+      await service.create('Flat');
+
+      expect((firestore.subscribeToCollectionAnswers as jasmine.Spy).calls.count()).toBe(opened);
+      expect(stale.refreshing()).toBeFalse();
+    });
+
     it('clips a long display name and leaves out a picture that is not https', async () => {
       user.set(userFixture({ displayName: 'n'.repeat(150), photoURL: 'http://lh3.googleusercontent.com/a/me' }));
 
@@ -2044,6 +2087,43 @@ describe('HouseholdService', () => {
         ],
         [{ op: 'delete', path: INDEX_PATH }]
       ]);
+    });
+
+    it('opens a memberships read held stale again once a leave or a dissolve has landed, so the household it ended leaves the view', async () => {
+      goLive('member');
+      recordCommits(undefined, { [INDEX_PATH]: entry() });
+      index$.error(firebaseError('internal'));
+      index$ = new Subject();
+
+      await service.leave();
+
+      expect(index$.observed).withContext('a second memberships listener after the leave').toBeTrue();
+      index$.next([]);
+      expect(service.status()).toBe('none');
+      expect(stale.stale()).toBeFalse();
+
+      index$.next([entry({ role: 'owner' })]);
+      own$.next(confirmed(member({ role: 'owner' })));
+      household$.next(householdDoc({ ownerId: ME }));
+      members$.next([member({ role: 'owner' })]);
+      index$.error(firebaseError('internal'));
+      index$ = new Subject();
+
+      await service.dissolve();
+
+      expect(index$.observed).withContext('a second memberships listener after the dissolve').toBeTrue();
+    });
+
+    it('leaves a memberships read held stale as it is when a leave is refused before the membership ended', async () => {
+      goLive('member');
+      recordCommits(() => firebaseError('permission-denied'), { [INDEX_PATH]: entry() });
+      index$.error(firebaseError('internal'));
+      index$ = new Subject();
+
+      await expectAsync(service.leave()).toBeRejected();
+
+      expect(index$.observed).toBeFalse();
+      expect(stale.stale()).toBeTrue();
     });
 
     it('does not mark an entry that is already marked', async () => {

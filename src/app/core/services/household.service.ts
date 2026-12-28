@@ -492,6 +492,20 @@ export class HouseholdService {
   }
 
   /**
+   * Selects a household a create or a join has just written. The selection
+   * only moves to a household the memberships read lists, and one held
+   * stale after a late failure lists nothing new until it is opened again,
+   * so every read held stale is opened again here
+   * (`StaleReadsService.refresh`, which does nothing with no read marked or
+   * while a refresh is out). Without it the set-up stayed on screen under
+   * its "created" toast and a second press formed a second household.
+   */
+  private selectLanded(householdId: string): void {
+    this.select(householdId);
+    this.staleReads.refresh();
+  }
+
+  /**
    * Forms a household owned by the caller, selects it and returns its id.
    * Refused at MAX_HOUSEHOLDS_PER_ACCOUNT live memberships.
    */
@@ -524,7 +538,7 @@ export class HouseholdService {
       } catch (error) {
         if (!(await this.landedCreate(uid, householdId, error))) throw error;
       }
-      this.select(householdId);
+      this.selectLanded(householdId);
       return householdId;
     });
   }
@@ -579,7 +593,7 @@ export class HouseholdService {
           throw this.joinRefusal(read.invite, error);
         }
       }
-      this.select(householdId);
+      this.selectLanded(householdId);
       const joined = await this.firestore.getDocument<Household>(householdPath(householdId)).catch(() => null);
       return joined?.name || read.invite?.householdName || '';
     });
@@ -992,10 +1006,16 @@ export class HouseholdService {
     this.answer(shown);
   }
 
+  /**
+   * The membership has ended. A memberships read held stale would go on
+   * listing it, and the view would stay on a household the account is out
+   * of, so the held reads are opened again as for `selectLanded`.
+   */
   private answer(shown: ReadonlySet<string>): void {
     const lost = untracked(this.lostSet);
     for (const householdId of shown) if (lost.has(householdId)) this.answered.add(householdId);
     this.liftAnswered();
+    this.staleReads.refresh();
   }
 
   private attachMembership(uid: string, householdId: string, member: HouseholdMember): void {
