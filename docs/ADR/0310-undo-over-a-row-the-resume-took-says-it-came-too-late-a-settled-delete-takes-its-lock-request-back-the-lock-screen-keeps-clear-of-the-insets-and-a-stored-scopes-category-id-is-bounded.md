@@ -103,8 +103,16 @@ for the row:
 |---|---|
 | made, or landed with its budget owed | the row stays hidden and the delete settles as `too-late`; an error notice says *Couldn't restore {description}: it was already deleted* (`transactions.undoTooLate`) |
 | made, with the account that asked no longer the one signed in by then | nothing is said; the delete settles `signed-out` and its record is kept for that account's next start |
-| failed | the row is restored, as before, while the account that asked is still the one signed in; with nobody or another account signed in by then nothing is announced, the delete settles `signed-out` and its record is forgotten, since its reader took it back |
+| failed | the row is restored, as before, while the account that asked is still the one signed in; with it no longer signed in by then nothing is announced, the delete settles `signed-out` and its record is forgotten, since its reader took it back |
 | none kept for the row | the row is restored, as before |
+
+Signed in is asked one way in both tables (`signedInFor`): the page's
+signal names the account that asked and the SDK's session still does
+(`AuthService.stillSignedInAs`), so nobody signed in, another account, and
+another tab's sign-out that this page's signal has yet to follow all count
+as no longer signed in. The failed row of this table first read the signal
+alone, and an Undo under another tab's sign-out announced the row restored
+(2026-12-29).
 
 The window ending, or a flush, asks the same question before it deletes
 (`finish`):
@@ -183,7 +191,7 @@ when its question is asked again, as the rules allow.
 
 | Line | Spec | Case |
 |---|---|---|
-| Undo too late | `pending-delete.service.spec.ts`, *a row whose kept delete the resume makes real under its Undo* | twelve cases: made, still running at the press, failed, failed with another account or nobody signed in by then, landed with its budget owed, *owed, then the window ends*, *made, then the window ends*, a flush that waits for a delete still running, another row's Undo up, a row confirmed after the finish's delete failed or never touched by it, and a delete forgotten with no Undo over it |
+| Undo too late | `pending-delete.service.spec.ts`, *a row whose kept delete the resume makes real under its Undo* | sixteen cases: made, still running at the press, failed, failed with another account or nobody signed in by then, failed after another tab signed out, landed with its budget owed, *owed, then the window ends*, *made, then the window ends*, made after the reader signed out or another tab did with the Undo pressed before, made after the reader signed out with the window ended before, a flush that waits for a delete still running, another row's Undo up, a row confirmed after the finish's delete failed or never touched by it, and a delete forgotten with no Undo over it |
 | | `pending-delete-resume.spec.ts` | the finish hands its delete to the service before it awaits it; a row confirmed again while the finish deletes it is deleted once |
 | The count after a too-late Undo | `transactions.component.spec.ts`, *a deleted row* | the count read before the press already lacked the row; the press refreshes the window and the header reads right |
 | Focus after a too-late Undo | `transaction-list.component.spec.ts` | focus in the leaving notice goes to the row that followed; focus the reader moved stays |

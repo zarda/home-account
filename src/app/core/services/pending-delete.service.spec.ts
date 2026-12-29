@@ -1524,6 +1524,22 @@ describe('PendingDeleteService', () => {
       expect(kept()).toEqual([]);
     });
 
+    it('announces no row restored once another tab signed out and the resume\'s delete was refused, the signal not yet moved: ends signed out, and its record goes', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      stillSignedInAs.and.returnValue(false);
+      fail(new Error('permission-denied'));
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      await settle();
+      expect(stillSignedInAs).withContext('the SDK\'s session, asked for the account the delete was asked for').toHaveBeenCalledWith('user-1');
+      expect(announce).withContext('said under a session that is no longer the reader\'s').not.toHaveBeenCalledWith(restored, 'polite');
+      expect(notificationError).not.toHaveBeenCalled();
+      expect(kept()).withContext('the row its reader took back, left for no later start to delete').toEqual([]);
+      expect(locks.held()).toEqual([]);
+    });
+
     it('keeps the record marked landed when the resume\'s delete landed and left its budget owed', async () => {
       spyOn(console, 'warn');
       service.finishingKept('txn-coffee', made);

@@ -322,7 +322,10 @@ gone and an error notice says *Couldn't restore {{description}}: it was
 already deleted* (`transactions.undoTooLate`), the delete ends `too-late`,
 and the page refreshes its window so the header's count is read again and
 hands focus on from the notice; failed, the row is restored as ever, for
-the account that asked. A window that ends, or a flush, waits for that
+the account that asked while it is still signed in by the signal and by the
+SDK's session; failed with it no longer signed in, another tab's sign-out
+included, nothing is announced, the delete ends `signed-out` and its record
+is forgotten, its reader having taken it back. A window that ends, or a flush, waits for that
 delete too and sends none of its own unless it failed: made, the page's
 delete ends `deleted-before`, carried out with no delete of the page's own,
 and the page refreshes its window as it does for `too-late`, since no

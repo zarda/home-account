@@ -386,17 +386,20 @@ export class PendingDeleteService {
    * it went. Made, the row is gone: the delete ends 'too-late', its
    * record marked landed when the budget is still owed, and the reader is
    * told the Undo came too late, in an error notice opened as a failed
-   * delete's is, once no Undo notice is up (reportFailures). Made with the
-   * account that asked no longer signed in, by the signal or by the SDK's
-   * session as finish asks it (signedInFor), nobody is told and the delete
-   * ends 'signed-out' with its record kept for that account's next start,
-   * which sweeps the receipt and recalculates the budget. Failed, the row
-   * still stands and is restored as ever, while the account that asked is
-   * still the one signed in. With nobody, or another account, signed in by
-   * then, nothing is announced: the delete ends 'signed-out', and its record
-   * goes all the same, since its reader took the delete back and no later
-   * start may make it. The Undo notice goes at the press either way, and the
-   * row stays this page's to settle meanwhile (holds).
+   * delete's is, once no Undo notice is up (reportFailures).
+   *
+   * Signed in means one thing in both branches that ask it, and the same as
+   * in finish (signedInFor): the page's signal names the account that asked
+   * and the SDK's session still does too, so another tab's sign-out counts
+   * before this page's signal has moved. Made with that account no longer
+   * signed in, nobody is told and the delete ends 'signed-out' with its
+   * record kept for that account's next start, which sweeps the receipt and
+   * recalculates the budget. Failed, the row still stands and is restored as
+   * ever, while that account is still signed in. Failed with it no longer
+   * signed in, nothing is announced: the delete ends 'signed-out', and its
+   * record goes all the same, since its reader took the delete back and no
+   * later start may make it. The Undo notice goes at the press either way,
+   * and the row stays this page's to settle meanwhile (holds).
    */
   private takeBack(record: Pending): void {
     this.pending = null;
@@ -409,7 +412,7 @@ export class PendingDeleteService {
     }
     void keptFinish.then(result => {
       if (result === 'failed') {
-        if (this.auth.userId() === record.owner) {
+        if (this.signedInFor(record)) {
           this.restore(record);
           return;
         }
