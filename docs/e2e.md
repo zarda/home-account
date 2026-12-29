@@ -22252,11 +22252,11 @@ takes it is the journey's.
 ([ADR 0256](ADR/0256-enter-in-the-pin-form-saves-the-pin.md),
 [app-lock.md](app-lock.md), #648).
 
-1. **Nothing to save.** *Set a PIN*, type four digits in the first field
+1. **Nothing to save.** *Set a PIN*, type six digits in the first field
    and press a real Enter. **Pass:** *Save PIN* is disabled, the form
    stays open, no notice is raised and no PIN is stored.
-2. **Two PINs that differ.** Type a different PIN in the confirm field and
-   press Enter. **Pass:** the same; nothing is stored.
+2. **Two PINs that differ.** Type a different PIN of six digits in the
+   confirm field and press Enter. **Pass:** the same; nothing is stored.
 3. **Two PINs that match.** Correct the confirm field and press Enter in
    it. **Pass:** a notice and the live region read *PIN saved*; the form
    is shut; focus is on *Change PIN*; the pane offered to save no
@@ -22265,7 +22265,11 @@ takes it is the journey's.
 
 The run of 2026-12-19 read the four steps as written. Not read: Enter in
 the first field once the two match, and the form in Japanese and
-Traditional Chinese; the words are the catalog's and unchanged.
+Traditional Chinese; the words are the catalog's and unchanged. Until
+2026-12-29 steps 1 and 2 said four digits: a PIN is six (`PIN_LENGTH` in
+`pin-hash.utils.ts`, each field's `maxlength` and the hint under the
+first), and with four in both fields *Save PIN* stays disabled and Enter
+does nothing, as a run of that day read.
 
 **What stays in the specs, and why.** `security-settings.component.spec.ts`
 holds the submit over the real template, the button's `type`, a submit
