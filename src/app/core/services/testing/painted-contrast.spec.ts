@@ -587,17 +587,23 @@ describe('painted-contrast', () => {
       }
     });
 
-    it('computedAs reads a raw colour as the browser computes it, once motion settles', () => {
-      needsMotion();
+    it('computedAs reads a raw colour as the browser computes it', () => {
       const mix = 'color-mix(in srgb, var(--color-accent) 20%, transparent)';
-      const body = document.body;
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
           const edge = box(`border-top: 2px solid ${mix}`);
           const read = computedAs(mix, 'border-top-color');
           expect(read).withContext(`${theme}: a mix with transparent, kept in its own space`).toMatch(/^color\(srgb /);
           expect(read).withContext(`${theme}: the mix, as an edge drawn in it computes`).toBe(getComputedStyle(edge).borderTopColor);
+        });
+      }
+    });
 
+    it('computedAs reads the colour a probe takes from the page once the page\'s own transition has settled', () => {
+      needsMotion();
+      const body = document.body;
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
           body.style.setProperty('transition', 'color 60s linear');
           try {
             expect(getComputedStyle(body).color).withContext(`${theme}: the page's colour before it moves`).not.toBe('rgb(255, 0, 0)');
@@ -612,6 +618,9 @@ describe('painted-contrast', () => {
           } finally {
             body.style.removeProperty('transition');
             body.style.removeProperty('color');
+            expect(getComputedStyle(body).color)
+              .withContext(`${theme}: the page's colour put back and read, so the next theme's transition starts from it`)
+              .not.toBe('rgb(255, 0, 0)');
           }
         });
       }
