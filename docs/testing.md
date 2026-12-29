@@ -3009,7 +3009,7 @@ it ([ADR 0317](ADR/0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-loc
   axe harness's and the period selector's tick. A case whose code asks
   `matchMedia` for the feature stands in for the answer instead, as the
   review card's two scroll cases do.
-- **The run.** 16,309 passed and 22 were skipped, the nineteen and the three
+- **The run.** 16,328 passed and 23 were skipped, the twenty and the three
   the suite already skips, in about three minutes.
 
 ### An option or a menu item in a state

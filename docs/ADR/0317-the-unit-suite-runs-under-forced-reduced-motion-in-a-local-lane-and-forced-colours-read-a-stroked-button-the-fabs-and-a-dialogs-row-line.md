@@ -112,6 +112,11 @@ already skips), none failed, in 2 min 28 s and 2 min 6 s of the browser's
 count and 189 s and 163 s of wall time, over two runs. The page guard
 named no spec.
 
+On 2026-12-29, with the twentieth case pending: 16,328 passed, 23 skipped
+(the 20 and the same three), none failed, in 2 min 28 s of the browser's
+count and 179 s of wall time; `test:ci` on the same tree ran 16,348 with 3
+skipped. The page guard named no spec.
+
 ### Forced colours read three more things
 
 `focus-indicator.forced-colors.spec.ts` gains three cases, and the lane
