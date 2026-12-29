@@ -937,9 +937,10 @@ other save in it is refused before any request. Journey 238 queues one
 receipt and clears it, and signs Alex out and in again. Journey 239
 changes the base currency to the yen and puts it back. Journeys 236 and
 240 write nothing. The run of journeys 236 to 240 skipped the welcome
-once. Journeys 241 to 250 write what each names in its steps; 243, 244
-and 249 write nothing but a look or a text size they put back, and 250
-writes nothing in the app, its rows being the seed's.
+once. Journeys 241 to 250 write what each names in its steps; 243 and
+249 write nothing but a look or a text size they put back, 244 switches
+the weekly recap on and off again, and 250 writes nothing in the app, its
+rows being the seed's.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
