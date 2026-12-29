@@ -1790,8 +1790,12 @@ Traditional Chinese where its words changed. Journeys 241 to 249 run on
 both seeds with `--detected-recurring` alone; journey 250 runs last, on
 emulators started afresh and the audit's seed run with all four flags,
 since the three new ones add rows other journeys' figures do not count.
-None has been driven yet: each ends *Not driven yet*, and its reading is
-written under it at its first run. Every refused, held and stopped read,
+Journeys 241 to 245 were driven on 2026-12-29, in a hidden pane, and each
+ends in that run's record, with the steps the run found could not be staged
+as first written corrected in place
+([The runs on record](#the-runs-on-record)). Journeys 246 to 250 have not
+been driven: each ends *Not driven yet*, and its reading is written under
+it at its first run. Every refused, held and stopped read,
 refused save, staged answer and dispatched event in them is a stand-in in
 the page, named in its journey.
 
@@ -4054,11 +4058,11 @@ here. Both are gitignored.
 | 238 | A held queue button's reason, and a receipt whose owner left (emulators; the queued receipt, the events, the held read and the sign-out diagnostic-grade) | *Sync Now* and *Clear Queue* held and described by the card's lines with nothing waiting, offline and during a read; a receipt left pending, with no notice and nothing written, when its owner signs out during the read | in-pane only |
 | 239 | A tooltip's figure and its table's (emulators; the active points diagnostic-grade) | Spending Analysis's and Forecast's own tooltips beside their tables' cells, in dollars and in yen; an empty line for an empty cell | in-pane only |
 | 240 | The phone header's pointer and padding, and the recurring row (emulators; the swapped figures, the text size and the pointer events diagnostic-grade) | A recurring row's button kept on its figure's line at 375 and 320 and at text size 1.3; the scroll padding at 64px with the phone header away; no tooltip on a touch screen, and one opened and closed where a pointer can hover | in-pane only |
-| 241 | A half-landed queue, and a reconnect (emulators; the reader's answers, the refused row and the `online` event diagnostic-grade) | The count of rows that landed in a failed receipt's notice, in three languages; the last try's notice; a reconnect saying what is out of tries and nothing where it only sends | not driven yet |
-| 242 | Two picks of one control, a failed catalog, and a save that landed (emulators; the refused and held saves, the failed catalog and the failed recalculation diagnostic-grade) | A control left on its newer pick; one provider field written; no language saved without its catalog; an Undo length from the pick; a form that closes over a write that landed and says what did not follow | not driven yet |
-| 243 | A landing that leaves the page with its reader (emulators; every refused and held read diagnostic-grade) | Focus the reader took to a held heading left there; a landing out of view focused without a scroll; the household's *Retry* landing on its notice; a scrolling key heard between two resets | not driven yet |
-| 244 | The stale line, and the cards that wait for a first read (emulators; the stopped and held reads, the network switch and the `offline` event diagnostic-grade) | The stale line kept through a cache's answer and cleared on the server's; the household kept under it; a failed comparison said, with *Retry*; the insights and the recap waiting for the budgets' first read; both lines' edges in four looks | not driven yet |
-| 245 | *View*, through a window that is still reading (emulators; the held reads and the set filters diagnostic-grade) | *View* waiting for the window, jumping with no filter, clearing a search after its jump, and never opening under a filter; a `?tx=` arrival's spinner | not driven yet |
+| 241 | A half-landed queue, and a reconnect (emulators; the reader's answers, the refused row and the `online` event diagnostic-grade) | The count of rows that landed in a failed receipt's notice, in three languages; the last try's notice; a reconnect saying what is out of tries and nothing where it only sends | in-pane only |
+| 242 | Two picks of one control, a failed catalog, and a save that landed (emulators; the refused and held saves, the failed catalog and the failed recalculation diagnostic-grade) | A control left on its newer pick; one provider field written; no language saved without its catalog; an Undo length from the pick; a form that closes over a write that landed and says what did not follow | in-pane only |
+| 243 | A landing that leaves the page with its reader (emulators; every refused and held read diagnostic-grade) | Focus the reader took to a held heading left there; a landing out of view focused without a scroll; the household's *Retry* landing on its notice; a scrolling key heard between two resets | in-pane only |
+| 244 | The stale line, and the cards that wait for a first read (emulators; the stopped and held reads, the network switch and the `offline` event diagnostic-grade) | The stale line kept through a cache's answer and cleared on the server's; the household kept under it; a failed comparison said, with *Retry*; the insights and the recap waiting for the budgets' first read; both lines' edges in four looks | in-pane only |
+| 245 | *View*, through a window that is still reading (emulators; the held reads and the set filters diagnostic-grade) | *View* waiting for the window, jumping with no filter, clearing a search that hides a row a jump away, and never opening under a filter; a `?tx=` arrival's spinner | in-pane only |
 | 246 | Two alike told apart, a flag and a dot through their buttons, and a record that counts its images (emulators; the provider's answers, the nameless members and the markdown diagnostic-grade) | The review card's names, flag and dot in the accessibility tree; the upload list and the camera's move menu; a record's heading counting its images in three languages; numbered nameless members; an invite's buttons naming its inviter | not driven yet |
 | 247 | The lock screen's insets, an Undo that came too late, and a session ended under the dashboard (emulators; the insets, the held delete, the held lock and the ended session diagnostic-grade) | `/lock` padded by its insets; an Undo over a row already deleted saying so, the count right; a lock request taken back, read from a second tab; *View* under a new filter and a flipped sort; an append that trims; the dashboard through an ended session | not driven yet |
 | 248 | Monthly Comparison's tooltip, its hollow bars, and a table's heads (emulators; the active points and the base currency diagnostic-grade) | The tooltip against *Monthly Details* in yen and in a three-decimal currency; hollow bars edged on four sides and an unbroken hatch; a table's heads kept in view and its region named; a language change under an open table | not driven yet |
@@ -27653,12 +27657,37 @@ wrapper on `NotificationService` logs each notice and how long it is given.
    whole sentence is on screen with no ellipsis, inside the window, above
    the bottom bar.
 
-**Not driven yet.** The steps are written from the record and its cases.
-The reading is written here when the journey is first driven: its date and
-tree, the pane it was read in and whether in view
-([In a hidden pane](#in-a-hidden-pane)), and what was not read. A real
-reconnect, the machine's own connection dropped and restored, is no step
-of this journey in the pane; the dispatched events are what it reads.
+The run of 2026-12-29, on the tree at `efbefe9b`, read the seven steps as
+written, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators, the bundle naming
+only `demo-home-account`, on both seeds with the audit seed's
+`--detected-recurring` alone. The pane was hidden, the frame probe giving 0
+or 1 frame in 400 ms, so nothing was read in view
+([In a hidden pane](#in-a-hidden-pane)): what is read is the DOM, the
+model and each stand-in's log. The reader's answers were
+`ImportService.importFromImage` answering three rows from the page, the
+refused row `TransactionService.addTransaction` rejecting its third, and
+the entry and its rows were read back from the queue's database and over
+REST. Real keys: the Enter on *Sync Now* for each try of steps 1 to 3;
+step 5's tries were scripted clicks.
+
+Step 1's notice stood 7 seconds as an error and read *2 transactions from a
+queued receipt were imported, but the receipt couldn't be finished. It
+stays in the queue for another try.*, the entry `failed` with two landed.
+Over the three tries `addTransaction` was asked five times, three, one and
+one, so no row was written twice, and the card read *1 couldn't be
+imported*. Step 4's reconnect raised one error notice in each language and
+handed nothing out; step 5's read *1 queued receipt couldn't be imported
+after 3 tries. Scan it again.*; step 6 handed its entry out once with no
+notice. At 375 by 812 the third try's notice stood at 8 to 367 across and
+632 to 740 down, four lines, nothing clipped, the bottom bar's top at 748,
+at 11.56:1 in light and 10.15:1 in dark; at 1440 it took two lines.
+
+Not read: anything in view; the notice as painted; a real reconnect, the
+machine's own connection dropped and restored, which is no step of this
+journey in the pane, the dispatched events being what it reads; and a
+screen reader.
 
 **What stays in the specs, and why.**
 `offline-queue-processor.service.spec.ts`, under *after some of its rows
@@ -27707,9 +27736,12 @@ while a flag is up. A wrapper on `NotificationService` logs each notice.
    the catalog failed, pick 日本語. **Pass:** the page stays in English,
    `lang="en"`; the select goes back to *English*; no save is sent and the
    profile's `language` is unchanged.
-5. **Three picks while a catalog is out.** With the catalog held and then
-   let through, pick 日本語, 繁體中文, 日本語. **Pass:** the page ends in
-   Japanese and one save is sent, of `ja`.
+5. **Three picks while a catalog is out.** With both catalogs held,
+   `ja.json` and `tc.json`, pick 日本語, 繁體中文, 日本語, and let them
+   through, `tc.json` first. With `ja.json` alone held, the second pick's
+   catalog arrives at once and `tc` is saved before the third pick is
+   made. **Pass:** the page ends in Japanese and one save is sent, of
+   `ja`.
 6. **A new Undo length, from the pick.** On `/settings?panel=accessibility`
    hold saves and pick *30 seconds* under *Time to undo a delete*, the
    account's being *10 seconds*; on `/transactions`, opened by the
@@ -27725,8 +27757,11 @@ while a flag is up. A wrapper on `NotificationService` logs each notice.
    is 予算の金額は更新できませんでした。 and in Traditional Chinese
    預算金額未能更新。
 8. **A budget whose write landed.** With
-   `BudgetService.recalculateBudgetSpent` rejecting once, a budget made on
-   `/budgets`. **Pass:** the form closes, the budget is listed once, and
+   `BudgetService.recalculateBudgetSpent` rejecting for as long as the
+   save takes, a budget made on `/budgets`. A single rejection is taken by
+   the list's own recalculation of a budget that arrives without a stamp
+   (`queueStaleRecalc`), which says nothing, and the save's own then
+   passes. **Pass:** the form closes, the budget is listed once, and
    the notice ends *Its spent amount could not be updated.*
 9. **A write that did not land.** With `FirestoreService.addDocument`
    rejecting, press Save on the add form. **Pass:** the form stays open
@@ -27735,12 +27770,44 @@ while a flag is up. A wrapper on `NotificationService` logs each notice.
 10. **At 375 wide, light and dark.** Steps 7 and 9. **Pass:** each notice
     whole, inside the window.
 
-**Not driven yet.** The steps are written from the record and its cases;
-the reading is written here when the journey is first driven. The exact
-method each stand-in is laid on is confirmed against the tree at the run
-and written beside its step. The timed sentence a screen reader hears
-after a delete, *… is available for 10 seconds. It ends sooner if …*, is
-not on screen and is read from the live region in the DOM, not by ear.
+The run of 2026-12-29, on the tree at `efbefe9b`, read the ten steps,
+steps 5 and 8 as they are now written, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators, the bundle naming
+only `demo-home-account`, on both seeds with the audit seed's
+`--detected-recurring` alone. The pane was hidden, the frame probe giving 0
+or 1 frame in 400 ms, so nothing was read in view
+([In a hidden pane](#in-a-hidden-pane)): what is read is the DOM, the
+model and each stand-in's log. The saves were refused,
+held and passed on `AuthService.writeUserFields`, the catalogs on the
+page's `fetch`, and the two recalculations and `addDocument` on
+`BudgetService` and `FirestoreService`. Real keys: the arrows and Enter on
+each select, the delete and its *Undo*, the typing of step 7's English
+form and the Enter on each submit; the Japanese and Traditional Chinese
+forms were filled through the form's model.
+
+Step 1 left the select on YYYY-MM-DD with one notice, *Couldn't save “Date
+Format” to your account.*, and step 2 two. Step 3 wrote
+`preferences.llmProviderPreferences.receiptScanning` alone. Step 4 sent no
+save and raised no notice for the catalog that failed. *Time to undo a
+delete* stands in the preferences panel, which `?panel=accessibility`
+opens too; the delete under a held save announced *Undo is available for
+30 seconds*, and after the refused save the next announced 10. Step 7's
+notice read *Added Journey lunch. Its budgets could not be updated.*
+beside *View*, and both sentences in the other two languages as written;
+step 8's *Budget Journey budget created. Its spent amount could not be
+updated.*; step 9's two as written, each form still open with what it
+held. At 375 by 812 step 7's notice stood at 8 to 367 across and 672 to
+740 down in two lines and step 9's at 692 to 740 in one, nothing clipped,
+in light and dark.
+
+One thing met and left: at 375 by 812 step 9's notice stands over the open
+form's own buttons for its five seconds, *Cancel* at 671 to 711 down and
+*Add Transaction* at 719 to 759 under a notice at 692 to 740. It is left
+for the follow-up list.
+
+Not read: anything in view; the notices as painted; the timed sentence by
+ear, which is read from the live region in the DOM.
 
 **What stays in the specs, and why.** `newest-pick.utils.spec.ts` and the
 seven panels' specs hold each order of two saves on each control;
@@ -27771,25 +27838,38 @@ the read out and after the landing.
 
 1. **Focus the reader took to the heading, on Budgets.** With focus on
    the tab label *Budgets*, refuse the read; press Enter on *Retry*, held;
-   move focus to the `h1` from the console; release. **Pass:** six budgets
-   drawn and focus still on the `h1`.
-2. **Focus that left and came back.** The same, with a real Tab off the
-   heading and Shift+Tab back before the release. **Pass:** focus stays on
-   the heading.
+   move focus to the tab label and back to the `h1` from the console;
+   release. A `focus()` on the heading while the hold's own focus stands
+   there fires no event, so the hold is not let go and the landing moves
+   focus on. **Pass:** six budgets drawn and focus still on the `h1`.
+2. **Focus that left.** The same, with a real Tab off the heading and a
+   real Shift+Tab before the release. The heading is no tab stop, so
+   Shift+Tab goes to the link before the page, the sidebar's *About* at
+   1440. **Pass:** focus stays where the keys left it.
 3. **A click on the held heading.** With the read held and focus on the
    heading by the hold, click the heading; release. **Pass:** focus stays.
 4. **A landing out of view, on Reports.** Refuse the period's read, press
    Enter on *Retry* at the top of the page; release. **Pass:** focus is on
    the chart's *Show as table*, and `scrollTop` is what it was at the
    press: the page is not taken down to it.
-5. **A reader who scrolled away.** The same, scrolling to the foot of the
-   page while the read is out. **Pass:** the browser scrolls *Show as
-   table* into view, below the header.
-6. **The household's *Retry*, to the notice.** On `/household`, with the
-   page's client offline (`disableNetwork`) and nothing of the household
-   cached, refuse the read and press Enter on *Retry*, so the page turns
-   to *Not loaded on this device*. **Pass:** focus is on the notice, a
-   region named by that title; with `enableNetwork` the household's view
+5. **A reader who scrolled away.** The same in a window shorter than the
+   page with its read out, 375 by 300: at 1440 by 900 and at 375 by 812
+   that page is one screen high and does not scroll. Press *Retry* scrolled
+   down, and scroll to the top while the read is out, so the place of the
+   press leaves the view. **Pass:** the browser scrolls *Show as table*
+   into view, below the header. At 375 by 420, where the place of the
+   press stays in view, the landing is focused where it stands.
+6. **The household's *Retry*, to the notice.** On `/household`, refuse
+   the memberships read and hold its next; press Enter on *Retry*;
+   dispatch `offline`, release the read, and switch the page's client off
+   (`disableNetwork`) as the listener of the account's own member document
+   opens, through a wrap on
+   `FirestoreService.subscribeToDocumentWithMetadata`, so the client
+   answers it from a cache that holds nothing. `disableNetwork` alone does
+   not turn the app's own online state, and a client switched off before
+   the press has no index to answer with. **Pass:** the page turns to *Not
+   loaded on this device* and focus is on the notice, a region named by
+   that title; with `enableNetwork` and `online` the household's view
    draws and takes focus.
 7. **A period change over a retried read, on Reports.** Retry held; pick
    another period from the console; release. **Pass:** focus is handed on
@@ -27800,11 +27880,35 @@ the read out and after the landing.
 9. **At 375 wide**, steps 4 and 5, the phone header present. **Pass:** the
    same, a landing under the header counted as out of view.
 
-**Not driven yet.** The steps are written from the record and its cases;
-the reading is written here when the journey is first driven. Step 8 needs
-the pane in view: a hidden pane runs no frame between the two resets
-([In a hidden pane](#in-a-hidden-pane)). At 375 wide the pane emulates a
-touch phone and real keys still arrive as a keyboard's.
+The run of 2026-12-29, on the tree at `efbefe9b`, read steps 1 to 7 and 9,
+steps 1, 2, 5 and 6 as they are now written, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators, the bundle naming
+only `demo-home-account`, on both seeds with the audit seed's
+`--detected-recurring` alone. The pane was hidden, the frame probe giving 0
+or 1 frame in 400 ms, so nothing was read in view
+([In a hidden pane](#in-a-hidden-pane)): what is read is the DOM, the
+model and each stand-in's log. Real keys: the Enter
+on each *Retry*, focused from the console, step 2's Tab and Shift+Tab, and
+step 3's click, whose trusted `pointerdown` was logged. At 375 wide the
+pane emulates a touch phone and real keys still arrive as a keyboard's.
+
+As first written, step 1's `focus()` left the hold standing and the
+landing took focus to *More actions for Board games*, which is the hold's
+rule and no defect. On Reports at 1440 by 900 *Show as table* lands in
+view, at 811 to 851 down, and the page stayed at 0; at 375 by 812 it lands
+at 1070 to 1110 under a container 748 high, focused with the page still at
+0, in light and in dark. At 375 by 300, pressed 321px down and scrolled to
+the top with the read out, the landing was scrolled to 130 to 170 down,
+the page 940px down and the header away. The household's notice took focus
+as a region named *Not loaded on this device*, and on the reconnect focus
+went to *Income and spending*. Step 7's first two reads were dropped at
+the period change and focus went on when the new period drew.
+
+Not read: step 8, which needs the pane in view, since a hidden pane runs no
+frame between the two resets and the two keys arrived 12 ms apart before
+the navigation ended; anything in view; the outline as painted; steps 1 to
+3, 6 and 7 at 375 wide.
 
 **What stays in the specs, and why.** `focus-when-rendered.spec.ts` holds
 the hold, `inView` and both arms of a landing in a host of its own;
@@ -27856,12 +27960,16 @@ that has answered. The server out of reach is the page's own client,
    to compare with* and *Retry*; in Japanese
    比較する前の期間を読み込めませんでした, in Traditional Chinese
    無法載入用來比較的上一期. *Retry*, passed, draws the comparison.
-7. **The insights wait.** Hold the budgets' first read on a full load of
-   `/dashboard`, a provider armed as
-   [a provider that answers from the page](#a-provider-that-answers-from-the-page).
-   **Pass:** the card shows *Generating insights…* and no request is
-   sent; released, one request; failed instead, one request and the card
-   says *Budgets couldn't be loaded, so these insights leave them out.*
+7. **The insights wait.** On a full load of a page that reads no budget,
+   `/about`, lay the tap and hold the budgets' read; arm a provider as
+   [a provider that answers from the page](#a-provider-that-answers-from-the-page)
+   on `/import/file`, reached by the header's router, and go on to
+   `/dashboard` the same way: a full load of `/dashboard` opens that read
+   before a tap can be laid. **Pass:** the card shows *Generating
+   insights…* and no request is sent; released, one generation, its two
+   requests, the insights' and the tip's; failed instead, one generation
+   and the card says *Budgets couldn't be loaded, so these insights leave
+   them out.*
 8. **The recap.** With the weekly recap on and the same read held.
    **Pass:** the recap draws no budgets line until the read ends.
 9. **The edge, in four looks.** With the stale line up, and then the
@@ -27869,12 +27977,41 @@ that has answered. The server out of reach is the page's own client,
    of its words, in light, dark and both high-contrast palettes, and is
    the size it was, at 1440 and at 375.
 
-**Not driven yet.** The steps are written from the record and its cases;
-the reading is written here when the journey is first driven. A server
-that accepts a connection and never answers is not staged in the pane;
-`disableNetwork` is the client's own switch, as in the emulator case. The
-edge in the system's forced colours is not read in the pane and is the
-forced-colours lane's.
+The run of 2026-12-29, on the tree at `efbefe9b`, read the nine steps,
+step 7 as it is now written, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators, the bundle naming
+only `demo-home-account`, on both seeds with the audit seed's
+`--detected-recurring` alone. The pane was hidden, the frame probe giving 0
+or 1 frame in 400 ms, so nothing was read in view
+([In a hidden pane](#in-a-hidden-pane)): what is read is the DOM, the
+model and each stand-in's log. Real keys: the Enter on each
+*Refresh* and *Retry*, focused from the console. The weekly recap was
+turned on for step 8 through the account's preferences.
+
+On Budgets the six budgets stayed under the line at every step; 1.5
+seconds after the Enter the line stood with its button busy, and 17.5
+seconds after it read *Couldn't refresh. Some of what's shown may still be
+out of date.* Under `offline` the stale line's paragraph was empty and its
+host 0 high, and it was back on `online`. The household kept its three
+sections with no alert, and *Refresh* opened a second memberships read.
+The comparison's alert stood right under the totals, which drew no
+comparison, in the three languages as written; after *Retry* each total
+drew *vs previous period* and focus went to the period's toggle. The
+insights card held at *Generating insights…* with no request, and the
+recap drew its week with no budgets line until the read ended, then *2
+budgets over their thresholds*. Both boxes drew a solid 1px edge in the
+colour of their words, `rgb(180, 83, 9)` in light and `rgb(252, 211, 77)`
+in dark, the high-contrast palettes reading the same pairs, at the same
+size in all four: the stale line 1136 by 64 and the offline line 1136 by
+45 at 1440, and 335 by 93 and 335 by 87 at 375, where *Refresh* stands
+under the words.
+
+Not read: anything in view; the edges as painted, and in the system's
+forced colours, which is the forced-colours lane's; step 5 at 375 wide;
+steps 6 to 8 in dark; a server that accepts a connection and never
+answers, which is not staged in the pane, `disableNetwork` being the
+client's own switch, as in the emulator case.
 
 **What stays in the specs, and why.** `stale-reads.service.spec.ts` holds
 every order of cached and server answers, repeats and the bound;
@@ -27915,22 +28052,63 @@ kept.
 4. **A tied day, and no filter.** Save a row dated a year back, on a day
    the seed's rows share, with no filter set; *View*. **Pass:** the list
    jumps to the date and the row is in view; one form.
-5. **A search that leaves out a row a jump away.** Search *lunxh*, which
-   lists *Journey lunch* by its typo pass; edit and save the year-old row
-   of step 4 through its form opened by the page's own method; *View*.
-   **Pass:** the list jumps to the row's date, the search is then cleared
-   with its notice, once, and the row opens in one form.
+5. **A search that leaves out a row a jump away.** On a full load, under
+   the panel's own dates of this month, search *lunxh*, which lists
+   *Journey lunch* by its typo pass; with no date set the search pages the
+   window down the history, *Journey lunch* leaves it and nothing is
+   listed. Edit and save the year-old row of step 4 through its form
+   opened by the page's own method; *View*. **Pass:** the filters are
+   cleared with their notice, once, the list then jumps to the row's date,
+   and the row opens in one form. The jump comes after the clear: the row
+   does not answer the search by itself, so the filters are what hide it.
 6. **An arrival by link.** A full load of `/transactions?tx=<id>` for the
    year-old row. **Pass:** the first-load spinner leaves when the jump
    lands; the row in view; one form; the address without `tx`.
 7. **At 375 wide**, steps 1 and 4. **Pass:** the same, the row clear of
    the header and the bottom bar.
 
-**Not driven yet.** The steps are written from the record and its cases;
-the reading is written here when the journey is first driven. Step 3's
-quarter second is made with real keys in a pane in view; in a hidden pane
-the panel's timer and the press cannot be told apart and the step is not
-read.
+The run of 2026-12-29, on the tree at `efbefe9b`, read steps 1, 2, 4, 5
+and 7, step 5 as it is now written, and step 6 in part, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators, the bundle naming
+only `demo-home-account`, on both seeds with the audit seed's
+`--detected-recurring` alone. The pane was hidden, the frame probe giving 0
+or 1 frame in 400 ms, so nothing was read in view
+([In a hidden pane](#in-a-hidden-pane)): what is read is the DOM, the
+model and each stand-in's log. Real
+keys: the typing in the search box and the Enter on each submit and each
+*View*. `history.length` stood at 50 at every step.
+
+Steps 1 and 2 raised *Filters cleared to show …* once each, left no filter
+set and opened one form over a list that held the row in view, at 375 wide
+clear of the bottom bar with the header scrolled away. Step 4 raised no
+notice and its row, beside the two the seed dates 2025-12-01, was in view
+under one form, at both widths. In step 5 the page refreshed, cleared with
+one notice and then jumped, and one form opened.
+
+Step 3 was read on a scripted staging alone, an `input` event on the
+search box and a click on a standing *View* in one task, with a type
+filter hiding the row: pressed 8 ms after the input, the panel took the
+clear with no typed set sent and the form opened once on the cleared set;
+pressed 218 ms after it, the panel's timer sent the typed set at 251 ms,
+the empty set followed at 291 ms and the form opened once at 483 ms, one
+notice each time. Its quarter second by real keys needs a pane in view.
+
+Step 6 at 1440 by 900 left the first-load spinner gone, one form and the
+address without `tx`, and the row out of view, at 1643 to 1691 down in a
+window 900 high with the page 1254px down, three loads alike; step 5 ended
+the same way. The list drew 50 rows, then 100 with the page at 1254, and
+did not move again: the page fetched at the window's edge was prepended
+and its anchor wrote the scroll position, which ends the smooth scroll to
+the row,
+[ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)'s
+named consequence, and in a pane that ran 14 frames in 6 seconds that
+scroll had not begun to move. Whether the row ends in view in a pane in
+view is not told here; it is left for the follow-up list. At 375 by 812
+the same load ended with the row in view, at 367 to 450 down.
+
+Not read: anything in view; the dark theme; step 3 by real keys; steps 2,
+3 and 5 at 375 wide.
 
 **What stays in the specs, and why.** `transactions.component.spec.ts`
 holds each pass of the landing over a window it steps by hand, the pass
@@ -29066,6 +29244,26 @@ network log could confirm. Not read: the currency button's flag; the add
 form's type flag on the device; a real finger; and whether the sentence is
 already up during the hold, each shot of the second session being taken
 about 0.6 s after the lift.
+
+**2026-12-29, journeys 241 to 245, in the desktop browser pane.** The tree
+at `efbefe9b`, the auth, firestore and storage emulators and the app on
+port 4300 started from this checkout, both seeds run, the audit's with
+`--detected-recurring` alone, Alex signed in by the session record. The
+pane was hidden throughout, so every reading is of the DOM, the model and
+the stand-ins' logs, at 1440 by 900 and at 375 by 812.
+
+| Journey | Result |
+|---|---|
+| [241](#241-a-half-landed-queue-and-a-reconnect) | Seven steps read as written, in three languages, light and dark at 375 |
+| [242](#242-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed) | Ten steps read; step 5 now holds both catalogs and step 8 keeps its rejection up through the save. At 375 a failed save's notice stands over the open form's buttons, left for the follow-up list |
+| [243](#243-a-landing-that-leaves-the-page-with-its-reader) | Steps 1 to 7 and 9 read; steps 1, 2, 5 and 6 rewritten to a staging that reaches what they name. Step 8 not read: it needs the pane in view |
+| [244](#244-the-stale-line-and-the-cards-that-wait-for-a-first-read) | Nine steps read, the edges in light, dark and both high-contrast palettes at both widths; step 7 now arms its provider before the dashboard is opened and counts a generation's two requests |
+| [245](#245-view-through-a-window-that-is-still-reading) | Steps 1, 2, 4, 5 and 7 read, step 5 in the order the page takes; step 3 on a scripted staging alone; step 6 read at 375, and at 1440 its row ended out of view in the hidden pane, left for the follow-up list and a pane in view |
+
+No application code changed. Torn down after the last reading: the origin
+cleared from a static page, the pane's tab closed, the 4300 server and the
+emulators stopped, the sessions file and the logs deleted, and both ports
+checks printing nothing.
 
 ## Evidence
 
