@@ -24881,8 +24881,15 @@ branch's probe, with the real clicks of step 3; nothing rests on paint.
   a dispatched click on the link opened no form, and P3 failed the link,
   18px high, under its 24px floor. The height was fixed on the branch
   after that reading
-  ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md));
-  it has not been read in a browser since the fix.
+  ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+  A later run of that day, on the tree at `131095cc`, read it again with
+  no frames: at 375 the link 403 by 24 in its strip and its row 86px, with
+  the rule and with it written off; at 1440 the link 422 by 24 and its
+  row 58.5px either way. A dispatched click on it opened no form. P3 no
+  longer lists the link under 24px; it still fails it under the house's
+  40px floor at both widths, and at 375 for its right-hand point, where
+  the strip's tag indicator stands over its last 25px shown. P4 listed
+  no pair at 375, in light and dark.
 - **Step 5.** `/household` at 1024, 375 and 320: four rows, none with a
   button. At 320 and text size 1.3 P3 read the period selector's *Year*
   toggle, 50 by 42, as covered by the calendar button: the toggles are
@@ -27778,6 +27785,9 @@ machine's own connection dropped and restored, which is no step of this
 journey in the pane, the dispatched events being what it reads; and a
 screen reader.
 
+A later run of 2026-12-29, on the tree at `131095cc`, read other journeys and
+did not read this one again.
+
 **What stays in the specs, and why.**
 `offline-queue-processor.service.spec.ts`, under *after some of its rows
 landed*, holds the count on every path to the failure, a read that throws
@@ -27908,6 +27918,16 @@ the notice at 595.5 to 643.5 over a row whose top is 651.5.
 Not read: anything in view; the notices as painted; the timed sentence by
 ear, which is read from the live region in the DOM.
 
+A later run of 2026-12-29, on the tree at `131095cc`, read step 9's notice
+where one dialog closes over another, at 375 by 812 in light and dark with no
+frames but a capture's: over the edit form of a row with stored receipt
+images, the confirmation *Remove this receipt image?* was opened by Enter, a
+notice raised from the console and the confirmation cancelled by Enter. With
+both open the notice stood in its own place, clear of the confirmation; with
+the form alone left it stood 8px above the form's action row, both buttons
+answering a hit test ([ADR
+0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)).
+
 **What stays in the specs, and why.** `newest-pick.utils.spec.ts` and the
 seven panels' specs hold each order of two saves on each control;
 `profile-settings.component.spec.ts` the language's four rows, the catalog
@@ -28008,6 +28028,10 @@ Not read: step 8, which needs the pane in view, since a hidden pane runs no
 frame between the two resets and the two keys arrived 12 ms apart before
 the navigation ended; anything in view; the outline as painted; steps 1 to
 3, 6 and 7 at 375 wide.
+
+A later run of 2026-12-29, on the tree at `131095cc`, read other journeys and
+did not read this one again. Step 8 stays unread: with no frames a key that
+scrolls moves nothing.
 
 **What stays in the specs, and why.** `focus-when-rendered.spec.ts` holds
 the hold, `inView` and both arms of a landing in a host of its own;
@@ -28111,6 +28135,10 @@ forced colours, which is the forced-colours lane's; step 5 at 375 wide;
 steps 6 to 8 in dark; a server that accepts a connection and never
 answers, which is not staged in the pane, `disableNetwork` being the
 client's own switch, as in the emulator case.
+
+A later run of 2026-12-29, on the tree at `131095cc`, read other journeys and
+did not read this one again. Step 5 at 375 and steps 6 to 8 in dark stay
+unread.
 
 **What stays in the specs, and why.** `stale-reads.service.spec.ts` holds
 every order of cached and server answers, repeats and the bound;
@@ -28219,6 +28247,15 @@ load ended with the row in view, at 367 to 450 down.
 
 Not read: anything in view; the dark theme; step 3 by real keys; steps 2,
 3 and 5 at 375 wide.
+
+A later run of 2026-12-29, on the tree at `131095cc`, read step 1 at 375 by
+812 and step 6 at 1440 by 900, both in dark, with no frames. Step 1: the
+search cleared with its one notice and one form; the row's place could not be
+judged, since a smooth scroll moves nothing in a pane that draws no frame.
+Step 6, from the month's dates: *Showing all dates to show Rent payment* once,
+and after three captures a second apart, each forcing a frame, the row at
+457.5 to 506.5 of 900 under one form. Captures a second apart carry a smooth
+scroll to its end where nothing else does.
 
 **What stays in the specs, and why.** `transactions.component.spec.ts`
 holds each pass of the landing over a window it steps by hand, the pass
@@ -28347,6 +28384,10 @@ device journey's. The camera door in a desktop browser takes its photos
 from the file input, not from a camera. Without a forced frame the amount
 editor's focus hand-off does not run in a hidden pane.
 
+A later run of 2026-12-29, on the tree at `131095cc`, read other journeys and
+did not read this one again. Its step 6 was seen in dark at 375 on the seed's
+two records alone.
+
 **What stays in the specs, and why.**
 `transaction-preview-table.component.spec.ts` and
 `category-suggestion.component.spec.ts` hold the names, the flag in both
@@ -28462,7 +28503,17 @@ fixed on the branch after the reading: the date header turns between
 descending and ascending, one press each way, and a column whose sort
 its third press clears hands the order back to the date header
 ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
-Step 6 says one press now. It has not been read in a browser since the fix.
+Step 6 says one press now. A later run of that day, on the tree at `131095cc`,
+read the fix at 1440 by 900 by a real Enter on each header, in light and dark,
+with no frames: from its default the date header went `descending` to
+`ascending`, the rows oldest first, and back, never `none`; Amount went
+ascending, descending, and on its third press read `none` with the date header
+`descending` and the rows newest first. With the table taken down and built
+again, by a search that matched nothing and was cleared and by the width taken
+to 700px and back, the headers read the sort the rows had, date ascending or
+the amount's own, and the next Date press did what the header then said. The
+same run read step 7 at 375 by 812 in dark: the row at the top held its place,
+37px, as the window grew from 100 rows to 119 and reached its end.
 
 Not read: anything in view; the dark theme; steps 2 to 9 at 375 wide;
 step 2's sentence in Japanese and Traditional Chinese but from the
@@ -28565,6 +28616,16 @@ tooltip reads in the language before.
 Not read: anything in view; a tooltip under a real pointer; the dark
 theme at 1440; a second pixel ratio.
 
+A later run of 2026-12-29, on the tree at `131095cc`, read steps 1 and 4 at
+1440 by 900 in dark, with no frames: in dollars the tooltip's four lines and
+the cells of *Monthly Details* agree, the chart in the dark palette;
+Forecast's heads stay at the region's top on the card's dark ground and answer
+a hit test. It also read [journey
+239](#239-a-tooltips-figure-and-its-tables)'s two charts in Japanese, in
+Traditional Chinese and in KWD at 1440 in light: each tooltip line printed its
+cell's figure, *KWD 1,899,096.501* and *KWD 1,420.442* among them. Yen and KWD
+in dark, and a second pixel ratio, stay unread.
+
 **What stays in the specs, and why.**
 `monthly-comparison.component.spec.ts` holds the label in USD, JPY and
 KWD and both datasets' edges; `chart-pattern.utils.spec.ts` the tile at
@@ -28658,6 +28719,14 @@ desktop browser: the pane's touch emulation under 768px is what answers
 `(hover: none)`, its taps arrive as mouse clicks, and a real tap's sticky
 hover is a device's to show. A real keyboard over a dialog is a device's
 too; step 4 writes the height the service would.
+
+A later run of 2026-12-29, on the tree at `131095cc`, read steps 1, 2, 6 and 7
+in dark, with no frames: the tapped tab at opacity 0 where nothing hovers; a
+tapped budget card with the ground and shadow it had; 28px on `/ai`'s nine
+titles and import history's two; and at 320 and *Extra large* *Groceries*'
+four figures whole inside their items, white on the panel's dark ground,
+nothing scrolling sideways. Step 2's row and dashboard card, steps 3 to 5 in
+dark and 320 wide for steps 1 to 4 stay unread.
 
 **What stays in the specs, and why.** `hover:check` holds every hover
 rule under the query; `tab-hover-layer.spec.ts` the tab's rule against
@@ -28769,7 +28838,16 @@ was fixed on the branch after the reading: the window's cap counts the
 rows the list shows, so a search that shows a few rows drops none it has
 read
 ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
-It has not been read in a browser since the fix.
+A later run of that day, on the tree at `131095cc`, read the fix on emulators
+started afresh with the four flags, with no frames: on the same 147 rows, with
+no dates set, *Grocery run* listed six matches at 300 ms under *(6+)* and the
+same six at 700 ms under *Transactions (6)*, the window holding all 147 rows
+with both ends reached, and they stayed, through a real wheel and in dark;
+*Power bill* listed its five. At 375 the six stood under *(6+)*, the list
+filling the scroller, until the list was scrolled to its end, and then under
+*(6)*. A refresh was read too: on a window of 75 rows below its start under a
+search, the list's own fetch loop held from the console, two saves of a row by
+real keys and two refreshes left it at 75.
 
 Step 6 is the third reading [journey 212](#212-the-rows-tap-square) owed:
 a dispatched click on the link opened no form. P3 listed the link, 403×18
@@ -28777,7 +28855,17 @@ with 122×18 shown inside the row's strip, under its 24px floor and its
 right-hand point taken where the strip's tag indicator stands, and failed
 it; P4 listed no pair. The height was fixed on the branch after the
 reading, the link standing 24px in a row and in the table with its row
-no taller (ADR 0320); it has not been read in a browser since the fix.
+no taller (ADR 0320). The later run read it: 403 by 24 at 375 and 422 by 24 at
+1440, each row as tall with the rule as with it written off, and P3 listing
+the link under 40px alone at 1440 and, at 375, under 40px with its right-hand
+point still taken by the strip's tag indicator; no control on either page is
+under 24px for the link's sake. That run's other readings: P1, P2 and P4
+passed on `/transactions` at 375 in dark and at 1440 in light and dark. Two
+things about the method. A page on port 4300 cannot fetch a probe from a plain
+static server on 4399: the server has to answer with
+`Access-Control-Allow-Origin` for the app's origin. And opening the Dashboard
+posts the seed's four rules for August to December, twenty rows, so *All
+dates* reads 167 after it where it read 147 before.
 
 Not read: anything in view; the dark theme; the probes at 1440; step 9 in
 the page, the session of that seed having been ended by
@@ -29599,15 +29687,41 @@ view under its form at 1440.
 | Journey | Result |
 |---|---|
 | [249](#249-two-alike-told-apart-a-flag-and-a-dot-through-their-buttons-and-a-record-that-counts-its-images) | Ten steps read, step 9 short of its wrap; the staged answer is now two receipts, step 8 names where the invite stands and its inviter's full name, and step 10 its plain tag |
-| [250](#250-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard) | Nine steps read, step 2 by a scripted press since the pane's key tool ends the Undo window before its key; step 6 pressed the header twice. The date header's first press read `aria-sort` `none` over a list still in date order: fixed on the branch after the reading, and not read in a browser since |
+| [250](#250-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard) | Nine steps read, step 2 by a scripted press since the pane's key tool ends the Undo window before its key; step 6 pressed the header twice. The date header's first press read `aria-sort` `none` over a list still in date order: fixed on the branch after the reading, and read again in the run below |
 | [251](#251-monthly-comparisons-tooltip-its-hollow-bars-and-a-tables-heads) | Six steps read, the bars from the canvas at a ratio of 2 alone; KWD has a rate |
 | [252](#252-a-touch-screens-hover-a-dialog-under-a-keyboard-and-a-nested-cards-edge) | Seven steps read, step 5 on two of the six cards; steps 2, 3, 5 and 7 now say what the page holds. Step 4's figures rest on the 44px inset |
-| [253](#253-the-probes-read-in-a-page-and-the-seeds-three-flags) | Nine steps read; step 7's form is one part of a split, not three parts. Step 8 met a defect: a search with no dates on an account past the window's 100 rows listed only the oldest matches. The maps link was 18px high, under P3's floor. Both were fixed on the branch after the reading, and neither has been read in a browser since |
+| [253](#253-the-probes-read-in-a-page-and-the-seeds-three-flags) | Nine steps read; step 7's form is one part of a split, not three parts. Step 8 met a defect: a search with no dates on an account past the window's 100 rows listed only the oldest matches. The maps link was 18px high, under P3's floor. Both were fixed on the branch after the reading, and both were read again in the run below |
 
 No application code changed. Torn down after the last reading: the origin
 cleared from a static page, the 4300 server, both sets of emulators and
 the probes' static server on 4399 stopped, the sessions file and the logs
 deleted, and both ports checks printing nothing.
+
+**2026-12-29, the fixes read again and a second pass of journeys 248 and 250
+to 253, in the desktop browser pane.** The tree at `131095cc`, the auth,
+firestore and storage emulators and the app on port 4300 started from this
+checkout, both seeds run, the audit's with `--detected-recurring` alone and
+then, on emulators started afresh, with all four flags, Alex signed in by the
+session record. The session was open in no window and the frame probe read 0
+throughout, so every reading is of the DOM, the model and computed styles,
+with the frames a capture forced, at 1440 by 900, 375 by 812 and 320 by 800,
+in light and in dark.
+
+| Read | Result |
+|---|---|
+| The date header ([250](#250-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard)) | One press each way between `descending` and `ascending`, never `none`; a cleared Amount hands back to the date header; a table built again by an emptied search or a crossed 768px reads the sort its rows have |
+| A search past the window ([253](#253-the-probes-read-in-a-page-and-the-seeds-three-flags)) | On 147 rows with no dates *Grocery run* lists its six matches and keeps them, the header *(6)* at 1440 and *(6+)* at 375 until the list is scrolled to its end |
+| A refresh below the window's start | 75 rows through two saves and two refreshes, the list's fetch loop held from the console |
+| The maps link ([212](#212-the-rows-tap-square), [253](#253-the-probes-read-in-a-page-and-the-seeds-three-flags)) | 24px high at 375 and 1440, its row no taller; P3 lists it under 40px, and at 375 with its right-hand point under the strip's tag indicator |
+| A notice and two dialogs ([245](#245-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed)) | 8px above the action row of the form left open, in light and dark at 375 |
+| [248](#248-view-through-a-window-that-is-still-reading) | Step 1 at 375 and step 6 at 1440 in dark; a smooth scroll lands only where captures force its frames |
+| [251](#251-monthly-comparisons-tooltip-its-hollow-bars-and-a-tables-heads), [252](#252-a-touch-screens-hover-a-dialog-under-a-keyboard-and-a-nested-cards-edge) | Steps 1 and 4, and steps 1, 2, 6 and 7, in dark |
+
+Not read again: journeys 244, 246, 247 and 249; nothing in view. No
+application code changed. Torn down after the last reading: the origin cleared
+from a static page, the 4300 server, both sets of emulators and the probes'
+static server on 4399 stopped, the sessions file and the logs deleted, and
+both ports checks printing nothing.
 
 ## Evidence
 

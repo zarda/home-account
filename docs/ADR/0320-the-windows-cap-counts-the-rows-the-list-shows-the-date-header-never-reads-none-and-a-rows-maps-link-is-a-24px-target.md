@@ -199,8 +199,15 @@ which this record states.
   3px taller in a phone's list, its line up to 4px taller in the table.
   Safari has `:has()` from 15.4 and `lh` from 16.4; the iOS app's
   deployment target is 15.0.
-- **Not read in a browser since the change.** Journeys 250 and 253 read
-  the three before it; none has been driven after. P3 has not read the
-  link again, and no screen reader has said the headers.
+- **Read in a browser after the change, with no frames.** A run of 2026-12-29
+  on the tree at `131095cc` read the three in a hidden pane: the search
+  keeping its six matches on 147 rows, a window of 75 rows staying 75 through
+  four refreshes with the list's fetch loop held, the Date header and a
+  rebuilt table's headers by real keys in light and dark, and the link 24px
+  high at 375 and 1440 with its row no taller (docs/e2e.md, *The runs on
+  record*). P3 no longer lists the link under 24px; it lists it under the
+  house's 40px floor, and at 375 its right-hand point is still under the
+  strip's tag indicator, which is 0273's. Nothing was read in view, and no
+  screen reader has said the headers.
 - **The link's inset focus indicator was not measured for contrast**
   against the row's hover fill.

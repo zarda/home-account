@@ -590,7 +590,10 @@ time, or in the landscape window; WebKit; and a device.
   second browser run's to read. *2026-12-29:* that run read it, journey
   245's step 9, in a hidden pane without frames: 8px between the notice
   and the row, in light and dark, and each button answering a hit test.
-  One dialog closing over another was not read in a browser. A dialog that keeps its buttons outside a
+  One dialog closing over another was read by a later run of that day, on the
+  tree at `131095cc`, at 375 by 812 in light and dark: the notice 8px above
+  the action row of the form left open once the confirmation over it closed.
+  A dialog that keeps its buttons outside a
   `mat-dialog-actions` is not looked at, a notice already up when a dialog
   opens is left where it is, under that dialog, and a row that moves with
   neither the dialog nor the notice changing size is not followed. The
