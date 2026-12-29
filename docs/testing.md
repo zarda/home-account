@@ -2998,8 +2998,9 @@ it ([ADR 0317](ADR/0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-loc
   every element there*.
 - **A case that reads motion while it runs calls `needsMotion()` first.**
   The helper (`no-motion.ts`) marks the case pending, with the reason, on a
-  page that answers the query and does nothing on any other. Nineteen
-  cases call it: ten of the returning header's tooltip, four of
+  page that answers the query and does nothing on any other. Twenty
+  cases call it: eleven of the returning header's tooltip and its slide,
+  the one that reads the app's 0.01ms among them, four of
   `painted-contrast.spec.ts`, the list's two-second flash twice, two of the
   axe harness's and the period selector's tick. A case whose code asks
   `matchMedia` for the feature stands in for the answer instead, as the

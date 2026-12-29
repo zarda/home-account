@@ -728,13 +728,14 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it("opens the tooltip below its button under the app's reduced-motion class, whose 0.01ms slide still comes to rest", async () => {
+      needsMotion();
       const root = document.documentElement;
       root.classList.add('reduced-motion');
       try {
         const button = control('.palette-button');
-        expect(parseFloat(getComputedStyle(host()).transitionDuration))
-          .withContext("the host's transition, in seconds, under the reduced-motion class")
-          .toBeLessThan(0.001);
+        const seconds = parseFloat(getComputedStyle(host()).transitionDuration);
+        expect(seconds).withContext("the host's transition, in seconds, under the reduced-motion class").toBeLessThan(0.001);
+        expect(seconds).withContext("the host's transition, in seconds: the app's 0.01ms, a slide that still runs").toBeGreaterThan(0);
 
         focus(button);
         await afterTwoFrames();

@@ -90,11 +90,16 @@ reduced* stands in for `matchMedia`, as its twin for reduced motion
 already did. The other 19 call `needsMotion()`
 (`core/services/testing/no-motion.ts`) first, which marks the case
 pending, with the reason, on a page that answers the query and does
-nothing on any other:
+nothing on any other. A twentieth joined them on 2026-12-29:
+`header.component.spec.ts`'s *opens the tooltip below its button under the
+app's reduced-motion class, whose 0.01ms slide still comes to rest* ran
+under the lane and passed hollow, the test page's `0s` standing where the
+0.01ms it names should be. It now asserts a duration above 0 and calls the
+helper, so it is pending in the lane and nowhere else:
 
 | Spec | Cases |
 |---|---|
-| `header.component.spec.ts`, the returning header's tooltip and its slide | 10 |
+| `header.component.spec.ts`, the returning header's tooltip and its slide | 11 |
 | `painted-contrast.spec.ts`, a colour read while a transition runs | 4 |
 | `transaction-list.component.spec.ts`, the two-second flash | 2 |
 | `axe.spec.ts`, the harness's settling of motion | 2 |
@@ -164,7 +169,8 @@ motion* and *lets the case run on a page that does not*.
 - **The plan asked that a spec which asserts motion pin `no-preference`
   through an existing helper, or be reported.** No helper could pin a
   media feature; one case stands in for `matchMedia`, and 19 are pending
-  under the lane through a new helper, `needsMotion`.
+  under the lane through a new helper, `needsMotion` (20 since
+  2026-12-29).
 - **The lane does not read the app's 0.01ms.** Under it a transition ends
   at once, so the one frame the app's rule holds a value back is not
   exercised by any unit case in this lane.
@@ -177,14 +183,14 @@ motion* and *lets the case run on a page that does not*.
 - `npm run test:reduced-motion` is a second full unit run, about three
   minutes here, made by hand.
 - A machine with Reduce Motion on runs `test:ci` on the same page as the
-  lane: green, with 19 more cases pending.
+  lane: green, with 20 more cases pending.
 - A new case that reads motion while it runs calls `needsMotion()`
   first, or fails under the lane.
 - The test page's stylesheet holds two rules.
 
 ## Known gaps
 
-- **19 cases do not run where motion is reduced**, the table above. What
+- **20 cases do not run where motion is reduced**, the table above. What
   they hold is read on CI's page alone.
 - **The app's one-frame hold is unread in the lane**, as *Departures*
   says. `header.component.spec.ts` reads the 0.01ms slide under the
