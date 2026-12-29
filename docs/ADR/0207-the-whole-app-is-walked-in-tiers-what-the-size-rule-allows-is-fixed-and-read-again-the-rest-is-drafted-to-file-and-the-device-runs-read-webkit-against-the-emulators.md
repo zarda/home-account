@@ -880,6 +880,8 @@ drafted (*Known gaps*).
   logged 59, and its `close()` lets a queued transaction open the database
   again. It is a note: whether it belongs in
   [emulator-blind-spots.md](../emulator-blind-spots.md) is the owner's call.
+  *2026-12-29: it is there, under* A Firestore that shuts down under a
+  page *(#621).*
 - **A case that reads the icon font.** A100's case asserts the glyph's name;
   one that reads the font's ligature table needs `src/assets/fonts` served in
   Karma.

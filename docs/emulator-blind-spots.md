@@ -1217,8 +1217,8 @@ nor against the tree it ran.
 reports itself as `Firestore (11.10.0)`, from the `firebase` 11.10.0 nested
 under `@angular/fire`), as the stack's URLs show: `fromVersion` and
 `PersistentWriteStream.onNext` are in its `dist/index.esm2017.js`. The
-top-level `node_modules/@firebase/firestore` (4.16.0, from `firebase`
-12.15.0) is not what runs, and its line numbers do not match these stacks.
+top-level `node_modules/@firebase/firestore` (4.17.2, from `firebase`
+12.19.0) is not what runs, and its line numbers do not match these stacks.
 
 ## A Firestore that shuts down under a page (#557)
 
@@ -1291,6 +1291,25 @@ answered*), and a browser re-drive of `/transactions` read every chip,
 dashboard's smoke case still seeds no household, so no household's name is
 among what it compares, and Recent Transactions' chip under a shutdown has
 not been read again in a browser.
+
+**The console's lines on a deletion grow with what the page did (#621).**
+Deleting the site's database under an open page makes the copy of
+Firestore the app runs (4.8.0 under `@angular/fire`; *Which SDK to read*,
+above) log *Received "versionchange" event with newVersion===null* once
+for each `versionchange` listener it holds. That copy adds one each time
+it readies its database for a transaction and takes none off, so the
+count follows how many transactions the page has run: one deletion logged
+70 pairs of lines where an earlier one, on a page that had done less,
+logged 59. Its `close()` also lets a transaction already queued open the
+database again
+([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).
+No smoke case holds either. A case that deletes the database under a
+client of its own reads what the page keeps; a count of console lines
+that depends on what the client did before is nothing a case can pin.
+So a run's log, or a browser's console,
+that shows more of these lines than the last one is the page's history
+and no defect that grew. The nested copy leaves with `@angular/fire`'s
+upgrade, which #439 holds.
 
 ## What only a browser or a device shows (#557, #554)
 

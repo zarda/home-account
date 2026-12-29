@@ -209,7 +209,11 @@ callable and the two cleanup triggers, `onHouseholdMemberDeleted` and
 their Admin SDK dependencies and the mapping from a delete event to the
 cleanup's input are pinned over fakes by `npm --prefix functions test`
 (`tsc`, then `node --test` over `functions/lib/*.test.js`), the first step
-in CI. `index-wiring.test.ts` there loads `index.ts` itself, which reaches
+in CI. The workspace has a `package.json` and a lockfile of its own, and
+the root's `npm ci` installs nothing there: in a fresh checkout or
+worktree run `npm --prefix functions ci` first, as CI does in the same
+step, or `tsc` stops on every module it cannot find and the tests never
+start (#710). `index-wiring.test.ts` there loads `index.ts` itself, which reaches
 no network at load, and reads each trigger's endpoint as the Firebase CLI
 deploys it: the delete event type, the exact document path and
 `retry: true`, on which the handler's "rethrown, so delivered again"
