@@ -374,10 +374,51 @@ class PlacedHost {
 }
 
 /**
+ * A fixed box with one button filling it, over a control of the page in
+ * the window's top left corner. The box's sides are set by each case, in
+ * parts of the window.
+ */
+@Component({
+  template: `
+    <div class="probe-stage">
+      <button class="plain" id="probe-rule-under" type="button" aria-label="Weekly shop"></button>
+      <div id="probe-rule-box" [style.width.px]="width()" [style.height.px]="height()">
+        <button class="plain" id="probe-rule-button" type="button" aria-label="Home"></button>
+      </div>
+    </div>
+  `,
+  styles: `${FIXTURE_STYLES}
+    .probe-stage #probe-rule-under {
+      position: fixed;
+      left: 4px;
+      top: 4px;
+      width: 60px;
+      height: 30px;
+    }
+    #probe-rule-box {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 2147483001;
+      background: Canvas;
+    }
+    .probe-stage #probe-rule-button {
+      width: 100%;
+      height: 100%;
+    }
+  `,
+})
+class RuleHost {
+  readonly width = signal(0);
+  readonly height = signal(0);
+}
+
+/**
  * A phone row's shape, by its classes alone: a row that clips, the drawer
  * of swipe actions standing 144px past its edge until a swipe brings it in,
  * and the surface with the row's own words. With `wide`, the surface holds
- * a line that does not fit the row.
+ * a line that does not fit the row by less than the drawer's width, so a
+ * reading that took the drawer's 144px off the row would see nothing.
  */
 @Component({
   template: `
@@ -424,9 +465,13 @@ class PlacedHost {
       display: flex;
       gap: 8px;
     }
+    #probe-swipe-amount {
+      flex: none;
+      width: 50px;
+    }
     #probe-swipe-long {
       flex: none;
-      width: 400px;
+      width: 326px;
       white-space: nowrap;
       text-align: end;
     }
@@ -474,6 +519,18 @@ describe('the audit probes P1 and P2 over a row with its swipe actions put away'
     expect(found.map(row => `${row.selector} ${String(readingOf(row)['kind'])}`))
       .toEqual(['#probe-swipe-amount unscrollable-overflow']);
     expect(found[0]?.verdict).toBe('fail');
+
+    const row = document.getElementById('probe-swipe-row')!;
+    const drawer = row.querySelector<HTMLElement>('.row-swipe-actions')!;
+    drawer.style.display = 'none';
+    const held = row.scrollWidth;
+    drawer.style.removeProperty('display');
+    drawer.removeAttribute('style');
+    expect(held - row.clientWidth).withContext('the line overflows the row').toBeGreaterThan(1);
+    expect(held - row.clientWidth).withContext('by less than the drawer is wide').toBeLessThan(144);
+    expect(readingOf(found[0])['detail'])
+      .withContext('the width the row holds without its drawer, nothing taken off it')
+      .toBe(`transaction-row scrollWidth ${held} > clientWidth ${row.clientWidth}`);
   });
 
   it('P2 reads no clipped text in a row whose drawer alone stands past its clip, and counts the drawer left out', () => {
@@ -586,10 +643,16 @@ describe('the audit probes P3 and P4 over what a press can reach', () => {
       expect(summary['covered']).toBe(0);
     });
 
-    it('P3 reads the bar’s own button as reached', () => {
+    it('P3 reads the bar’s own button as reached: it is counted, and no row is printed for it', () => {
       const rows = run(p3Source);
       expect(rowFor(rows, '#probe-bar-button')).withContext('44px tall and reached, so no row').toBeUndefined();
-      expect(readingOf(rowFor(rows, '(summary)'))['targets']).toBeGreaterThanOrEqual(2);
+      const summary = readingOf(rowFor(rows, '(summary)'));
+      expect(summary['underBar']).withContext('the control of the page alone').toBe(1);
+      expect(summary['covered']).toBe(0);
+      document.getElementById('probe-bar-button')?.remove();
+      expect(readingOf(rowFor(run(p3Source), '(summary)'))['targets'])
+        .withContext('the button was one of the targets read')
+        .toBe(Number(summary['targets']) - 1);
     });
 
     it('P3 fails a bar’s button that a control of the page is painted over, and counts it under no bar', () => {
@@ -630,6 +693,60 @@ describe('the audit probes P3 and P4 over what a press can reach', () => {
         + 'min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0;';
       document.getElementById('probe-bar')?.append(second);
       expect(rowFor(run(p4Source), '#probe-bar-button | #probe-bar-second')).toBeDefined();
+    });
+  });
+
+  describe('by what makes a fixed box a bar', () => {
+    let fixture: ComponentFixture<RuleHost>;
+
+    const read = (width: number, height: number): { under: Record<string, unknown>; summary: Record<string, unknown> } => {
+      const root = document.documentElement;
+      fixture.componentInstance.width.set(Math.round(root.clientWidth * width));
+      fixture.componentInstance.height.set(Math.round(root.clientHeight * height));
+      fixture.detectChanges();
+      const rows = run(p3Source);
+      return { under: readingOf(rowFor(rows, '#probe-rule-under')), summary: readingOf(rowFor(rows, '(summary)')) };
+    };
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(RuleHost);
+      fixture.detectChanges();
+    });
+
+    it('a box across the window and under half its height is a bar', () => {
+      const { under, summary } = read(1, 0.4);
+      expect(under['underBar']).toBe(5);
+      expect(under['takenBy']).toEqual([]);
+      expect(summary['covered']).toBe(0);
+    });
+
+    it('a box across the window and over half its height is none, so its button takes the press', () => {
+      const { under, summary } = read(1, 0.6);
+      expect(under['underBar']).toBe(0);
+      expect(under['takenBy']).toEqual(['#probe-rule-button']);
+      expect(summary['covered']).toBe(1);
+    });
+
+    it('a box down the window and under half its width is a bar', () => {
+      const { under, summary } = read(0.3, 1);
+      expect(under['underBar']).toBe(5);
+      expect(under['takenBy']).toEqual([]);
+      expect(summary['covered']).toBe(0);
+    });
+
+    it('a box down the window and over half its width is none', () => {
+      const { under } = read(0.6, 1);
+      expect(under['underBar']).toBe(0);
+      expect(under['takenBy']).toEqual(['#probe-rule-button']);
+    });
+
+    it('a box over nearly the whole window is none', () => {
+      const { under } = read(1, 1);
+      expect(under['underBar']).withContext('the whole window').toBe(0);
+      expect(under['takenBy']).toEqual(['#probe-rule-button']);
+      const short = read(1, 0.95);
+      expect(short.under['underBar']).withContext('all but a twentieth of its height').toBe(0);
+      expect(short.under['takenBy']).toEqual(['#probe-rule-button']);
     });
   });
 
