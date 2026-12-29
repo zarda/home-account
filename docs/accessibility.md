@@ -3786,7 +3786,8 @@ both directions and proves, by fixture, that each exempt file is still
 under every other selector. Lint does not read a `font` shorthand
 (`style.font`, or a canvas context's `font`), `cssText`,
 `setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, a
-`setStyle` whose property name is not a string literal, or a
+`setStyle` whose property name is not a string literal, a `setStyle`
+reached by a computed name (`renderer['setStyle'](…)`), or a
 custom property set from code that a stylesheet then reads as a size.
 Chart.js sizes its canvas text from option objects (`font: { size: 12 }`),
 which are no style and stay unread by either gate

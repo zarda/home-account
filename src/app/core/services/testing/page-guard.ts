@@ -90,8 +90,11 @@ const left: LeftBehind[] = [];
  * Compares the page with what the spec before started from; on a change,
  * remembers that spec and what it left, and puts the page back. Returns the
  * page as it now stands, for the next spec to start from. When nothing
- * changed, that is the snapshot the spec before started from, which matches
- * the page in each thing a snapshot holds, so the page is read once per spec.
+ * counted as a change, that is the snapshot the spec before started from,
+ * so the page is read once per spec. It need not match the page in each
+ * thing it holds: a node taken off `<body>` and focus gone back to `<body>`
+ * are no change, so a snapshot used again can still hold a node the page
+ * has lost, or name a focus that has since gone.
  * After a put-back the page is read again: a scroll the page can no longer
  * reach lands short of the snapshot.
  */

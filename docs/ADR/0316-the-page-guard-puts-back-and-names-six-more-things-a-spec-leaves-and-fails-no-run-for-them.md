@@ -90,7 +90,9 @@ read for it as for any spec.
 `keepTheTitleWhereFound()` in `core/services/testing/page-title.ts`,
 called in a describe's body, records the title before each case and puts
 it back after. `page-arrival.service.spec.ts`, `app.routes.spec.ts` and
-`dashboard-shutdown.smoke.spec.ts` call it, 41 cases between them. A full
+`dashboard-shutdown.smoke.spec.ts` call it. The guard had named 41 cases
+of theirs, each one that left a title; the describes that call it hold 51
+cases between them, the ten that left none included. A full
 `test:ci` then names no spec, and neither does the date lane in either
 zone, the emulator lane, the forced-colours lane or the reduced-motion
 lane.

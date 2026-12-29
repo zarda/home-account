@@ -650,7 +650,11 @@ before are the must-not-hit ones.
 - **`hover:check`** cannot see what
   [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
   lists: a hover look laid by script, a selector or a class name put
-  together at run time, or a stylesheet outside `src`.
+  together at run time, or a stylesheet outside `src`. Three shapes of a
+  hover utility are unread as well, none of them in the tree: an arbitrary
+  variant with a bracket inside its brackets (`[&[data-open]:hover]:…`),
+  one behind the child or descendant variant (`*:hover:…`, `**:hover:…`),
+  and one behind a container query variant (`@md:hover:…`).
 - **`busy:check` compares counts by file.** Which row stands for which
   binding, and whether a row's standing is true, stay the author's. Its
   comment mask keeps a regex literal only after an operator, an opening

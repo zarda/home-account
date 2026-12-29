@@ -64,6 +64,11 @@
  *   - A hover look laid by script (`mouseenter`, a class added on
  *     `pointerover`), or by a hover utility whose name is put together at
  *     run time.
+ *   - A hover utility in three more shapes of Tailwind 4: an arbitrary
+ *     variant with a bracket inside its brackets
+ *     (`[&[data-open]:hover]:…`), one behind the child or descendant
+ *     variant (`*:hover:…`, `**:hover:…`), and one behind a container
+ *     query variant (`@md:hover:…`). The tree writes none.
  *   - Material's own hover layer, which is Material's rule and not the
  *     app's. Where it lingers after a tap it is taken off under
  *     `@media (hover: none)`, by its token where it has one.

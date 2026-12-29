@@ -184,7 +184,8 @@ const RENDER_HOOK_FOCUS_MESSAGE =
  * has a block below that restates the list without these three. Not read: a
  * `font` shorthand (`style.font`, a canvas context's `font`), `cssText`,
  * `setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, a
- * `setStyle` whose property name is not a string literal, and a Chart.js
+ * `setStyle` whose property name is not a string literal, a `setStyle`
+ * reached by a computed name (`renderer['setStyle'](…)`), and a Chart.js
  * option object (`font: { size: 12 }`), which is no style at all.
  * scripts/check-lint-guards.mjs carries its own copies of the strings.
  */

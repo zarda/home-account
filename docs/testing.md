@@ -2280,7 +2280,10 @@ changed in, and names the spec that left one of six other things
 - **A module kept between cases is exempt from the six.** A spec that sets
   `teardown: { destroyAfterEach: false }` never lets its injector go, so its
   overlay container, what is open in it, its router's title and what holds
-  focus stand for its later cases; every emulator spec's page is one. The
+  focus stand for its later cases. 23 of the emulator lane's 70 specs keep
+  theirs, each that brings a page online through `bringEmulatorPageOnline`
+  among them; the others tear theirs down and are read as any spec is,
+  `dashboard-shutdown.smoke.spec.ts` for one. The
   guard's top-level `afterEach` runs before TestBed's own, while the module
   still stands, and asks TestBed whether it is kept (`keepsItsModule`).
   After such a spec the six are neither put back nor named, and the page as
@@ -2292,8 +2295,9 @@ changed in, and names the spec that left one of six other things
   `keepTheTitleWhereFound()` (`page-title.ts`), called in a describe's
   body, records the title before each case and puts it back after;
   `page-arrival.service.spec.ts`, `app.routes.spec.ts` and
-  `dashboard-shutdown.smoke.spec.ts` call it, the three the guard named,
-  41 cases between them.
+  `dashboard-shutdown.smoke.spec.ts` call it, the three the guard named.
+  It named 41 cases of theirs, each one that left a title; the describes
+  that call the helper hold 51 between them.
 - **What the page starts with.** As the guard's module loads, before
   jasmine runs a spec, `stampHostScheme` gives `<html>` the theme class
   `ThemeService` resolves to with no saved preference: `dark-theme` on a
