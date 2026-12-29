@@ -4055,8 +4055,8 @@ empty. It cannot see a hover look laid by script, a selector or a class
 name put together at run time, or Material's own layers
 ([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 
-ChromeHeadless answers `(hover: hover)`, so no unit case stands on a touch
-device: `tab-hover-layer.spec.ts` and the upload area's and the sidebar's
+ChromeHeadless answers `(hover: hover)` on a Mac and `(hover: none)` on the
+Linux runner, so no unit case stands on either answer: `tab-hover-layer.spec.ts` and the upload area's and the sidebar's
 specs read the `(hover: none)` rules from the stylesheet, and the gate
 reads the source.
 

@@ -381,7 +381,8 @@ strike them:
 - **No hover rule was read on a device after the sweep.** The simulator's
   readings in 0261 and 0263 are of the upload area and the drawer. The
   tab's rule is read from the stylesheet: ChromeHeadless answers
-  `(hover: hover)`.
+  `(hover: hover)` on a Mac and `(hover: none)` on the Linux runner, which
+  the pull request's first run showed, so a case stands on neither.
 - **Material's hover layer stays on its other controls after a tap:** a
   button, a chip, a list item outside the drawer, a menu item, a toggle.
   None was reported on a device.

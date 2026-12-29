@@ -51,8 +51,9 @@
  * What is not a hover look: `:hover` inside `:not(…)`. `:not(:hover)` is the
  * state at rest, and a rule for it is not one a tap leaves behind.
  *
- * Why a source scan and not a spec: ChromeHeadless answers `(hover: hover)`,
- * so a Karma case cannot stand on a touch device, and the defect is a rule
+ * Why a source scan and not a spec: ChromeHeadless answers `(hover: hover)`
+ * on a Mac and `(hover: none)` on the Linux runner, so a Karma case cannot
+ * stand on either, and the defect is a rule
  * in a place, which the source shows for every stylesheet at once.
  *
  * It reads every `.scss` under `src`; in every `.ts` that is not a spec

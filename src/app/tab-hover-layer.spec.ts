@@ -94,12 +94,12 @@ describe("A tab's hover layer on a touch screen (#680)", () => {
     }
   });
 
-  it('leaves the layer as Material paints it where a pointer hovers, as this window computes it', () => {
-    const hovers = !matchMedia('(hover: none)').matches;
-
+  it('sets the layer under the touch query and under no other, whichever of the two this window answers', () => {
     expect(hoverLayerRules().filter(({ media }) => media !== null && !media.includes('hover: none')))
       .withContext('no rule of the app\'s sets the layer under any other query')
       .toEqual([]);
-    expect(hovers).withContext('ChromeHeadless answers (hover: hover), so the touch rule is read from the stylesheet and not from a computed style').toBeTrue();
+    expect(hoverLayerRules().some(({ media }) => media !== null && media.includes('hover: none')))
+      .withContext('the rule that takes the layer off stands under (hover: none)')
+      .toBeTrue();
   });
 });
