@@ -426,6 +426,8 @@ tr.row-highlight > td:first-child::after {
 }
 
 .location-link {
+  min-block-size: 24px;
+  margin-block: min(0px, calc((1lh - 24px) / 2));
   text-decoration: none;
   color: var(--text-muted);
 

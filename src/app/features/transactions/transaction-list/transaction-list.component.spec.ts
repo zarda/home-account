@@ -3310,6 +3310,46 @@ describe('TransactionListComponent desktop hit boxes', () => {
     expect(hit.height).withContext('action button hit area height').toBeGreaterThanOrEqual(40);
   });
 
+  describe('the maps link after a description, at 1440px', () => {
+    const linked = createTransaction({
+      id: 'linked', description: 'Weekly shop', location: { name: 'Aoyama Market', lat: 35.66, lng: 139.71 },
+    });
+    const unlinked = createTransaction({
+      id: 'unlinked', description: 'Weekly shop', location: { name: 'Aoyama Market' },
+    });
+
+    /** A row's height and where its place stands in it, px from the row's top to the place's middle. */
+    function placed(id: string): { row: number; place: number; words: number } {
+      const row = host.querySelector<HTMLElement>(`tr[data-tx-id="${id}"]`)!;
+      const box = row.getBoundingClientRect();
+      const place = row.querySelector<HTMLElement>('.location-chip')!.getBoundingClientRect();
+      const words = row.querySelector<HTMLElement>('.description-text')!.getBoundingClientRect();
+      return { row: box.height, place: (place.top + place.bottom) / 2 - box.top, words: words.top - box.top };
+    }
+
+    beforeEach(() => {
+      host.style.width = '1440px';
+      fixture.componentRef.setInput('transactions', [linked, unlinked]);
+      fixture.detectChanges();
+    });
+
+    it('stands 24px tall or more', () => {
+      const link = host.querySelector<HTMLElement>('tr[data-tx-id="linked"] a.location-link')!;
+
+      expect(link.getBoundingClientRect().height).withContext("the link's height, px").toBeGreaterThanOrEqual(24);
+    });
+
+    it('leaves its row as tall, and the description and the place where they stood, as a row whose place links nowhere', () => {
+      expect(host.querySelector('tr[data-tx-id="unlinked"] a.location-link')).withContext('a link on a place with no coordinates').toBeNull();
+      const plain = placed('unlinked');
+      const withLink = placed('linked');
+
+      expect(withLink.row).withContext("the row's height, px").toBeCloseTo(plain.row, 0);
+      expect(withLink.words).withContext("the description's top, px from the row's").toBeCloseTo(plain.words, 0);
+      expect(withLink.place).withContext("the place's middle, px from the row's top").toBeCloseTo(plain.place, 0);
+    });
+  });
+
   describe('where a tap on the row actions trigger lands', () => {
     keepThePageWhereFound();
 
