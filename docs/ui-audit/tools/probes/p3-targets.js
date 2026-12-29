@@ -32,9 +32,12 @@
  * layer is a press the control does not get, and fails it whatever its size;
  * a point that lands on another layer (an overlay pane or its backdrop over
  * the page, or the page under a pane) is counted as under an overlay, a point
- * on a fixed bar the control is no part of, or on the page under the bar, as
- * under a bar, a point on another control inside the same form field as in
- * the field, and a point outside the window as unseen. A fixed bar is a
+ * on a fixed bar the control is no part of as under a bar, a point on
+ * another control inside the same form field as in the field, and a point
+ * outside the window as unseen. `elementFromPoint` answers what is painted
+ * on top, so a point of a bar's control that lands on a control of the page
+ * is the page painted over the bar: a press the bar's control does not get,
+ * and it fails as any covered control does. A fixed bar is a
  * `position: fixed` box that spans the window one way and takes under half
  * of it the other: the header and the bottom bar. A control with no part
  * shown is asked no point, all five read as unseen, and is counted as
@@ -220,8 +223,9 @@
       const hit = document.elementFromPoint(x, y);
       if (reaches(el, hit, wrapper)) { hits++; continue; }
       if (hit && layer(hit) !== layer(el)) {
-        if (pane(hit) || pane(el)) overlaid++; else barred++;
-        continue;
+        if (pane(hit) || pane(el)) { overlaid++; continue; }
+        const over = bar(hit);
+        if (over && over !== bar(el)) { barred++; continue; }
       }
       const control = hit?.closest(CONTROLS);
       if (!control || control === el) continue;

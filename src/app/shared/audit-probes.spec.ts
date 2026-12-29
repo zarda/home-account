@@ -555,6 +555,21 @@ describe('the audit probes P3 and P4 over what a press can reach', () => {
       fixture.detectChanges();
     });
 
+    /**
+     * Stands a control of the page over the top edge of the bar's button,
+     * above the bar and clear of the control under it.
+     */
+    function paintOverTheBar(): void {
+      const box = document.getElementById('probe-bar-button')!.getBoundingClientRect();
+      const over = document.createElement('button');
+      over.id = 'probe-over-bar';
+      over.type = 'button';
+      over.setAttribute('aria-label', 'Scroll to top');
+      over.style.cssText = `position: fixed; left: ${box.left + 8}px; top: ${box.top}px; z-index: 2147483002; `
+        + 'width: 44px; height: 6px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0;';
+      document.querySelector('.probe-stage')?.append(over);
+    }
+
     it('the bar is painted over the control', () => {
       const box = document.getElementById('probe-under')!.getBoundingClientRect();
       const hit = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
@@ -575,6 +590,31 @@ describe('the audit probes P3 and P4 over what a press can reach', () => {
       const rows = run(p3Source);
       expect(rowFor(rows, '#probe-bar-button')).withContext('44px tall and reached, so no row').toBeUndefined();
       expect(readingOf(rowFor(rows, '(summary)'))['targets']).toBeGreaterThanOrEqual(2);
+    });
+
+    it('P3 fails a bar’s button that a control of the page is painted over, and counts it under no bar', () => {
+      paintOverTheBar();
+      const rows = run(p3Source);
+      const row = rowFor(rows, '#probe-bar-button');
+      const reading = readingOf(row);
+      expect(reading['takenBy']).toEqual(['#probe-over-bar']);
+      expect(reading['underBar']).toBe(0);
+      expect(row?.verdict).toBe('fail');
+      const summary = readingOf(rowFor(rows, '(summary)'));
+      expect(summary['covered']).toBe(1);
+      expect(summary['underBar']).withContext('the control under the bar, as before').toBe(1);
+      expect(rowFor(rows, '(summary)')?.verdict).toBe('fail');
+    });
+
+    it('P4 keeps the pair a control of the page makes with the bar’s button it is painted over', () => {
+      paintOverTheBar();
+      const rows = run(p4Source);
+      const row = rowFor(rows, '#probe-bar-button | #probe-over-bar');
+      expect(row).withContext('the page’s control wins the overlap’s centre').toBeDefined();
+      expect(readingOf(row)['centreGoesTo']).toBe('second');
+      expect(rows.filter(found => found.selector.includes('#probe-under')).map(found => found.selector))
+        .withContext('the control under the bar is still paired with nothing')
+        .toEqual([]);
     });
 
     it('P4 pairs the control with nothing in the bar', () => {

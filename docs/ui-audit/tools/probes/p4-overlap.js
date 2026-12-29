@@ -10,9 +10,12 @@
  * wholly, is counted apart as cut off (P3 lists and fails it) and left out
  * only where no part shows; then every pair of
  * controls whose shown parts meet, neither inside the other nor one the other's
- * label. A pair in two layers (an overlay pane over the page, two panes, or
- * a fixed bar and what is under it, the bar being P3's)
- * is skipped, since the upper one takes every press there by design, and so
+ * label. A pair in two layers (an overlay pane over the page, two panes, two
+ * bars, or a fixed bar and what is under it, the bar being P3's)
+ * is skipped, since the upper one takes every press there by design; a
+ * control of the page and a bar's control are still paired where the page's
+ * control takes the press at the overlap's centre, since it is then painted
+ * over the bar. So
  * is a pair inside one form field (a field's own suffix button and its text
  * field), and a row's button with another control of its own row. Each pair left is a fail, read with the overlap's size and the
  * control `elementFromPoint` gives at the overlap's centre: the one a press
@@ -189,18 +192,22 @@
       const a = targets[i];
       const b = targets[j];
       if (a.el.contains(b.el) || b.el.contains(a.el) || labelled(a.el, b.el)) continue;
-      if (a.layer !== b.layer || (a.field && a.field === b.field)) continue;
+      const page = a.layer === b.layer ? null : a.layer === document.body ? a : b.layer === document.body ? b : null;
+      const upper = page === a ? b : a;
+      if (a.layer !== b.layer && (!page || upper.layer.matches('.cdk-overlay-pane'))) continue;
+      if (a.field && a.field === b.field) continue;
       if (a.row?.contains(b.el) || b.row?.contains(a.el)) continue;
       const overlap = {
         left: Math.max(a.shown.left, b.shown.left), top: Math.max(a.shown.top, b.shown.top),
         right: Math.min(a.shown.right, b.shown.right), bottom: Math.min(a.shown.bottom, b.shown.bottom),
       };
       if (overlap.right - overlap.left < 1 || overlap.bottom - overlap.top < 1) continue;
-      pairs++;
       const x = (overlap.left + overlap.right) / 2;
       const y = (overlap.top + overlap.bottom) / 2;
       const inView = x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
       const hit = inView ? document.elementFromPoint(x, y) : null;
+      if (page && !(hit && page.el.contains(hit))) continue;
+      pairs++;
       const winner = !inView ? 'unseen'
         : hit && (a.el === hit || a.el.contains(hit)) ? 'first'
           : hit && (b.el === hit || b.el.contains(hit)) ? 'second'
