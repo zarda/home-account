@@ -1,4 +1,4 @@
-# 310. Undo over a row the resume took says it came too late, a settled delete takes its lock request back, the lock screen keeps clear of the insets, and a stored scope's category id is bounded
+# 312. Undo over a row the resume took says it came too late, a settled delete takes its lock request back, the lock screen keeps clear of the insets, and a stored scope's category id is bounded
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #621, #693
 

@@ -14,7 +14,7 @@ import { AuthService } from './auth.service';
  * 0203, Known gaps). The pick is held here from the moment it is made and
  * dropped when its save answers: a save that landed has put the length in
  * the profile by then, and a refused one leaves the account's length, which
- * is what the select goes back to (ADR 0305).
+ * is what the select goes back to (ADR 0307).
  *
  * The select in Settings reads the same length, so the select and the
  * window agree while a save is out. The profile is not moved before its write,

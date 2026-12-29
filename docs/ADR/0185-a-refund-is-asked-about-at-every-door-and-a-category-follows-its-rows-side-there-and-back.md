@@ -300,7 +300,7 @@ takes none by itself. A fifth `icon-labels:check` rule holds the class: a
 `mat-icon` with a `matTooltip`, a name and a literal `aria-hidden="false"`
 carries a literal `tabindex`, unless an `<ng-template>` is open around it.
 *2026-12-29: for the card's amount flag at rest this is superseded by
-[0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md),
+[0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md),
 which stands it hidden inside the amount button; the flag beside an open
 amount field, and the form's two, keep the tab stop.*
 The exemption is the wizard's seal icon, stamped into a step header that is

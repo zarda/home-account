@@ -290,7 +290,7 @@ said the one name twice. The column heads stay at the top of the scroller
 while the rows scroll under them, on the card's own ground and with their
 line; the table's borders are separate ones with no spacing, since a
 collapsed border scrolls away from a cell held in place
-([ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)). Forecast's rows are its points, up to 200, headed by
+([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)). Forecast's rows are its points, up to 200, headed by
 the axis's own dates, with the actuals to date and the projection in the
 reader's currency ([forecast.md](forecast.md)); Spending Analysis's are its
 days or months, headed *Date* or *Month* (`common.month`), with income,
@@ -308,7 +308,7 @@ which the table gives only as a percent of change, go through the same
 format. A table left open is open again when its chart leaves for a failed
 state and a *Retry* draws it, since the chart's component keeps the state
 ([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md);
-[ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
+[ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 The button's words wrap whole in a narrow
 card at Extra large, and the button grows with them.
 
@@ -325,7 +325,7 @@ the window's ratio when it is made, and scaled back so that it repeats
 every 6 or 12 CSS pixels at any ratio, and its lines end in square caps, so
 a stripe is whole where it crosses a tile's corner. The legends follow,
 since Chart.js draws each swatch from its dataset's fill and dash
-([ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
+([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 
 **Known gaps.** By day Spending Analysis draws no points, so there its two
 lines differ by dash alone. The donut and Monthly Comparison gain no new
@@ -874,7 +874,7 @@ list it keeps is empty:
   itself. The form's amount and date flags, and the review card's amount flag
   beside an open amount field, carry `tabindex="0"`; at rest the card's flag
   is a hidden icon inside the amount button
-  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). An icon under an open `<ng-template>` is exempt — the
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). An icon under an open `<ng-template>` is exempt — the
   wizard's seal icon is stamped into a step header that is already the
   `role="tab"` control and the tab stop — and so is a hidden icon inside a
   control that takes focus and names itself, as both type flags are: the
@@ -1196,7 +1196,7 @@ list it keeps is empty:
   15 spinner(s) and progress bar(s) inside a button, a link or a
   role="button" across 107 template(s): 0 of them take focus*
   ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md),
-  [ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md));
+  [ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md));
 - a `mat-icon` with a tooltip, bound or literal, and a literal
   `aria-hidden="true"`, in either quote, that stands inside a control stands
   in one that carries `appOpenFlagTooltip`, the attribute of the directive
@@ -1226,7 +1226,7 @@ list it keeps is empty:
   or a role="button" across 107 template(s), 0 of them in a control that
   names itself: 0 of the rest lack [inControl]="true" or a message*
   ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md),
-  [ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
+  [ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 
 It reads the markup, so it cannot tell a useful label from a useless one, nor
 whether the control a hidden indicator sits in really announces the state;
@@ -1555,12 +1555,12 @@ for assistive technology.
   way, and the link's focus indicator is drawn inside its box
   (`outline-offset: -2px`), where the strip cannot clip it. A browser
   without `lh` or `:has()` leaves the row 3px taller
-  ([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+  ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
 - **The table's Date header never reads `aria-sort="none"` over rows in
   date order.** It turns between `descending` and `ascending`, one press
   each way. Description and Amount go ascending, descending, cleared, and
   the press that clears one hands the order back to the Date header,
-  which reads `descending` again (ADR 0318).
+  which reads `descending` again (ADR 0320).
 
 `a11y.frame-ring($frame, $control, $offset)` is included at the top level of a
 component's stylesheet, with the frame's and the control's selectors, since its
@@ -1727,14 +1727,14 @@ with no outline round it, a resting FAB's, mini FAB's and the transactions
 page's Add's boundary, the transparent border Material lays on `::before`,
 which forced colours paint, and the solid line over a dialog's row of
 buttons, each off the surface it stands on
-([ADR 0317](ADR/0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)); and the narrow toggle row's band (*Active state is never conveyed
+([ADR 0319](ADR/0319-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)); and the narrow toggle row's band (*Active state is never conveyed
 by colour alone*). `state-cues.forced-colors.spec.ts` holds six: its own
 *runs in forced colours*, and the four states of *A state shows without its
 colour*, the saved row once in the phone list and once in the table, each
 mark read against the surface painted under it. `shell-lines.forced-colors.spec.ts`
 holds three: its own *runs in forced colours*, and the shell's stale line
 and offline line, each a box with a solid edge on four sides where its
-fill is not painted ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+fill is not painted ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 ## The category dot says where its grade came from
 
@@ -1978,7 +1978,7 @@ component keeps its focus context in a field named `focus` and a hook reads
 `focusWhenRendered`. The rule sits in the list every block of
 `eslint.config.js` over the app's `.ts` files takes, and
 `scripts/check-lint-guards.mjs` holds it in all four, its self-test passing
-181 cases ([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Upcoming Bills focuses a bill row from a render hook through a
+181 cases ([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Upcoming Bills focuses a bill row from a render hook through a
 method, which the rule does not read, and stays outside the helper by
 decision: the row is `tabindex="-1"`, which a held key cannot press, and
 moving it would need focus options and a callback the helper does not take
@@ -2738,7 +2738,7 @@ raises a notice, and the notice is its one voice
 
 | What | The notice | A failure |
 |---|---|---|
-| A transaction added or edited | *Added {description}* or *Saved {description}* (`transactions.added`, `transactions.saved`), beside one action, **View**; followed by *Its budgets could not be updated.* (`transactions.budgetsNotUpdated`) when the write landed and the recalculation of its budgets failed ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)) | the form's own error, as before |
+| A transaction added or edited | *Added {description}* or *Saved {description}* (`transactions.added`, `transactions.saved`), beside one action, **View**; followed by *Its budgets could not be updated.* (`transactions.budgetsNotUpdated`) when the write landed and the recalculation of its budgets failed ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)) | the form's own error, as before |
 | A budget created or edited | *Budget {name} created*, *Budget {name} saved* (`budget.created`, `budget.saved`); followed by *Its spent amount could not be updated.* (`budget.spentNotUpdated`) when the write landed and the recalculation failed | *Couldn't save budget {name}.* (`budget.saveFailed`) |
 | A budget deleted | *Budget {name} deleted* (`budget.deleted`) | *Couldn't delete budget {name}.* (`budget.deleteFailed`) |
 | A feedback entry deleted | *Feedback of {date} deleted*, or *Feedback deleted* for an entry not yet stamped (`about.feedback.deleted`, `deletedUndated`) | *Couldn't delete your feedback* (`about.feedback.deleteFailed`) |
@@ -2841,7 +2841,7 @@ looks for the row, so no filter is cleared on rows from before the save;
 it looks again after its jump, and clears a search that leaves the row out
 once it is in the window; and a search or an amount the panel commits on
 its timer just after View no longer costs the row its form
-([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)). The list's scroll to the row is not taken back by
+([ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)). The list's scroll to the row is not taken back by
 a page that arrives meanwhile. Neither notice is raised while a
 delete waits on its Undo, since a notice in the Undo's place makes the
 delete real: the sentence is announced in the live region instead, once,
@@ -2886,7 +2886,7 @@ and the window: *Deleted {description}. Undo is available for 10 seconds.
 It ends sooner if this page is closed or leaves the screen, another
 transaction is deleted or another notice takes its place.*
 (`transactions.deletedWithUndoFor`, the setting's own label in its
-`{{length}}` slot; the second sentence since [ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)), or, with the window off, *Deleted {description}. Undo
+`{{length}}` slot; the second sentence since [ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)), or, with the window off, *Deleted {description}. Undo
 stays available while this page is open and on screen.*
 (`transactions.deletedWithUndoUntilLeft`). Both carry the translated
 `common.undo` in their `{{action}}` slot, so every language names the button
@@ -3429,7 +3429,7 @@ the page's. The page's takes focus without a scroll, since on a phone it
 can stand a screen above the figures that are being read again; a card's
 heading is right above its card
 ([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md),
-[ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
+[ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
 **A landing out of view leaves the page with the reader.** Where the
 landing after a retried read stands outside what is in view, the scroll
@@ -3442,7 +3442,7 @@ dashboard's period selector, the Monthly tab's label and Reports' *Show as
 table* were such landings, each a screen from its *Retry*. A reader who has
 scrolled away from the press, and any landing in view, get the browser's
 own scroll, and 0303's scroll padding is what that scroll clears the
-header's band by ([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
+header's band by ([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
 **Every other page's *Retry* does the same.** Budgets, Reports, Import
 history, the saved answers and the household stand focus on the page's
@@ -3463,7 +3463,7 @@ read keeps that read's landing for the one that answers, and a household
 device lands on the notice, a region named by its title that is no tab stop
 ([page-states.md](page-states.md#where-focus-stands-while-a-retried-read-is-out),
 [ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
-[ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
+[ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
 **Offline is a status region that is always there.** The shell's
 `p.offline-line` carries `role="status"` and is in the page online and
@@ -3805,7 +3805,7 @@ reached by a computed name (`renderer['setStyle'](…)`), or a
 custom property set from code that a stylesheet then reads as a size.
 Chart.js sizes its canvas text from option objects (`font: { size: 12 }`),
 which are no style and stay unread by either gate
-([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
+([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 
 | File | Rule | Size | What it is |
 |---|---|---|---|
@@ -3887,7 +3887,7 @@ which amends [ADR 0070](ADR/0070-accessibility-preferences-ride-the-account-and-
   `::after` takes its card's value by `--high-contrast-card-edge: inherit`.
   A `mat-card` nested in one of the six therefore keeps the firm edge its
   holder gave up
-  ([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). The sign-in card's glass
+  ([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). The sign-in card's glass
   border takes `--border-primary` there, 4.83:1 in light and 5.15:1 in dark
   against the card's fill; against the brand gradient behind the card it
   reads 1.32 to 2.36:1 in light and 3.39 to 4.94:1 in dark, and the card's
@@ -3913,7 +3913,7 @@ the same edge as well: a Sass variable that holds a `color-mix()` where
 a border or an outline reads it, found by Sass's scope, and a ring, a
 `box-shadow` layer over a `color-mix()` with no offset and no blur
 ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md),
-[ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
+[ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 `contrast:check` cannot read a `color-mix()`, so the 3:1 is the painted
 cases'.
 
@@ -4053,7 +4053,7 @@ variant (`[&:not(:hover)]:`) alike, and so is a rule under
 paired answers it while its screen is still tapped. Its allowlist is
 empty. It cannot see a hover look laid by script, a selector or a class
 name put together at run time, or Material's own layers
-([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
+([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 
 ChromeHeadless answers `(hover: hover)`, so no unit case stands on a touch
 device: `tab-hover-layer.spec.ts` and the upload area's and the sidebar's
@@ -4446,7 +4446,7 @@ read as the stylesheet it is, so every rule below applies to it:
   `border*` or `outline*` declaration or an edge-named custom property
   reads it, interpolated or not, declared before or after; the same
   variable in a fill passes. Which variable a name is, is read by Sass's
-  scope and not by file ([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)):
+  scope and not by file ([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)):
   a block's own `$c` is not a sibling block's nor the file's, and shadows
   the file's inside that block and the blocks nested in it, and nowhere
   else; `!global` in a block writes the file's; a declaration under `@if`,
@@ -4654,7 +4654,7 @@ five other gates that read stylesheets, `direction:check`, `grid:check`,
 unquoted `url(…)` the same way, each with its own copy of the step
 ([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md));
 `font-size:check` is a seventh copy and takes the same step
-([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Of
+([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Of
 the 24 fractional `opacity` declarations the stylesheets held before the
 change, the 13 left were all exempt: four keyframe frames, three disabled
 controls and six drag states. Two of those drag states, the upload area's
@@ -5242,7 +5242,7 @@ did not describe
   the gradient. The walkthrough never visits `/lock`; the pass and the
   heading run over it are `app-lock.smoke.spec.ts`'s own, in the PIN state,
   and its component spec's through four states
-  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). It opens `/import/history` and `/search-history` only in their empty
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). It opens `/import/history` and `/search-history` only in their empty
   states, and `/ai` only with no provider set up.
   `/import/file` is opened with nothing picked; the import wizard's upload
   step with photos picked and a refusal standing, its review step, its step
@@ -5378,7 +5378,7 @@ did not describe
   invites from households of one name, sent by accounts with no name, read
   alike** on *Accept* and *Decline*, which name the inviter only where the
   invite carries a name
-  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Two feedback entries of one category sent on one day read alike**, on
   their deletes and in the notice that says one went, *Feedback of {date}
   deleted* (ADR 0222).
@@ -5396,7 +5396,7 @@ did not describe
   amount off {description}* and *Items, details, or notes for
   {description}*, and their specs hold them; the gate would not fail a name
   that left a placeholder's words out
-  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The spending chart's legend joins its runs with an ASCII comma** in ja
   and tc too
   ([F16](ui-audit/ledger-2026-11.md#f16-lists-and-dates-are-formatted-outside-the-locales-own-rules)).
@@ -5420,7 +5420,7 @@ did not describe
   the keyboard reaches the button. Nobody has heard the description after
   the button's name, and the amount's flag beside an open amount field is
   still a 16 by 16 tab stop of its own
-  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **No native reader has read the new words.** The names of ADR 0199, the
   amount button's name with a signed figure in it, the legend's name and the
   twelve single-choice groups' names, beside ADR 0196's list; the undo
@@ -5443,7 +5443,7 @@ did not describe
   others)*, in the reader's language; one stored earlier reads the name it
   was stored under, *3 images (first.jpg, ...)*, and a batch that mixes
   photos with another kind of file is still named by its first file alone
-  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Two Settings panels have no heading of their own.** The Dashboard
   layout's and the Categories panel's bodies follow Security activity's `h2`
   in the outline; Material's `role="region"` on a panel body softens it.
@@ -5455,7 +5455,7 @@ did not describe
   line between code fences is code now, kept as written in one `<pre
   class="markdown-code">`, and no heading; inline code is not read, so `**`
   between single backticks is still bold
-  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The walkthrough reads Insights only in its getting-started state**, and
   no browser has read a model's held headings or the insights titles' new
   look: neither card draws without a configured provider, and no key is
@@ -5779,7 +5779,7 @@ did not describe
 - **A length picked and reloaded on before its save answered is the
   account's again.** A new length applies from the pick: `UndoWindowService`
   holds it over the account's until the save answers, for the delete's
-  reader and the select that shows it ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). It holds it in memory, so a reload drops the pick and
+  reader and the select that shows it ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). It holds it in memory, so a reload drops the pick and
   the window is whatever the profile's read then gives. The app lock's
   delay still applies only once its write is
   acknowledged.
@@ -5790,7 +5790,7 @@ did not describe
 - **Every window ends early** when the page is hidden, when another notice
   takes its place, a saved transaction's among them, or when another row is
   deleted. The hint and the untimed sentence say the first and the timed
-  sentence says all three (ADR 0305); the save's notice says nothing of the
+  sentence says all three (ADR 0307); the save's notice says nothing of the
   delete it made final (ADR 0222).
 - **View stays three seconds.** Hover or focus holds a saved transaction's
   notice, and the three seconds are counted from its own open, but a
@@ -5900,7 +5900,7 @@ did not describe
   said, or where the area takes one file, and a screen reader may not
   repeat them then. None of this has been heard
   ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md);
-  [ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+  [ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The same refusal twice is announced once.** A second refusal of a
   different file changes the banner's text, and the alert says it. Refusing
   the identical file again leaves the text as it was, so there is nothing new
@@ -5950,7 +5950,7 @@ did not describe
   keeps the landing for the read that answers. The heading is still on the
   page
   ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
-  [ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
+  [ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 - **The transaction list's alert in the native app runs two sentences
   together,** *Couldn't load transactions Close the app and open it
   again.*, the first having no stop of its own.
@@ -5971,13 +5971,13 @@ did not describe
   under `(hover: none)`. A button, a chip, a list item, a menu item and a
   toggle keep Material's layer on the control last tapped; none was
   reported on a device. No hover rule was read on a device after the sweep
-  ([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
+  ([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 - **A dialog in a box panned at its whole height loses the bottom inset
   from its cap.** The service writes the visible height for a pan with no
   keyboard too, and the cap then takes no bottom inset off, so a tall
   dialog may be 34pt taller and, centred as it is, its bottom about 17pt
   lower, towards the home indicator's strip
-  ([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
+  ([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 - **The destructive colour is held by a spec, not a gate.** `contrast:check`
   cannot read Material's tokens, so an error role that fell under 4.5:1
   fails in the unit run only, and its forced-colours case runs locally only

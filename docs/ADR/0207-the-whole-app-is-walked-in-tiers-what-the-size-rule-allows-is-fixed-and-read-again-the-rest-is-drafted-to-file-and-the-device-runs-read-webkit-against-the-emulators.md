@@ -738,7 +738,7 @@ drafted (*Known gaps*).
 - **A13 was among the fixes and was not confirmed.** Nothing reached into an
   inset at the sizes read.
   *Closed by
-  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  [0312](0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
   the lock screen pads each edge by the larger of 24px and its inset.*
 - **A66 and A81 were sized fix and are filed.** Once their code was read, A66's
   empty state could not tell an empty account from an emptied month without a
@@ -832,7 +832,7 @@ drafted (*Known gaps*).
   reads the matrix again; a seed with a detected recurring group, a split and
   more months would reach three of them.
   *Narrowed by
-  [0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
   the seed takes `--split` and `--more-months`; the walk was not made
   again.*
 - **The tiers leave combinations unread.** ja and tc were read at 320 and

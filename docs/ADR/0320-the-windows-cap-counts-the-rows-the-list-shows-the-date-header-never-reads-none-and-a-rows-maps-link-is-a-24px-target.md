@@ -1,4 +1,4 @@
-# 318. The window's cap counts the rows the list shows, the Date header never reads none, and a row's maps link is a 24px target
+# 320. The window's cap counts the rows the list shows, the Date header never reads none, and a row's maps link is a 24px target
 
 **Status:** Accepted · **Date:** 2026-12-29
 
@@ -7,7 +7,7 @@ Reference documentation lives in [../smart-search.md](../smart-search.md),
 [../accessibility.md](../accessibility.md) and [../e2e.md](../e2e.md).
 
 Three things the browser run of 2026-12-29 met on `/transactions`
-(journeys 247 and 250 in [../e2e.md](../e2e.md)), each fixed after its
+(journeys 250 and 253 in [../e2e.md](../e2e.md)), each fixed after its
 reading with a spec that failed first. None came from the branch that met
 them: the window's trim and the list's fetch loop are as
 `ce548596` wrote them, the sort cycle is Material's default, and the link
@@ -159,7 +159,7 @@ which this record states.
   3px taller in a phone's list, its line up to 4px taller in the table.
   Safari has `:has()` from 15.4 and `lh` from 16.4; the iOS app's
   deployment target is 15.0.
-- **Not read in a browser since the change.** Journeys 247 and 250 read
+- **Not read in a browser since the change.** Journeys 250 and 253 read
   the three before it; none has been driven after. P3 has not read the
   link again, and no screen reader has said the headers.
 - **The link's inset focus indicator was not measured for contrast**

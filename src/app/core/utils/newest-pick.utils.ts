@@ -6,11 +6,11 @@
  * what the account holds (ADR 0293), which is right only for the newest pick:
  * an older one that is refused while a newer is still out would put the
  * control back under a save that may yet land, and nothing would move it
- * again when it did (ADR 0305).
+ * again when it did (ADR 0307).
  *
  * The count does not cover the other order. A newer pick refused before the
  * older one lands puts the control back to the value from before both, and
- * the older landing then moves nothing (ADR 0305, Known gaps).
+ * the older landing then moves nothing (ADR 0307, Known gaps).
  *
  * One instance serves a page; `K` names its controls.
  */

@@ -331,7 +331,7 @@ household, whose wait is the same view.
   stays; one who held focus elsewhere at the press and then moves to the
   header for the first time is still moved on.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   every hold is let go when focus leaves it, and stands only where it
   moved focus itself.*
 - **A retried read that is replaced before it answers leaves focus on the
@@ -339,7 +339,7 @@ household, whose wait is the same view.
   *Retry* asked for, the retried one is let go, and no landing runs. Focus stays where the hold put it, on a heading that is still on
   the page. Read in the code; no case stages it.
   *Narrowed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   Reports keeps the landing for the read that answers, and four cases
   stage it. Forecast and the dashboard do not.*
 - **A household retry that ends on *not loaded on this device* has no
@@ -347,7 +347,7 @@ household, whose wait is the same view.
   focus stays on the page's heading and the swap goes on waiting for the
   household's own view.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   the retry's own swap lands on the notice, and goes on waiting.*
 - **The nested surfaces were read in hosts built for the spec.** Goals,
   Recurring and Forecast are mounted under a page header in a wrapper of
@@ -358,7 +358,7 @@ household, whose wait is the same view.
   transaction list in its page, and the browser run below read all five
   in theirs.
   *Closed by
-  [0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
   four emulator cases read Goals, Recurring, Forecast and the category
   manager in their pages.*
 - **The landing after the read still scrolls** where it stands out of
@@ -369,7 +369,7 @@ household, whose wait is the same view.
   to its top. Reports' period landing on *Show as table* took the page
   474px down. Neither is changed here.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   both are focused where they stand while the press is in view.*
 - **The category manager's hold is a control.** Enter or Space on the
   panel's header while the read is out closes the panel over the spinner.
@@ -378,7 +378,7 @@ household, whose wait is the same view.
   the dashboard's cards. The browser run below read it as computed on
   Budgets' heading alone, and as painted nowhere.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   the shared helper reads it, as computed, on every surface's heading.*
 - **No screen reader was run and no device was used.** How the heading and
   the landing after it are read out, one after the other, was not heard.

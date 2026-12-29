@@ -1,4 +1,4 @@
-# 307. The stale mark clears on the server's answer, the alert's sentences are joined, and the cards wait for a first read
+# 309. The stale mark clears on the server's answer, the alert's sentences are joined, and the cards wait for a first read
 
 **Status:** Accepted · **Date:** 2026-12-28 · **Issues:** #675, #708, #693, #621
 

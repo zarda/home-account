@@ -146,7 +146,7 @@ four `content` exclusions and the build's include path with a fixture tree
 of its own. The files that spell a word are listed with node's own
 `fs.globSync` and `path.matchesGlob` (Node 22 or newer), files only, a link
 to a file among them, no dot file: no package is asked for the listing
-([ADR 0314](ADR/0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md),
+([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md),
 extending
 [ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md#stylesheetcheck-holds-tailwinds-layer-to-a-record)).
 
@@ -1465,7 +1465,7 @@ The real run needs a production build, so it is local only
   `styles.scss`'s own rules, not everything the build ships: Material's
   own stylesheets and each component's are not read. The incidental
   utilities its record holds (`.blur`, `.filter`, `.static` and the rest)
-  still ship bytes no template asks for (ADR 0205, ADR 0314). Three
+  still ship bytes no template asks for (ADR 0205, ADR 0316). Three
   of the four `content` exclusions (`*.testing.ts`,
   `core/services/testing/**`, `test-main.ts`) still remove nothing today;
   the gate's fixture cases now pin each.

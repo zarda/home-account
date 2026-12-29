@@ -8,7 +8,7 @@
  * if it were chosen, which is what ADR 0261 found on the upload area's rows
  * and fixed there with a pattern: the look stands under
  * `@media (hover: hover)`, the query a device answers when its primary
- * pointer can rest over a thing. ADR 0312 carried the pattern to every
+ * pointer can rest over a thing. ADR 0314 carried the pattern to every
  * stylesheet; this gate keeps the next one from undoing it.
  *
  * Five shapes fail:
@@ -89,7 +89,7 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', '.angular', 'coverage']);
 
 /**
  * Files allowed a hover rule outside the query, each with its reason. Empty:
- * the sweep of ADR 0312 left none. A row added here is a decision, and its
+ * the sweep of ADR 0314 left none. A row added here is a decision, and its
  * reason is printed with every run.
  */
 export const ALLOWED = [];

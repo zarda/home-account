@@ -381,7 +381,7 @@ that answers as it is subscribed to, which `failed-reads.spec.ts` holds.
   heading's read lands, as above. Nothing on the page marks whose focus it
   is.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   the hold knows whether the focus on its heading is its own, and the
   landing moves on only that.*
 - **A card's heading takes focus with the browser's own scroll.** A heading
@@ -394,7 +394,7 @@ that answers as it is subscribed to, which `failed-reads.spec.ts` holds.
   goes there with it, as it did before this record. A second failure lands
   on *Retry*, which is where the page already stood.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   a landing out of view is focused where it stands while the *Retry* that
   was pressed is still in view.*
 - **The *Retry* of the other pages still drops focus to the document while
@@ -416,7 +416,7 @@ that answers as it is subscribed to, which `failed-reads.spec.ts` holds.
   three that newly take focus, and neither the insights card's title nor
   the page's `h1`. The outline's bottom edge is not read.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   the shared helper reads the outline, and what clips it, on every
   surface's heading.*
 - **The spinner's words are its name and drawn text both**, as 0282 lists

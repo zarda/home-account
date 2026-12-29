@@ -1,4 +1,4 @@
-# 309. Two alike are told apart by name, a flag and a dot speak through their button, a photo moves by one menu at both doors, and a record counts its images
+# 311. Two alike are told apart by name, a flag and a dot speak through their button, a photo moves by one menu at both doors, and a record counts its images
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #621, #680, #664, #704
 

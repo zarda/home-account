@@ -88,7 +88,7 @@ leaves the cell empty. The callbacks read the language when they run, not
 when the options are built, so a chart redrawn after a language switch
 follows it
 ([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md);
-[ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
+[ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 
 A currency's decimal places are its own in every one of them: none for the
 yen, two for the dollar, three for the Kuwaiti dinar and the Bahraini
@@ -123,7 +123,7 @@ since a figure that cannot break after its sign must fit its box
 ([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md)).
 The list rows' `signedAmountText` writes the same joiner between its sign
 and its figure, on a transaction row and on the review card's amount
-([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 
 ### Times take the locale's own clock
 
@@ -280,7 +280,7 @@ select saves the pick as it is made. A refused save puts the select, and the
 worked example under it, back to `DateFormatService.preference()`, which is
 what every date is written and read by ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)). Only the newest pick does
 so: with two picks out at once, an older one that is refused leaves the
-select to the newer save ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). On the emulators,
+select to the newer save ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). On the emulators,
 `profile-settings.component.smoke.spec.ts` picks `YYYY-MM-DD` on a profile
 the rules refuse an update to and reads the select back on `auto` and its
 example unchanged.

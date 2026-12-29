@@ -154,7 +154,7 @@ A Material card with a `mat-card-avatar` has its title's line height set to
 the same selector under `.mat-mdc-card`, one class heavier than Material's,
 so a title beside an avatar is as tall as a title without one on `/ai`, in
 import history and on any page that adds an avatar later
-([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
+([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 
 **Enforced by** the import wizard's and `/ai`'s specs, which hold the title
 to the page header's `h1` in size, weight and colour, the back button ahead
@@ -221,7 +221,7 @@ inset off only while no height is written, since a keyboard covers the
 home indicator's strip, and it has a floor: 120px, or the visible box
 under the status bar where that is shorter, so a box too short for the
 cap's 24px gives those up before the pane comes to nothing
-([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). The rules and their specs
+([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). The rules and their specs
 are in
 [ui-overflow.md](ui-overflow.md#g5--screen-sized-boxes-use-dvh-and-inset-by---safe-)
 ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)).

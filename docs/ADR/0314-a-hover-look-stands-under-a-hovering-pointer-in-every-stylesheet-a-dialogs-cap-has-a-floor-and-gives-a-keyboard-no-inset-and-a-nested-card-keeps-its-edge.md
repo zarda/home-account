@@ -1,4 +1,4 @@
-# 312. A hover look stands under a hovering pointer in every stylesheet, a dialog's cap has a floor and gives a keyboard no inset, and a nested card keeps its edge
+# 314. A hover look stands under a hovering pointer in every stylesheet, a dialog's cap has a floor and gives a keyboard no inset, and a nested card keeps its edge
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #645, #673, #680, #683, #671, #678, #600
 

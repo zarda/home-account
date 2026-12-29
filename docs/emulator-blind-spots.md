@@ -363,7 +363,7 @@ one client:
   the page's delete lands with its budget owed, and a second Firebase app
   signed in as the same account, with a Firestore of its own, recalculates
   the budget and forgets the record
-  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
 
 In the three before it the next start is a fresh injector that shares the
 first client. That a landed record sweeps no receipt slot is held by
@@ -925,7 +925,7 @@ set there would lock every page opened after it. The pass and the heading
 run over `/lock` are `app-lock.smoke.spec.ts`'s own (*passes axe on the lock
 screen the guard opened, in both schemes, its headings in order*), on the
 screen `authGuard` sends a locked session to, in the PIN state
-([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md));
+([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md));
 `degraded-profile-lock.smoke.spec.ts` routes through it and runs no axe.
 **It opens `/import/history` and `/search-history` each in its empty state,
 and `/ai` with no provider set up**, since the page frame was held on every
@@ -1244,7 +1244,7 @@ emulator's owner, which the client no longer can:
   page's own signals still on the account as they are after another tab's
   sign-out and for as long as the iOS app stays on a page, and waits for
   `permission-denied`
-  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
   Each watches the page for a notice, a shown stale line or a failed state
   at any moment and finds none, and then reads nothing announced, focus still on that
   row, no call to the global error handler and none to `NgZone.onError`, no
@@ -1401,7 +1401,7 @@ the failure happens
   format, and reads `permission-denied` come back and the select go back.
   Two saves of one control out at once, the first refused, are staged over
   doubles only
-  ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+  ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
 - **A categorizer's 72.** The emulators hold no provider. A stand-in gives
   the answer, and its row is then really stored
   (`import-wizard.smoke.spec.ts`).
@@ -1723,7 +1723,7 @@ close:
 | Another tab's Web Lock on a row whose delete waits; whether the iOS app's WebView offers Web Locks | a holder in the same page on the browser's real lock manager; the page's own lock read held and let go in the smoke; a start with no Web Locks in the spec; a real second tab in a driven journey (diagnostic-grade); the native WebView's Web Locks read by no run | `pending-delete-resume.spec.ts`, `delete-undo.smoke.spec.ts`, [e2e.md](e2e.md) journey 129, above |
 | A page closed inside the Undo window | the page's injector destroyed and its client deleted, the device's storage kept, and the next start a second client and a fresh injector over it; a real tab closed in the in-app browser (diagnostic-grade) and in Mobile Safari on the iPhone simulator; an app swiped away by no run | `delete-undo.smoke.spec.ts`, [e2e.md](e2e.md) journey 129 and D3, above |
 | A device with no connection | a second client over the cache an online one filled, on a port the browser refuses, its network off before its first read (`disableNetwork` alone lets a transaction through) | `goal-link.smoke.spec.ts`, `delete-undo.smoke.spec.ts`, above |
-| A server out of reach under a window that is online, and a listener that stops | the case's own client with its network off, so a reopened listener answers from the cache alone, over rows a listener of the case's keeps cached; the stop is a stand-in's `unavailable`, which the emulator cannot send; a server that accepts a connection and never answers, and the app's persistent cache, are not staged | `failed-reads.smoke.spec.ts`, `firestore.service.smoke.spec.ts`, [ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md) |
+| A server out of reach under a window that is online, and a listener that stops | the case's own client with its network off, so a reopened listener answers from the cache alone, over rows a listener of the case's keeps cached; the stop is a stand-in's `unavailable`, which the emulator cannot send; a server that accepts a connection and never answers, and the app's persistent cache, are not staged | `failed-reads.smoke.spec.ts`, `firestore.service.smoke.spec.ts`, [ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md) |
 | A preference saved with no connection | the single-key switch acting on the device before its save and put back after a failed one, with the write held open in the specs; no run saves offline | `accessibility-settings.component.spec.ts`, `keyboard-shortcut.service.spec.ts`, above |
 | The header's count while a delete waits; a refreshed page that fails beside it | the count read on the emulators through a filter change and a trimming scroll; the failing page over fakes | `delete-undo.smoke.spec.ts`, `transaction-window.service.spec.ts`, above |
 | The invite callable is outside the smoke run | its decisions over fakes in the functions tests; its writes reproduced by the smoke specs; the real callable in the emulator journeys | `npm --prefix functions test`, `household.service.smoke.spec.ts`, [e2e.md](e2e.md) journey 76, above |

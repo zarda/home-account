@@ -678,14 +678,14 @@ another record's, and no reading turned on a comment the strip took.
   `docs/`, the root, the worker, and shell and Swift files anywhere; a new
   top-level folder of scripts would have to be added to `populationOf`.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   a listed file of a read kind the scope does not reach fails the
   default mode.*
 - **Nothing checks that a catch which swallows says why.** `allowEmptyCatch`
   passes any empty `catch`, 35 of them under `src` today, and no lint guard
   pins the option.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   the option is off and pinned, and each of the 34 calls `swallowed`
   with its reason.*
 
@@ -694,7 +694,7 @@ another record's, and no reading turned on a comment the strip took.
 - **A `//` in a component's `host:` bindings** is read as text, though
   Angular drops it as it does in a template.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   a `[…]` or `(…)` key's value is read as the expression it is.*
 - **A JSDoc TypeScript leaves unattached**, after a decorator or inside a
   one-line object literal, is reported as a comment, which is what
@@ -706,7 +706,7 @@ another record's, and no reading turned on a comment the strip took.
   letters written, so it runs the heredoc on past the line where bash ends
   it, and a comment in that stretch is not found; nothing in it is cut.
   *Narrowed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   the three are read as bash reads them; a `#` in arithmetic is still
   misread.*
 - **The Swift and shell proofs share the gate's lexers.** Text a lexer took
@@ -720,7 +720,7 @@ another record's, and no reading turned on a comment the strip took.
 - **The self-test does not run the loops** of the default mode, `--report`
   or `--to-jsdoc`, only the evaluators behind them.
   *Closed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   each loop is run over the scratch repository.*
 
 ### The `--added` mode
@@ -768,7 +768,7 @@ another record's, and no reading turned on a comment the strip took.
   header is in [0088](0088-the-smoke-harness-owns-the-noise-it-makes.md).
   Capturing the console around the module-scope call would close it.
   *Closed by
-  [0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
   the first silencing keeps what it saw, and the case reads it.*
 - **`dateOf` is not the one coercion of a transaction's date.**
   `DuplicateDetectionService` still turns `existing.date` into a `Date` by

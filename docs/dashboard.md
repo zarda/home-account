@@ -258,7 +258,7 @@ that stops unanswered, a refusal included, stands failed again
 (`stoppedFailed`). Each opening clears the flag, a period change's
 included, so the line never outlives the period it was of. The line is
 drawn with the totals, so it is absent while the period's own failed state
-stands in their place ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). The period's own window read touches no figure
+stands in their place ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). The period's own window read touches no figure
 when it fails and lowers the spinner whatever the code; a failure before
 its first answer is owned up to, as the next section says. The insight
 chips above the transactions list and Spending Patterns' window read take
@@ -344,7 +344,7 @@ answer or over a failure: a *Retry* of a failed read is no first read, so a
 summary already written stays on the card while it is out and is not asked
 for again when it fails. Budget Progress draws nothing on it, since the card is off the grid
 until a budget is held. The recap and AI Insights read it, below (ADR
-0307).
+0309).
 
 *Not read* stays up while a *Retry* is out. With one flag, pressing
 *Retry* would bring back *Nothing scheduled* and publish an empty widget
@@ -410,7 +410,7 @@ sets `budgetsNotRead`, so the one request that follows is made with the
 budgets, or, after a failure, without them and under the note. It is a wait
 for a read to end, never for budgets to exist: a refused read, and an
 account with no budget, are summarised as before. The refresh button is not
-held by it. The goals' read is not waited for ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). A cache hit that arrives while a generation is
+held by it. The goals' read is not waited for ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). A cache hit that arrives while a generation is
 in flight lowers *Generating insights…*, which the superseded run no longer does.
 
 **The weekly recap** takes `budgetsNotRead` and `billsNotRead` and leaves
@@ -419,7 +419,7 @@ second to `recapBillsNotRead`, which is up through the bills' first read
 too, and the first to `recapBudgetsNotRead`, which is up through the
 budgets' first read unless a budget is held from another page: until then
 the recap would say that every budget is on track of budgets nobody had
-read ([weekly-recap.md](weekly-recap.md), [ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+read ([weekly-recap.md](weekly-recap.md), [ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **The widget is told only what was read.** The publishing effect returns
 early while `widgetHeld()` is true: the bills read has not answered, or
@@ -471,7 +471,7 @@ go the first time focus leaves its heading, so a reader who comes back is
 not moved on. The period's landing and the comparison's, the selector's
 chosen button at the top of the page, is focused where it stands while the *Retry* the reader
 pressed is still in view, and the page stays with them
-([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
+([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
 The period's heading takes that focus without a scroll (`preventScroll`),
 for the period's *Retry* and for the comparison's alike.
@@ -1215,6 +1215,6 @@ that went stale.
   case ends the session on the SDK under the page: every listener is
   refused `permission-denied`, every card keeps what it showed, its rows
   among them, and no notice, stale line or failed state is drawn
-  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
   Every code other than those two is held over fakes in the unit specs
   (ADR 0204).

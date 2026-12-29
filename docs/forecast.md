@@ -54,7 +54,7 @@ The words alone say whether it is open; the button carries no
   scrollable table* (`common.tableScrollArea`), apart from the table's
   caption, and the column heads stay at the top of the box while the rows
   scroll under them
-  ([ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
+  ([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 - **It follows the chart.** The rows are built from the same series and
   labels the chart reads (`tableRows` beside `chartData`), so a horizon
   change from 30 to 90 days, or a new period, rebuilds both.
@@ -79,7 +79,7 @@ The words alone say whether it is open; the button carries no
   and a future day's the projection's. The empty label the callback would
   return for one is never asked for; it stays as the answer should a point
   ever be made active by hand
-  ([ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
+  ([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 
 `forecast.component.spec.ts`, *its points as a table*, holds the disclosure
 under the chart and closed, the caption and the column heads, one row per
@@ -235,7 +235,7 @@ failed state in place of the whole tab
   *Retry* of a horizon change that failed is reopened the same way: its
   refusal lowers the failed state over the old horizon's figures, which
   are as unlistened to. What decides is that some read has answered since
-  the tab opened, not which press opened the refused one ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+  the tab opened, not which press opened the refused one ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **While a retried read is out,** focus stands on the heading of the page
   the forecast is drawn in, Reports' `h1.page-title`, found by
   `pageHeadingOf` at the press and taken without a scroll: the forecast

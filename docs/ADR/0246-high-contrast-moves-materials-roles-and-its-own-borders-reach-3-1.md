@@ -666,7 +666,7 @@ tree being `main`.
   border has a width or that a box is 1px tall, and it drops alpha. A
   divider that lost its width would pass.
   *Closed by
-  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
   `edgeWidth` reads the line's thickness, held at 1px or more in
   every palette. It still drops alpha.*
 - **Two opt-out cards are held only through the generic host.** The
@@ -675,12 +675,12 @@ tree being `main`.
   reads their one edge. `high-contrast.spec.ts`'s own-border card stands
   for them.
   *Closed by
-  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
   each card's own spec reads its one edge.*
 - **The camera screen's two boxes** in `--mat-sys-outline-variant` firm
   with the role and are read by no case.
   *Closed by
-  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
   the camera's spec reads both in every palette.*
 - **The self-test row *no edge row is also scored or exempt under the
   same name* checks scored pairs only.** Two edge rows share a name with
@@ -688,7 +688,7 @@ tree being `main`.
   No self-test runs the production table against a regressed value, and
   the edge count is a second report line, not summed into the first.
   *Narrowed by
-  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
   the self-test runs the production table over the stylesheet and
   over each border put back to its plain value. The title and the second
   report line are as they were.*

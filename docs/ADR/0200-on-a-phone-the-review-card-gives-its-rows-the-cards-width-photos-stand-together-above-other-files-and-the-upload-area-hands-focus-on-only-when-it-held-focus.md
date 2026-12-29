@@ -910,7 +910,7 @@ drafted for filing.
   [0146](0146-an-icon-that-carries-a-label-is-not-hidden-and-a-category-id-is-never-empty.md)
   chose.
   *Closed by
-  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
   at rest the flag is a hidden mark inside the amount button, whose
   name leads with its sentence.*
 - **The sheet had 212 bytes left** under its warning when these commits
@@ -970,24 +970,24 @@ a decision of its own.
   listed; a pick that refuses some files shows its alert in the render that
   moves focus to *Add more*.
   *Narrowed by
-  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
   the list is a named list of items, and a pick announces how many
   files it now holds. The alert's render is as it was.*
 - **A photo's name is read twice**, as the thumbnail's `alt` and as the text
   beside it, in the zone and in the wizard's preview grid.
   *Closed by
-  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
   both thumbnails carry an empty `alt`.*
 - **The badge's number is read as a bare digit** before the thumbnail's
   `alt`, though every button of the row says the number in words.
   *Closed by
-  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
   the badge is hidden from a screen reader.*
 - **The multi-image hint names only dragging**, never the *Move up* and *Move
   down* arrows, in all three catalogs; and once files are listed, *Add more*
   is described by no hint of the file types.
   *Closed by
-  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
   the hint names the row's menu and its two moves, and *Add more
   files* is described by the file types.*
 - **The twelfth rule's limits.** A reference read through a method or an
@@ -998,7 +998,7 @@ a decision of its own.
 - **The dropzone's cases still measure at 303px**, now a floor 32px under
   the 335px a 375px page leaves beside the pane's scrollbar, 343 on a phone.
   *Closed by
-  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
   the cases lay the list out at 335px, and hold the control boxes at
   303px as a floor.*
 

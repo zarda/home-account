@@ -2,7 +2,7 @@
  * The language select against the real TranslationService, with the
  * account's sync run as AuthService runs it: on every move of the profile,
  * for the language the profile holds. A stand-in `setLocale` cannot be
- * overtaken by that sync, which is what these cases turn on (ADR 0305).
+ * overtaken by that sync, which is what these cases turn on (ADR 0307).
  */
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';

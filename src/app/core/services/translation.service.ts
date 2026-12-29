@@ -223,7 +223,7 @@ export class TranslationService {
    * sync among them, answers true once its catalog has come, with the page in
    * the language of the newest. The caller that saves a picked language asks
    * this, so a sync that overtook the pick does not read as a catalog that
-   * failed (ADR 0305).
+   * failed (ADR 0307).
    */
   async setLocale(locale: SupportedLocale): Promise<boolean> {
     const ticket = ++this.requestCount;

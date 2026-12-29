@@ -93,7 +93,7 @@ opens nothing.
 The service knows nothing of Firestore. A read is whatever `open` answers,
 and a failure is judged by `readFailed` alone.
 *Amended by
-[0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+[0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
 the service still imports nothing of Firestore, and each value `open`
 answers says whether the server gave it. Only one that did clears a mark.* Its three signals, `stale`,
 `refreshing` and `refreshFailed`, are written outside any reactive
@@ -301,7 +301,7 @@ anywhere else stays there.
   still cannot be reached can answer from what the device already holds,
   and the line leaves over rows no newer than before.
   *Closed by
-  [0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
   each answer of a held read says whether the server gave it, and only
   one that did clears the mark; a refresh the server never answers ends at
   the bound as failed.*
@@ -314,7 +314,7 @@ anywhere else stays there.
 - **The household's own reads gain no mark,** nor do feedback, the
   security log and row sharing.
   *Narrowed by
-  [0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
   the household's memberships, own member, household and members reads are
   held. Feedback, the security log and row sharing are not.*
 - **One line for every read.** It does not say which rows are old.

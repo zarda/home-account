@@ -744,7 +744,7 @@ an appended page that trims nothing writes no scroll position. Where the
 root stood is read once the page is in and before it renders, so the pull
 the browser makes when a trimming page leaves the content shorter is not
 read as the reader's scroll
-([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+([ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
 A write of the scroll position ends a smooth scroll under way, so the list
 holds the row it is scrolling to (`holdLanding`) until the reader moves the
 root by a wheel, a touch, a press or a key, another row is named, or ten
@@ -849,7 +849,7 @@ The service writes a property only when its figure has moved since its
 last write, and takes the two away only while they are there: a pan sends
 a scroll event a frame, and a write to the root's style asks for a style
 pass whether it changed anything or not
-([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). Held by
+([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). Held by
 `visual-viewport.service.spec.ts`, the two rule cases in
 `safe-area.spec.ts` and `shared/dialog-visual-viewport.spec.ts`, which
 opens a real dialog under the app's stylesheet; read in Mobile Safari and
@@ -1247,7 +1247,7 @@ that name the same group are measured whenever one of them is, and each
 takes the ratio of the line that overflows most, so they shrink, and at the
 floor wrap, together. The import summary's and Import History's currency
 lines do
-([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)):
+([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)):
 
 ```html
 <span class="value" appFitText="lines">{{ line }}</span>

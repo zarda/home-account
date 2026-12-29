@@ -91,7 +91,7 @@ The transaction list's spinner stands on the window's `isInitialLoading`,
 up from the page's opening. The newest read of the window lowers it as it
 ends, landed or failed, whether that is the first reset or a jump or a
 refresh that overtook it, so the spinner is not left over rows a jump drew
-or over its error ([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+or over its error ([ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
 
 Every value writes its ellipsis as the one character `…`; `npm run
 i18n:check` fails a catalog value that holds three dots
@@ -308,7 +308,7 @@ order they were queued.
 hold every surface makes. It stands focus on the heading without a scroll,
 only where the press held it, and answers a `FocusHold` that knows three
 things the landing asks as its render settles
-([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)):
+([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)):
 
 | The hold | Answers | So the landing |
 |---|---|---|
@@ -502,7 +502,7 @@ element and its own line. `app-load-failed`, the transaction list's three
 failed rows and the household's notice draw it that way, in all three
 languages. The transactions page's totals are no alert, and say *Totals
 unavailable* and the reopen sentence as two parts with a dot between them
-that a screen reader is not given ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+that a screen reader is not given ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **`.load-failed-landing`** is where a page's focus hand-off ends. It is on
 the button while there is one. In the native app on a gone client it is on
@@ -622,7 +622,7 @@ A live read that fails **after** it answered keeps its rows, and the shell
 says so once
 ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)),
 until the server answers a reopened read
-([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **The hold.** A service wraps its live read in
 `StaleReadsService.hold(owner, read, open)`
@@ -808,7 +808,7 @@ that landed left: a save can land its update and fail its split, and the
 next save from the same form is read against that. On an edit, a split that fails after the update
 landed says *Couldn't split this purchase* and leaves the form open on the
 saved edit, whatever the reason
-([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
 
 **A save that fails says which.** The transaction form says *Couldn't save
 the transaction.* (`transactions.saveFailed`) where it has no nearer
@@ -821,7 +821,7 @@ the {count} receipt images.* (`receiptImages.loadFailed`, `removeFailed`,
 `removeAllFailed`), the second also for a stored image removed in the
 transaction form, and the AI page's two memory clears say *Couldn't clear
 the remembered categories.* and *Couldn't clear the remembered tags.* Each
-was *Error* before ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md); [i18n.md](i18n.md) lists the keys).
+was *Error* before ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md); [i18n.md](i18n.md) lists the keys).
 
 ### A setting that saves as it is picked
 
@@ -866,7 +866,7 @@ after the other, their saves out at once*.
 `profile-settings.component.smoke.spec.ts` has the emulator's own rules
 refuse a date format, on a profile the rules no longer accept an update to,
 and reads the select and its example back at the account's and the server
-unchanged ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+unchanged ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
 
 ## Nothing to act on
 
@@ -928,7 +928,7 @@ carries no description
 reads both buttons over the real queue, on the browser's IndexedDB, as one
 entry is queued, handed over, marked failed and left offline; the nine
 standings of `ai-settings-page.component.spec.ts` set the counts on a
-stand-in ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+stand-in ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 The queue's notices are not page states: they are raised by root services,
 on whatever page is open. A drained receipt's, a failed one's and a

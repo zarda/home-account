@@ -169,7 +169,7 @@ export class ProfileSettingsComponent {
    * A save that lands recalculates into the currency it saved, not into the
    * field, which the refusal of an earlier pick may have moved since. Only
    * the newest pick puts the select back: an older one refused while a newer
-   * save is out leaves the select to that save (ADR 0305).
+   * save is out leaves the select to that save (ADR 0307).
    */
   async onCurrencyChange(event: MatSelectChange): Promise<void> {
     const picked: string = event.value;
@@ -234,7 +234,7 @@ export class ProfileSettingsComponent {
    * database, none of which is someone changing a setting.
    *
    * Nothing is saved, and no change reported, for a language whose own
-   * catalog failed, nor for a pick that a later pick followed (ADR 0305). A
+   * catalog failed, nor for a pick that a later pick followed (ADR 0307). A
    * catalog that fails leaves the page in the language it fell back to, and
    * the account would otherwise hold one the page is not drawn in, which the
    * next sync asks for again. A pick followed by a later one is not the

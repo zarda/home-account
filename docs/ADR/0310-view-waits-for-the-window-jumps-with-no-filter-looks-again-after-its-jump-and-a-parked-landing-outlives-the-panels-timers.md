@@ -1,4 +1,4 @@
-# 308. View waits for the window, jumps with no filter, looks again after its jump, and a parked landing outlives the panel's timers
+# 310. View waits for the window, jumps with no filter, looks again after its jump, and a parked landing outlives the panel's timers
 
 **Status:** Accepted · **Date:** 2026-12-28 · **Issues:** #678
 
@@ -183,7 +183,7 @@ that; a drift under one pixel writes nothing.
 A write of the scroll position also ends a smooth scroll that is under
 way, so a prepended page, or an appended one that trims the head of the
 window, still left the list short of the row: on a full load of
-`/transactions?tx=` at 1440 by 900, journey 245 of [../e2e.md](../e2e.md)
+`/transactions?tx=` at 1440 by 900, journey 248 of [../e2e.md](../e2e.md)
 read the row 743px below the window's foot. Since 2026-12-29 the list holds
 the row it is scrolling to (`holdLanding` in
 `transaction-list.component.ts`) from the scroll's start until the reader

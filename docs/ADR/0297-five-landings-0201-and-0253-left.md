@@ -464,7 +464,7 @@ Chinese.
   with the column. On a phone the column is never drawn, and the case is
   skipped in a window that narrow.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   a second case keeps the 500px minimum, in a container the column alone
   takes the table past.*
 - **After the comparison's *Retry*, focus stands on the page while the read
@@ -473,7 +473,7 @@ Chinese.
 - **No case changes the width during a sweep that then fails.** The case
   that changes it lands the sweep.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   a case fails the sweep after the width changed, for both asks and both
   placements.*
 - **An edge page retried on a client that has shut down is read from the
@@ -485,7 +485,7 @@ Chinese.
   the press, which the follow rests on, is read from
   `TransactionWindowService` and not from a case.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   two cases read it on the real service, within the press.*
 - **The camera's cases stand a plain element round the component** for the
   dialog's container, not Material's own.

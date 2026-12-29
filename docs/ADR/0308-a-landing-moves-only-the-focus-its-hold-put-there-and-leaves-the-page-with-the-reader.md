@@ -1,4 +1,4 @@
-# 306. A landing moves only the focus its hold put there, and leaves the page with the reader
+# 308. A landing moves only the focus its hold put there, and leaves the page with the reader
 
 **Status:** Accepted · **Date:** 2026-12-28 · **Issues:** #708, #710, #680
 

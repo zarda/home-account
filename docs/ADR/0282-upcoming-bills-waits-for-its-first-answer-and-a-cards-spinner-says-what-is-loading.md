@@ -215,7 +215,7 @@ shown under a held read. Not in view either.
   budgets read is out the recap can say that every budget is on track. Read
   in the code, not run; #675 names the bills alone.
   *Closed by
-  [0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
   the recap leaves its budgets line out from the opening of the first
   budgets read to its end.*
 - **A refused first read still reads as an empty schedule**, by 0253's

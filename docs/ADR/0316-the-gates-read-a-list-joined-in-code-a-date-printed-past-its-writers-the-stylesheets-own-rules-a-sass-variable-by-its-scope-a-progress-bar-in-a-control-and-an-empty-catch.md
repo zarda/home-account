@@ -1,4 +1,4 @@
-# 314. The gates read a list joined in code, a date printed past its writers, the stylesheet's own rules, a Sass variable by its scope, a progress bar in a control and an empty catch
+# 316. The gates read a list joined in code, a date printed past its writers, the stylesheet's own rules, a Sass variable by its scope, a progress bar in a control and an empty catch
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #621, #664, #671, #685, #693, #708
 
@@ -75,9 +75,9 @@ an empty literal is no message. Keeps its rejection of the wider set of
 controls: the spinner rules read the same three.
 
 Extends the gate of
-[0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
+[0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
 by five shapes, and holds the list
-[0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)
+[0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)
 added to the sources with a gate of its own.
 
 ## Context
@@ -176,10 +176,10 @@ added to the sources with a gate of its own.
   none is first written further. A hyphen in a cell's range read as two
   values, and a missing comma was reported at the next token's line.
 - **The hover gate and the busy list.** `hover:check`, which
-  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
   added, did not read five shapes a hover look can be written in. The
   list of busy controls
-  [0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)
+  [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)
   added was kept by hand and said eighteen: the stale line's Refresh
   button, written in an inline template, was missing.
 
@@ -648,7 +648,7 @@ before are the must-not-hit ones.
 ### `hover:check` and `busy:check`
 
 - **`hover:check`** cannot see what
-  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
   lists: a hover look laid by script, a selector or a class name put
   together at run time, or a stylesheet outside `src`. Three shapes of a
   hover utility are unread as well, none of them in the tree: an arbitrary

@@ -455,7 +455,7 @@ Japanese and Traditional Chinese.
   change of account and a key changed by another path. Keeping the count
   per account would close it.
   *Closed by
-  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  [0306](0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
   the count and what the last write left are kept by account and
   provider.*
 - **The stored key is this tab's copy.** `ProviderKeyService` reads the

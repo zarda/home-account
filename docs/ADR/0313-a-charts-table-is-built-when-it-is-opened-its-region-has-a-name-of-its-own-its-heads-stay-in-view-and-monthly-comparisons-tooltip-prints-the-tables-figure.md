@@ -1,4 +1,4 @@
-# 311. A chart's table is built when it is opened, its region has a name of its own, its heads stay in view, and Monthly Comparison's tooltip prints the table's figure
+# 313. A chart's table is built when it is opened, its region has a name of its own, its heads stay in view, and Monthly Comparison's tooltip prints the table's figure
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #673, #671, #710
 

@@ -747,7 +747,7 @@ to
   image count and a catalog key, with a decision for the records already
   stored, would close it.
   *Closed by
-  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
   a new record stores the count and its heading words it from the
   catalog; a record already stored reads as stored.*
 - **Two Settings panels have no heading of their own.** The Dashboard
@@ -761,7 +761,7 @@ to
 - **A `## ` line between code fences is a heading**, since `markdownToHtml`
   reads no fences.
   *Closed by
-  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
   the lines between two fences are kept as code.*
 - **`holdHeadingsUnder` follows neither SVG nor MathML content, nor a
   select's own insertion rules.** Its JSDoc says so.

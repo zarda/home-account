@@ -205,7 +205,7 @@ for a row narrower than that one.
   in Karma's window, and reads the computed value. It scrolls nothing and
   makes no landing.
   *Closed by
-  [0313](0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
   an emulator case scrolls the header away and makes the landing.*
 - **A long press on a phone, WebKit and the system's own reduced-motion
   setting** are as 0243 left them, not read.

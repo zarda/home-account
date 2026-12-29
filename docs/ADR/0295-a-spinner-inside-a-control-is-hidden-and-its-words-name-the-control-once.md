@@ -225,7 +225,7 @@ change; 375 wide; the arc turning; what a screen reader says.
   the control without the spinner's words. Binding a catalog key through
   `translate` avoids it.
   *Narrowed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   a message bound to an empty literal fails.*
 - **A shared spinner another component stamps inside a control is not
   read**, nor is one in an `<ng-template>` written outside the control that

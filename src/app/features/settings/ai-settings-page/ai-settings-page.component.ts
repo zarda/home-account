@@ -766,7 +766,7 @@ export class AiSettingsPageComponent implements OnInit {
    * Writes the one provider the select `key` picked to the account, as its own
    * field of the provider map (`preferences.llmProviderPreferences.<key>`),
    * so a pick still out on another select, or one the account refused, is not
-   * carried along with it (ADR 0305). A refused write names the select and
+   * carried along with it (ADR 0307). A refused write names the select and
    * puts that one select back to the provider the profile holds, which
    * CloudLLMProviderService reads, leaving the other four as they show. Only
    * the newest pick on a select puts it back: an older one refused while a

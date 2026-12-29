@@ -352,7 +352,7 @@ what the paragraph above lists.
   clip. The probes still list it, and the like of it on the period
   strip at 320 and text size 1.3.
   *Closed by
-  [0315](0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+  [0317](0317-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
   the probes cut a control's area to the scroller that clips it.*
 - **The table's sort headers read 20px tall to P3**, at 1024 and 1440
   and text size 1: the button inside each. The 40px cell around it takes
@@ -365,7 +365,7 @@ what the paragraph above lists.
 - **The probes still count what is scrolled under a fixed bar as one layer
   with it**, as 0260 says.
   *Closed by
-  [0315](0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+  [0317](0317-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
   a fixed bar is a layer of its own.*
 - **CI's face was not run locally.** The cases' widths are this machine's
   faces', and which of the six toggle cases is the guard may differ on the
@@ -397,7 +397,7 @@ what the paragraph above lists.
   - a variable brought in by `@use`, `@forward` or `@import`, nor anything
     under `src/theme`, which the gate does not scan
     (*narrowed by
-    [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+    [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
     the partials under `src/theme` are scanned*);
   - one step of indirection, `$b: $a`, a `map.get` of the file's own map
     given to a second variable among them;
@@ -411,6 +411,6 @@ what the paragraph above lists.
   declared with a mix anywhere in the file fails in every border of the
   file, a block that redeclares it with a token among them.
   *Narrowed by
-  [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   a name is found by Sass's scope; order is still not read.*
 - **The contrast gate still cannot read `color-mix`**, as 0265 says.

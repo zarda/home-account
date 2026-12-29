@@ -1797,7 +1797,7 @@ more for each sentence past its first
 ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
 The sentences are composed in one root service, `QueueSyncNoticeService`,
 which has a door for each caller: `afterSyncNow` for the page and
-`afterReconnect` for the queue ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)):
+`afterReconnect` for the queue ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)):
 
 | The press | The notice | Up for |
 |---|---|---|
@@ -1834,7 +1834,7 @@ error. This is how a receipt whose last try the launch's sweep charged is
 first heard of without a press. The notice is raised once the receipts are
 handed over, on nothing but the sync's own answer, so it waits for no read.
 It is not raised where the account signed in changed while the sync ran: the
-counts were made for the account that left ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+counts were made for the account that left ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 A date the reader doubted is resolved on the drain's own rule — the same
 `resolveImportDate` the review lanes use, run at the moment the row is written.
@@ -1998,7 +1998,7 @@ that threw after every row landed. The last-try sentence does not say *Scan
 it again*, as the plain one does: a new scan is a new queue entry whose
 rows get ids of their own, so it would write the landed rows a second time.
 The next try of the same entry writes only what is missing, and its notice
-then counts every row ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+then counts every row ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 **A hand-back that throws spends no try.** Every return of an entry to
 `pending` goes through one helper in the drain. Where that write to the
@@ -2018,7 +2018,7 @@ is still raised.
 an empty one included, and stores an empty one as `Unknown error`; the
 drain itself names an error whose message is empty before it hands it over.
 Only a write with no reason at all, a hand-over or a hand-back, charges
-none ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+none ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 **The notice asks about a type its reader doubted.** Where a row that landed
 carries a type grade under the 0.7 bar, the imported sentence is followed by the
@@ -2105,7 +2105,7 @@ warning beside it.
   sentence of one of which nothing did: it says how many of its
   transactions were imported (`import.queuedReceiptPartlyImported`), and
   out of tries it is counted apart (`aiPage.queuePartlyOutOfTries`)
-  ([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+  ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 - **The drain's skipped figure is a count, not a list.** The notice says how
   many rows and photos did not land, never which, and it is not replay-stable:
   a later pass cannot see a photo an earlier pass dropped, so it reports one

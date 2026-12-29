@@ -114,7 +114,7 @@ is the walk's.
   stands alone; `src/app/shared/audit-probes.spec.ts` evaluates both files over fixtures and
   holds the copies equal. The same spec evaluates P1 and P2 over a stand-in phone row with
   its drawer put away
-  ([ADR 0315](../../ADR/0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md)).
+  ([ADR 0317](../../ADR/0317-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md)).
 - **P1 changes the page for one reading and puts it back.** To read a row's width without
   its drawer it sets the drawer's inline `display` to `none`, reads, and restores the value
   that was there, removing the `style` attribute where there was none. Every other probe

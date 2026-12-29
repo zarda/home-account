@@ -80,7 +80,7 @@ afresh.
 stays open. `lostAccess()` stays false.
 
 *Amended by
-[0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+[0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
 this is what a refusal while signed in and an ending on a client that shut
 down still do. A failed read that follows an answer is held and never
 reaches the error path.*
@@ -288,7 +288,7 @@ by a navigation of type `reload`. Not read: the native app's words.
   [0252](0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)
   keeps a list's rows after such a failure and marks them old.
   *Closed by
-  [0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
   the memberships read and the household's three are held, so a failed
   read that follows an answer keeps the household under the shell's stale
   line. A refusal while signed in and a shutdown still draw the notice.*

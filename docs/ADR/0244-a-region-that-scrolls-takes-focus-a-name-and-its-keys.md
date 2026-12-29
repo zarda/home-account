@@ -1101,7 +1101,7 @@ and `scrollWidth - clientWidth` reads 595. The figure in the app, 300 at
   element reads 1076px on a Mac and stands in for the runner. The app's
   own table rounds the change and needs 500px.
   *Narrowed by
-  [0311](0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
   a case reads the table with its change rounded. With real words and
   figures it needs 600px in Verdana and 537px in Arial, more than the
   500px above, which is its least width.*

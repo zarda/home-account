@@ -78,7 +78,7 @@ could be seen.
 
 *2026-12-29: the card's amount flag, left here as 0185 had it, is superseded
 by
-[0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+[0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
 at rest it is a hidden mark inside the amount button, opened by this
 record's directive. Beside an open amount field it is as it was.*
 
@@ -705,7 +705,7 @@ the sentence is already up during the hold.
   and takes no focus. Each names itself, so a screen reader reads its
   sentence, and neither shows it to a reader who came by Tab.
   *Narrowed by
-  [0309](0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
   the dot is a hidden mark whose sentence the category button says
   and opens. The seal is as it was.*
 - **On touch the sentence still opens only by a long press on the icon

@@ -114,7 +114,7 @@ and the same column. Each line's box draws a 1px edge in
 each way so the box is the size it was. The fill alone reads 1.02:1 against
 the page in light and is not painted in forced colours, where a border
 still is; the edge holds 3:1 against the fill and against the page in all
-four palettes ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). It speaks when a live read that had answered has
+four palettes ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). It speaks when a live read that had answered has
 stopped, *Some of what's shown may be out of date.*, with **Refresh**. It
 reads `isOnline()` too and is **empty while offline**: the offline line
 already says what is shown may be out of date, and a refresh could not
@@ -125,7 +125,7 @@ device's own copy, and only a read that failed is marked. Nor does the
 device's own copy clear one: a **Refresh** pressed while the server is out
 of reach is given the cached rows, keeps the line, and ends as *Couldn't
 refresh.* after fifteen seconds; the line leaves when the server answers
-([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md))
+([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md))
 ([page-states.md](page-states.md#stale),
 [ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 
@@ -230,7 +230,7 @@ receipts waiting, and on **Sync Now** on the AI settings page
 The drain an `online` event starts raises one error notice where it met
 receipts already out of tries or broke off, whatever page is open, and none
 where it only handed receipts to the reader
-([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 ## Verifying it
 

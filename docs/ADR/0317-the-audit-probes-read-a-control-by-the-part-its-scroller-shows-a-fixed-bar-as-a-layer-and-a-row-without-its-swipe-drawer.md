@@ -1,4 +1,4 @@
-# 315. The audit probes read a control by the part its scroller shows, a fixed bar as a layer, and a row without its swipe drawer
+# 317. The audit probes read a control by the part its scroller shows, a fixed bar as a layer, and a row without its swipe drawer
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #671, #680, #685, #690
 

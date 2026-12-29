@@ -259,7 +259,7 @@ and the history card's totals carry `appFitText="lines"` and scale down
 before they would leave their card or box, a side's lines together, so two
 currencies in one box read at one size
 ([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md);
-[ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+[ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 
 A record made from two or more images stores `imageCount` beside
 `fileName`, which holds the first image's name (`namedByImages`): the camera

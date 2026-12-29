@@ -219,7 +219,7 @@ on a combobox, a listbox, a menu or a tab, which keep those keys for
 themselves, or with Ctrl or Alt held, is not a scroll, and neither is Enter;
 Page Up and Page Down pressed on a button or a tab are one, since neither
 keeps them
-([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)). A hand-off to the wizard already open at `/import/file` is a
+([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)). A hand-off to the wizard already open at `/import/file` is a
 navigation too (`onSameUrlNavigation: 'reload'`), and the wizard puts the
 scroller at its top itself once the review step has opened. The wizard
 takes a result only from a navigation whose trigger is `'imperative'`,
@@ -435,7 +435,7 @@ dashboard follows either while open and strips both.
   reader commits while that pass still reads the window is applied, and
   the pass, finding a filter set when its reads are over, scrolls to
   nothing and opens nothing
-  ([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+  ([ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
   None of those notices, `import.linkedTransactionGone` and
   `transactions.viewFailed` among them, is raised while a delete waits on its
   Undo, since a notice in the Undo's place makes the delete real: the sentence

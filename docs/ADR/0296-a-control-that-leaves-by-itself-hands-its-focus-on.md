@@ -420,7 +420,7 @@ household; and the set-up view.
   again.* 0251 lists it, and it is not taken here. Focus now lands on that
   text when it stands in the place of a focused *Retry*.
   *Closed by
-  [0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
   the first sentence carries the catalog's stop.*
 - **A *Retry* the reader presses still leaves focus on the page while its
   read is out,** on the pages that let go of the failed state as the read
@@ -431,7 +431,7 @@ household; and the set-up view.
   of where focus stands would let by alone. That such a failure moves nothing
   with focus on a control in the header is read from the code.
   *Closed by
-  [0306](0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   a case fails the first load with focus on the page's heading.*
 - **Writes, and one-shot reads other than the page read and the count, are
   still not guarded on a gone client** (0251).

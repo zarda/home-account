@@ -524,7 +524,7 @@ page's notice and its *Retry* beside the shell's line and its *Refresh*,
 and a mark another service's read raised shows over either notice. Offline
 the stale line is empty, so *Household changes need a connection.* stands
 alone. The lost-access notice can stand with it; the two say different
-things ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+things ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **Losing access.** A removal or a dissolve is reported only when the server
 confirms the account's own member document is gone, never from the cache,
@@ -592,7 +592,7 @@ had when it was pressed. An invite that carries its inviter's name reads
 to {{name}} from {{inviter}}*, so two invites from households of one name
 are told apart; one with no inviter name keeps the keys above
 ([Known gaps](#known-gaps);
-[ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). The members,
+[ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). The members,
 plans and setup specs read each name through the real catalogs in en, ja and
 tc, and the walkthrough reads *Revoke* and *Add contribution* as slotted keys
 ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
@@ -618,7 +618,7 @@ connection brings it. A change of household still leaves focus on the
 switcher while the household switched to loads, and where it ends on that
 same notice
 ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
-[ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
+[ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 Once the Firestore client
 has shut down, the failed notice's one button reads *Reload page* and
 reloads, its words changing under focus that rests on it; in the native app
@@ -1662,7 +1662,7 @@ the first sign.
   only when its household is opened.
 - **The two invite reads carry no stale mark.** A failed invites read
   reads as no invites. The household's other four reads are held
-  ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+  ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **A household on show is still replaced by the notice when its
   memberships read is refused while the account is signed in,** or when
   the client shuts down. A failed read that follows an answer no longer
@@ -1670,19 +1670,19 @@ the first sign.
   the SDK; an `unavailable` or a refusal the server itself sends was not
   driven
   ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md),
-  [ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+  [ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **A memberships read whose only answer was an empty cache, and which
   then fails, reads as no household:** the set-up form under the stale
   line, where it used to draw the notice. A household formed there is
   selected once the reopened read lists it; with the server out of reach
   that refresh ends at its bound with the set-up still on screen, and a
-  second press forms a second household ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+  second press forms a second household ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **The page's *Retry* can stand beside the shell's *Refresh*:** a
   household or members read that fails before its first answer while the
-  memberships or the own-member read stands marked ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+  memberships or the own-member read stands marked ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **An own member read whose only answer was *nothing cached*, and which
   then fails, is held:** the page waits under the stale line until a
-  *Refresh* is answered ([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+  *Refresh* is answered ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
   A refusal the rules send is, on another account's index
   ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 - **A refusal of the account's own member document still reads as no
@@ -1759,7 +1759,7 @@ the first sign.
   and two failed removals can show two *Try again* buttons of one name. Two invites from
   households of one name whose inviters gave no name still read alike on
   *Accept* and *Decline*
-  ([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Delete all transactions** takes the copies out after the rows; if that
   purge fails, the page says the households still show them, and copies of
   rows that no longer exist stay until it is run again or the next full

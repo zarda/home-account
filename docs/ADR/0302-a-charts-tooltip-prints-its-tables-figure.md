@@ -146,7 +146,7 @@ formats.
   where Forecast's now prints no line. Whether its series can hold such a
   point was not read.
   *Closed by
-  [0311](0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
   both charts read their points by index, and Chart.js leaves a skipped
   point out of the tooltip, so neither answer is drawn.*
 - **The unit cases call the label callback.** They hand it a point and
@@ -158,12 +158,12 @@ formats.
   currency with three decimals, and the figure in Japanese and Traditional
   Chinese, were not.
   *Narrowed by
-  [0311](0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
   a currency of three decimals is read through the formatter in three
   languages and through each chart's label callback.*
 - **No other chart's tooltip was looked at.**
   *Closed by
-  [0311](0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
   Monthly Comparison's prints its table's figure, and the dashboard's
   donut prints the share its rows print.*
 - **A tooltip is a pointer's.** The table is what a keyboard or a screen

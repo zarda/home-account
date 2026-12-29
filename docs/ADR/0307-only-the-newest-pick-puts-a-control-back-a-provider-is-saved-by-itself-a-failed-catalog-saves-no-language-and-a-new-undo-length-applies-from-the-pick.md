@@ -1,4 +1,4 @@
-# 305. Only the newest pick puts a control back, a provider is saved by itself, a failed catalog saves no language, and a new undo length applies from the pick
+# 307. Only the newest pick puts a control back, a provider is saved by itself, a failed catalog saves no language, and a new undo length applies from the pick
 
 **Status:** Accepted · **Date:** 2026-12-28 · **Issues:** #708, #710, #621, #664
 
@@ -422,7 +422,7 @@ value read at the refusal is already the newer pick, and they pin that.
 - **The catalog request is failed through `HttpTestingController`**, not by
   a network that dropped.
 - **Which catalog is kept of three is pinned, not decided** (0227).
-- **`aiPage.queueOutOfTries` and the other sentences 0304 lists are
+- **`aiPage.queueOutOfTries` and the other sentences 0306 lists are
   untouched.**
 - **No native reader has read the new ja and tc sentences**, the reworded
   timed sentence among them, and no screen reader has been heard reading

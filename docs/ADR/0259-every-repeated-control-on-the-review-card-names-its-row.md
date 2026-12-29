@@ -144,7 +144,7 @@ description.
   held by the component's spec alone, and a fourth such name would pass
   `icon-labels:check` without a row in it.
   *2026-12-29: accepted in
-  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
   the names are left to the spec (#678).*
 - **Two rows with one description still read alike** on all three
   controls: the name holds the description and no place among the rows.

@@ -1,4 +1,4 @@
-# 316. The page guard puts back and names six more things a spec leaves, and fails no run for them
+# 318. The page guard puts back and names six more things a spec leaves, and fails no run for them
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #621
 
@@ -163,7 +163,7 @@ left a node was not named.
 - **Each new case was written with its implementation**, since the spec
   could not compile without the exports it calls; the first run of each
   was green. The title helper and the reduced-motion page rule of
-  [0317](0317-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)
+  [0319](0319-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)
   were seen to fail first.
 
 ## Consequences

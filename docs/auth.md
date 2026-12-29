@@ -336,7 +336,7 @@ alike, the delete ends `signed-out` with nothing said and its record kept
 for that account's next start. The page's request for a row's lock carries an abort signal, so a
 request still queued behind another holder when the delete settles leaves
 the queue, and another tab's start no longer skips the row for it
-([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
 
 The resume is armed at each change to a signed-in account, a sign-out and a
 sign-in again in the same tab included, and at each return online
@@ -385,7 +385,7 @@ revoked or expired token or a disabled account:
   each of its listeners is refused `permission-denied` and ends quietly,
   which `dashboard-shutdown.smoke.spec.ts` drives on the emulators under
   `/dashboard`
-  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). Nothing watches the session between navigations: a page that
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). Nothing watches the session between navigations: a page that
   left at once would race the three sign-out paths, and ADR 0218 names it as
   left open.
 

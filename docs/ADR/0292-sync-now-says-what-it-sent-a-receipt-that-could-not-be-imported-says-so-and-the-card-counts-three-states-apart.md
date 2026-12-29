@@ -502,7 +502,7 @@ painted; a screen reader.
   rest (0015). A last write to the queue that throws after every row landed
   reads the same.
   *Closed by
-  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  [0306](0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
   the failure's notice says how many of the receipt's transactions are in
   the ledger, and on the last try says to add what is missing and not to
   scan again.*
@@ -516,7 +516,7 @@ painted; a screen reader.
   as failed once a sync has met it, and as waiting before. A sync that breaks
   off on a reconnect goes unsaid for the same reason.
   *Closed by
-  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  [0306](0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
   the handler passes what the sync answered to a root service, which says
   how many are out of tries and that the sync broke off, and leaves unsaid
   how many it sent.*
@@ -538,7 +538,7 @@ painted; a screen reader.
   `failed` and charges it a try on no read. Its owner, if still signed in,
   is told it could not be imported; another account is told nothing.
   *Closed by
-  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  [0306](0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
   the throw is logged and goes no further, with no mark, no try and no
   notice.*
 - **The notice of a receipt that landed asks nothing about its owner.** The
@@ -555,7 +555,7 @@ painted; a screen reader.
   counts a try only when it is given a reason. On the last try such a failure
   says *Scan it again* though the entry would be handed over once more.
   *Closed by
-  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  [0306](0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
   a reason that is empty is charged like any other and stored as `Unknown
   error`.*
 - **The three counts are not reset when the queue closes for an upgrade.**
@@ -566,7 +566,7 @@ painted; a screen reader.
   the return, would pass it. And the English singular of
   `aiPage.queueOutOfTries` is never rendered in a case.
   *Closed by
-  [0304](0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  [0306](0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
   a case starts a read of the queue at each hand-over and expects the sync
   to answer first, and the singular is rendered through the page and the
   notice service.*

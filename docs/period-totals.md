@@ -7,7 +7,7 @@ page, not from the rows on screen: the visible list is a trimmed sliding
 window, and a sum over it would shrink while scrolling toward more spending.
 The window's cap is 100 rows shown: under a filter that runs on the device
 it holds every fetched row between the first and the last it shows
-([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
 The reasoning and the rejected alternatives are in
 [ADR 0061](ADR/0061-a-period-total-is-swept-exact-or-shown-absent.md).
 
@@ -273,7 +273,7 @@ spoken through `transactions.negativeAmount`.
 | the page's `exclude` set empties once the delete's refresh lands and the window no longer holds the deleted row; the header equals the filtered server count less the waiting row after a filter change inside the window, and holds steady from confirm through the delete's refresh with the row trimmed by a scroll | `delete-undo.smoke.spec.ts` (emulators) |
 | a kept expense whose row is already gone has its category's budget recalculated at the next start | `pending-delete-resume.spec.ts` ("sweeps the kept slots, drops the cached quota and recalculates the category budget when the row is already gone"), and `delete-undo.smoke.spec.ts` ("sweeps the receipts and recalculates the budget of a kept delete whose commit landed") |
 | a delete whose commit landed and whose budget step failed stays deleted, says nothing, and has its category's budget recalculated at the next start | `transactions.component.spec.ts` ("stays gone when its commit landed and only its budget step failed, with no error notice, until the count its mutation starts lands"), `pending-delete.service.spec.ts`, `pending-delete-resume.spec.ts`, and `delete-undo.smoke.spec.ts` ("says nothing of a delete whose budget could not be recalculated after its commit, and takes the row out of the budget at the next start") |
-| that budget is recalculated by a second client of the account, which shares only the device's record with the page | `delete-undo.smoke.spec.ts` ("finishes a landed delete from a second client of the account, another tab's on this device, which shares nothing of the page's but the record", [ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)) |
+| that budget is recalculated by a second client of the account, which shares only the device's record with the page | `delete-undo.smoke.spec.ts` ("finishes a landed delete from a second client of the account, another tab's on this device, which shares nothing of the page's but the record", [ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)) |
 | real cursors, real rules, corrupt-snapshot repair, scroll-and-trim independence, dashboard-equal fold, a recount after a failed count | `period-totals.service.smoke.spec.ts` (emulators) |
 | dashboard rounds at the shared fold boundary | `dashboard.component.spec.ts` |
 | range caption follows the chosen language | `locale-format.service.spec.ts` (runs under both CI timezones) |

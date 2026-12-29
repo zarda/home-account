@@ -1004,7 +1004,7 @@ Settings, not written to the profile; WebKit; and a phone.
     `[ngStyle]`, or a `[style.font-size]` bound to anything but one
     quoted literal.
     *Narrowed by
-    [0314](0314-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+    [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
     lint fails a `fontSize` written on a style from code.*
   - A size that arrives from elsewhere: `font-size: var(--x)` under a
     name that does not say font size, a Sass variable, a mixin's
@@ -1051,7 +1051,7 @@ Settings, not written to the profile; WebKit; and a phone.
   both probes name for their swipe actions, by rules this record does
   not change. The probes were not run against `main`.
   *Narrowed by
-  [0315](0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+  [0317](0317-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
   P1 and P2 leave the drawer of swipe actions out of what a row holds.*
 - **A physical margin stays.** `.kind-chip mat-icon` keeps
   `margin-right: 4px`, already in `direction:check`'s baseline

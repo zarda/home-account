@@ -832,7 +832,7 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
   it** is deleted under the page's Undo, which then announces the row
   restored; the record stays for the page.
   *Closed by
-  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  [0312](0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
   the finish tells the page of its delete, and an Undo over such a row says
   it came too late.*
 - **The finish is per device.** A delete kept on a device is finished only
@@ -850,13 +850,13 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
   keeps stays queued until it is granted and then let go; meanwhile another
   tab's start skips that row.
   *Closed by
-  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  [0312](0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
   the request carries a signal, and letting go aborts it.*
 - **No case pins the `provideAppInitializer` line** that hands
   `armPendingDeleteResume` to the app, as none pins `armLedgerSweep`'s; the
   arming itself is pinned.
   *Closed by
-  [0310](0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  [0312](0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
   `app.config.spec.ts` runs `appConfig`'s initializers, and three arm.*
 - **`'locks' in navigator` in the app's own web view** was not read; Web
   Inspector would. Mobile Safari on iOS 26.2 ran the resume in D3.
@@ -874,7 +874,7 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
   `currentUser()` after the write. The app lock's delay behaves the same. An
   optimistic merge in `AuthService` would close it.
   *Closed by
-  [0305](0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)
+  [0307](0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)
   for the window: the delete's reader is given the pick from the moment it
   is made, with no merge into the profile. The app lock's delay is as it
   was.*
@@ -888,7 +888,7 @@ figures were run 1's, and its steps 3 and 9 now say what holds.
   takes its place, or when another row is deleted. The hint and the untimed
   sentence say the first; the timed sentences say none of them.
   *Closed by
-  [0305](0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
+  [0307](0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
   the timed sentence names all three.*
 - **Undo is last in the Tab order**: 70 presses at 1024 and 143 at 375 on
   journey 129's list in run 1, and 42 and 49 from another row in run 2.

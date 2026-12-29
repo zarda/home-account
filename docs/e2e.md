@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 250.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 253.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -134,7 +134,7 @@ text size switched and put back, one row deleted and undone, a made-up
 Gemini key saved and removed, and the origin's Firestore database
 deleted in the browser; and, for journeys 236 to 240, the welcome
 skipped once, Alex's date format and base currency changed and put
-back, and one receipt queued and cleared; and, for journeys 241 to 250,
+back, and one receipt queued and cleared; and, for journeys 244 to 253,
 receipts queued, drained in part and cleared, rows added, edited, split
 and deleted, a budget made, two photos imported, a PIN set and removed,
 member documents and a summary written past the rules, and Alex's date
@@ -817,7 +817,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 250 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 253 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -937,9 +937,9 @@ other save in it is refused before any request. Journey 238 queues one
 receipt and clears it, and signs Alex out and in again. Journey 239
 changes the base currency to the yen and puts it back. Journeys 236 and
 240 write nothing. The run of journeys 236 to 240 skipped the welcome
-once. Journeys 241 to 250 write what each names in its steps; 243 and
-249 write nothing but a look or a text size they put back, 244 switches
-the weekly recap on and off again, and 250 writes nothing in the app, its
+once. Journeys 244 to 253 write what each names in its steps; 246 and
+252 write nothing but a look or a text size they put back, 247 switches
+the weekly recap on and off again, and 253 writes nothing in the app, its
 rows being the seed's.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
@@ -1770,28 +1770,28 @@ The teardown cleared the origin from a static file of the same origin,
 five databases deleted and none blocked, stopped the server on 4300 and
 the emulators, and deleted the sessions file.
 
-Journeys 241 to 250 run in the same kind of session, as Alex, with Sam
-for one step of 246, and call no function. They read
-[ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)
+Journeys 244 to 253 run in the same kind of session, as Alex, with Sam
+for one step of 249, and call no function. They read
+[ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)
 to
-[ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)
+[ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)
 and
-[ADR 0315](ADR/0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
-a half-landed queue and a reconnect (241), two picks of one control, a
-failed catalog and a save that landed (242), a landing that leaves the
-page with its reader (243), the stale line and the cards that wait (244),
-*View* through a window still reading (245), names, a flag, a dot and a
-record's count (246), the lock screen, a late Undo and an ended session
-(247), Monthly Comparison's tooltip and a table's heads (248), a touch
-screen's hover, a dialog's cap and a nested card's edge (249), and the
-probes in a page with the seed's three flags (250). Each is written at
+[ADR 0317](ADR/0317-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+a half-landed queue and a reconnect (244), two picks of one control, a
+failed catalog and a save that landed (245), a landing that leaves the
+page with its reader (246), the stale line and the cards that wait (247),
+*View* through a window still reading (248), names, a flag, a dot and a
+record's count (249), the lock screen, a late Undo and an ended session
+(250), Monthly Comparison's tooltip and a table's heads (251), a touch
+screen's hover, a dialog's cap and a nested card's edge (252), and the
+probes in a page with the seed's three flags (253). Each is written at
 1440 by 900 and at 375 by 812, in light and dark, and in Japanese and
-Traditional Chinese where its words changed. Journeys 241 to 249 run on
-both seeds with `--detected-recurring` alone; journey 250 runs last, on
+Traditional Chinese where its words changed. Journeys 244 to 252 run on
+both seeds with `--detected-recurring` alone; journey 253 runs last, on
 emulators started afresh and the audit's seed run with all four flags,
 since the three new ones add rows other journeys' figures do not count.
-Journeys 241 to 250 were driven on 2026-12-29, in a hidden pane, 241 to
-245 in a first run and 246 to 250 in a second, and each ends in its run's
+Journeys 244 to 253 were driven on 2026-12-29, in a hidden pane, 244 to
+248 in a first run and 249 to 253 in a second, and each ends in its run's
 record, with the steps the run found could not be staged as first written
 corrected in place ([The runs on record](#the-runs-on-record)). Every
 refused, held and stopped read,
@@ -3052,7 +3052,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 250 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 253 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3184,7 +3184,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 250, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 253, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -3200,7 +3200,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186, 197 to 220 and 227 to 250 the audit's seed takes
+   For journeys 166 to 186, 197 to 220 and 227 to 253 the audit's seed takes
    one flag after the file:
 
    ```bash
@@ -3215,7 +3215,7 @@ trigger on an empty mail host (check 2).
 
    Three more flags work the same way, alone or together and in any
    order
-   ([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)):
+   ([ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)):
 
    ```bash
    node docs/ui-audit/tools/seed-audit.mjs <scratch>/sessions.json --detected-recurring --maps-link --split --more-months
@@ -3223,9 +3223,9 @@ trigger on an empty mail host (check 2).
 
    | Flag | What Alex also gets | Read by |
    |---|---|---|
-   | `--maps-link` | The hostile row *Airport transfer* (`ovf-004`) with its airport's coordinates, and so a maps link; no row is added | journey 212's step 4, and journey 250 |
-   | `--split` | One purchase of this month, *Hardware store run* of $96.40, over three rows as the app's split writes them (`audit-split-0` to `audit-split-2`) | journey 250 |
-   | `--more-months` | A salary, a grocery run and a power bill in each of the five whole months before this one, fifteen rows | journey 250 |
+   | `--maps-link` | The hostile row *Airport transfer* (`ovf-004`) with its airport's coordinates, and so a maps link; no row is added | journey 212's step 4, and journey 253 |
+   | `--split` | One purchase of this month, *Hardware store run* of $96.40, over three rows as the app's split writes them (`audit-split-0` to `audit-split-2`) | journey 253 |
+   | `--more-months` | A salary, a grocery run and a power bill in each of the five whole months before this one, fifteen rows | journey 253 |
 
    A journey that pins a count or a figure on this seed was read without
    the three, and with them Alex holds eighteen more rows: run them for
@@ -4057,16 +4057,16 @@ here. Both are gitignored.
 | 238 | A held queue button's reason, and a receipt whose owner left (emulators; the queued receipt, the events, the held read and the sign-out diagnostic-grade) | *Sync Now* and *Clear Queue* held and described by the card's lines with nothing waiting, offline and during a read; a receipt left pending, with no notice and nothing written, when its owner signs out during the read | in-pane only |
 | 239 | A tooltip's figure and its table's (emulators; the active points diagnostic-grade) | Spending Analysis's and Forecast's own tooltips beside their tables' cells, in dollars and in yen; an empty line for an empty cell | in-pane only |
 | 240 | The phone header's pointer and padding, and the recurring row (emulators; the swapped figures, the text size and the pointer events diagnostic-grade) | A recurring row's button kept on its figure's line at 375 and 320 and at text size 1.3; the scroll padding at 64px with the phone header away; no tooltip on a touch screen, and one opened and closed where a pointer can hover | in-pane only |
-| 241 | A half-landed queue, and a reconnect (emulators; the reader's answers, the refused row and the `online` event diagnostic-grade) | The count of rows that landed in a failed receipt's notice, in three languages; the last try's notice; a reconnect saying what is out of tries and nothing where it only sends | in-pane only |
-| 242 | Two picks of one control, a failed catalog, and a save that landed (emulators; the refused and held saves, the failed catalog and the failed recalculation diagnostic-grade) | A control left on its newer pick; one provider field written; no language saved without its catalog; an Undo length from the pick; a form that closes over a write that landed and says what did not follow | in-pane only |
-| 243 | A landing that leaves the page with its reader (emulators; every refused and held read diagnostic-grade) | Focus the reader took to a held heading left there; a landing out of view focused without a scroll; the household's *Retry* landing on its notice; a scrolling key heard between two resets | in-pane only |
-| 244 | The stale line, and the cards that wait for a first read (emulators; the stopped and held reads, the network switch and the `offline` event diagnostic-grade) | The stale line kept through a cache's answer and cleared on the server's; the household kept under it; a failed comparison said, with *Retry*; the insights and the recap waiting for the budgets' first read; both lines' edges in four looks | in-pane only |
-| 245 | *View*, through a window that is still reading (emulators; the held reads and the set filters diagnostic-grade) | *View* waiting for the window, jumping with no filter, clearing a search that hides a row a jump away, and never opening under a filter; a `?tx=` arrival's spinner | in-pane only |
-| 246 | Two alike told apart, a flag and a dot through their buttons, and a record that counts its images (emulators; the provider's answers, the nameless members and the markdown diagnostic-grade) | The review card's names, flag and dot in the accessibility tree; the upload list and the camera's move menu; a record's heading counting its images in three languages; numbered nameless members; an invite's buttons naming its inviter | in-pane only |
-| 247 | The lock screen's insets, an Undo that came too late, and a session ended under the dashboard (emulators; the insets, the held delete, the held lock and the ended session diagnostic-grade) | `/lock` padded by its insets; an Undo over a row already deleted saying so, the count right; a lock request taken back, read from a second tab; *View* under a new filter and a flipped sort; an append that trims; the dashboard through an ended session | in-pane only |
-| 248 | Monthly Comparison's tooltip, its hollow bars, and a table's heads (emulators; the active points and the base currency diagnostic-grade) | The tooltip against *Monthly Details* in yen and in a three-decimal currency; hollow bars edged on four sides and an unbroken hatch; a table's heads kept in view and its region named; a language change under an open table | in-pane only |
-| 249 | A touch screen's hover, a dialog under a keyboard, and a nested card's edge (emulators; the pointer events, the written height and the text size diagnostic-grade) | No hover look left after a tap where nothing hovers; a dialog's cap at four heights; a nested card's own edge in high contrast; stat figures whole at 320px and *Extra large* | in-pane only |
-| 250 | The probes read in a page, and the seed's three flags (emulators; the cut control diagnostic-grade) | P3 and P4 reading a scrolled-out control, a row under the bar and a cut control on the app's own pages; P1 and P2 without the swipe drawer; the rows `--maps-link`, `--split` and `--more-months` write, opened in the app | in-pane only |
+| 244 | A half-landed queue, and a reconnect (emulators; the reader's answers, the refused row and the `online` event diagnostic-grade) | The count of rows that landed in a failed receipt's notice, in three languages; the last try's notice; a reconnect saying what is out of tries and nothing where it only sends | in-pane only |
+| 245 | Two picks of one control, a failed catalog, and a save that landed (emulators; the refused and held saves, the failed catalog and the failed recalculation diagnostic-grade) | A control left on its newer pick; one provider field written; no language saved without its catalog; an Undo length from the pick; a form that closes over a write that landed and says what did not follow | in-pane only |
+| 246 | A landing that leaves the page with its reader (emulators; every refused and held read diagnostic-grade) | Focus the reader took to a held heading left there; a landing out of view focused without a scroll; the household's *Retry* landing on its notice; a scrolling key heard between two resets | in-pane only |
+| 247 | The stale line, and the cards that wait for a first read (emulators; the stopped and held reads, the network switch and the `offline` event diagnostic-grade) | The stale line kept through a cache's answer and cleared on the server's; the household kept under it; a failed comparison said, with *Retry*; the insights and the recap waiting for the budgets' first read; both lines' edges in four looks | in-pane only |
+| 248 | *View*, through a window that is still reading (emulators; the held reads and the set filters diagnostic-grade) | *View* waiting for the window, jumping with no filter, clearing a search that hides a row a jump away, and never opening under a filter; a `?tx=` arrival's spinner | in-pane only |
+| 249 | Two alike told apart, a flag and a dot through their buttons, and a record that counts its images (emulators; the provider's answers, the nameless members and the markdown diagnostic-grade) | The review card's names, flag and dot in the accessibility tree; the upload list and the camera's move menu; a record's heading counting its images in three languages; numbered nameless members; an invite's buttons naming its inviter | in-pane only |
+| 250 | The lock screen's insets, an Undo that came too late, and a session ended under the dashboard (emulators; the insets, the held delete, the held lock and the ended session diagnostic-grade) | `/lock` padded by its insets; an Undo over a row already deleted saying so, the count right; a lock request taken back, read from a second tab; *View* under a new filter and a flipped sort; an append that trims; the dashboard through an ended session | in-pane only |
+| 251 | Monthly Comparison's tooltip, its hollow bars, and a table's heads (emulators; the active points and the base currency diagnostic-grade) | The tooltip against *Monthly Details* in yen and in a three-decimal currency; hollow bars edged on four sides and an unbroken hatch; a table's heads kept in view and its region named; a language change under an open table | in-pane only |
+| 252 | A touch screen's hover, a dialog under a keyboard, and a nested card's edge (emulators; the pointer events, the written height and the text size diagnostic-grade) | No hover look left after a tap where nothing hovers; a dialog's cap at four heights; a nested card's own edge in high contrast; stat figures whole at 320px and *Extra large* | in-pane only |
+| 253 | The probes read in a page, and the seed's three flags (emulators; the cut control diagnostic-grade) | P3 and P4 reading a scrolled-out control, a row under the bar and a cut control on the app's own pages; P1 and P2 without the swipe drawer; the rows `--maps-link`, `--split` and `--more-months` write, opened in the app | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -15320,7 +15320,7 @@ the dots the same way:
 
 The dot is a hidden mark with no name of its own: its sentence is the
 hidden text beside it, which describes the category button
-([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 
 1. **A category the file names, and one it does not.** A CSV with the
    detailed header and two expense rows of this month in USD: *E2E Sourced
@@ -22232,7 +22232,7 @@ form that stays open through *View* pressed on another page.
 stand-in for the provider, in `routes-arrival.smoke.spec.ts`: the dialog
 closing, the move to `/transactions`, the filtered list, focus on the
 page's heading and its name said once
-([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)).
+([ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)).
 It is a staged answer in a harness, not this journey's browser.
 
 **What stays in the specs, and why.** `page-arrival.service.spec.ts`
@@ -22314,7 +22314,7 @@ beside a real card, and a real blur, are the journey's.
 the real route with the read of the stored keys held: focus reaches the
 section's heading only after the release, and focus placed on Back
 meanwhile stays there with the page unmoved
-([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)).
+([ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)).
 The hold is a stand-in in front of `FirestoreService.getDocument`; this
 journey's browser has not held that read.
 
@@ -22635,7 +22635,7 @@ own scan, which needs a model's read, was not made; *2026-12-29:* it is
 since made on the emulators behind a stand-in for the provider, in
 `routes-arrival.smoke.spec.ts`, a photo picked through the form's own
 input and the review opened at its top under the door `form`
-([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)),
+([ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)),
 with the state in the window's history laid by the case, so the router's
 own writing of it is still this journey's. Not read: a real scan,
 which is D6's; a hand-off that lands during a
@@ -24871,14 +24871,14 @@ branch's probe, with the real clicks of step 3; nothing rests on paint.
   on these pages. *2026-12-29:* run with `--maps-link`, the audit's seed
   gives *Airport transfer* its airport's coordinates and with them a maps
   link
-  ([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md));
+  ([ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md));
   the flag was run and the row read back from the emulator. The second
   run of that day opened the page on it at 375
-  ([journey 250](#250-the-probes-read-in-a-page-and-the-seeds-three-flags)):
+  ([journey 253](#253-the-probes-read-in-a-page-and-the-seeds-three-flags)):
   a dispatched click on the link opened no form, and P3 failed the link,
   18px high, under its 24px floor. The height was fixed on the branch
   after that reading
-  ([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md));
+  ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md));
   it is to be read again in the second run.
 - **Step 5.** `/household` at 1024, 375 and 320: four rows, none with a
   button. At 320 and text size 1.3 P3 read the period selector's *Year*
@@ -27607,13 +27607,13 @@ unchanged. No emulator case was added for these three lines. The row
 at two window widths with figures of nine to fourteen digits, and the padding
 read on a page really scrolled, are the journey's.
 
-### 241. A half-landed queue, and a reconnect
+### 244. A half-landed queue, and a reconnect
 
 **Emulators**, as Alex on `/ai`, in English at 1440 by 900 and at 375 by
 812, light and dark, with step 2's and step 4's notices read again in
 Japanese and Traditional Chinese; the reader's answers, the refused row
 and the `online` event are **diagnostic-grade**
-([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md),
+([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md),
 [receipt-import.md](receipt-import.md), [pwa.md](pwa.md), #708, #710). A
 queued receipt whose first rows landed and whose next was refused was told
 *couldn't be imported … Scan it again*, and the new scan wrote the landed
@@ -27707,13 +27707,13 @@ refuses the second twice and then lands it, over a strategy that is a
 stub. The notices beside the real card on the signed-in page, in three
 languages and at a phone's width, are the journey's.
 
-### 242. Two picks of one control, a language whose catalog failed, and a save that landed
+### 245. Two picks of one control, a language whose catalog failed, and a save that landed
 
 **Emulators**, as Alex at 1440 by 900 and at 375 by 812, light and dark,
 in English, Japanese and Traditional Chinese, on `/settings`, `/ai`,
 `/transactions` and `/budgets`; the refused and held saves, the failed
 catalog and the failed recalculation are **diagnostic-grade**
-([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md),
+([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md),
 [app-lock.md](app-lock.md), [i18n.md](i18n.md),
 [accessibility.md](accessibility.md), #621, #664, #708, #710). An older pick's refusal
 put a control back over a newer pick; a provider select wrote the whole
@@ -27835,11 +27835,11 @@ each rejection by where it came. On the emulators
 picks made by real keys on the signed-in page, and the forms closing over
 a row really written, are the journey's.
 
-### 243. A landing that leaves the page with its reader
+### 246. A landing that leaves the page with its reader
 
 **Emulators**, as Alex in English at 1440 by 900 and at 375 by 812, light
 and dark; every refused and held read is **diagnostic-grade**
-([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md),
+([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md),
 [page-states.md](page-states.md), [accessibility.md](accessibility.md),
 [dashboard.md](dashboard.md), #680, #708, #710). A *Retry*'s landing took focus from a
 reader who had moved it to the heading themselves, and scrolled the page
@@ -27935,13 +27935,13 @@ Reports' *Show as table* focused with the page not moved. The pages at
 their real heights over the seed's rows, at two widths, are the
 journey's.
 
-### 244. The stale line, and the cards that wait for a first read
+### 247. The stale line, and the cards that wait for a first read
 
 **Emulators**, as Alex in English at 1440 by 900 and at 375 by 812, light,
 dark and both high-contrast palettes, with step 6's sentence in Japanese
 and Traditional Chinese; the stopped and held reads, the network switch
 and the `offline` event are **diagnostic-grade**
-([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md),
+([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md),
 [page-states.md](page-states.md), [household.md](household.md),
 [dashboard.md](dashboard.md), #621, #675, #693, #708). The stale line left on an
 answer from the device's own cache; a household read that stopped took the
@@ -28039,12 +28039,12 @@ answers, on a client whose rows a listener of the case holds. The app's
 own persistent cache answering, the line in the shell at a phone's width
 and the cards on a real load are the journey's.
 
-### 245. *View*, through a window that is still reading
+### 248. *View*, through a window that is still reading
 
 **Emulators**, as Alex in English at 1440 by 900 and at 375 by 812, light
 and dark; the held reads and the filters set through the panel's
 component are **diagnostic-grade**
-([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md),
+([ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md),
 [routes.md](routes.md), [ui-overflow.md](ui-overflow.md), #678).
 [Journey 190](#190-view-on-a-saved-transaction) reads *View* over a window
 at rest. Pressed while the window was reading, it looked too early and
@@ -28115,7 +28115,7 @@ the same way. The list drew 50 rows, then 100 with the page at 1254, and
 did not move again: the page fetched at the window's edge was prepended
 and its anchor wrote the scroll position, which ends the smooth scroll to
 the row,
-[ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)'s
+[ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)'s
 named consequence, and in a pane that ran 14 frames in 6 seconds that
 scroll had not begun to move. Whether the row ended in view in a pane in
 view was not told here. A unit case with frames then showed the same end,
@@ -28145,13 +28145,13 @@ fetch. On the emulators `transaction-overflow.smoke.spec.ts` reads the
 smooth scroll to a row near the window's edge. The real panel's timers
 under real keys, and the form over the seed's rows, are the journey's.
 
-### 246. Two alike told apart, a flag and a dot through their buttons, and a record that counts its images
+### 249. Two alike told apart, a flag and a dot through their buttons, and a record that counts its images
 
 **Emulators**, as Alex and then Sam, in English, Japanese and Traditional
 Chinese, at 1440 by 900 and at 375 by 812, light and dark; the provider's
 answers, the nameless members and the hand-made markdown are
 **diagnostic-grade**
-([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md),
+([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md),
 [accessibility.md](accessibility.md), [receipt-import.md](receipt-import.md),
 [import-fields.md](import-fields.md), [household.md](household.md), #621,
 #664, #680, #704). Names are read from the accessibility tree, not by ear. The
@@ -28276,14 +28276,14 @@ menu; `import-history.component.spec.ts` and
 fence. The names in a real browser's tree over a real import, in three
 languages, are the journey's.
 
-### 247. The lock screen's insets, an Undo that came too late, and a session ended under the dashboard
+### 250. The lock screen's insets, an Undo that came too late, and a session ended under the dashboard
 
 **Emulators**, as Alex in English, with step 2's sentence in Japanese and
 Traditional Chinese, at 1440 by 900 and at 375 by 812, light and dark;
 the insets, the held delete, the held lock and the ended session are
 **diagnostic-grade**
-([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md),
-[ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md),
+([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md),
+[ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md),
 [app-lock.md](app-lock.md), [auth.md](auth.md), #621, #678, #693). The
 header's count of transactions is read before and after each delete.
 
@@ -28312,7 +28312,7 @@ header's count of transactions is read before and after each delete.
    **Pass:** `navigator.locks.query()` lists no pending request for the
    name once the Undo has settled.
 5. **View after a clear, a search committed meanwhile.** As
-   [journey 245](#245-view-through-a-window-that-is-still-reading)'s step
+   [journey 248](#248-view-through-a-window-that-is-still-reading)'s step
    1, typing a new search while the pass after the clear is out.
    **Pass:** no form opens over the filtered list, and nothing more is
    said.
@@ -28376,7 +28376,7 @@ date order, newest first, and its second press sorted ascending. It was
 fixed on the branch after the reading: the date header turns between
 descending and ascending, one press each way, and a column whose sort
 its third press clears hands the order back to the date header
-([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
 Step 6 says one press now. It is to be read again in the second run.
 
 Not read: anything in view; the dark theme; steps 2 to 9 at 375 wide;
@@ -28399,13 +28399,13 @@ after each outcome and the passes of *View*;
 sign-out. Two real tabs on one origin's locks, and the lock screen in a
 real window at two sizes, are the journey's.
 
-### 248. Monthly Comparison's tooltip, its hollow bars, and a table's heads
+### 251. Monthly Comparison's tooltip, its hollow bars, and a table's heads
 
 **Emulators**, as Alex on `/reports`, in English, Japanese and
 Traditional Chinese, at 1440 by 900 and at 375 by 812, light and dark;
 the active points set from the console and the changed base currency are
 **diagnostic-grade**
-([ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md),
+([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md),
 [forecast.md](forecast.md), [locale-formatting.md](locale-formatting.md),
 [accessibility.md](accessibility.md), #671, #673, #710).
 [Journey 239](#239-a-tooltips-figure-and-its-tables) read two charts'
@@ -28492,13 +28492,13 @@ three decimals in three locales. On the emulators
 currencies. A real catalog loaded under an open table, and the bars as
 painted, are the journey's.
 
-### 249. A touch screen's hover, a dialog under a keyboard, and a nested card's edge
+### 252. A touch screen's hover, a dialog under a keyboard, and a nested card's edge
 
 **Emulators**, as Alex in English at 1440 by 900, at 375 by 812 and at 320
 by 800, light, dark and both high-contrast palettes; the dispatched
 pointer events, the written `--visual-height` and the text size are
 **diagnostic-grade**
-([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md),
+([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md),
 [accessibility.md](accessibility.md), [layout.md](layout.md),
 [ui-overflow.md](ui-overflow.md), #671, #673, #680, #683). A tap on a
 touch screen left a control in its hover look until the next tap
@@ -28584,14 +28584,14 @@ large*. The looks after a tap in a browser that reports no hover, the
 dialog in a real window, and the figures over the seed's hostile rows are
 the journey's.
 
-### 250. The probes read in a page, and the seed's three flags
+### 253. The probes read in a page, and the seed's three flags
 
 **Emulators**, as Alex in English at 1440 by 900, at 375 by 812 and at 320
 by 800, light and dark, on both seeds, the audit's run with all four
 flags; the probes are the harness's own and what they print is a reading
 of the page, not paint
-([ADR 0315](ADR/0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md),
-[ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md),
+([ADR 0317](ADR/0317-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md),
+[ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md),
 [the harness README](ui-audit/tools/README.md),
 [accessibility.md](accessibility.md), #690, #685, #621). Two probe readings were
 written down under [journey 212](#212-the-rows-tap-square): a row under
@@ -28683,7 +28683,7 @@ and with three rows listed nothing scrolls to ask for the head again. It
 was fixed on the branch after the reading: the window's cap counts the
 rows the list shows, so a search that shows a few rows drops none it has
 read
-([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
 It is to be read again in the second run.
 
 Step 6 is the third reading [journey 212](#212-the-rows-tap-square) owed:
@@ -28692,11 +28692,11 @@ with 122×18 shown inside the row's strip, under its 24px floor and its
 right-hand point taken where the strip's tag indicator stands, and failed
 it; P4 listed no pair. The height was fixed on the branch after the
 reading, the link standing 24px in a row and in the table with its row
-no taller (ADR 0318); it is to be read again in the second run.
+no taller (ADR 0320); it is to be read again in the second run.
 
 Not read: anything in view; the dark theme; the probes at 1440; step 9 in
 the page, the session of that seed having been ended by
-[journey 247](#247-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard)'s
+[journey 250](#250-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard)'s
 last step. Each probe's reading is the DOM's and `elementFromPoint`'s; in
 a hidden pane it is still made, and nothing it prints is a claim about
 paint.
@@ -29477,7 +29477,7 @@ form's type flag on the device; a real finger; and whether the sentence is
 already up during the hold, each shot of the second session being taken
 about 0.6 s after the lift.
 
-**2026-12-29, journeys 241 to 245, in the desktop browser pane.** The tree
+**2026-12-29, journeys 244 to 248, in the desktop browser pane.** The tree
 at `efbefe9b`, the auth, firestore and storage emulators and the app on
 port 4300 started from this checkout, both seeds run, the audit's with
 `--detected-recurring` alone, Alex signed in by the session record. The
@@ -29486,38 +29486,38 @@ the stand-ins' logs, at 1440 by 900 and at 375 by 812.
 
 | Journey | Result |
 |---|---|
-| [241](#241-a-half-landed-queue-and-a-reconnect) | Seven steps read as written, in three languages, light and dark at 375 |
-| [242](#242-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed) | Ten steps read; step 5 now holds both catalogs and step 8 keeps its rejection up through the save. At 375 a failed save's notice stood over the open form's buttons: fixed on the branch after the reading, to be read again in the second run |
-| [243](#243-a-landing-that-leaves-the-page-with-its-reader) | Steps 1 to 7 and 9 read; steps 1, 2, 5 and 6 rewritten to a staging that reaches what they name. Step 8 not read: it needs the pane in view |
-| [244](#244-the-stale-line-and-the-cards-that-wait-for-a-first-read) | Nine steps read, the edges in light, dark and both high-contrast palettes at both widths; step 7 now arms its provider before the dashboard is opened and counts a generation's two requests |
-| [245](#245-view-through-a-window-that-is-still-reading) | Steps 1, 2, 4, 5 and 7 read, step 5 in the order the page takes; step 3 on a scripted staging alone; step 6 read at 375, and at 1440 its row ended out of view in the hidden pane: fixed on the branch after the reading, to be read again in the second run |
+| [244](#244-a-half-landed-queue-and-a-reconnect) | Seven steps read as written, in three languages, light and dark at 375 |
+| [245](#245-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed) | Ten steps read; step 5 now holds both catalogs and step 8 keeps its rejection up through the save. At 375 a failed save's notice stood over the open form's buttons: fixed on the branch after the reading, to be read again in the second run |
+| [246](#246-a-landing-that-leaves-the-page-with-its-reader) | Steps 1 to 7 and 9 read; steps 1, 2, 5 and 6 rewritten to a staging that reaches what they name. Step 8 not read: it needs the pane in view |
+| [247](#247-the-stale-line-and-the-cards-that-wait-for-a-first-read) | Nine steps read, the edges in light, dark and both high-contrast palettes at both widths; step 7 now arms its provider before the dashboard is opened and counts a generation's two requests |
+| [248](#248-view-through-a-window-that-is-still-reading) | Steps 1, 2, 4, 5 and 7 read, step 5 in the order the page takes; step 3 on a scripted staging alone; step 6 read at 375, and at 1440 its row ended out of view in the hidden pane: fixed on the branch after the reading, to be read again in the second run |
 
 No application code changed. Torn down after the last reading: the origin
 cleared from a static page, the pane's tab closed, the 4300 server and the
 emulators stopped, the sessions file and the logs deleted, and both ports
 checks printing nothing.
 
-**2026-12-29, journeys 246 to 250, in the desktop browser pane.** The tree
+**2026-12-29, journeys 249 to 253, in the desktop browser pane.** The tree
 at `14b6e7f2`, the auth, firestore and storage emulators and the app on
 port 4300 started from this checkout, both seeds run, the audit's with
-`--detected-recurring` alone for journeys 246 to 249 and, on emulators
-started afresh, with all four flags for journey 250, Alex signed in by the
+`--detected-recurring` alone for journeys 249 to 252 and, on emulators
+started afresh, with all four flags for journey 253, Alex signed in by the
 session record. The pane was hidden throughout, the frame probe at 0, so
 every reading is of the DOM, the model, a canvas's pixels and the
 stand-ins' logs, with the few frames a capture forced, at 1440 by 900, at
 375 by 812 and at 320 by 800. The run first read again the two things the
-first run met, [journey 242](#242-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed)'s
+first run met, [journey 245](#245-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed)'s
 notice now 8px clear of the form's buttons and
-[journey 245](#245-view-through-a-window-that-is-still-reading)'s row in
+[journey 248](#248-view-through-a-window-that-is-still-reading)'s row in
 view under its form at 1440.
 
 | Journey | Result |
 |---|---|
-| [246](#246-two-alike-told-apart-a-flag-and-a-dot-through-their-buttons-and-a-record-that-counts-its-images) | Ten steps read, step 9 short of its wrap; the staged answer is now two receipts, step 8 names where the invite stands and its inviter's full name, and step 10 its plain tag |
-| [247](#247-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard) | Nine steps read, step 2 by a scripted press since the pane's key tool ends the Undo window before its key; step 6 pressed the header twice. The date header's first press read `aria-sort` `none` over a list still in date order: fixed on the branch after the reading, to be read again in the second run |
-| [248](#248-monthly-comparisons-tooltip-its-hollow-bars-and-a-tables-heads) | Six steps read, the bars from the canvas at a ratio of 2 alone; KWD has a rate |
-| [249](#249-a-touch-screens-hover-a-dialog-under-a-keyboard-and-a-nested-cards-edge) | Seven steps read, step 5 on two of the six cards; steps 2, 3, 5 and 7 now say what the page holds. Step 4's figures rest on the 44px inset |
-| [250](#250-the-probes-read-in-a-page-and-the-seeds-three-flags) | Nine steps read; step 7's form is one part of a split, not three parts. Step 8 met a defect: a search with no dates on an account past the window's 100 rows listed only the oldest matches. The maps link was 18px high, under P3's floor. Both were fixed on the branch after the reading, to be read again in the second run |
+| [249](#249-two-alike-told-apart-a-flag-and-a-dot-through-their-buttons-and-a-record-that-counts-its-images) | Ten steps read, step 9 short of its wrap; the staged answer is now two receipts, step 8 names where the invite stands and its inviter's full name, and step 10 its plain tag |
+| [250](#250-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard) | Nine steps read, step 2 by a scripted press since the pane's key tool ends the Undo window before its key; step 6 pressed the header twice. The date header's first press read `aria-sort` `none` over a list still in date order: fixed on the branch after the reading, to be read again in the second run |
+| [251](#251-monthly-comparisons-tooltip-its-hollow-bars-and-a-tables-heads) | Six steps read, the bars from the canvas at a ratio of 2 alone; KWD has a rate |
+| [252](#252-a-touch-screens-hover-a-dialog-under-a-keyboard-and-a-nested-cards-edge) | Seven steps read, step 5 on two of the six cards; steps 2, 3, 5 and 7 now say what the page holds. Step 4's figures rest on the 44px inset |
+| [253](#253-the-probes-read-in-a-page-and-the-seeds-three-flags) | Nine steps read; step 7's form is one part of a split, not three parts. Step 8 met a defect: a search with no dates on an account past the window's 100 rows listed only the oldest matches. The maps link was 18px high, under P3's floor. Both were fixed on the branch after the reading, to be read again in the second run |
 
 No application code changed. Torn down after the last reading: the origin
 cleared from a static page, the 4300 server, both sets of emulators and

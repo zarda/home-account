@@ -197,7 +197,7 @@ staged in the browser.
   shown in the order they land, so the language left on screen is whichever
   landed second. No case stages three.
   *Narrowed by
-  [0305](0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
+  [0307](0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
   four cases stage three requests whose newest fails and pin what is
   shown. They read that with English failing first, the first of the older
   two to land is shown and stays, not the second. Which catalog ought to be

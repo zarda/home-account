@@ -121,7 +121,7 @@ export class AccessibilitySettingsComponent {
    * The length picked is the next delete's window from the pick, before the
    * account has answered: UndoWindowService holds it over the account's
    * until the save answers, so a delete made while the save is out, offline
-   * for one, waits as long as the select says (ADR 0305). The profile is not
+   * for one, waits as long as the select says (ADR 0307). The profile is not
    * moved. A save that fails drops the pick there, which puts the select
    * back to the length the service then answers, the account's or a newer
    * pick's still out, and reports no change, so neither the select nor a

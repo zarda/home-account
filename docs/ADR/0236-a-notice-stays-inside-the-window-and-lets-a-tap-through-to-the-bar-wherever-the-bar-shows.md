@@ -227,7 +227,7 @@ notice each read the gap at 8px.
 
 Added on 2026-12-29. A dialog as tall as its panel's cap ends in its action
 row near the window's foot, where a notice stands, and on a phone the lift
-above the bar puts the notice on that row: journey 242 of
+above the bar puts the notice on that row: journey 245 of
 [../e2e.md](../e2e.md) read the notice of a failed save at 692 to 740 down
 a window 375 by 812, over the open form's *Cancel* at 671 to 711 and its
 *Add Transaction* at 719 to 759, for its five seconds.

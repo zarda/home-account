@@ -266,7 +266,7 @@ that mends nothing.
   between them:** *Couldn't load transactions Close the app and open it
   again.* The first has no terminal mark of its own.
   *Closed by
-  [0307](0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
   the first sentence is drawn as `joinSentences` leaves it, with the
   catalog's stop, at all five sites that draw the pair.*
 - **In the native app `app-load-failed` removes the button under focus**

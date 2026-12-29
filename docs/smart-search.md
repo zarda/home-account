@@ -157,7 +157,7 @@ row *View* names can therefore answer the search alone and be left out
 once the window holds a row that answers exactly; *View* looks again after
 it has jumped to the row, and clears the search then
 ([routes.md](routes.md#tx-action-date-and-showall),
-[ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+[ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
 
 The window of rows the list pages through is capped at 100 rows shown,
 not 100 rows fetched, so a search that lists a few rows drops none it has
@@ -166,7 +166,7 @@ newest matches as the list paged down for the oldest. The list reads at
 most ten pages for one search, 300 rows from the newest; while a page is
 still owed the header's count ends in `+`, and older matches are reached
 by setting dates
-([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
 
 ## The search history
 
@@ -277,7 +277,7 @@ than a copy. The description line returns after a refresh.
   question scoped to a category whose id is longer, which only a restored
   backup can bring, is answered and not stored; a record already stored
   with such an id is still refreshed when its question is asked again
-  ([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
 - Replaying, refreshing or re-applying a stored record is entirely local: no
   model call, and no `ai_assist_used` analytics event — that event measures
   cloud usage, and a replay has none. A separate `search_history_used` event

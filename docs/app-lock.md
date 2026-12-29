@@ -309,7 +309,7 @@ edge by `max(24px, var(--safe-<edge>))`, the larger of its gutter and that
 edge's inset and never their sum, and is at least `100dvh` tall, so in the
 installed iOS app the card stands below the status bar and above the home
 indicator. With no inset it pads 24px, as it always did
-([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
 `app-lock.component.spec.ts` sets the four `--safe-*` values on the
 screen's host and reads each padding and the card's top; the same spec runs
 axe over the screen as it opens, with Face ID offered, after a wrong PIN
@@ -356,7 +356,7 @@ save is out raises its notice and leaves the control to that save, which
 either lands, and the control already shows it, or is refused and puts the
 control back itself. *Remove PIN*'s save counts as a flip of the switch.
 Held under *picks made one after the other, their saves out at once*
-([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
 
 *Remove PIN* clears the device first, so the PIN is gone whatever the account
 answers. When the account refuses to turn the lock off, one error notice says
@@ -456,7 +456,7 @@ the account can be reached.
 - **A new *Lock after* applies once the profile write is acknowledged**,
   and offline only at the reconnect, since `AppLockService` reads the delay
   off the profile. The time to undo a delete had the same wait and no longer
-  has ([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)); the lock's delay was left as it is.
+  has ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)); the lock's delay was left as it is.
 - **A lock screen whose PIN was removed in another tab stays.** *Remove PIN*
   in an unlocked tab clears the record, and a tab sitting on `/lock` hears
   it: its lock falls, but nothing navigates, and its PIN field can no longer

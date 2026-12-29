@@ -1,4 +1,4 @@
-# 317. The unit suite runs under forced reduced motion in a local lane, and forced colours read a stroked button, the FABs and a dialog's row line
+# 319. The unit suite runs under forced reduced motion in a local lane, and forced colours read a stroked button, the FABs and a dialog's row line
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #621, #673
 

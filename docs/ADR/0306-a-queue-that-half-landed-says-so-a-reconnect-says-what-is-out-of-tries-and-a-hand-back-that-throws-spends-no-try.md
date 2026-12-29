@@ -1,4 +1,4 @@
-# 304. A queue that half landed says so, a reconnect says what is out of tries, and a hand-back that throws spends no try
+# 306. A queue that half landed says so, a reconnect says what is out of tries, and a hand-back that throws spends no try
 
 **Status:** Accepted · **Date:** 2026-12-28 · **Issues:** #708, #710
 

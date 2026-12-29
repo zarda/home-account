@@ -216,7 +216,7 @@ against the emulators, fixed with a failing case first and read again
 - **Import history's cards carry the same `normal` line height.** Their
   avatars meet the same Material rule, and the override is on `/ai` alone.
   *Closed by
-  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
   one rule in the global sheet sets the token's line height for every
   card title beside an avatar.*
 - **Reports' tab bodies and the wizard's stepper padding are left open**, as

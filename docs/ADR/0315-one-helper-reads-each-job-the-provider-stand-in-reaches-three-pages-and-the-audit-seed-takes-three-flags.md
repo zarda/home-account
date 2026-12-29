@@ -1,4 +1,4 @@
-# 313. One helper reads each job, the provider stand-in reaches three pages, and the audit seed takes three flags
+# 315. One helper reads each job, the provider stand-in reaches three pages, and the audit seed takes three flags
 
 **Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #621, #645, #671, #673, #678, #680, #690, #693, #710
 
