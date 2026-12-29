@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 253.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, 79 to 240 and 244 to 253.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -817,7 +817,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 253 are not in this table: they write freely, but
+Journeys 68 to 77, 79 to 240 and 244 to 253 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -3052,7 +3052,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 253 call no function, and neither do 72 and 73;
+Journeys 79 to 129, 131 to 240 and 244 to 253 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3184,7 +3184,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 253, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186, 197 to 240 and 244 to 253, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -3200,7 +3200,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186, 197 to 220 and 227 to 253 the audit's seed takes
+   For journeys 166 to 186, 197 to 220, 227 to 240 and 244 to 253 the audit's seed takes
    one flag after the file:
 
    ```bash
@@ -4057,6 +4057,9 @@ here. Both are gitignored.
 | 238 | A held queue button's reason, and a receipt whose owner left (emulators; the queued receipt, the events, the held read and the sign-out diagnostic-grade) | *Sync Now* and *Clear Queue* held and described by the card's lines with nothing waiting, offline and during a read; a receipt left pending, with no notice and nothing written, when its owner signs out during the read | in-pane only |
 | 239 | A tooltip's figure and its table's (emulators; the active points diagnostic-grade) | Spending Analysis's and Forecast's own tooltips beside their tables' cells, in dollars and in yen; an empty line for an empty cell | in-pane only |
 | 240 | The phone header's pointer and padding, and the recurring row (emulators; the swapped figures, the text size and the pointer events diagnostic-grade) | A recurring row's button kept on its figure's line at 375 and 320 and at text size 1.3; the scroll padding at 64px with the phone header away; no tooltip on a touch screen, and one opened and closed where a pointer can hover | in-pane only |
+| 241 | The introduction, read (the Hosting emulator; the text size diagnostic-grade) | The three pages at 320, 360, 390, 768, 1024 and 1280 wide and in phone landscape, in light and dark: no sideways scroll, words before their picture on a phone, every link at least 48 by 48, and no overflow at twice the text size | `dist/landing-draft/` |
+| 242 | The introduction, arrived at (the Hosting emulator) | A signed-out browser at the bare address landing on the page with only its campaign parameters; the page's sign-in link and the card's link back; a deep link still ending at `/login`; Back not bouncing | in-pane only |
+| 243 | The introduction, measured (the Hosting emulator; real hits to the property) | Google's tag appended after load, the page reported by origin and path with its campaign parameters, and `landing_cta` queued with its placement and language as a sign-in link is pressed | in-pane only |
 | 244 | A half-landed queue, and a reconnect (emulators; the reader's answers, the refused row and the `online` event diagnostic-grade) | The count of rows that landed in a failed receipt's notice, in three languages; the last try's notice; a reconnect saying what is out of tries and nothing where it only sends | in-pane only |
 | 245 | Two picks of one control, a failed catalog, and a save that landed (emulators; the refused and held saves, the failed catalog and the failed recalculation diagnostic-grade) | A control left on its newer pick; one provider field written; no language saved without its catalog; an Undo length from the pick; a form that closes over a write that landed and says what did not follow | in-pane only |
 | 246 | A landing that leaves the page with its reader (emulators; every refused and held read diagnostic-grade) | Focus the reader took to a held heading left there; a landing out of view focused without a scroll; the household's *Retry* landing on its notice; a scrolling key heard between two resets | in-pane only |
@@ -27606,6 +27609,87 @@ padding at the header's height with the header's `scrolled-away` class set.
 unchanged. No emulator case was added for these three lines. The row
 at two window widths with figures of nine to fourteen digits, and the padding
 read on a page really scrolled, are the journey's.
+
+### 241. The introduction, read
+
+**The Hosting emulator**, on port 5050, over `npm run build`: `npx
+firebase emulators:start --only hosting --project demo-home-account`. No
+account and no other emulator
+([ADR 0304](ADR/0304-a-visitor-who-is-not-signed-in-is-shown-an-introduction-three-static-pages-beside-the-app.md),
+[landing.md](landing.md), #711). The text size is **diagnostic-grade**:
+the root font size is set to 200% from the console.
+
+1. Open `/welcome/`, `/welcome/ja/` and `/welcome/zh-hant/` at 320, 360
+   and 390 wide. **Expect** `document.documentElement.scrollWidth` equal
+   to the window's width on each; the header holding the name and the
+   sign-in link, the language links as the page's last line; each use
+   case's words above its picture; *Start with Google* the full width.
+2. On each page read every visible link's box. **Expect** none under 48
+   by 48.
+3. At 320 wide set the root font size to 200%. **Expect** no element's
+   right edge past the window's, in all three languages; the header's
+   sign-in link wraps under the name where both no longer fit.
+4. At 768, 1024 and 1280 wide. **Expect** the language links in the
+   header; the hero and the use cases in two columns with the picture's
+   side alternating; the search answer's picture under its words; the
+   page centred at no more than 1100 wide.
+5. At 844 by 390, a phone on its side. **Expect** the heading and *Start
+   with Google* on the first screen, the dashboard beside them.
+6. In the dark scheme. **Expect** the page's ground and text to follow
+   it and each picture to keep its light frame; no console error on any
+   page.
+7. Read each page beside the app at the same width. **Expect** the same
+   typeface, indigo and card radius, and no gradient, glow or icon row
+   that the app does not have.
+
+The pictures for a review of the copy are six full-page shots, each
+language at 390 and 1280 wide, written to `dist/landing-draft/`, which is
+not committed.
+
+### 242. The introduction, arrived at
+
+**The Hosting emulator**, as for 241, in a browser with no stored
+sign-in
+([landing.md](landing.md#who-is-sent-there), [routes.md](routes.md#the-introduction)).
+
+1. Open `/?utm_source=test&secret=1`. **Expect** the address to become
+   `/welcome/?utm_source=test` in a browser whose first language is
+   English: the campaign parameter carried, the other dropped.
+2. Press *Start with Google*. **Expect** `/login` and the sign-in card,
+   with *What is HomeAccount?* under the Google button, 48 high.
+3. Press it. **Expect** `/welcome/`. Go back. **Expect** `/login`, and
+   no bounce to the introduction.
+4. Open `/transactions`. **Expect** `/login`: a deep link is not sent to
+   the introduction.
+
+A signed-in browser at `/` going to `/dashboard` with no flash of the
+introduction is read on production after a deploy, where the session is
+real; `landing-entry.utils.spec.ts` holds the decision in both
+directions.
+
+### 243. The introduction, measured
+
+**The Hosting emulator**, as for 241. The build carries the real
+measurement id, so this sends real hits to the property from
+`localhost`; run it once
+([ADR 0305](ADR/0305-the-introduction-is-measured-in-the-background-and-a-browser-that-opts-out-is-counted-apart.md),
+[analytics.md](analytics.md#the-introduction)).
+
+1. Open `/welcome/?utm_source=test`. **Expect** a script from
+   `www.googletagmanager.com` among the page's scripts once it has
+   loaded, and `window.dataLayer` starting with the consent defaults
+   (the three advertising uses denied) and a `config` whose
+   `page_location` is the origin, the path and `?utm_source=test`, with
+   `allow_google_signals` and `allow_ad_personalization_signals` false.
+2. Press *Start with Google* with a `pagehide` listener copying the
+   `event` entries of `dataLayer` to `sessionStorage`. **Expect** one:
+   `landing_cta` with `placement: 'hero'` and `lang: 'en'`.
+
+A browser that sends Global Privacy Control cannot be imitated in the
+pane before the page's script runs. That half is held by
+`landing-analytics.spec.ts`, which runs the script with the signal set,
+and by `landing-tally.smoke.spec.ts`, which sends the script's own
+request to the emulator's rules.
 
 ### 244. A half-landed queue, and a reconnect
 

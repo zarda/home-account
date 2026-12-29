@@ -17,3 +17,8 @@ declare module '*/ui-audit/tools/probes/p4-overlap.js' {
   const text: string;
   export default text;
 }
+
+declare module '*/landing/analytics.js' {
+  const text: string;
+  export default text;
+}

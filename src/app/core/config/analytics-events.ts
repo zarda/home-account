@@ -67,6 +67,10 @@ export const ANALYTICS_EVENTS = {
       type_flipped: ['none', 'one', 'several'],
     },
   },
+  sign_up: {
+    since: '26.12.210',
+    params: {},
+  },
   budget_create: {
     since: '1.16.91',
     params: {},

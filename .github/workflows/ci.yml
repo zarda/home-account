@@ -336,8 +336,26 @@ jobs:
       - name: Self-test the dependency key
         run: npm run dependency-key:check
 
+      # The introduction at /welcome/ is three static pages a script renders
+      # from one template and three copy files, and nothing else reads them:
+      # no compiler, no linter and no spec. This holds the pages to what they
+      # promise: the same keys in every language, a picture's size and alt
+      # text, no request to another origin, the three sign-in links, text
+      # colours that keep their contrast, and none of the wording or furniture
+      # the page was written to do without.
+      - name: Check the introduction
+        run: npm run landing:check
+
       - name: Build (production)
         run: npm run build
+
+      # The pages are files beside a rewrite that sends every other address
+      # to the app. Whether a file or the rewrite answers is Hosting's
+      # decision, read from firebase.json, so it is asked of the Hosting
+      # emulator over the build above: the three pages, the robots file and
+      # the sitemap as themselves, and the app's routes still as the app.
+      - name: Check the introduction as it is served
+        run: npm run landing:served
 
   # A hung suite is stopped by its step's own limit, here and in the three
   # lanes below, so the step fails and what follows it, an upload of the

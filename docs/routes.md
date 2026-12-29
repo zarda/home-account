@@ -61,6 +61,22 @@ from the child.
 | `/settings/import/history` | `/import/history` | the import history's old address |
 | any other path (`**`) | `/` | and on to `/dashboard`, through the shell's guard |
 
+### The introduction
+
+`/welcome/`, `/welcome/ja/` and `/welcome/zh-hant/` are not routes: they
+are static pages Hosting serves before the rewrite that sends every other
+address to the app ([landing.md](landing.md)). The router never sees them,
+and an address under `/welcome/` that is no page falls to the wildcard
+like any other.
+
+One arrival leaves the app before the router starts. `main.ts` sends a
+browser at exactly `/` to the introduction when the build is hosted, the
+page is a browser tab and no sign-in is stored
+([landing.md](landing.md#who-is-sent-there)). Every other arrival is
+routed as the tables above say: a signed-in browser at `/` goes to
+`/dashboard`, and a signed-out one at any deeper address goes to `/login`.
+`landing-entry.utils.spec.ts` holds the decision.
+
 The two old import addresses stand inside the shell, so a reader who follows
 one is guarded on the page it ends on.
 

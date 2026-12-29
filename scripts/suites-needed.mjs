@@ -8,7 +8,8 @@
  * and prints `true` or `false` on stdout: `false` only when there is at
  * least one path and every path is one no spec, no bundle and no emulator
  * rule reads. Those are the paths under `docs/`, `ios/` and `functions/`,
- * a markdown file anywhere but under `src/`, `public/` or `.github/`, and
+ * a markdown file anywhere but under `src/`, `public/`, `landing/` or
+ * `.github/`, and
  * the root's `.gitignore` and `LICENSE`. The functions workspace has its own tests,
  * which the static lane runs on every change; the checks that read the
  * docs run there too.
@@ -28,7 +29,7 @@ import { readFileSync } from 'node:fs';
 
 const SKIPPABLE_FOLDERS = ['docs/', 'ios/', 'functions/'];
 const SKIPPABLE_FILES = ['.gitignore', 'LICENSE'];
-const NEVER_SKIPPED_FOLDERS = ['src/', 'public/', '.github/'];
+const NEVER_SKIPPED_FOLDERS = ['src/', 'public/', 'landing/', '.github/'];
 
 function pathsOf(text) {
   return text.split('\n').filter(line => line.length > 0);
@@ -92,6 +93,9 @@ function selfTest() {
     'src/assets/help.md',
     'public/a.png',
     'public/notes.md',
+    'landing/template.html',
+    'landing/copy/en.json',
+    'landing/notes.md',
     'angular.json',
     'firebase.json',
     'firestore.rules',
