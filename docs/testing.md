@@ -2280,7 +2280,7 @@ changed in, and names the spec that left one of six other things
 - **A module kept between cases is exempt from the six.** A spec that sets
   `teardown: { destroyAfterEach: false }` never lets its injector go, so its
   overlay container, what is open in it, its router's title and what holds
-  focus stand for its later cases. 23 of the emulator lane's 70 specs keep
+  focus stand for its later cases. 23 of the emulator lane's 71 specs keep
   theirs, each that brings a page online through `bringEmulatorPageOnline`
   among them; the others tear theirs down and are read as any spec is,
   `dashboard-shutdown.smoke.spec.ts` for one. The
