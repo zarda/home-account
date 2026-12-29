@@ -103,8 +103,9 @@ nothing on any other:
 ### The run
 
 On this Mac: 16,309 passed, 22 skipped (the 19 and the three the suite
-already skips), none failed, in 2 min 28 s of the browser's count and
-189 s of wall time. The page guard named no spec.
+already skips), none failed, in 2 min 28 s and 2 min 6 s of the browser's
+count and 189 s and 163 s of wall time, over two runs. The page guard
+named no spec.
 
 ### Forced colours read three more things
 

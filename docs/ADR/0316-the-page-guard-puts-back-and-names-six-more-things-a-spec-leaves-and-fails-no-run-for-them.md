@@ -101,10 +101,10 @@ Timed in Karma on this Mac, 16,330 steps of the guard on a page that did
 not change take 41 to 50 ms in all, of which the five readings it already
 made take 25 to 30 ms: about 20 ms added to a run, and one `afterEach`
 that asks TestBed a question. A full `test:ci` took 165 s of wall time
-before the change and 171 s and 183 s in two runs after it, which is the
-spread between any two runs here; the browser's own count went from
-2 min 9 s for 16,310 cases to 2 min 13 s and 2 min 18 s for 16,322 and
-16,328.
+before the change and 171 s, 183 s and 173 s in three runs after it, which
+is the spread between any two runs here; the browser's own count went
+from 2 min 9 s for 16,310 cases to 2 min 13 s, 2 min 18 s and 2 min 14 s
+for 16,322, 16,328 and 16,328.
 
 ### Where it is held
 
