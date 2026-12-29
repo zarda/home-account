@@ -1790,12 +1790,11 @@ Traditional Chinese where its words changed. Journeys 241 to 249 run on
 both seeds with `--detected-recurring` alone; journey 250 runs last, on
 emulators started afresh and the audit's seed run with all four flags,
 since the three new ones add rows other journeys' figures do not count.
-Journeys 241 to 245 were driven on 2026-12-29, in a hidden pane, and each
-ends in that run's record, with the steps the run found could not be staged
-as first written corrected in place
-([The runs on record](#the-runs-on-record)). Journeys 246 to 250 have not
-been driven: each ends *Not driven yet*, and its reading is written under
-it at its first run. Every refused, held and stopped read,
+Journeys 241 to 250 were driven on 2026-12-29, in a hidden pane, 241 to
+245 in a first run and 246 to 250 in a second, and each ends in its run's
+record, with the steps the run found could not be staged as first written
+corrected in place ([The runs on record](#the-runs-on-record)). Every
+refused, held and stopped read,
 refused save, staged answer and dispatched event in them is a stand-in in
 the page, named in its journey.
 
@@ -4063,11 +4062,11 @@ here. Both are gitignored.
 | 243 | A landing that leaves the page with its reader (emulators; every refused and held read diagnostic-grade) | Focus the reader took to a held heading left there; a landing out of view focused without a scroll; the household's *Retry* landing on its notice; a scrolling key heard between two resets | in-pane only |
 | 244 | The stale line, and the cards that wait for a first read (emulators; the stopped and held reads, the network switch and the `offline` event diagnostic-grade) | The stale line kept through a cache's answer and cleared on the server's; the household kept under it; a failed comparison said, with *Retry*; the insights and the recap waiting for the budgets' first read; both lines' edges in four looks | in-pane only |
 | 245 | *View*, through a window that is still reading (emulators; the held reads and the set filters diagnostic-grade) | *View* waiting for the window, jumping with no filter, clearing a search that hides a row a jump away, and never opening under a filter; a `?tx=` arrival's spinner | in-pane only |
-| 246 | Two alike told apart, a flag and a dot through their buttons, and a record that counts its images (emulators; the provider's answers, the nameless members and the markdown diagnostic-grade) | The review card's names, flag and dot in the accessibility tree; the upload list and the camera's move menu; a record's heading counting its images in three languages; numbered nameless members; an invite's buttons naming its inviter | not driven yet |
-| 247 | The lock screen's insets, an Undo that came too late, and a session ended under the dashboard (emulators; the insets, the held delete, the held lock and the ended session diagnostic-grade) | `/lock` padded by its insets; an Undo over a row already deleted saying so, the count right; a lock request taken back, read from a second tab; *View* under a new filter and a flipped sort; an append that trims; the dashboard through an ended session | not driven yet |
-| 248 | Monthly Comparison's tooltip, its hollow bars, and a table's heads (emulators; the active points and the base currency diagnostic-grade) | The tooltip against *Monthly Details* in yen and in a three-decimal currency; hollow bars edged on four sides and an unbroken hatch; a table's heads kept in view and its region named; a language change under an open table | not driven yet |
-| 249 | A touch screen's hover, a dialog under a keyboard, and a nested card's edge (emulators; the pointer events, the written height and the text size diagnostic-grade) | No hover look left after a tap where nothing hovers; a dialog's cap at four heights; a nested card's own edge in high contrast; stat figures whole at 320px and *Extra large* | not driven yet |
-| 250 | The probes read in a page, and the seed's three flags (emulators; the cut control diagnostic-grade) | P3 and P4 reading a scrolled-out control, a row under the bar and a cut control on the app's own pages; P1 and P2 without the swipe drawer; the rows `--maps-link`, `--split` and `--more-months` write, opened in the app | not driven yet |
+| 246 | Two alike told apart, a flag and a dot through their buttons, and a record that counts its images (emulators; the provider's answers, the nameless members and the markdown diagnostic-grade) | The review card's names, flag and dot in the accessibility tree; the upload list and the camera's move menu; a record's heading counting its images in three languages; numbered nameless members; an invite's buttons naming its inviter | in-pane only |
+| 247 | The lock screen's insets, an Undo that came too late, and a session ended under the dashboard (emulators; the insets, the held delete, the held lock and the ended session diagnostic-grade) | `/lock` padded by its insets; an Undo over a row already deleted saying so, the count right; a lock request taken back, read from a second tab; *View* under a new filter and a flipped sort; an append that trims; the dashboard through an ended session | in-pane only |
+| 248 | Monthly Comparison's tooltip, its hollow bars, and a table's heads (emulators; the active points and the base currency diagnostic-grade) | The tooltip against *Monthly Details* in yen and in a three-decimal currency; hollow bars edged on four sides and an unbroken hatch; a table's heads kept in view and its region named; a language change under an open table | in-pane only |
+| 249 | A touch screen's hover, a dialog under a keyboard, and a nested card's edge (emulators; the pointer events, the written height and the text size diagnostic-grade) | No hover look left after a tap where nothing hovers; a dialog's cap at four heights; a nested card's own edge in high contrast; stat figures whole at 320px and *Extra large* | in-pane only |
+| 250 | The probes read in a page, and the seed's three flags (emulators; the cut control diagnostic-grade) | P3 and P4 reading a scrolled-out control, a row under the bar and a cut control on the app's own pages; P1 and P2 without the swipe drawer; the rows `--maps-link`, `--split` and `--more-months` write, opened in the app | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -24873,8 +24872,11 @@ branch's probe, with the real clicks of step 3; nothing rests on paint.
   gives *Airport transfer* its airport's coordinates and with them a maps
   link
   ([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md));
-  the flag was run and the row read back from the emulator, and no page
-  has been opened on it, so the link's reading here is owed.
+  the flag was run and the row read back from the emulator. The second
+  run of that day opened the page on it at 375
+  ([journey 250](#250-the-probes-read-in-a-page-and-the-seeds-three-flags)):
+  a dispatched click on the link opened no form, and P3 failed the link,
+  18px high, under its 24px floor.
 - **Step 5.** `/household` at 1024, 375 and 320: four rows, none with a
   button. At 320 and text size 1.3 P3 read the period selector's *Year*
   toggle, 50 by 42, as covered by the calendar button: the toggles are
@@ -27807,7 +27809,14 @@ Transaction* at 719 to 759 under a notice at 692 to 740. It was fixed on
 the branch after this reading: a notice raised over an open dialog now ends
 8px above that dialog's action row
 ([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)).
-This run did not read the fix; the second run reads step 9 again.
+This run did not read the fix. The second run of 2026-12-29, on the tree
+at `14b6e7f2`, read step 9 again at 375 by 812, without frames: the notice
+stood at 8 to 367 across and 602.4 to 650.4 down, the action row's top at
+658.4, 8px between them, *Cancel* at 671.4 to 711.4 and *Add Transaction*
+at 719.4 to 759.4 each answering a hit test at its centre and two corners,
+in light and dark alike; a real click on *Cancel* with the notice up closed
+the form. Budgets' *Create Budget* with its save refused read the same 8px,
+the notice at 595.5 to 643.5 over a row whose top is 651.5.
 
 Not read: anything in view; the notices as painted; the timed sentence by
 ear, which is read from the live region in the DOM.
@@ -28110,9 +28119,17 @@ scroll had not begun to move. Whether the row ended in view in a pane in
 view was not told here. A unit case with frames then showed the same end,
 the row 891px from the middle of its box, and it was fixed on the branch
 after this reading: the list asks for the scroll again when an anchor's
-write ends it. This run did not read the fix; the second run reads steps 5
-and 6 again. At 375 by 812 the same load ended with the row in view, at 367
-to 450 down.
+write ends it. This run did not read the fix. The second run of
+2026-12-29, on the tree at `14b6e7f2`, read steps 6 and 5 again at 1440 by
+900 in light, without frames: a full load of `/transactions?tx=` for the
+year-old *Rent payment* stood 1254px down at six seconds and 2439px down at
+ten, the row at 458 to 506 of 900 under one form, the spinner gone and the
+address without `tx`; and *View* after that row's save said *Showing all
+dates to show Rent payment* once, the sentence for a row only the dates
+hide, cleared the filters and ended with the row at 457.5 to 506.5 under
+one form. The search field is not in the page at 1440 with the panel shut,
+so step 5 was read under the month's dates alone. At 375 by 812 the same
+load ended with the row in view, at 367 to 450 down.
 
 Not read: anything in view; the dark theme; step 3 by real keys; steps 2,
 3 and 5 at 375 wide.
@@ -28138,7 +28155,9 @@ answers, the nameless members and the hand-made markdown are
 #664, #680, #704). Names are read from the accessibility tree, not by ear. The
 provider is
 [a provider that answers from the page](#a-provider-that-answers-from-the-page),
-answering a receipt of two rows, one with an amount graded under the bar.
+answering two receipts in one request, one photo each, the second with no
+printed total, so that its amount is flagged: two items under one receipt
+are joined into one row, and an item's own low confidence flags nothing.
 
 1. **The review card's names.** On `/import/file`, pick two photos and
    read them. **Pass:** the split field is named *Split amount off* and
@@ -28178,28 +28197,68 @@ answering a receipt of two rows, one with an amount graded under the bar.
    member (1)* and *A member (2)* on the chips and in each *Remove*'s
    name; メンバー（1）; 成員（1）. With Sam's alone blank, *A member* and
    no number.
-8. **An invite's buttons.** As Alex, the invite Sam sent to Trip fund.
-   **Pass:** *Accept the invite to Trip fund from Sam* and *Decline the
-   invite to Trip fund from Sam*; in Japanese
-   SamからのTrip fundへの招待を承諾; in Traditional Chinese
-   接受Sam發出的「Trip fund」邀請. Nothing is pressed.
+8. **An invite's buttons.** As Alex, the invite Sam sent to Trip fund, in
+   the set-up view the switcher's *Start or join another household* opens.
+   **Pass:** *Accept the invite to Trip fund from Sam Lee* and *Decline the
+   invite to Trip fund from Sam Lee*; in Japanese
+   Sam LeeからのTrip fundへの招待を承諾; in Traditional Chinese
+   接受Sam Lee發出的「Trip fund」邀請. Nothing is pressed.
 9. **Lines fitted as a group.** The import summary's currency lines at 375
    and at 320 wide with the hostile rows. **Pass:** the lines share one
    font size and wrap together at the floor.
 10. **A code fence in an answer.** Diagnostic-grade: hand the insights
-    card a summary holding a fenced block with a `## ` line and a tag
-    inside. **Pass:** one `pre.markdown-code`, the line and the tag as
-    text, no heading and no element made of them, the block inside the
-    card's width at 375.
+    card a summary holding a fenced block with a `## ` line and a plain
+    tag inside, the card's `isAvailable` set on its instance where no
+    provider is connected. **Pass:** one `pre.markdown-code`, the line and
+    the tag as text, no heading and no element made of them, the block
+    inside the card's width at 375. A tag carrying a handler attribute
+    sends the whole summary to the sanitizer's branch, which renders no
+    markdown, and is not this step's.
 
-**Not driven yet.** The steps are written from the record and its cases;
-the reading is written here when the journey is first driven. How a
-screen reader speaks the joined name and the description is not read in a
-desktop pane; the device journeys are where VoiceOver would be heard. The
-camera door in a desktop browser takes its photos from the file input,
-not from a camera. Step 8 uses the seed's invite, whose mail is `held`;
-if the seed's inviter carries no name the unnamed pair is what is read
-and the named pair needs the name written past the rules.
+The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+read the ten steps, step 9 in part, at 1440 by 900 in light, with steps 9
+and 10 at 375 too, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators and the bundle
+naming only `demo-home-account`. The pane was hidden, the frame probe
+giving 0 frames in 400 ms, so nothing was read in view but what a capture
+forced a frame for ([In a hidden pane](#in-a-hidden-pane)).
+The seed was both scripts with `--detected-recurring` alone.
+
+Steps 1 to 6 read as written over the two staged receipts, *J246 coffee*
+and *J246 bagel*: *Split amount off J246 coffee*, the notes box *Items,
+details, or notes for J246 bagel* behind a button that shows *Notes* and
+is named *Notes for J246 bagel*; the flagged amount one tab stop, a button
+named *Double-check this amount — no printed total was read, so it is
+added up from the lines that were. Edit amount (currently -$3.25)*, its
+tooltip open on a real Tab and closed by a real Escape, and the flag its
+own stop once the field is open; the category button described by
+*Suggested when the receipt or statement was read — check that it fits*,
+the dot out of the tree; the list *Files to import* of two, *Files
+listed: 2* announced, both `alt`s empty; the camera door's *Move image 1*
+and *Move image 2*, 40px each, focus on the moved photo's button after a
+real Enter, and no button with one photo; and the record's heading *2
+images (j246-first.png and others)*, 画像2枚（j246-first.png ほか） and 2
+張圖片（j246-first.png 等）. The Japanese and Traditional Chinese
+announcement of step 4 and notes label of step 1 were read from the
+catalogs, their surfaces being shut when the language changed. Step 7
+read *A member (1)* and *A member (2)*, メンバー（1） and 成員（1）, on
+the members' list and in each *Remove*, and *A member* with Sam's name
+alone blank; the overview's chips stay un-numbered, the record's known
+gap. Step 8 read the two names with *Sam Lee* in three languages, in the
+set-up view. Step 10 read one `pre.markdown-code`, its line and tag as
+text, 33 to 334 across in a card 16 to 351 wide at 375.
+
+Step 9 in part: with the seed's hostile amounts the two currency lines
+fit at 18px on one line each at 375 and at 320, and with a longer amount
+written through the wizard's own signal both drew at 14.58px, one size,
+inside the card; the wrap at the floor was not reached.
+
+Not read: anything in view; the dark theme; steps 1 to 8 at 375 wide; how
+a screen reader speaks the joined name and the description, which is a
+device journey's. The camera door in a desktop browser takes its photos
+from the file input, not from a camera. Without a forced frame the amount
+editor's focus hand-off does not run in a hidden pane.
 
 **What stays in the specs, and why.**
 `transaction-preview-table.component.spec.ts` and
@@ -28256,8 +28315,9 @@ header's count of transactions is read before and after each delete.
    **Pass:** no form opens over the filtered list, and nothing more is
    said.
 6. **View with the sort flipped mid-jump.** *View* on the year-old
-   row, the date sort pressed while the jump is held. **Pass:** the list
-   jumps once more under the new order and the row opens.
+   row, the date header pressed until it reads ascending, two presses
+   from the default, while the jump is held. **Pass:** the list jumps
+   once more under the new order and the row opens.
 7. **An append that trims.** Scroll the list down through enough pages
    for the head of the window to be trimmed, standing near the bottom.
    **Pass:** the row at the top of the scroller keeps its place across
@@ -28274,12 +28334,51 @@ header's count of transactions is read before and after each delete.
    leaves it before the reload. **Pass:** the cards read as before; no
    notice, no stale line and no failed state is drawn at any moment.
 
-**Not driven yet.** The steps are written from the record and its cases;
-the reading is written here when the journey is first driven. A device
-with a notch is not a desktop browser: step 1's insets are properties set
-by hand, and the installed app's own are a device journey's. Another
-tab's finish tells this page nothing, a gap the record names, so step 2
-is staged in one tab with the delete held; two tabs are step 4's alone.
+The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+read the nine steps, step 1 at both sizes and the rest at 1440 by 900 in
+light, step 2 by a scripted press, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators and the bundle
+naming only `demo-home-account`. The pane was hidden, the frame probe
+giving 0 frames in 400 ms, so nothing was read in view but what a capture
+forced a frame for ([In a hidden pane](#in-a-hidden-pane)).
+The seed was both scripts with `--detected-recurring` alone.
+
+Step 1: the form wants six digits; with the PIN set a full load landed on
+`/lock`, its screen padded 24px all round and as tall as the window at
+both sizes, 59px above and 34px below with the two properties set, and
+24px again without them. Step 2's staging works as written, the hold laid
+on `deleteTransaction` within 1.2 s of the load catching the start's
+finish: a scripted press on *Undo* gave one error notice, *Couldn't
+restore Hardware store: it was already deleted*, the row gone and the
+count one lower, 17 to 16. A real Enter could not be read in this pane:
+its key tool raises `visibilitychange` 70 ms before the key, the page
+flushes its pending delete on `hidden`, and the window had ended, as step
+3's, when Enter landed. Step 3 was read that way twice: nothing said, the
+count one lower. Step 4: with the lock held in a second tab the first
+listed one pending request, and none once the Undo had settled, the row
+listed and the count unmoved. Step 5: one *Filters cleared to show
+Farmers market*, then no form and no second notice under the new search.
+Step 6: a second jump under the ascending order and the row at 458 to 507
+under one form. Step 7: the row at the top of the scroller held its place
+across three appends and across the append that trimmed the head, 126px
+down before and after. Step 8: the first save stored the new category and
+left the form open on *Couldn't split this purchase*, the second stored
+the first again, made the split and closed. Step 9: the cards stood as
+they were, with no notice and no failed state, until the page reloaded
+itself 31 ms after the call.
+
+One thing met in step 6: the date header's first press from its default
+turns `aria-sort` from `descending` to `none` while the list stays in
+date order, newest first, and its second press sorts ascending.
+
+Not read: anything in view; the dark theme; steps 2 to 9 at 375 wide;
+step 2's sentence in Japanese and Traditional Chinese but from the
+catalogs; focus after step 2's press. A device with a notch is not a
+desktop browser: step 1's insets are properties set by hand, and the
+installed app's own are a device journey's. Another tab's finish tells
+this page nothing, a gap the record names, so step 2 is staged in one tab
+with the delete held; two tabs are step 4's alone.
 
 **What stays in the specs, and why.** `pending-delete.service.spec.ts`
 and `pending-delete-resume.spec.ts` hold every row of the two tables and
@@ -28335,12 +28434,44 @@ tooltip is the chart's own, made active as that journey makes it.
    scrolls inside its region and the page does not scroll sideways; the
    heads stay.
 
-**Not driven yet.** The steps are written from the record and its cases;
-the reading is written here when the journey is first driven. A tooltip
-under a real pointer is read only in a pane in view; the active points
-are the chart's API otherwise. Step 3 is paint and is not read in a
-hidden pane, and a ratio of 2 or 3 needs a dense screen or the pane's
-device emulation; where neither is had it is written as not read.
+The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+read the six steps at 1440 by 900 in light and step 6 at 375 by 812 in
+light and dark, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators and the bundle
+naming only `demo-home-account`. The pane was hidden, the frame probe
+giving 0 frames in 400 ms, so nothing was read in view but what a capture
+forced a frame for ([In a hidden pane](#in-a-hidden-pane)).
+The seed was both scripts with `--detected-recurring` alone.
+
+Step 1: in yen the four lines read *Income: ¥988,759,822*, *Total
+Expenses: ¥124,121,571* and last year's two, the first two the cells of
+*Monthly Details*, the axis at ¥0, ¥100,000,000; in dollars the lines
+read in three languages in the cells' own form, $ in English and
+Japanese and US$ in Traditional Chinese. Step 2: the page holds a rate
+for KWD, and the tooltip and the cells read *KWD 1,899,096.501* and *KWD
+238,398.482* alike. Step 3 was read at the pane's own ratio, which is 2,
+from the canvas's pixels and a capture, this year's two series hidden
+through the chart since the seed's hostile rows leave last year's bars a
+pixel high: the hollow bar edged 2px on its four sides, the axis side
+among them, and the hatch's stripes unbroken into the corners. A ratio of
+1 was not had, so the stripes were not compared across ratios. Step 4:
+the region named *Cash-flow Forecast, scrollable table*,
+キャッシュフロー予測、スクロールできる表 and 現金流預測，可捲動的表格,
+the caption kept, the heads at the region's top after a scroll on the
+card's own ground, answering a hit test over two rows behind them. Step
+5: the table stayed open through Japanese and Traditional Chinese, heads,
+caption and dates in each and none of 59 rows holding an English word.
+Step 6: the table 342px wide scrolls inside a region of 263 and the page
+does not scroll sideways, in light and dark.
+
+One thing about the method: the chart does not rebuild a tooltip whose
+active points are set to the same points, so after a change of language
+or currency the points are cleared and set again; left standing, the
+tooltip reads in the language before.
+
+Not read: anything in view; a tooltip under a real pointer; the dark
+theme at 1440; a second pixel ratio.
 
 **What stays in the specs, and why.**
 `monthly-comparison.component.spec.ts` holds the label in USD, JPY and
@@ -28374,34 +28505,67 @@ a card nested in a card that sets its edge drew its parent's edge.
    draws Material's layer.
 2. **A tapped row and a tapped card.** The same on a transaction row, a
    budget card and a dashboard card. **Pass:** none keeps a hover ground
-   or shadow after the tap.
-3. **Hover where a pointer hovers.** At 1440, a pointer over the same
-   three. **Pass:** each draws its hover look, and loses it as the pointer
-   leaves.
+   or shadow after the tap. The row's tap opens its form, which Escape
+   does not close.
+3. **Hover where a pointer hovers.** At 1440, a pointer over the tab and
+   the table's row. **Pass:** each draws its hover look, and loses it as
+   the pointer leaves. A budget card and a dashboard card have no hover
+   look at any width.
 4. **A dialog under a keyboard.** At 375 wide open *Add Transaction*,
    set `--safe-top: 44px` on the root and write `--visual-height` as
    400px, 150px, 80px and 60px. **Pass:** the pane is at most 332px,
    106px, 36px and 16px high; in each the pane stays inside the visible box, with its title
    and close in reach. Removed, the dialog is as it was.
-5. **A nested card in high contrast.** In both high-contrast palettes,
-   the cards nested inside the six that set an edge of their own.
-   **Pass:** each nested card's edge is `--border-primary`, not its
-   parent's colour, 1px or more.
+5. **A nested card in high contrast.** Diagnostic-grade, since no page
+   nests one: in both high-contrast palettes, a card appended inside one
+   of the six that set an edge of their own. **Pass:** the nested card's
+   edge is `--border-primary`, not its parent's colour, 1px or more.
 6. **A card title beside an avatar.** On `/ai` and on a card with an
    avatar elsewhere. **Pass:** the title's line height is Material's
    title-large on both, the same figure.
 7. **By category's stat figures at 320 and *Extra large*.** On Reports'
-   *By category*, at 320 wide with the text size *Extra large*, the panel
-   shut and open. **Pass:** each figure is whole inside its card, none
-   clipped, and the page does not scroll sideways.
+   *By category*, at 320 wide with the text size *Extra large*, a
+   category's panel shut and open. **Pass:** open, each of its four
+   figures is whole inside its item, none clipped, and the page does not
+   scroll sideways; shut, the figures are hidden with the panel's
+   content.
 
-**Not driven yet.** The steps are written from the record and its cases;
-the reading is written here when the journey is first driven. A finger is
-not had in a desktop browser: the pane's touch emulation under 768px is
-what answers `(hover: none)`, its taps arrive as mouse clicks, and a real
-tap's sticky hover is a device's to show. A real keyboard over a dialog
-is a device's too; step 4 writes the height the service would. Step 7 is
-the reading the record could not reproduce in a spec.
+The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+read the seven steps in light, steps 1, 2 and 4 to 6 at 375 by 812, step
+3 at 1440 by 900 and step 7 at 320 by 800, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators and the bundle
+naming only `demo-home-account`. The pane was hidden, the frame probe
+giving 0 frames in 400 ms, so nothing was read in view but what a capture
+forced a frame for ([In a hidden pane](#in-a-hidden-pane)).
+The seed was both scripts with `--detected-recurring` alone.
+
+Step 1: with `(hover: hover)` false, the tapped *Goals* tab matched
+`:hover` and its ripple layer stood at opacity 0, and at 0 after a tap on
+the page; a real Tab onto a tab drew the layer at 0.12. Step 2: a budget
+card, a dashboard card and a row each matched `:hover` after a real click
+and kept the ground and shadow they had before it. Step 3: the tab's
+layer went 0, 0.04, 0 and the table's row took its muted ground and lost
+it under a real pointer; the two cards have no hover look, which the step
+now says. Step 4: the pane's height read 332px, 106px, 36px and 16px, the
+pane inside the visible box each time and *Close* answering a hit test at
+the first two; at 36px and 16px the dialog's surface scrolls and the
+title and *Close* are reached by scrolling it. Without the 44px inset the
+same four heights read 376px, 126px, 80px and 60px, so the step's figures
+rest on it. Step 5, for the budget card and `/about`'s donate card: the
+appended card's edge 1px of `--border-primary` in both palettes, its
+parent's own `::after` transparent. Step 6: 28px on `/ai`'s nine titles
+and on import history's three, the token's figure. Step 7: with *Groceries*
+open, *$846,340.70* at 56 to 180 across in an item 44 to 268 wide, whole
+in English, Japanese and Traditional Chinese, nothing clipped and nothing
+scrolling sideways; shut, the panel's content is hidden and 0px high.
+
+Not read: anything in view; the dark theme outside step 5; 320 wide for
+steps 1 to 4; the other four cards of step 5. A finger is not had in a
+desktop browser: the pane's touch emulation under 768px is what answers
+`(hover: none)`, its taps arrive as mouse clicks, and a real tap's sticky
+hover is a device's to show. A real keyboard over a dialog is a device's
+too; step 4 writes the height the service would.
 
 **What stays in the specs, and why.** `hover:check` holds every hover
 rule under the query; `tab-hover-layer.spec.ts` the tab's rule against
@@ -28430,9 +28594,10 @@ pasted whole into the console and its summary and rows read.
 
 1. **A control scrolled out of its strip.** On `/household` at 320 wide
    and text size 1.3, run P3. **Pass:** the period selector's *Year*
-   toggle is not read as covered by the calendar button; its row prints
-   `shown` beside `area`; the summary counts it under `scrolledOut` only
-   where none of it shows; `cutOff` is 0.
+   toggle is not read as covered by the calendar button, and so prints no
+   row; each row P3 does print carries `shown` beside `area`; the summary
+   counts a control under `scrolledOut` only where none of it shows;
+   `cutOff` is 0.
 2. **A row under the bottom bar.** On `/transactions` at 375 wide, a row
    scrolled half under the bar; run P3 and P4. **Pass:** P3 counts the
    row's points on the bar as `underBar`, not in `takenBy`, and does not
@@ -28456,25 +28621,72 @@ pasted whole into the console and its summary and rows read.
    it with P3 and P4.
 7. **`--split`.** On `/transactions`, *Hardware store run*. **Pass:**
    three rows of this month, $55.00, $18.90 and $22.50, that make $96.40;
-   the first's edit form opens as an existing split's, with its three
-   parts and its note, at text size 1.0 and at 1.15, every field whole at
-   375 wide. It is cancelled.
-8. **`--more-months`.** On `/transactions`, search *Grocery run*, then
-   *Power bill*. **Pass:** five rows of each, one in each of the five
+   the first's edit form opens as one part of a split, *One part of a
+   split purchase. Its other parts are edited on their own.*, with its
+   note, at text size 1.0 and at 1.15, every field whole at 375 wide. It
+   is cancelled.
+8. **`--more-months`.** On `/transactions`, under dates that span the
+   five months, search *Grocery run*, then *Power bill*. **Pass:** five
+   rows of each, one in each of the five
    whole months before this one, and a *Salary* of $4,200.00 on the first
    of each of those months; Reports' *Monthly Comparison* draws the five
    months with them counted.
 9. **Without the flags.** On emulators started afresh and both seeds run
    with `--detected-recurring` alone. **Pass:** *Airport transfer* has no
-   maps link, and no *Hardware store run*, *Grocery run* or *Power bill*
-   is listed.
+   maps link, and no row named *Hardware store run*, *Grocery run* or
+   *Power bill* is listed.
 
-**Not driven yet.** The steps are written from the record and its cases;
-the reading is written here when the journey is first driven. Each
-probe's reading is the DOM's and `elementFromPoint`'s; in a hidden pane
-it is still made, and nothing it prints is a claim about paint. The
-third reading [journey 212](#212-the-rows-tap-square) owes, and the split
-edit form at 1.15, are steps 6 and 7.
+The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+read the nine steps in light, the probes at 375 by 812 and at 320 by 800
+and the seeded rows at 1440 by 900 and at 375, in the desktop browser pane against the auth, firestore and storage
+emulators, the app served on port 4300 from this checkout with the working
+directory checked for the server and for the emulators and the bundle
+naming only `demo-home-account`. The pane was hidden, the frame probe
+giving 0 frames in 400 ms, so nothing was read in view but what a capture
+forced a frame for ([In a hidden pane](#in-a-hidden-pane)).
+Step 9 was read first, from the emulator, on the seed the other four
+journeys ran on; the emulators were then stopped and started afresh and
+both seeds run, the audit's with all four flags. The probes were loaded
+from a static server of their folder on port 4399.
+
+Step 1: P3 passed with 32 targets, none covered and `cutOff` 0, the *Year*
+toggle at 206 to 255 beside the calendar button at 256 to 296. Step 2: a
+row at 707 to 790 over a bar at 748 to 812 printed its area 335×83 and
+shown 335×42, taken by nothing, the summary's `underBar` 1; P4 listed no
+pair. Step 3: with a goal card's actions row cut, P3 listed *Delete
+Concert tickets*, area 44×40 and shown 24×40, `cutOff: true` and `fail`,
+its summary failing with `cutOff` 1 and P4's counting 1; the style
+removed, both summaries read as before. Step 4: with *Add Transaction*
+open P3 passed over the dialog's 20 targets, and the bar's add button
+printed no row without it. Step 5: P1 passed with `drawersLeftOut` 12 and
+P2 with 16, no row named for its drawer; the hostile rows wrap and none
+is cut, so P2 printed none. Step 6: the row's link, to the maps search for
+37.6213,-122.379, at both widths. Step 7: the three rows and their sum,
+and the first's form as the step now says, at 16px and at 18.4px.
+
+Step 8 found a defect. The emulator holds five of each row, and under the
+dates of July to November the list read five *Grocery run*, five *Power
+bill* and a *Salary* of 4200 on the first of each month, with *Monthly
+Comparison* drawing August to November at $4,200.00 against $164.99 to
+$178.19. Searched with no dates set, on this account of 147 rows, the
+list held six matches for *Grocery run* at 300 ms and three by 700 ms,
+September, August and July, under a header reading *(3+)*, and stayed so:
+the window had paged down to its end, 122 rows held and its head trimmed,
+and with three rows listed nothing scrolls to ask for the head again. It
+is not fixed here.
+
+Step 6 is the third reading [journey 212](#212-the-rows-tap-square) owed:
+a dispatched click on the link opened no form. P3 listed the link, 403×18
+with 122×18 shown inside the row's strip, under its 24px floor and its
+right-hand point taken where the strip's tag indicator stands, and failed
+it; P4 listed no pair.
+
+Not read: anything in view; the dark theme; the probes at 1440; step 9 in
+the page, the session of that seed having been ended by
+[journey 247](#247-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard)'s
+last step. Each probe's reading is the DOM's and `elementFromPoint`'s; in
+a hidden pane it is still made, and nothing it prints is a claim about
+paint.
 
 **What stays in the specs, and why.** `audit-probes.spec.ts` runs each
 probe's own text over hosts made for it: the shown part and the floor, a
@@ -29271,6 +29483,33 @@ No application code changed. Torn down after the last reading: the origin
 cleared from a static page, the pane's tab closed, the 4300 server and the
 emulators stopped, the sessions file and the logs deleted, and both ports
 checks printing nothing.
+
+**2026-12-29, journeys 246 to 250, in the desktop browser pane.** The tree
+at `14b6e7f2`, the auth, firestore and storage emulators and the app on
+port 4300 started from this checkout, both seeds run, the audit's with
+`--detected-recurring` alone for journeys 246 to 249 and, on emulators
+started afresh, with all four flags for journey 250, Alex signed in by the
+session record. The pane was hidden throughout, the frame probe at 0, so
+every reading is of the DOM, the model, a canvas's pixels and the
+stand-ins' logs, with the few frames a capture forced, at 1440 by 900, at
+375 by 812 and at 320 by 800. The run first read again the two things the
+first run met, [journey 242](#242-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed)'s
+notice now 8px clear of the form's buttons and
+[journey 245](#245-view-through-a-window-that-is-still-reading)'s row in
+view under its form at 1440.
+
+| Journey | Result |
+|---|---|
+| [246](#246-two-alike-told-apart-a-flag-and-a-dot-through-their-buttons-and-a-record-that-counts-its-images) | Ten steps read, step 9 short of its wrap; the staged answer is now two receipts, step 8 names where the invite stands and its inviter's full name, and step 10 its plain tag |
+| [247](#247-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard) | Nine steps read, step 2 by a scripted press since the pane's key tool ends the Undo window before its key; step 6 now presses the header twice. The date header's first press reads `aria-sort` `none` over a list still in date order |
+| [248](#248-monthly-comparisons-tooltip-its-hollow-bars-and-a-tables-heads) | Six steps read, the bars from the canvas at a ratio of 2 alone; KWD has a rate |
+| [249](#249-a-touch-screens-hover-a-dialog-under-a-keyboard-and-a-nested-cards-edge) | Seven steps read, step 5 on two of the six cards; steps 2, 3, 5 and 7 now say what the page holds. Step 4's figures rest on the 44px inset |
+| [250](#250-the-probes-read-in-a-page-and-the-seeds-three-flags) | Nine steps read; step 7's form is one part of a split, not three parts. Step 8 met a defect, not fixed: a search with no dates on an account past the window's 100 rows lists only the oldest matches. The maps link is 18px high, under P3's floor |
+
+No application code changed. Torn down after the last reading: the origin
+cleared from a static page, the 4300 server, both sets of emulators and
+the probes' static server on 4399 stopped, the sessions file and the logs
+deleted, and both ports checks printing nothing.
 
 ## Evidence
 
