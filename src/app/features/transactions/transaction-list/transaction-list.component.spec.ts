@@ -534,6 +534,58 @@ describe('TransactionListComponent', () => {
       expect(row.getBoundingClientRect().top - boxTop).withContext('the anchor row, px from the box\'s top').toBeCloseTo(stood, 0);
       expect(scroller.scrollTop).withContext('the box, px: the 600 trimmed above the row, once').toBe(began - 600);
     });
+
+    describe('with a scroll to a row View named still out', () => {
+      keepThePageWhereFound();
+
+      /** Resolves once the box has stood at one place for twelve frames, or after 240 of them. */
+      async function atRest(): Promise<void> {
+        let stood = scroller.scrollTop;
+        let still = 0;
+        for (let frame = 0; frame < 240 && still < 12; frame++) {
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+          still = scroller.scrollTop === stood ? still + 1 : 0;
+          stood = scroller.scrollTop;
+        }
+      }
+
+      /** How far the middle of row `id` stands from the middle of the box, px. */
+      function offCentre(id: string): number {
+        const row = scroller.querySelector<HTMLElement>(`[data-tx-id="${id}"]`)!.getBoundingClientRect();
+        const box = scroller.getBoundingClientRect();
+        return Math.abs((row.top + row.bottom) / 2 - (box.top + box.bottom) / 2);
+      }
+
+      /** The box at its top, the rows below its fold, and a scroll to the first row started. */
+      function startTheScroll(): string {
+        scroller.style.overflowAnchor = 'none';
+        scroller.scrollTop = 0;
+        const id = txns[0].id;
+        (inside.componentInstance as unknown as { scrollToTarget(id: string): void }).scrollToTarget(id);
+        TestBed.tick();
+        return id;
+      }
+
+      it('ends on the row when a prepended page lands under the scroll: the anchor\'s write ends the glide, and the scroll is asked for again', async () => {
+        const id = startTheScroll();
+
+        await fetchWhile('top', () => (above.style.height = '1300px'));
+        await atRest();
+
+        expect(offCentre(id)).withContext('the row\'s middle from the box\'s middle, px').toBeLessThan(2);
+      });
+
+      it('leaves the list where the anchor put it once the reader has turned the wheel: the scroll is not asked for again', async () => {
+        startTheScroll();
+        scroller.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 }));
+
+        await fetchWhile('top', () => (above.style.height = '1300px'));
+        const written = scroller.scrollTop;
+        await atRest();
+
+        expect(scroller.scrollTop).withContext('the box, px, where the anchor wrote it').toBe(written);
+      });
+    });
   });
 
   describe('post-destroy render guards', () => {

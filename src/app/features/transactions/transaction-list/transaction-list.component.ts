@@ -92,6 +92,13 @@ const PREFETCH_MARGIN_PX = 600;
  */
 const MAX_AUTO_FETCHES = 10;
 const HIGHLIGHT_MS = 2000;
+/**
+ * How long after a scroll to a row began the list still asks for it again when an anchor's write
+ * ends it: longer than a glide and the page fetch that glide sets off, on a slow connection too.
+ */
+const LANDING_HOLD_MS = 10000;
+/** What the reader does to the paging root that takes the list off a row it was scrolling to. */
+const LANDING_ENDS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 const TABLE_COLUMNS = ['date', 'category', 'description', 'amount', 'actions'];
 
 /** Counts the lists made, so each one's failed-load sentence has an id of its own. */
@@ -404,6 +411,22 @@ export class TransactionListComponent {
   private fetchCheckScheduled = false;
 
   /**
+   * The row a scroll is out to and the root it scrolls, from scrollToTarget until the reader moves
+   * that root themselves, another row is named, or LANDING_HOLD_MS has gone by. No event gives a
+   * glide's end where it is cut short, so the list does not try to know it: an anchor's write inside
+   * the hold asks for the scroll again (resumeLanding), which moves nothing once the row stands in
+   * the middle.
+   */
+  private landing: { id: string; root: HTMLElement; until: number } | null = null;
+
+  private readonly letGoOfLanding = (): void => {
+    const landing = this.landing;
+    if (!landing) return;
+    this.landing = null;
+    for (const type of LANDING_ENDS) landing.root.removeEventListener(type, this.letGoOfLanding);
+  };
+
+  /**
    * Sort state: 'date' delegates to the server-ordered window (pass-through);
    * amount/description sort the loaded rows client-side and are enabled only
    * when the window holds the complete result set.
@@ -433,6 +456,7 @@ export class TransactionListComponent {
 
   constructor() {
     afterNextRender(() => this.setupEdgeObserver());
+    this.destroyRef.onDestroy(this.letGoOfLanding);
 
     const sharedAt = this.rowSharing.revision();
     effect(() => {
@@ -1350,6 +1374,10 @@ export class TransactionListComponent {
    * pulls the box up at layout to fit: read after the render, that pull was
    * taken for the reader's own scroll and the trim was made up for twice. A
    * drift under one pixel writes nothing.
+   *
+   * A write of the scroll position ends a smooth scroll that is under way,
+   * so one made while the list is still on its way to a row asks for that
+   * scroll again (resumeLanding).
    */
   private async runAnchored(fetch: () => Promise<number>): Promise<number> {
     const containerTop = this.scrollParent
@@ -1382,7 +1410,10 @@ export class TransactionListComponent {
           );
           if (el) {
             const delta = el.getBoundingClientRect().top + this.scrollEl.scrollTop - anchorTop;
-            if (Math.abs(delta) >= 1) this.scrollEl.scrollTop = scrolledTo + delta;
+            if (Math.abs(delta) >= 1) {
+              this.scrollEl.scrollTop = scrolledTo + delta;
+              this.resumeLanding();
+            }
           }
           resolve();
         },
@@ -1401,6 +1432,7 @@ export class TransactionListComponent {
         );
         if (el) {
           el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          this.holdLanding(id);
           this.highlightedId.set(id);
           setTimeout(() => {
             if (this.highlightedId() === id) this.highlightedId.set(null);
@@ -1410,5 +1442,35 @@ export class TransactionListComponent {
       },
       { injector: this.injector }
     );
+  }
+
+  /**
+   * Takes up the row a scroll has just been started to, in the place of any before it, and listens
+   * on the paging root for the reader moving it themselves: a wheel, a touch, a press (the scrollbar's
+   * included) or a key.
+   */
+  private holdLanding(id: string): void {
+    this.letGoOfLanding();
+    const root = this.scrollEl;
+    this.landing = { id, root, until: performance.now() + LANDING_HOLD_MS };
+    for (const type of LANDING_ENDS) root.addEventListener(type, this.letGoOfLanding, { passive: true });
+  }
+
+  /**
+   * Asks again for the scroll to the row the list is on its way to, after an anchor's write has
+   * ended it short. The row gone from the window, or the hold run out, lets the landing go.
+   */
+  private resumeLanding(): void {
+    const landing = this.landing;
+    if (!landing) return;
+    const row =
+      performance.now() <= landing.until
+        ? this.host.nativeElement.querySelector<HTMLElement>(`[data-tx-id="${CSS.escape(landing.id)}"]`)
+        : null;
+    if (!row) {
+      this.letGoOfLanding();
+      return;
+    }
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 }
