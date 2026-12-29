@@ -5928,4 +5928,36 @@ describe('TransactionListComponent a search over an account longer than the wind
 
     expect(firestore.getPageSpy.calls.length).withContext('pages read: the first 50 rows and four of 25').toBe(5);
   });
+
+  describe('on an account of 400 rows, more than ten fetches reach', () => {
+    beforeEach(() => {
+      const newest = new Date(2026, 5, 30, 12).getTime();
+      seeded = Array.from({ length: 400 }, (_, i) =>
+        createTransaction({
+          id: `txn-${String(i).padStart(4, '0')}`,
+          date: Timestamp.fromMillis(newest - i * 60 * 60 * 1000),
+          amount: 10 + i,
+          description: i === 390 ? 'Grocery run' : `row ${i}`,
+        })
+      );
+      firestore.setMockCollection(PATH, seeded);
+    });
+
+    it('reads on to the end while a search lists no row, past ten fetches, and says so with the empty state: a list with no row and a page owed would show nothing at all', async () => {
+      await source.reset({ searchQuery: 'No such words' });
+      await untilNoPageIsAsked();
+
+      expect(shownIds()).withContext('the rows drawn').toEqual([]);
+      expect(source.reachedEnd()).withContext('the window holds the oldest row').toBeTrue();
+      expect(page().querySelector('app-empty-state')).withContext('the empty state').not.toBeNull();
+      expect(firestore.getPageSpy.calls.length).withContext('pages read: 50 rows, fourteen of 25, and the one that came back empty').toBe(16);
+    });
+
+    it('finds the one match in the oldest rows of a search that lists nothing before it', async () => {
+      await source.reset({ searchQuery: 'Grocery run' });
+      await untilNoPageIsAsked();
+
+      expect(shownIds()).withContext('the rows drawn').toEqual([seeded[390].id]);
+    });
+  });
 });

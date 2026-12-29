@@ -88,7 +88,12 @@ import { dialogSize } from '../../../core/config/dialog.config';
 const PREFETCH_MARGIN_PX = 600;
 /**
  * Auto-fill cap per trigger: bounds how much history one search that matches
- * almost nothing can scan.
+ * almost nothing can scan, once it lists a row. A page waits for its render
+ * only where a row is there to anchor on (runAnchored), and the check each
+ * page schedules lands inside the loop then. With no row listed the tenth
+ * page's check lands after the loop and starts it again, so a search that
+ * lists nothing reads on to the end of the account, where the empty state
+ * can say so.
  */
 const MAX_AUTO_FETCHES = 10;
 const HIGHLIGHT_MS = 2000;
