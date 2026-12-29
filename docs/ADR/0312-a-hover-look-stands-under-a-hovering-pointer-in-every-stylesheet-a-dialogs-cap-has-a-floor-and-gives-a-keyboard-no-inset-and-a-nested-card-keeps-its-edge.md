@@ -1,6 +1,6 @@
 # 312. A hover look stands under a hovering pointer in every stylesheet, a dialog's cap has a floor and gives a keyboard no inset, and a nested card keeps its edge
 
-**Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #645, #673, #680, #683, #671
+**Status:** Accepted · **Date:** 2026-12-29 · **Issues:** #645, #673, #680, #683, #671, #678, #600
 
 Reference documentation lives in [../accessibility.md](../accessibility.md),
 [../layout.md](../layout.md), [../ui-overflow.md](../ui-overflow.md) and
@@ -285,9 +285,22 @@ strike them:
 - **A browser without `:has()` does not stack a dialog's actions** (#673).
   Accepted, and noted on 0250: the row stays Material's wrapping row
   there, its buttons at their own widths, and nothing is cut.
-- **The six-line URL notice, the titles compared against `main`, and the
-  calendar in a short window** (#671). Accepted as their records left
-  them.
+- **A long-URL notice takes six lines, 184px, on the narrowest phone at
+  *Extra large*** (#671). Accepted as 0236 left it: Material stops a
+  notice at half the window's height and scrolls it, so nothing of it is
+  out of reach.
+- **Every page's title was read on the branch only, not against a build
+  of `main`** (#671). Accepted as 0238 left it: the comparison would now
+  be made against the commit before that work merged, two trees a month
+  old, and `docs/e2e.md` struck #685's three comparisons for the same
+  reason.
+- **In a window too short for the 354px calendar under *Custom* the
+  overlay is pushed over its button** (#671). Accepted as 0242 left it:
+  it is Material's behaviour for every anchored picker.
+- **`icon-labels:check` cannot read a name built by a method, so the
+  review card's three names are held by the component's spec alone**
+  (#678). Accepted, and noted on 0259: the spec is where they stay held,
+  and 0259 rejected teaching the gate to read a method.
 - **The page panned behind a dialog's backdrop in the native web view**
   (#600). Accepted, and noted on 0263: the dialog keeps its place with
   its title and close in view, and what moves is behind the backdrop.

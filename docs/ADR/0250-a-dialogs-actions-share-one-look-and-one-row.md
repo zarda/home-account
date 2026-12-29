@@ -775,8 +775,8 @@ The typed confirm of delete all was not entered.
 - **A browser without `:has()`** does not stack a row: it stays
   Material's wrapping row, its buttons at their own widths.
   *2026-12-29: accepted in
-  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
-  nothing is cut there, and no fallback is written.*
+  [0312](0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
+  (#673): nothing is cut there, and no fallback is written.*
 - **Material's forced-colours line.** Material sets the row's top line to
   `CanvasText` in forced colours, by one class; the shared rule's line,
   one class and one element, out-ranks it there too. The forced-colours
