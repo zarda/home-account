@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, and 79 to 240.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, and 79 to 250.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -134,7 +134,12 @@ text size switched and put back, one row deleted and undone, a made-up
 Gemini key saved and removed, and the origin's Firestore database
 deleted in the browser; and, for journeys 236 to 240, the welcome
 skipped once, Alex's date format and base currency changed and put
-back, and one receipt queued and cleared.
+back, and one receipt queued and cleared; and, for journeys 241 to 250,
+receipts queued, drained in part and cleared, rows added, edited, split
+and deleted, a budget made, two photos imported, a PIN set and removed,
+member documents and a summary written past the rules, and Alex's date
+format, provider, language, Undo length, base currency and text size
+changed and put back.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
@@ -812,7 +817,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77 and 79 to 240 are not in this table: they write freely, but
+Journeys 68 to 77 and 79 to 250 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -932,7 +937,9 @@ other save in it is refused before any request. Journey 238 queues one
 receipt and clears it, and signs Alex out and in again. Journey 239
 changes the base currency to the yen and puts it back. Journeys 236 and
 240 write nothing. The run of journeys 236 to 240 skipped the welcome
-once.
+once. Journeys 241 to 250 write what each names in its steps; 243, 244
+and 249 write nothing but a look or a text size they put back, and 250
+writes nothing in the app, its rows being the seed's.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1761,6 +1768,31 @@ while the header returns was not staged, under
 The teardown cleared the origin from a static file of the same origin,
 five databases deleted and none blocked, stopped the server on 4300 and
 the emulators, and deleted the sessions file.
+
+Journeys 241 to 250 run in the same kind of session, as Alex, with Sam
+for one step of 246, and call no function. They read
+[ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)
+to
+[ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)
+and
+[ADR 0315](ADR/0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md):
+a half-landed queue and a reconnect (241), two picks of one control, a
+failed catalog and a save that landed (242), a landing that leaves the
+page with its reader (243), the stale line and the cards that wait (244),
+*View* through a window still reading (245), names, a flag, a dot and a
+record's count (246), the lock screen, a late Undo and an ended session
+(247), Monthly Comparison's tooltip and a table's heads (248), a touch
+screen's hover, a dialog's cap and a nested card's edge (249), and the
+probes in a page with the seed's three flags (250). Each is written at
+1440 by 900 and at 375 by 812, in light and dark, and in Japanese and
+Traditional Chinese where its words changed. Journeys 241 to 249 run on
+both seeds with `--detected-recurring` alone; journey 250 runs last, on
+emulators started afresh and the audit's seed run with all four flags,
+since the three new ones add rows other journeys' figures do not count.
+None has been driven yet: each ends *Not driven yet*, and its reading is
+written under it at its first run. Every refused, held and stopped read,
+refused save, staged answer and dispatched event in them is a stand-in in
+the page, named in its journey.
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
@@ -3016,7 +3048,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129 and 131 to 240 call no function, and neither do 72 and 73;
+Journeys 79 to 129 and 131 to 250 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3148,7 +3180,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186 and 197 to 240, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186 and 197 to 250, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -3164,7 +3196,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186, 197 to 220 and 227 to 240 the audit's seed takes
+   For journeys 166 to 186, 197 to 220 and 227 to 250 the audit's seed takes
    one flag after the file:
 
    ```bash
@@ -3176,6 +3208,26 @@ trigger on an empty mail host (check 2).
    Patterns tab finds as a detected monthly payment: the row journey 169
    opens. Without the flag none is written, and every figure another
    journey pins on this seed stands.
+
+   Three more flags work the same way, alone or together and in any
+   order
+   ([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)):
+
+   ```bash
+   node docs/ui-audit/tools/seed-audit.mjs <scratch>/sessions.json --detected-recurring --maps-link --split --more-months
+   ```
+
+   | Flag | What Alex also gets | Read by |
+   |---|---|---|
+   | `--maps-link` | The hostile row *Airport transfer* (`ovf-004`) with its airport's coordinates, and so a maps link; no row is added | journey 212's step 4, and journey 250 |
+   | `--split` | One purchase of this month, *Hardware store run* of $96.40, over three rows as the app's split writes them (`audit-split-0` to `audit-split-2`) | journey 250 |
+   | `--more-months` | A salary, a grocery run and a power bill in each of the five whole months before this one, fifteen rows | journey 250 |
+
+   A journey that pins a count or a figure on this seed was read without
+   the three, and with them Alex holds eighteen more rows: run them for
+   the journeys the table names and run the seeds again, on emulators
+   started afresh, for the others. A word that starts with `--` and is no
+   flag stops the run before anything is written.
 
 8. **The origin starts clean.** At `http://localhost:4300`, unregister the
    service worker, delete the caches and every IndexedDB database, and clear
@@ -4001,6 +4053,16 @@ here. Both are gitignored.
 | 238 | A held queue button's reason, and a receipt whose owner left (emulators; the queued receipt, the events, the held read and the sign-out diagnostic-grade) | *Sync Now* and *Clear Queue* held and described by the card's lines with nothing waiting, offline and during a read; a receipt left pending, with no notice and nothing written, when its owner signs out during the read | in-pane only |
 | 239 | A tooltip's figure and its table's (emulators; the active points diagnostic-grade) | Spending Analysis's and Forecast's own tooltips beside their tables' cells, in dollars and in yen; an empty line for an empty cell | in-pane only |
 | 240 | The phone header's pointer and padding, and the recurring row (emulators; the swapped figures, the text size and the pointer events diagnostic-grade) | A recurring row's button kept on its figure's line at 375 and 320 and at text size 1.3; the scroll padding at 64px with the phone header away; no tooltip on a touch screen, and one opened and closed where a pointer can hover | in-pane only |
+| 241 | A half-landed queue, and a reconnect (emulators; the reader's answers, the refused row and the `online` event diagnostic-grade) | The count of rows that landed in a failed receipt's notice, in three languages; the last try's notice; a reconnect saying what is out of tries and nothing where it only sends | not driven yet |
+| 242 | Two picks of one control, a failed catalog, and a save that landed (emulators; the refused and held saves, the failed catalog and the failed recalculation diagnostic-grade) | A control left on its newer pick; one provider field written; no language saved without its catalog; an Undo length from the pick; a form that closes over a write that landed and says what did not follow | not driven yet |
+| 243 | A landing that leaves the page with its reader (emulators; every refused and held read diagnostic-grade) | Focus the reader took to a held heading left there; a landing out of view focused without a scroll; the household's *Retry* landing on its notice; a scrolling key heard between two resets | not driven yet |
+| 244 | The stale line, and the cards that wait for a first read (emulators; the stopped and held reads, the network switch and the `offline` event diagnostic-grade) | The stale line kept through a cache's answer and cleared on the server's; the household kept under it; a failed comparison said, with *Retry*; the insights and the recap waiting for the budgets' first read; both lines' edges in four looks | not driven yet |
+| 245 | *View*, through a window that is still reading (emulators; the held reads and the set filters diagnostic-grade) | *View* waiting for the window, jumping with no filter, clearing a search after its jump, and never opening under a filter; a `?tx=` arrival's spinner | not driven yet |
+| 246 | Two alike told apart, a flag and a dot through their buttons, and a record that counts its images (emulators; the provider's answers, the nameless members and the markdown diagnostic-grade) | The review card's names, flag and dot in the accessibility tree; the upload list and the camera's move menu; a record's heading counting its images in three languages; numbered nameless members; an invite's buttons naming its inviter | not driven yet |
+| 247 | The lock screen's insets, an Undo that came too late, and a session ended under the dashboard (emulators; the insets, the held delete, the held lock and the ended session diagnostic-grade) | `/lock` padded by its insets; an Undo over a row already deleted saying so, the count right; a lock request taken back, read from a second tab; *View* under a new filter and a flipped sort; an append that trims; the dashboard through an ended session | not driven yet |
+| 248 | Monthly Comparison's tooltip, its hollow bars, and a table's heads (emulators; the active points and the base currency diagnostic-grade) | The tooltip against *Monthly Details* in yen and in a three-decimal currency; hollow bars edged on four sides and an unbroken hatch; a table's heads kept in view and its region named; a language change under an open table | not driven yet |
+| 249 | A touch screen's hover, a dialog under a keyboard, and a nested card's edge (emulators; the pointer events, the written height and the text size diagnostic-grade) | No hover look left after a tap where nothing hovers; a dialog's cap at four heights; a nested card's own edge in high contrast; stat figures whole at 320px and *Extra large* | not driven yet |
+| 250 | The probes read in a page, and the seed's three flags (emulators; the cut control diagnostic-grade) | P3 and P4 reading a scrolled-out control, a row under the bar and a cut control on the app's own pages; P1 and P2 without the swipe drawer; the rows `--maps-link`, `--split` and `--more-months` write, opened in the app | not driven yet |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -22162,6 +22224,13 @@ and the transaction form's hand-offs to `/import/file`, and Smart Search's
 *apply filters*, which needs an AI provider the emulators do not have; a
 form that stays open through *View* pressed on another page.
 
+*2026-12-29:* *apply filters* is since read on the emulators behind a
+stand-in for the provider, in `routes-arrival.smoke.spec.ts`: the dialog
+closing, the move to `/transactions`, the filtered list, focus on the
+page's heading and its name said once
+([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)).
+It is a staged answer in a harness, not this journey's browser.
+
 **What stays in the specs, and why.** `page-arrival.service.spec.ts`
 holds a dialog that is closing, one that stays, one opened during the
 wait, a newer arrival, a claimed one and focus resting in an overlay
@@ -22236,6 +22305,14 @@ by a trailing space; an account that changes while a write is out; and the
 words over the three catalogs. `routes-arrival.smoke.spec.ts` holds the
 key written to the emulator's `secrets/providers` document. The notice
 beside a real card, and a real blur, are the journey's.
+
+*2026-12-29:* the same smoke file since opens `/ai?section=api-keys` on
+the real route with the read of the stored keys held: focus reaches the
+section's heading only after the release, and focus placed on Back
+meanwhile stays there with the page unmoved
+([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)).
+The hold is a stand-in in front of `FirestoreService.getDocument`; this
+journey's browser has not held that read.
 
 ### 190. *View* on a saved transaction
 
@@ -22550,7 +22627,13 @@ on screen and in the live region, the scroller at 0 and `history.length`
 unchanged; the entry held `import_1` on image 0 and receipt 0 and
 `import_2` on image 1 and receipt 1 under the door `form`, a load of the
 same address restored both, and Back landed on `/dashboard`. The form's
-own scan, which needs a model's read, was not made. Not read: a real scan,
+own scan, which needs a model's read, was not made; *2026-12-29:* it is
+since made on the emulators behind a stand-in for the provider, in
+`routes-arrival.smoke.spec.ts`, a photo picked through the form's own
+input and the review opened at its top under the door `form`
+([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)),
+with the state in the window's history laid by the case, so the router's
+own writing of it is still this journey's. Not read: a real scan,
 which is D6's; a hand-off that lands during a
 run, a confirm or a share's drain; and a join over rows the wizard read
 itself, after which a reload offers the arrived scan alone, as the
@@ -24781,7 +24864,12 @@ branch's probe, with the real clicks of step 3; nothing rests on paint.
   handler, opened *Edit Transaction* with the description *Airport
   transfer* and the amount 68.4; it was cancelled.
 - **Step 4.** The click was a dispatched one. The seed has no maps link
-  on these pages.
+  on these pages. *2026-12-29:* run with `--maps-link`, the audit's seed
+  gives *Airport transfer* its airport's coordinates and with them a maps
+  link
+  ([ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md));
+  the flag was run and the row read back from the emulator, and no page
+  has been opened on it, so the link's reading here is owed.
 - **Step 5.** `/household` at 1024, 375 and 320: four rows, none with a
   button. At 320 and text size 1.3 P3 read the period selector's *Year*
   toggle, 50 by 42, as covered by the calendar button: the toggles are
@@ -27508,6 +27596,709 @@ padding at the header's height with the header's `scrolled-away` class set.
 unchanged. No emulator case was added for these three lines. The row
 at two window widths with figures of nine to fourteen digits, and the padding
 read on a page really scrolled, are the journey's.
+
+### 241. A half-landed queue, and a reconnect
+
+**Emulators**, as Alex on `/ai`, in English at 1440 by 900 and at 375 by
+812, light and dark, with step 2's and step 4's notices read again in
+Japanese and Traditional Chinese; the reader's answers, the refused row
+and the `online` event are **diagnostic-grade**
+([ADR 0304](ADR/0304-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md),
+[receipt-import.md](receipt-import.md), [pwa.md](pwa.md), #708, #710). A
+queued receipt whose first rows landed and whose next was refused was told
+*couldn't be imported … Scan it again*, and the new scan wrote the landed
+rows a second time; and a reconnect that found receipts out of tries said
+nothing. Now the notice counts what landed, and the reconnect says what
+*Sync Now* would. The receipts are 40 by 40 PNGs given to the queue's own
+`queueImage` from the page and the stand-ins are those of
+[journey 227](#227-sync-now-says-what-it-sent), with `processReceipt`
+answered by three expense rows, *Journey row 1* to *Journey row 3*. One
+more refuses a row: `TransactionService.addTransaction` on the root
+service rejects for *Journey row 3* while a flag is up, and calls through
+otherwise. A
+wrapper on `NotificationService` logs each notice and how long it is given.
+
+1. **Two of three land.** Queue one receipt, press *Sync Now* with a real
+   Enter and answer the read. **Pass:** two new rows on `/transactions`;
+   one error notice, *2 transactions from a queued receipt were imported,
+   but the receipt couldn't be finished. It stays in the queue for another
+   try.*; the entry reads `failed` with `landed` 2 in the queue's database.
+2. **The same in two languages.** Clear the queue and the two rows, switch
+   the language, and repeat step 1. **Pass:**
+   キューの領収書は取引を2件取り込みましたが、最後まで完了できませんでした。もう一度試せるよう、キューに残ります。
+   and 佇列中的收據已匯入 2 筆交易，但未能完成。它會留在佇列中，等待再試一次。
+3. **The last try.** In English, press *Sync Now* twice more, the row
+   still refused. **Pass:** no row is written twice, two rows of the
+   receipt and no more; the third try's notice reads *2 transactions from a
+   queued receipt were imported, but the receipt couldn't be finished after
+   3 tries. Check them against the receipt and add what is missing.*; the
+   card's line reads *1 couldn't be imported*.
+4. **A reconnect over it.** Dispatch `offline`, then `online`. **Pass:**
+   one error notice and no success notice, *1 queued receipt was partly
+   imported and couldn't be finished after 3 tries. Check its transactions
+   against the receipt and add what is missing.*; in Japanese
+   キューの領収書1件は一部の取引だけ取り込まれ、3回試しても最後まで完了できませんでした。領収書と見比べて、足りない取引を追加してください。
+   and in Traditional Chinese
+   佇列中的 1 張收據只匯入了部分交易，試了 3 次仍未能完成。請對照收據，補上缺少的交易。
+5. **A reconnect over one that never landed a row.** Clear the queue,
+   queue one receipt and fail its read three times with
+   `AI_CLOUD_UNAVAILABLE`; dispatch `offline`, then `online`. **Pass:** *1
+   queued receipt couldn't be imported after 3 tries. Scan it again.*, an
+   error notice.
+6. **A reconnect that only sends.** Clear the queue, queue one receipt and
+   dispatch `online`, the read held. **Pass:** the receipt is handed out
+   and no notice is raised by the reconnect.
+7. **At 375 wide, light and dark.** With step 3's notice up. **Pass:** the
+   whole sentence is on screen with no ellipsis, inside the window, above
+   the bottom bar.
+
+**Not driven yet.** The steps are written from the record and its cases.
+The reading is written here when the journey is first driven: its date and
+tree, the pane it was read in and whether in view
+([In a hidden pane](#in-a-hidden-pane)), and what was not read. A real
+reconnect, the machine's own connection dropped and restored, is no step
+of this journey in the pane; the dispatched events are what it reads.
+
+**What stays in the specs, and why.**
+`offline-queue-processor.service.spec.ts`, under *after some of its rows
+landed*, holds the count on every path to the failure, a read that throws
+and one that finds nothing after an earlier try landed rows among them;
+`offline-queue.service.spec.ts` the stored count that never falls, what a
+reconnect passes on and the account that changed meanwhile;
+`queue-sync-notice.service.spec.ts` every sentence of both doors over the
+three catalogs, singular and plural. On the emulators
+`offline-queue-processor.service.smoke.spec.ts` lands one row of two,
+refuses the second twice and then lands it, over a strategy that is a
+stub. The notices beside the real card on the signed-in page, in three
+languages and at a phone's width, are the journey's.
+
+### 242. Two picks of one control, a language whose catalog failed, and a save that landed
+
+**Emulators**, as Alex at 1440 by 900 and at 375 by 812, light and dark,
+in English, Japanese and Traditional Chinese, on `/settings`, `/ai`,
+`/transactions` and `/budgets`; the refused and held saves, the failed
+catalog and the failed recalculation are **diagnostic-grade**
+([ADR 0305](ADR/0305-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md),
+[app-lock.md](app-lock.md), [i18n.md](i18n.md),
+[accessibility.md](accessibility.md), #621, #664, #708, #710). An older pick's refusal
+put a control back over a newer pick; a provider select wrote the whole
+map; a language was saved though its catalog never came; a new Undo
+length waited for the account; and a form whose write landed said
+*Couldn't save*. The refusal is
+[journey 228](#228-a-failed-save-names-its-setting)'s stand-in on
+`AuthService`, here able to hold a save and then refuse or pass it, with
+that journey's stand-ins for the provider selects. The catalog is failed
+by a stand-in on the page's `fetch` that rejects `assets/i18n/ja.json`
+while a flag is up. A wrapper on `NotificationService` logs each notice.
+
+1. **Two picks of the date format.** On `/settings?panel=preferences`,
+   hold saves; pick DD/MM/YYYY, then YYYY-MM-DD, by real keys; refuse the
+   first and pass the second. **Pass:** the select reads YYYY-MM-DD and
+   stays there; one notice, *Couldn't save “Date Format” to your account.*
+2. **Both refused.** Hold again, pick DD/MM/YYYY then MM/DD/YYYY, refuse
+   both. **Pass:** the select reads YYYY-MM-DD, the account's; two notices.
+3. **One provider select, one field.** On `/ai`, pick *Anthropic Claude* in
+   *Receipt Scanning* with saves passing. **Pass:** the stand-in's log
+   holds one write, of `preferences.llmProviderPreferences.receiptScanning`
+   alone; the other four selects
+   read as before, on screen and in the profile.
+4. **A language whose catalog fails.** Back on the preferences panel, with
+   the catalog failed, pick 日本語. **Pass:** the page stays in English,
+   `lang="en"`; the select goes back to *English*; no save is sent and the
+   profile's `language` is unchanged.
+5. **Three picks while a catalog is out.** With the catalog held and then
+   let through, pick 日本語, 繁體中文, 日本語. **Pass:** the page ends in
+   Japanese and one save is sent, of `ja`.
+6. **A new Undo length, from the pick.** On `/settings?panel=accessibility`
+   hold saves and pick *30 seconds* under *Time to undo a delete*, the
+   account's being *10 seconds*; on `/transactions`, opened by the
+   header's router, delete a row. **Pass:** the notice is given 30 s, the
+   save still out; pass the save and the select still reads *30 seconds*.
+   Refused instead, the select goes back to *10 seconds* and the next
+   delete is given 10 s.
+7. **A transaction whose write landed.** With
+   `BudgetService.recalculateBudgetsForCategory` rejecting once, add *Journey
+   lunch*, 12.34, *Groceries*. **Pass:** the form closes; one row is
+   added; the notice reads *Added Journey lunch* and then *Its budgets
+   could not be updated.*, beside *View*. In Japanese the second sentence
+   is 予算の金額は更新できませんでした。 and in Traditional Chinese
+   預算金額未能更新。
+8. **A budget whose write landed.** With
+   `BudgetService.recalculateBudgetSpent` rejecting once, a budget made on
+   `/budgets`. **Pass:** the form closes, the budget is listed once, and
+   the notice ends *Its spent amount could not be updated.*
+9. **A write that did not land.** With `FirestoreService.addDocument`
+   rejecting, press Save on the add form. **Pass:** the form stays open
+   with what it held; *Couldn't save the transaction.*; no row is added.
+   On the budget form, *Couldn't save budget Journey budget.*
+10. **At 375 wide, light and dark.** Steps 7 and 9. **Pass:** each notice
+    whole, inside the window.
+
+**Not driven yet.** The steps are written from the record and its cases;
+the reading is written here when the journey is first driven. The exact
+method each stand-in is laid on is confirmed against the tree at the run
+and written beside its step. The timed sentence a screen reader hears
+after a delete, *… is available for 10 seconds. It ends sooner if …*, is
+not on screen and is read from the live region in the DOM, not by ear.
+
+**What stays in the specs, and why.** `newest-pick.utils.spec.ts` and the
+seven panels' specs hold each order of two saves on each control;
+`profile-settings.component.spec.ts` the language's four rows, the catalog
+failed through `HttpTestingController`; `undo-window.service.spec.ts` and
+`pending-delete.service.spec.ts` the held length;
+`transaction-form.component.spec.ts` and `budget-form.component.spec.ts`
+each rejection by where it came. On the emulators
+`profile-settings.component.smoke.spec.ts` refuses a whole profile. Two
+picks made by real keys on the signed-in page, and the forms closing over
+a row really written, are the journey's.
+
+### 243. A landing that leaves the page with its reader
+
+**Emulators**, as Alex in English at 1440 by 900 and at 375 by 812, light
+and dark; every refused and held read is **diagnostic-grade**
+([ADR 0306](ADR/0306-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md),
+[page-states.md](page-states.md), [accessibility.md](accessibility.md),
+[dashboard.md](dashboard.md), #680, #708, #710). A *Retry*'s landing took focus from a
+reader who had moved it to the heading themselves, and scrolled the page
+to a landing far from where the press was made. Now the landing moves only
+the focus the hold put there, and a landing out of view is focused where
+it stands. The stand-in and the way each read is refused, held and
+released are
+[journey 236](#236-retry-keeps-focus-on-every-page)'s. The page's scroll
+position, `.main-container`'s `scrollTop`, is read before the press, with
+the read out and after the landing.
+
+1. **Focus the reader took to the heading, on Budgets.** With focus on
+   the tab label *Budgets*, refuse the read; press Enter on *Retry*, held;
+   move focus to the `h1` from the console; release. **Pass:** six budgets
+   drawn and focus still on the `h1`.
+2. **Focus that left and came back.** The same, with a real Tab off the
+   heading and Shift+Tab back before the release. **Pass:** focus stays on
+   the heading.
+3. **A click on the held heading.** With the read held and focus on the
+   heading by the hold, click the heading; release. **Pass:** focus stays.
+4. **A landing out of view, on Reports.** Refuse the period's read, press
+   Enter on *Retry* at the top of the page; release. **Pass:** focus is on
+   the chart's *Show as table*, and `scrollTop` is what it was at the
+   press: the page is not taken down to it.
+5. **A reader who scrolled away.** The same, scrolling to the foot of the
+   page while the read is out. **Pass:** the browser scrolls *Show as
+   table* into view, below the header.
+6. **The household's *Retry*, to the notice.** On `/household`, with the
+   page's client offline (`disableNetwork`) and nothing of the household
+   cached, refuse the read and press Enter on *Retry*, so the page turns
+   to *Not loaded on this device*. **Pass:** focus is on the notice, a
+   region named by that title; with `enableNetwork` the household's view
+   draws and takes focus.
+7. **A period change over a retried read, on Reports.** Retry held; pick
+   another period from the console; release. **Pass:** focus is handed on
+   when the new period's read draws.
+8. **A key that scrolls, between a navigation's two resets.** Follow a
+   link by Enter and press Page Down at once. **Pass:** the page stays
+   where the key took it; the second reset does not pull it to the top.
+9. **At 375 wide**, steps 4 and 5, the phone header present. **Pass:** the
+   same, a landing under the header counted as out of view.
+
+**Not driven yet.** The steps are written from the record and its cases;
+the reading is written here when the journey is first driven. Step 8 needs
+the pane in view: a hidden pane runs no frame between the two resets
+([In a hidden pane](#in-a-hidden-pane)). At 375 wide the pane emulates a
+touch phone and real keys still arrive as a keyboard's.
+
+**What stays in the specs, and why.** `focus-when-rendered.spec.ts` holds
+the hold, `inView` and both arms of a landing in a host of its own;
+`failed-reads.spec.ts` each surface through its real service, the landing
+staged out of view; `household.component.spec.ts` the notice as a landing;
+`header.component.spec.ts` each key. On the emulators
+`failed-reads.smoke.spec.ts` reads a reader back on Budgets' heading and
+Reports' *Show as table* focused with the page not moved. The pages at
+their real heights over the seed's rows, at two widths, are the
+journey's.
+
+### 244. The stale line, and the cards that wait for a first read
+
+**Emulators**, as Alex in English at 1440 by 900 and at 375 by 812, light,
+dark and both high-contrast palettes, with step 6's sentence in Japanese
+and Traditional Chinese; the stopped and held reads, the network switch
+and the `offline` event are **diagnostic-grade**
+([ADR 0307](ADR/0307-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md),
+[page-states.md](page-states.md), [household.md](household.md),
+[dashboard.md](dashboard.md), #621, #675, #693, #708). The stale line left on an
+answer from the device's own cache; a household read that stopped took the
+household away; the insights were asked for before the budgets had been
+read; and a comparison that failed said nothing. The stop is the tap of
+[journey 181](#181-the-dashboards-cards), laid on both
+`FirestoreService.subscribeToCollection` and
+`subscribeToCollectionAnswers`: it delivers `unavailable` to a listener
+that has answered. The server out of reach is the page's own client,
+`disableNetwork` and `enableNetwork` called from the console.
+
+1. **A read stopped after it answered, on Budgets.** **Pass:** the six
+   budgets stay; the shell's line reads *Some of what's shown may be out
+   of date.* with *Refresh*.
+2. **Refresh, answered by the cache alone.** `disableNetwork`, then a real
+   Enter on *Refresh*. **Pass:** the line stays through the cache's answer;
+   fifteen seconds on it reads *Couldn't refresh. Some of what's shown may
+   still be out of date.*
+3. **Offline over it.** Dispatch `offline`. **Pass:** the offline line
+   stands and the stale line is empty; dispatch `online` and the stale
+   line is back.
+4. **The server answers.** `enableNetwork`, Enter on *Refresh*. **Pass:**
+   the line leaves.
+5. **The household kept.** On `/household`, stop the memberships read
+   after it answered. **Pass:** the household stays on show under the
+   line, not *Your households couldn't be loaded.*; *Refresh* opens the
+   read again.
+6. **A comparison that failed, on the dashboard.** Refuse the read of the
+   period before, before it answers, by a failure and not a refusal.
+   **Pass:** the totals stay; under them *Couldn't load the period before
+   to compare with* and *Retry*; in Japanese
+   比較する前の期間を読み込めませんでした, in Traditional Chinese
+   無法載入用來比較的上一期. *Retry*, passed, draws the comparison.
+7. **The insights wait.** Hold the budgets' first read on a full load of
+   `/dashboard`, a provider armed as
+   [a provider that answers from the page](#a-provider-that-answers-from-the-page).
+   **Pass:** the card shows *Generating insights…* and no request is
+   sent; released, one request; failed instead, one request and the card
+   says *Budgets couldn't be loaded, so these insights leave them out.*
+8. **The recap.** With the weekly recap on and the same read held.
+   **Pass:** the recap draws no budgets line until the read ends.
+9. **The edge, in four looks.** With the stale line up, and then the
+   offline line. **Pass:** each box draws a solid 1px edge in the colour
+   of its words, in light, dark and both high-contrast palettes, and is
+   the size it was, at 1440 and at 375.
+
+**Not driven yet.** The steps are written from the record and its cases;
+the reading is written here when the journey is first driven. A server
+that accepts a connection and never answers is not staged in the pane;
+`disableNetwork` is the client's own switch, as in the emulator case. The
+edge in the system's forced colours is not read in the pane and is the
+forced-colours lane's.
+
+**What stays in the specs, and why.** `stale-reads.service.spec.ts` holds
+every order of cached and server answers, repeats and the bound;
+`household.service.spec.ts` the four reads; `stale-line.component.spec.ts`
+and `shell-lines.forced-colors.spec.ts` the line and its edge;
+`ai-summary.component.spec.ts`, `dashboard.component.spec.ts` and
+`failed-reads.spec.ts` the cards. On the emulators
+`failed-reads.smoke.spec.ts` keeps the line through a *Refresh* the cache
+answers, on a client whose rows a listener of the case holds. The app's
+own persistent cache answering, the line in the shell at a phone's width
+and the cards on a real load are the journey's.
+
+### 245. *View*, through a window that is still reading
+
+**Emulators**, as Alex in English at 1440 by 900 and at 375 by 812, light
+and dark; the held reads and the filters set through the panel's
+component are **diagnostic-grade**
+([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md),
+[routes.md](routes.md), [ui-overflow.md](ui-overflow.md), #678).
+[Journey 190](#190-view-on-a-saved-transaction) reads *View* over a window
+at rest. Pressed while the window was reading, it looked too early and
+opened its form over a list that never went to the row. `history.length`
+and the count of open forms are read at each step, and a notice log is
+kept.
+
+1. **A rename that takes the row out of a search.** Search *lunch*, edit
+   *Journey lunch* to *Journey dinner* and save; press Enter on *View*.
+   **Pass:** a notice, *Filters cleared to show Journey dinner*; the row
+   listed and in view; one form.
+2. **A type filter, and a row a day down.** Set the type filter to income
+   and save an expense dated yesterday through the page's own form;
+   *View*. **Pass:** the filters cleared, the row inside the list's
+   scroller and in view, one form.
+3. **Pressed within 250 ms of typing.** Type into the search field and
+   press *View* on a standing notice before the panel's timer sends the
+   search. **Pass:** the landing waits; the row opens once on the cleared
+   set; no form opens over a list under a filter.
+4. **A tied day, and no filter.** Save a row dated a year back, on a day
+   the seed's rows share, with no filter set; *View*. **Pass:** the list
+   jumps to the date and the row is in view; one form.
+5. **A search that leaves out a row a jump away.** Search *lunxh*, which
+   lists *Journey lunch* by its typo pass; edit and save the year-old row
+   of step 4 through its form opened by the page's own method; *View*.
+   **Pass:** the list jumps to the row's date, the search is then cleared
+   with its notice, once, and the row opens in one form.
+6. **An arrival by link.** A full load of `/transactions?tx=<id>` for the
+   year-old row. **Pass:** the first-load spinner leaves when the jump
+   lands; the row in view; one form; the address without `tx`.
+7. **At 375 wide**, steps 1 and 4. **Pass:** the same, the row clear of
+   the header and the bottom bar.
+
+**Not driven yet.** The steps are written from the record and its cases;
+the reading is written here when the journey is first driven. Step 3's
+quarter second is made with real keys in a pane in view; in a hidden pane
+the panel's timer and the press cannot be told apart and the step is not
+read.
+
+**What stays in the specs, and why.** `transactions.component.spec.ts`
+holds each pass of the landing over a window it steps by hand, the pass
+after a clear and a set that arrives from the panel's timers among them;
+`transaction-window.service.spec.ts` `settled()` over a read that replaces
+another; `transaction-list.component.spec.ts` the anchor across a page
+fetch. On the emulators `transaction-overflow.smoke.spec.ts` reads the
+smooth scroll to a row near the window's edge. The real panel's timers
+under real keys, and the form over the seed's rows, are the journey's.
+
+### 246. Two alike told apart, a flag and a dot through their buttons, and a record that counts its images
+
+**Emulators**, as Alex and then Sam, in English, Japanese and Traditional
+Chinese, at 1440 by 900 and at 375 by 812, light and dark; the provider's
+answers, the nameless members and the hand-made markdown are
+**diagnostic-grade**
+([ADR 0309](ADR/0309-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md),
+[accessibility.md](accessibility.md), [receipt-import.md](receipt-import.md),
+[import-fields.md](import-fields.md), [household.md](household.md), #621,
+#664, #680, #704). Names are read from the accessibility tree, not by ear. The
+provider is
+[a provider that answers from the page](#a-provider-that-answers-from-the-page),
+answering a receipt of two rows, one with an amount graded under the bar.
+
+1. **The review card's names.** On `/import/file`, pick two photos and
+   read them. **Pass:** the split field is named *Split amount off* and
+   the row's description; the notes box *Items, details, or notes for* and
+   the description, while its button stays *Notes*. In Japanese the two
+   read …から分割する金額 and …の品目、詳細、メモなど; in Traditional
+   Chinese 要從…分出的金額 and …的品項、細節或備註.
+2. **The amount's flag.** Tab to the flagged row's amount. **Pass:** one
+   tab stop, the button; its name begins *Double-check this amount —* and
+   ends *Edit amount (currently …)*; the flag's sentence opens as a
+   tooltip when the keyboard reaches it and Escape closes it. Opened for
+   editing, the flag beside the field is its own tab stop again.
+3. **The category's dot.** Tab to a category button. **Pass:** its name is
+   the category; its description the dot's sentence; the dot is hidden
+   from the tree; the tooltip opens on keyboard focus and closes on
+   Escape and when the menu opens.
+4. **The upload list.** With two files picked. **Pass:** a list named
+   *Files to import* of two items; a polite announcement *Files listed:
+   2*; each thumbnail's `alt` empty; the hint names *Move up* and *Move
+   down*; *Add more files* described by the file-types hint. In Japanese
+   インポートするファイル and リスト内のファイル：2件; in Traditional
+   Chinese 要匯入的檔案 and 已列出的檔案：2 個.
+5. **The camera dialog's menu.** Open the camera door with two photos.
+   **Pass:** each tile has one 40px button, *Move image 1* and *Move image
+   2*; its menu holds *Move up* and *Move down*, each disabled at its end;
+   after a move by Enter, focus is on the moved photo's button. With one
+   photo there is no button.
+6. **The record's heading.** Import the two photos and open
+   `/import/history`. **Pass:** the record's `h2` reads *2 images (… and
+   others)* with the first file's name, and *View transaction* and
+   *Delete* name it the same way; in Japanese 画像2枚（… ほか）, in
+   Traditional Chinese 2 張圖片（… 等）; the seed's older records read
+   the names they were stored under.
+7. **Nameless members.** Diagnostic-grade: Chen home has two members,
+   so blank Sam's `displayName` and write a third member document with
+   none, both past the rules, and open `/household` as Alex. **Pass:** *A
+   member (1)* and *A member (2)* on the chips and in each *Remove*'s
+   name; メンバー（1）; 成員（1）. With Sam's alone blank, *A member* and
+   no number.
+8. **An invite's buttons.** As Alex, the invite Sam sent to Trip fund.
+   **Pass:** *Accept the invite to Trip fund from Sam* and *Decline the
+   invite to Trip fund from Sam*; in Japanese
+   SamからのTrip fundへの招待を承諾; in Traditional Chinese
+   接受Sam發出的「Trip fund」邀請. Nothing is pressed.
+9. **Lines fitted as a group.** The import summary's currency lines at 375
+   and at 320 wide with the hostile rows. **Pass:** the lines share one
+   font size and wrap together at the floor.
+10. **A code fence in an answer.** Diagnostic-grade: hand the insights
+    card a summary holding a fenced block with a `## ` line and a tag
+    inside. **Pass:** one `pre.markdown-code`, the line and the tag as
+    text, no heading and no element made of them, the block inside the
+    card's width at 375.
+
+**Not driven yet.** The steps are written from the record and its cases;
+the reading is written here when the journey is first driven. How a
+screen reader speaks the joined name and the description is not read in a
+desktop pane; the device journeys are where VoiceOver would be heard. The
+camera door in a desktop browser takes its photos from the file input,
+not from a camera. Step 8 uses the seed's invite, whose mail is `held`;
+if the seed's inviter carries no name the unnamed pair is what is read
+and the named pair needs the name written past the rules.
+
+**What stays in the specs, and why.**
+`transaction-preview-table.component.spec.ts` and
+`category-suggestion.component.spec.ts` hold the names, the flag in both
+states and the dot's description; `file-dropzone.component.spec.ts` and
+`camera-capture.component.spec.ts` the list, the announcement and the
+menu; `import-history.component.spec.ts` and
+`import-history.service.spec.ts` the record's name and count, with
+`firestore-rules.smoke.spec.ts` the rule on `imageCount`;
+`person-name.utils.spec.ts`, `household-members.component.spec.ts` and
+`household-setup.component.spec.ts` the numbers and the invite's names;
+`fit-text.directive.spec.ts` the group; `markdown.utils.spec.ts` the
+fence. The names in a real browser's tree over a real import, in three
+languages, are the journey's.
+
+### 247. The lock screen's insets, an Undo that came too late, and a session ended under the dashboard
+
+**Emulators**, as Alex in English, with step 2's sentence in Japanese and
+Traditional Chinese, at 1440 by 900 and at 375 by 812, light and dark;
+the insets, the held delete, the held lock and the ended session are
+**diagnostic-grade**
+([ADR 0310](ADR/0310-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md),
+[ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md),
+[app-lock.md](app-lock.md), [auth.md](auth.md), #621, #678, #693). The
+header's count of transactions is read before and after each delete.
+
+1. **`/lock` with insets.** Set a PIN in Settings' security panel and
+   lock; set `--safe-top: 59px` and `--safe-bottom: 34px` on the root.
+   **Pass:** the screen's padding is 59px above and 34px below and 24px
+   at each side; with the insets removed, 24px all round; the screen is
+   as tall as the window at 375 by 812 and at 1440 by 900.
+2. **An Undo that came too late.** Delete a row and load the page again
+   inside its window, so the device keeps its record; hold
+   `TransactionService.deleteTransaction` on the new page; when the
+   start's finish is inside it, delete the same row again and release the
+   held delete; press Enter on *Undo*. **Pass:** the row stays gone; one
+   error notice, *Couldn't restore* and the row's description, *: it was
+   already deleted*; the header's count is one lower than before the
+   first delete, not two; focus is on a neighbouring row. In Japanese
+   …を元に戻せませんでした。すでに削除されています。; in Traditional
+   Chinese 無法還原…，該筆交易已刪除。
+3. **The window's own end over the same row.** The same without the
+   press, the window left to run out. **Pass:** nothing is said; the
+   count is right.
+4. **A lock request taken back, with a second tab.** In a second tab of
+   the origin hold the row's lock from the console,
+   `navigator.locks.request('pending-delete:<uid>:<id>', …)` on a promise
+   that never settles; in the first delete the row and press *Undo*.
+   **Pass:** `navigator.locks.query()` lists no pending request for the
+   name once the Undo has settled.
+5. **View after a clear, a search committed meanwhile.** As
+   [journey 245](#245-view-through-a-window-that-is-still-reading)'s step
+   1, typing a new search while the pass after the clear is out.
+   **Pass:** no form opens over the filtered list, and nothing more is
+   said.
+6. **View with the sort flipped mid-jump.** *View* on the year-old
+   row, the date sort pressed while the jump is held. **Pass:** the list
+   jumps once more under the new order and the row opens.
+7. **An append that trims.** Scroll the list down through enough pages
+   for the head of the window to be trimmed, standing near the bottom.
+   **Pass:** the row at the top of the scroller keeps its place across
+   each page; the list does not jump up.
+8. **A split and the stored category.** In a row's edit form change its
+   category and split it, the split refused once by a stand-in, so the
+   edit lands and the form stays open on *Couldn't split this purchase*;
+   change the category back and save. **Pass:** the second save writes
+   the first category again, the row reads it on the list, and the form
+   closes.
+9. **A session ended under the dashboard.** On `/dashboard`, call the
+   SDK's `signOut` on the page's own auth instance from the console, the
+   page's signals still holding the account, as another tab's sign-out
+   leaves it before the reload. **Pass:** the cards read as before; no
+   notice, no stale line and no failed state is drawn at any moment.
+
+**Not driven yet.** The steps are written from the record and its cases;
+the reading is written here when the journey is first driven. A device
+with a notch is not a desktop browser: step 1's insets are properties set
+by hand, and the installed app's own are a device journey's. Another
+tab's finish tells this page nothing, a gap the record names, so step 2
+is staged in one tab with the delete held; two tabs are step 4's alone.
+
+**What stays in the specs, and why.** `pending-delete.service.spec.ts`
+and `pending-delete-resume.spec.ts` hold every row of the two tables and
+the lock request's abort; `transactions.component.spec.ts` the count
+after each outcome and the passes of *View*;
+`transaction-list.component.spec.ts` the trimming append;
+`app-lock.component.spec.ts` the padding. On the emulators
+`delete-undo.smoke.spec.ts` finishes a record on a second client,
+`app-lock.smoke.spec.ts` opens `/lock` in its PIN state, and
+`dashboard-shutdown.smoke.spec.ts` ends the session by the SDK's own
+sign-out. Two real tabs on one origin's locks, and the lock screen in a
+real window at two sizes, are the journey's.
+
+### 248. Monthly Comparison's tooltip, its hollow bars, and a table's heads
+
+**Emulators**, as Alex on `/reports`, in English, Japanese and
+Traditional Chinese, at 1440 by 900 and at 375 by 812, light and dark;
+the active points set from the console and the changed base currency are
+**diagnostic-grade**
+([ADR 0311](ADR/0311-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md),
+[forecast.md](forecast.md), [locale-formatting.md](locale-formatting.md),
+[accessibility.md](accessibility.md), #671, #673, #710).
+[Journey 239](#239-a-tooltips-figure-and-its-tables) read two charts'
+tooltips against their tables; Monthly Comparison's was the third. The
+tooltip is the chart's own, made active as that journey makes it.
+
+1. **The tooltip in yen.** Set the base currency to JPY, open *Monthly
+   Comparison* and make this month's bars active. **Pass:** each line is
+   the series' name and a figure with ¥ and no decimals, and this year's
+   two figures are the ones in *Monthly Details*' cells for the month;
+   the axis keeps its short ticks.
+2. **A currency of three decimals.** Set the base currency to KWD.
+   **Pass:** the tooltip's and the cells' figures carry three decimals
+   and agree; what the figures come to rests on the rate the page holds
+   for the code and is not pinned. Put the currency back to USD.
+3. **Hollow bars and the hatch.** In view, at the pane's own pixel ratio
+   and, where the pane can be put on a dense screen, at a ratio of 2.
+   **Pass:** last year's bars are edged on all four sides, the side on
+   the axis among them; the hatch's stripes are unbroken at the corners
+   and as far apart at either ratio.
+4. **A table's heads.** On *Forecast*, open *Show as table* and scroll
+   its region. **Pass:** the column heads stay at the region's top, over
+   the rows, on the card's ground with no row showing through; the region
+   is named *Cash-flow Forecast, scrollable table*, and the table keeps
+   its caption; in Japanese the name ends 、スクロールできる表, in
+   Traditional Chinese ，可捲動的表格.
+5. **The language switched with a table open.** With Forecast's table
+   open, set the account's language to Japanese through
+   `authService.updateUserPreferences`, the page left open. **Pass:** the table
+   stays open; its heads, caption and figures are in Japanese; no row is
+   left in English.
+6. **At 375 wide, light and dark.** Steps 1 and 4. **Pass:** the table
+   scrolls inside its region and the page does not scroll sideways; the
+   heads stay.
+
+**Not driven yet.** The steps are written from the record and its cases;
+the reading is written here when the journey is first driven. A tooltip
+under a real pointer is read only in a pane in view; the active points
+are the chart's API otherwise. Step 3 is paint and is not read in a
+hidden pane, and a ratio of 2 or 3 needs a dense screen or the pane's
+device emulation; where neither is had it is written as not read.
+
+**What stays in the specs, and why.**
+`monthly-comparison.component.spec.ts` holds the label in USD, JPY and
+KWD and both datasets' edges; `chart-pattern.utils.spec.ts` the tile at
+stubbed ratios; `chart-data-table.component.spec.ts` the heads, the
+region's name and the rows built when opened; `forecast.component.spec.ts`
+and `spending-analysis.component.spec.ts` the table through a language
+change, over a stand-in translation service; `currency.service.spec.ts`
+three decimals in three locales. On the emulators
+`chart-figures.smoke.spec.ts` reads Monthly Comparison's tooltip in two
+currencies. A real catalog loaded under an open table, and the bars as
+painted, are the journey's.
+
+### 249. A touch screen's hover, a dialog under a keyboard, and a nested card's edge
+
+**Emulators**, as Alex in English at 1440 by 900, at 375 by 812 and at 320
+by 800, light, dark and both high-contrast palettes; the dispatched
+pointer events, the written `--visual-height` and the text size are
+**diagnostic-grade**
+([ADR 0312](ADR/0312-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md),
+[accessibility.md](accessibility.md), [layout.md](layout.md),
+[ui-overflow.md](ui-overflow.md), #671, #673, #680, #683). A tap on a
+touch screen left a control in its hover look until the next tap
+elsewhere; a dialog's cap could compute to nothing under a keyboard; and
+a card nested in a card that sets its edge drew its parent's edge.
+
+1. **A tapped tab, where nothing hovers.** At 375 wide, where the pane
+   emulates a touch phone and `(hover: hover)` is false, tap Budgets'
+   *Goals* tab and then tap the page. **Pass:** the tab left behind draws
+   no tint: its ripple layer's opacity is 0. Focused by a real Tab, a tab
+   draws Material's layer.
+2. **A tapped row and a tapped card.** The same on a transaction row, a
+   budget card and a dashboard card. **Pass:** none keeps a hover ground
+   or shadow after the tap.
+3. **Hover where a pointer hovers.** At 1440, a pointer over the same
+   three. **Pass:** each draws its hover look, and loses it as the pointer
+   leaves.
+4. **A dialog under a keyboard.** At 375 wide open *Add Transaction*,
+   set `--safe-top: 44px` on the root and write `--visual-height` as
+   400px, 150px, 80px and 60px. **Pass:** the pane is at most 332px,
+   106px, 36px and 16px high; in each the pane stays inside the visible box, with its title
+   and close in reach. Removed, the dialog is as it was.
+5. **A nested card in high contrast.** In both high-contrast palettes,
+   the cards nested inside the six that set an edge of their own.
+   **Pass:** each nested card's edge is `--border-primary`, not its
+   parent's colour, 1px or more.
+6. **A card title beside an avatar.** On `/ai` and on a card with an
+   avatar elsewhere. **Pass:** the title's line height is Material's
+   title-large on both, the same figure.
+7. **By category's stat figures at 320 and *Extra large*.** On Reports'
+   *By category*, at 320 wide with the text size *Extra large*, the panel
+   shut and open. **Pass:** each figure is whole inside its card, none
+   clipped, and the page does not scroll sideways.
+
+**Not driven yet.** The steps are written from the record and its cases;
+the reading is written here when the journey is first driven. A finger is
+not had in a desktop browser: the pane's touch emulation under 768px is
+what answers `(hover: none)`, its taps arrive as mouse clicks, and a real
+tap's sticky hover is a device's to show. A real keyboard over a dialog
+is a device's too; step 4 writes the height the service would. Step 7 is
+the reading the record could not reproduce in a spec.
+
+**What stays in the specs, and why.** `hover:check` holds every hover
+rule under the query; `tab-hover-layer.spec.ts` the tab's rule against
+Material's in both sheet orders; `global-material-ties.spec.ts` the
+global sheet's one-class rules; the dialog's cap is read at each box in
+its sizing spec, `card-shape.spec.ts` and the contrast specs hold the
+edges, and `glyph-size.spec.ts` the stat figures at 320 and *Extra
+large*. The looks after a tap in a browser that reports no hover, the
+dialog in a real window, and the figures over the seed's hostile rows are
+the journey's.
+
+### 250. The probes read in a page, and the seed's three flags
+
+**Emulators**, as Alex in English at 1440 by 900, at 375 by 812 and at 320
+by 800, light and dark, on both seeds, the audit's run with all four
+flags; the probes are the harness's own and what they print is a reading
+of the page, not paint
+([ADR 0315](ADR/0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md),
+[ADR 0313](ADR/0313-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md),
+[the harness README](ui-audit/tools/README.md),
+[accessibility.md](accessibility.md), #690, #685, #621). Two probe readings were
+written down under [journey 212](#212-the-rows-tap-square): a row under
+the fixed bottom bar read as covered by the bar's controls, and a control
+partly scrolled out of a strip read by its whole box. Each probe is
+pasted whole into the console and its summary and rows read.
+
+1. **A control scrolled out of its strip.** On `/household` at 320 wide
+   and text size 1.3, run P3. **Pass:** the period selector's *Year*
+   toggle is not read as covered by the calendar button; its row prints
+   `shown` beside `area`; the summary counts it under `scrolledOut` only
+   where none of it shows; `cutOff` is 0.
+2. **A row under the bottom bar.** On `/transactions` at 375 wide, a row
+   scrolled half under the bar; run P3 and P4. **Pass:** P3 counts the
+   row's points on the bar as `underBar`, not in `takenBy`, and does not
+   fail the row for them; P4 lists no pair between the row's controls and
+   the bar's; two controls of the bar are still read against each other.
+3. **A control a clip cuts.** Diagnostic-grade: set `overflow: hidden`
+   and a width 20px short on one card's actions row, so its last icon
+   button is cut. **Pass:** P3 lists the button with `cutOff: true` and
+   the verdict `fail`, and its summary fails with `cutOff` 1; P4's
+   summary counts it. The style removed, both read as before.
+4. **A fixed control.** With a dialog open and with the phone's floating
+   add button in view, run P3. **Pass:** neither is read as cut by the
+   page's scroller or by a card behind it.
+5. **A row and its swipe drawer.** On `/transactions` at 375 wide, run P1
+   and P2. **Pass:** no row fails for the width of its
+   `.row-swipe-actions`; each summary prints `drawersLeftOut`, the count
+   of drawers it left out; the hostile rows' own long words are still what P2
+   prints where they are cut.
+6. **`--maps-link`.** On `/transactions`, *Airport transfer*. **Pass:**
+   the row carries a maps link, at 1440 and at 375; step 4 of [journey 212](#212-the-rows-tap-square) is then read on
+   it with P3 and P4.
+7. **`--split`.** On `/transactions`, *Hardware store run*. **Pass:**
+   three rows of this month, $55.00, $18.90 and $22.50, that make $96.40;
+   the first's edit form opens as an existing split's, with its three
+   parts and its note, at text size 1.0 and at 1.15, every field whole at
+   375 wide. It is cancelled.
+8. **`--more-months`.** On `/transactions`, search *Grocery run*, then
+   *Power bill*. **Pass:** five rows of each, one in each of the five
+   whole months before this one, and a *Salary* of $4,200.00 on the first
+   of each of those months; Reports' *Monthly Comparison* draws the five
+   months with them counted.
+9. **Without the flags.** On emulators started afresh and both seeds run
+   with `--detected-recurring` alone. **Pass:** *Airport transfer* has no
+   maps link, and no *Hardware store run*, *Grocery run* or *Power bill*
+   is listed.
+
+**Not driven yet.** The steps are written from the record and its cases;
+the reading is written here when the journey is first driven. Each
+probe's reading is the DOM's and `elementFromPoint`'s; in a hidden pane
+it is still made, and nothing it prints is a claim about paint. The
+third reading [journey 212](#212-the-rows-tap-square) owes, and the split
+edit form at 1.15, are steps 6 and 7.
+
+**What stays in the specs, and why.** `audit-probes.spec.ts` runs each
+probe's own text over hosts made for it: the shown part and the floor, a
+control with no part shown, a clip that does not scroll and one that
+does, the bar rule's five cases, a page control painted over a bar, the
+containing blocks of fixed and absolute boxes, and the drawer left out of
+P1 and P2; and holds the three functions P3 and P4 share to be the same
+text. The seed's flags have no spec: the script was run and its rows read
+back from the emulator. The probes over the app's real pages, and the
+seeded rows opened in them, are the journey's.
 
 ## Device journeys
 
