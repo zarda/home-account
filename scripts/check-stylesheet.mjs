@@ -316,6 +316,7 @@ const OWN = String.raw`
 .mdc-tab__ripple
 .mdc-tab__text-label
 .menu-item-destructive
+.notice-clear-of-actions
 .onboarding-actions
 .reduced-motion
 .snackbar-error

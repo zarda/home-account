@@ -140,7 +140,7 @@ each and in that order, and hold no `@apply`, `@layer`, `@screen`,
 runs, so a directive Tailwind expands would ship something unread, and the
 run stops there. A live run prints `Tailwind's layer ships the 121 class
 selectors scripts/check-stylesheet.mjs records, built in … ms.` and
-`src/styles.scss writes rules for the 80 class selectors it records beside
+`src/styles.scss writes rules for the 81 class selectors it records beside
 them, compiled in … ms.`, and its `--self-test`, 41 cases, pins each of the
 four `content` exclusions and the build's include path with a fixture tree
 of its own. The files that spell a word are listed with node's own
