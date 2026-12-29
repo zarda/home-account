@@ -209,7 +209,7 @@ describe('RecentTransactionsComponent', () => {
     const WORDS = {
       en: "Couldn't load recent transactions",
       ja: '最近の取引を読み込めませんでした',
-      tc: '無法載入最近的交易',
+      tc: '無法載入最近交易',
     } as const;
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
