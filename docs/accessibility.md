@@ -1288,9 +1288,9 @@ block's parameters. The thirteenth cannot see a spinner another component's
 template draws, as the shared `app-loading-spinner`, whose own spec holds its
 binding; one in an `<ng-template>` written outside the control that stamps
 it through `ngTemplateOutlet`; a role bound or set by a host; or a control
-of another kind: `role="option"`, a `mat-checkbox`, `mat-slide-toggle` or
-`mat-radio-button`, a `mat-option`, a `mat-tab` label, and a Material host
-written as an attribute. The fourteenth
+of another kind: an element with another control's literal role, `link`,
+`tab` or `menuitem` among them, a `mat-button-toggle`, a chip that acts
+and a `mat-expansion-panel-header`. The fourteenth
 cannot see a hidden flag inside no control; a bound `aria-hidden`; a tooltip
 icon with no `aria-hidden` attribute at all, which `MatIcon` hides itself; a
 second tooltip in one control, of which the directive opens the first; a
