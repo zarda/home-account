@@ -180,6 +180,20 @@ trim was made up for twice: the list jumped up. Where the root stood is
 read once the page is in and before it renders, and the drift is added to
 that; a drift under one pixel writes nothing.
 
+A write of the scroll position also ends a smooth scroll that is under
+way, so a prepended page, or an appended one that trims the head of the
+window, still left the list short of the row: on a full load of
+`/transactions?tx=` at 1440 by 900, journey 245 of [../e2e.md](../e2e.md)
+read the row 743px below the window's foot. Since 2026-12-29 the list holds
+the row it is scrolling to (`holdLanding` in
+`transaction-list.component.ts`) from the scroll's start until the reader
+moves the paging root themselves, by a wheel, a touch, a press or a key
+there, until another row is named, or until ten seconds have passed. An
+anchor's write inside that hold asks for the same scroll again
+(`resumeLanding`). The anchor is not turned off and the glide's end is not
+asked for: a scroll asked for again to a row already in the middle moves
+nothing.
+
 ### Where it is held
 
 - **The window.** `transaction-window.service.spec.ts`: *the first-load
@@ -212,7 +226,12 @@ that; a drift under one pixel writes nothing.
   its own: a scroll during an appended page is left alone, a prepended
   page still moves the box by what it pushed, both together add up, and
   an appended page that trims more above the anchor than it adds, the box
-  near its bottom, keeps the anchor row in its place.
+  near its bottom, keeps the anchor row in its place. Under it, *with a
+  scroll to a row View named still out*: the row ends in the box's middle
+  when a prepended page lands under the scroll, which failed with
+  `the row's middle from the box's middle, px: Expected 891.5 to be less than 2.`
+  before the hold, and the box stays where the anchor wrote it once the
+  reader has turned the wheel.
 - **On the emulators.** `transaction-overflow.smoke.spec.ts`: the type
   filter's case seeds its row a day down the list and reads that the row
   stands inside the scroller once *View* has landed; *shows a row its own
@@ -299,10 +318,15 @@ length is still not read.
   to, as 0258 left it.
 - **`settled()` does not wait for a page fetch,** and a refresh that
   starts after the landing's last look is not seen.
-- **The smooth scroll to a row can still stop short when a prepended page
-  lands under it, or an appended page that trims the head of the window.**
-  The anchor then writes a scroll position, which ends a smooth scroll in
-  Chrome.
+- **The smooth scroll to a row stopped short when a prepended page landed
+  under it, or an appended page that trimmed the head of the window.**
+  Closed on 2026-12-29 by the held landing (*Decision*). What it leaves: a
+  page that lands more than ten seconds after the scroll began, or after
+  the reader has moved the list, is anchored and nothing more; a key
+  pressed in the form *View* opened is not a key on the list and lets go of
+  nothing; and the case reads a prepended page alone, in a box of its own,
+  not the appended page that trims. No browser has read the landing since
+  the change.
 - **The transaction form still has no unsaved-change check and does not
   close on Escape,** *View* stays on its notice three seconds, and a
   finger tap on it is unread, as #678 lists them.

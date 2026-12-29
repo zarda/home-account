@@ -223,6 +223,47 @@ A notice stands 8px above the bar, as 0197 set it: the margin is the bar's
 64px, the bottom inset and the gap. The four cases below that read the live
 notice each read the gap at 8px.
 
+### Over an open dialog, a notice stands clear of its action row
+
+Added on 2026-12-29. A dialog as tall as its panel's cap ends in its action
+row near the window's foot, where a notice stands, and on a phone the lift
+above the bar puts the notice on that row: journey 242 of
+[../e2e.md](../e2e.md) read the notice of a failed save at 692 to 740 down
+a window 375 by 812, over the open form's *Cancel* at 671 to 711 and its
+*Add Transaction* at 719 to 759, for its five seconds.
+
+`NotificationService` now looks at every notice it raises while a dialog is
+open (`standClearOfActions`), with an action or with *Close*:
+
+- **The dialog is the topmost one still open.** One that is already
+  closing, as a form is when its save lands and says so, lifts nothing.
+- **The row is that dialog's last `mat-dialog-actions` with a box.** Where
+  the notice in its own place would overlap the row, or end less than 8px
+  above it, the notice's bottom margin is written so that it ends 8px above
+  the row, over the dialog's content, as it stands 8px above the bar over a
+  page's. A notice that would not reach the row stands where it did.
+- **A press passes the pane to the row.** The margin is inside the notice's
+  pane, as the lift above the bar is, so the lifted notice carries
+  `notice-clear-of-actions` and `styles.scss` gives its pane
+  `pointer-events: none` and the notice its own back, the two rules of the
+  bar's pass-through keyed on the notice's class.
+- **It follows the row.** One `ResizeObserver`, outside Angular, places the
+  notice as it and the dialog are first laid out and whenever either
+  changes size, and it is placed once more when it has opened, for a page
+  that draws no frames. As the dialog starts to close the notice goes back
+  to its own place.
+
+The seven cases are in `src/app/core/services/notification.service.spec.ts`,
+describe *NotificationService: a notice raised over an open dialog's action
+row*, over Material's real dialog and snack bar and the app's stylesheet:
+the 8px and a press at the middle of each of the row's buttons and of the
+notice's own, off a phone and with the page marked `bottom-nav-shown`; the
+same for a notice with an action; back to its own place as the dialog
+closes; following a dialog that grows; no lift from a dialog already
+closing; and no lift with none open. Before the change the first failed
+with
+`from the notice's bottom to the action row's top, px: Expected -85.65625 to be close to 8, 0.`
+
 ### Where it is held
 
 The seven unit cases are in
@@ -535,3 +576,12 @@ time, or in the landscape window; WebKit; and a device.
   more than one line and no width of its words. The short case holds one
   line, with 27px to spare in Verdana: its words are 177.1px of a 204px
   line. The first run on the Linux runner is the reading of it.
+- **The lift over a dialog's action row has been read in no browser, and
+  at no phone's width.** Its cases stand in Karma's window, 748 by 413,
+  with a dialog of their own; the transaction form at 375 by 812 is the
+  second browser run's to read. A dialog that keeps its buttons outside a
+  `mat-dialog-actions` is not looked at, a notice already up when a dialog
+  opens is left where it is, under that dialog, and a row that moves with
+  neither the dialog nor the notice changing size is not followed. The
+  lifted notice stands over the dialog's content, with its *Close*, for
+  its length.

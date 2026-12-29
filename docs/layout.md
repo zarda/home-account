@@ -745,6 +745,20 @@ Material sets only on a portrait phone: the shell shows the bar under 600px
 in either orientation. Off the phone, where no bar shows, the pane takes
 taps as it did.
 
+**Over an open dialog a notice stands clear of the dialog's action row.**
+A dialog at its panel's cap ends in its action row near the window's foot,
+and on a phone the lift above the bar put a notice on a form's *Cancel* and
+submit. `NotificationService.standClearOfActions` looks at each notice
+raised while a dialog is open: where its own place would overlap the
+topmost open dialog's `mat-dialog-actions`, or end less than 8px above it,
+the notice's bottom margin is written so that it ends 8px above the row, it
+carries `notice-clear-of-actions`, by which its pane lets a press through
+to the row, and it follows the row as the dialog or the notice changes
+size. A dialog already closing lifts nothing, and the notice goes back to
+its place as the dialog closes. **Enforced by**
+`notification.service.spec.ts`, *NotificationService: a notice raised over
+an open dialog's action row*.
+
 **Enforced by** `main-layout.component.spec.ts`, *MainLayoutComponent, its
 real bottom nav under a notice on a phone*: a tap on each of the bar's tabs
 and on *Add* reaching the bar under a notice, on a portrait phone and in a

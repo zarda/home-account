@@ -745,6 +745,12 @@ root stood is read once the page is in and before it renders, so the pull
 the browser makes when a trimming page leaves the content shorter is not
 read as the reader's scroll
 ([ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+A write of the scroll position ends a smooth scroll under way, so the list
+holds the row it is scrolling to (`holdLanding`) until the reader moves the
+root by a wheel, a touch, a press or a key, another row is named, or ten
+seconds pass, and an anchor's write inside that hold asks for the scroll
+again (`resumeLanding`): the row *View* named ends in the middle of the
+root though a page was prepended under the scroll.
 
 ---
 

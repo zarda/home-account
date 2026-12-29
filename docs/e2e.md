@@ -27801,10 +27801,13 @@ held. At 375 by 812 step 7's notice stood at 8 to 367 across and 672 to
 740 down in two lines and step 9's at 692 to 740 in one, nothing clipped,
 in light and dark.
 
-One thing met and left: at 375 by 812 step 9's notice stands over the open
-form's own buttons for its five seconds, *Cancel* at 671 to 711 down and
-*Add Transaction* at 719 to 759 under a notice at 692 to 740. It is left
-for the follow-up list.
+One thing met: at 375 by 812 step 9's notice stood over the open form's
+own buttons for its five seconds, *Cancel* at 671 to 711 down and *Add
+Transaction* at 719 to 759 under a notice at 692 to 740. It was fixed on
+the branch after this reading: a notice raised over an open dialog now ends
+8px above that dialog's action row
+([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)).
+This run did not read the fix; the second run reads step 9 again.
 
 Not read: anything in view; the notices as painted; the timed sentence by
 ear, which is read from the live region in the DOM.
@@ -28103,9 +28106,13 @@ and its anchor wrote the scroll position, which ends the smooth scroll to
 the row,
 [ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)'s
 named consequence, and in a pane that ran 14 frames in 6 seconds that
-scroll had not begun to move. Whether the row ends in view in a pane in
-view is not told here; it is left for the follow-up list. At 375 by 812
-the same load ended with the row in view, at 367 to 450 down.
+scroll had not begun to move. Whether the row ended in view in a pane in
+view was not told here. A unit case with frames then showed the same end,
+the row 891px from the middle of its box, and it was fixed on the branch
+after this reading: the list asks for the scroll again when an anchor's
+write ends it. This run did not read the fix; the second run reads steps 5
+and 6 again. At 375 by 812 the same load ended with the row in view, at 367
+to 450 down.
 
 Not read: anything in view; the dark theme; step 3 by real keys; steps 2,
 3 and 5 at 375 wide.
@@ -29255,10 +29262,10 @@ the stand-ins' logs, at 1440 by 900 and at 375 by 812.
 | Journey | Result |
 |---|---|
 | [241](#241-a-half-landed-queue-and-a-reconnect) | Seven steps read as written, in three languages, light and dark at 375 |
-| [242](#242-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed) | Ten steps read; step 5 now holds both catalogs and step 8 keeps its rejection up through the save. At 375 a failed save's notice stands over the open form's buttons, left for the follow-up list |
+| [242](#242-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed) | Ten steps read; step 5 now holds both catalogs and step 8 keeps its rejection up through the save. At 375 a failed save's notice stood over the open form's buttons: fixed on the branch after the reading, and read again in the second run |
 | [243](#243-a-landing-that-leaves-the-page-with-its-reader) | Steps 1 to 7 and 9 read; steps 1, 2, 5 and 6 rewritten to a staging that reaches what they name. Step 8 not read: it needs the pane in view |
 | [244](#244-the-stale-line-and-the-cards-that-wait-for-a-first-read) | Nine steps read, the edges in light, dark and both high-contrast palettes at both widths; step 7 now arms its provider before the dashboard is opened and counts a generation's two requests |
-| [245](#245-view-through-a-window-that-is-still-reading) | Steps 1, 2, 4, 5 and 7 read, step 5 in the order the page takes; step 3 on a scripted staging alone; step 6 read at 375, and at 1440 its row ended out of view in the hidden pane, left for the follow-up list and a pane in view |
+| [245](#245-view-through-a-window-that-is-still-reading) | Steps 1, 2, 4, 5 and 7 read, step 5 in the order the page takes; step 3 on a scripted staging alone; step 6 read at 375, and at 1440 its row ended out of view in the hidden pane: fixed on the branch after the reading, and read again in the second run |
 
 No application code changed. Torn down after the last reading: the origin
 cleared from a static page, the pane's tab closed, the 4300 server and the
