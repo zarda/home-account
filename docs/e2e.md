@@ -22691,8 +22691,8 @@ two are 16px today, so both read as the token does. Both take the token
 since `eca38897`, and `card-shape.spec.ts` holds them to it (`a1c643a9`);
 they have not been read again since.
 
-Not read: any of it with the pane in view, which #683 asks for and which
-is still owed; the two high-contrast palettes at these widths; dark at
+Not read in this reading: any of it with the pane in view, which #683
+asked for and which the reading of 2026-12-23 below made; the two high-contrast palettes at these widths; dark at
 375 and 1440px on the signed-in pages; the not-loaded note; and the lock
 card and the summary cards at a phone's width.
 
@@ -22858,8 +22858,8 @@ enabled and `rgb(75,85,99)` disabled. In dark high contrast all five are
 `rgb(209,213,219)`. One outline colour, enabled or disabled, on each
 page.
 
-Not read: any of it with the pane in view, which #683 asks for and which
-is still owed; the sign-in card's border against its fill as painted
+Not read in this reading: any of it with the pane in view, which #683
+asked for and which the reading of 2026-12-23 below made; the sign-in card's border against its fill as painted
 over the gradient; and the boxes of the other nine stylesheets.
 
 **A reading in view on 2026-12-23, over tree `c328c1ba`.** At 1024 by 768
@@ -23173,8 +23173,8 @@ neither glyph is displayed, *Add* is 110.7px and *Take back* 152.1px
 with their words inside them, the group 264.8 of 264.8 and the surface
 320 of 320.
 
-Not read: any of it with the pane in view, which #683 asks for and which
-is still owed; the comparison against a build of `main`, no second
+Not read in this reading: any of it with the pane in view, which #683
+asked for and which the reading of 2026-12-23 below made; the comparison against a build of `main`, no second
 server standing beside this one, so the probes at scale 1 are the only
 baseline; a row's menu, the form's type group and a form field's suffix
 in the two languages; and 1440px.
@@ -23383,8 +23383,8 @@ tooltip on a long press and binds no mouse, and the header slides only
 under 600px, where the pane always emulates a phone. So the hover is
 not readable in this pane at a width where the header slides.
 
-Not read: any of it with the pane in view, which #683 asks for and which
-is still owed; a tooltip opened by a hover; a tooltip opened by focus
+Not read in this reading: any of it with the pane in view, which #683
+asked for and which the reading of 2026-12-23 below made; a tooltip opened by a hover; a tooltip opened by focus
 after a return that was cancelled, this one having ended; and a member's
 long name.
 
@@ -23542,8 +23542,8 @@ gone, in the same document. A real Enter on *Reload page*, focus placed
 on it by script, loaded the page anew, a new `performance.timeOrigin`,
 into the member view with the status `member`, Alex still signed in. One
 database was deleted and not the whole of the site's storage, which
-would sign the account out. Not read: any of it with the pane in view,
-which #683 asks for and which is still owed; the sentence in Japanese
+would sign the account out. Not read in this reading: any of it with the pane in view, which #683
+asked for and which the reading of 2026-12-23 below made; the sentence in Japanese
 and Traditional Chinese on a client that really shut down; and the
 native app's words.
 
