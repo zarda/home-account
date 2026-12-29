@@ -319,7 +319,8 @@ export class TransactionWindowService {
         this.reachedStart.set(true);
         this.reachedEnd.set(page.items.length < requested);
       } else {
-        const requested = this.items.length + BATCH_SIZE;
+        const held = this.items.length;
+        const requested = held + BATCH_SIZE;
         const page = await this.fetchPage(
           { startAtValues: [this.items[0].date], limit: requested },
           gen
@@ -329,7 +330,12 @@ export class TransactionWindowService {
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
         this.reachedEnd.set(page.items.length < requested);
-        if (this.dropPast(MAX_WINDOW + 1, 'tail')) this.reachedEnd.set(false);
+        if (this.dropPast(MAX_WINDOW + 1, 'tail')) {
+          this.reachedEnd.set(false);
+        } else if (page.items.length === requested) {
+          this.keepFirst(held);
+          this.reachedEnd.set(false);
+        }
       }
       this.publishCount(read);
       this.publish();
@@ -449,6 +455,19 @@ export class TransactionWindowService {
       this.snaps = this.snaps.slice(0, to);
     }
     return true;
+  }
+
+  /**
+   * Cuts a re-read window back to the `count` rows it held before the read.
+   * The read asks for a batch more than was held, and where the rows shown
+   * stay under the cap (a search that matches few) nothing else cut that
+   * batch off again: every refresh left the window a batch longer than the
+   * last. Only a full page is cut, so a row added inside a window that has
+   * reached the end stays.
+   */
+  private keepFirst(count: number): void {
+    this.items = this.items.slice(0, count);
+    this.snaps = this.snaps.slice(0, count);
   }
 
   /**

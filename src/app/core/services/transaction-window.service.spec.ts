@@ -977,5 +977,44 @@ describe('TransactionWindowService', () => {
       expect(service.visibleWindow().length).withContext('the rows the list shows').toBe(MAX_WINDOW);
       expect(service.reachedEnd()).toBeFalse();
     });
+
+    it('holds no more rows after a refresh than before it, where the window is not at its start and the search shows few: five refreshes leave it as long as it was', async () => {
+      const seeded = seedWithMatchesAt(400, [190, 210, 230]);
+      await service.reset({ searchQuery: 'Grocery run' });
+      await service.jumpTo(seeded[200].date);
+      const held = service.window().length;
+      const first = service.window()[0].id;
+      expect(service.reachedStart()).withContext('the window starts below the newest row').toBeFalse();
+
+      const lengths: number[] = [];
+      for (let refreshes = 0; refreshes < 5; refreshes++) {
+        await service.refresh();
+        lengths.push(service.window().length);
+      }
+
+      expect(lengths).withContext('the rows held after each refresh').toEqual([held, held, held, held, held]);
+      expect(service.window()[0].id).withContext('the first row held').toBe(first);
+      expect(service.reachedEnd()).withContext('rows are owed below').toBeFalse();
+    });
+
+    it('keeps a row added inside a window that has reached the end: the refresh that reads it cuts nothing', async () => {
+      const seeded = seedWithMatchesAt(120, [100, 110]);
+      await service.reset({ searchQuery: 'Grocery run' });
+      await service.jumpTo(seeded[90].date);
+      expect([service.reachedStart(), service.reachedEnd()]).withContext('below the start, at the end').toEqual([false, true]);
+      const held = service.window().length;
+      const added = createTransaction({
+        id: 'txn-added',
+        date: Timestamp.fromMillis(seeded[105].date.toMillis() + 1000),
+        description: 'Grocery run'
+      });
+      mockFirestore.setMockCollection(PATH, [...seeded.slice(0, 105), added, ...seeded.slice(105)]);
+
+      await service.refresh();
+
+      expect(service.window().length).withContext('the rows held').toBe(held + 1);
+      expect(service.visibleWindow().map(row => row.id)).toContain('txn-added');
+      expect(service.reachedEnd()).toBeTrue();
+    });
   });
 });
