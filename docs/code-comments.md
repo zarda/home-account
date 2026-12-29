@@ -173,7 +173,7 @@ Out, each for a reason:
 |---|---|
 | `project.pbxproj`, `Package.resolved`, the storyboards, `ios/App/CapApp-SPM/`, the lockfiles | Tools write them: Xcode, SwiftPM, Interface Builder, Capacitor and npm, and the next write would put any edit back. CapApp-SPM's `Package.swift` says so on its first lines |
 | YAML (`ci.yml`'s 318 `#` lines, the setup action's 20, Dependabot's), JSON and JSONC (the tsconfigs' two CLI lines each), plists, `.strings`, `.gitignore`, `.npmrc` | Data and configuration formats: no JSDoc, no declarations, and the comments in a workflow file are its documentation |
-| `firestore.rules` (505 `//` lines), `storage.rules` (47) | The rules language has no JSDoc, so their reasons would have nowhere to go but a new document; and `storage.service.spec.ts` reads `storage.rules` as text |
+| `firestore.rules` (526 `//` lines), `storage.rules` (49) | The rules language has no JSDoc, so their reasons have nowhere to go but a document of their own. [rules-reasons.md](rules-reasons.md) is that document, written so the lines can leave (#621); they have not left yet, and `storage.service.spec.ts` reads `storage.rules` as text |
 | Markdown | Prose, not code |
 | `docs/model-probe/receipts.html` | Left out by name: `LEFT_OUT` in the gate leaves the `.html` pages under `docs/` unread, as documents a probe or an audit renders. Under `docs/` the scope names only the `.mjs` and `.js` tool scripts; a `.ts` or a `.scss` there would fail the listing check until it is named |
 
