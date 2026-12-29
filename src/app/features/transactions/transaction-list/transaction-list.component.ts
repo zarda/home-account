@@ -431,9 +431,21 @@ export class TransactionListComponent {
    * amount/description sort the loaded rows client-side and are enabled only
    * when the window holds the complete result set.
    */
-  private sortActive = signal<string>('date');
+  protected sortActive = signal<string>('date');
   private sorter = viewChild(MatSort);
   private clientSortDirection = signal<'asc' | 'desc'>('desc');
+
+  /**
+   * The direction the table's headers are told: the page's for the date
+   * order, the list's own for a column it sorts itself. The table is built
+   * again whenever the list empties, fails its first load or crosses 768px,
+   * and a table told a fixed "date, descending" then read that over rows in
+   * another order, with a first Date press that asked for the order already
+   * shown.
+   */
+  protected sortDirection = computed<'asc' | 'desc'>(() =>
+    this.sortActive() === 'date' ? this.dateSortDirection() : this.clientSortDirection()
+  );
 
   sortedTransactions = computed(() => {
     const transactions = this.transactions();

@@ -3186,6 +3186,42 @@ describe('TransactionListComponent desktop sort headers', () => {
 
       expect([says('description'), says('date')]).toEqual(['ascending', 'none']);
     });
+
+    describe('after the table was taken down and built again, as an emptied list that fills again does', () => {
+      function rebuild(): void {
+        const rows = fixture.componentInstance.transactions();
+        fixture.componentRef.setInput('transactions', []);
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).querySelector('table')).withContext('the table while the list is empty').toBeNull();
+        fixture.componentRef.setInput('transactions', rows);
+        fixture.detectChanges();
+      }
+
+      it('still reads ascending on the Date header over rows the page orders oldest first, and its next press asks for newest first', () => {
+        press('date');
+        fixture.componentRef.setInput('dateSortDirection', 'asc');
+        fixture.detectChanges();
+
+        rebuild();
+
+        expect(says('date')).withContext('the rebuilt Date header').toBe('ascending');
+        press('date');
+        expect(says('date')).withContext('after the next press').toBe('descending');
+        expect(asked).withContext('the date order asked of the page').toEqual(['asc', 'desc']);
+      });
+
+      it('still reads the Amount sort on its header, none on Date, and the next Date press asks for newest first', () => {
+        press('amount');
+        press('amount');
+
+        rebuild();
+
+        expect([says('amount'), says('date')]).withContext('the rebuilt headers').toEqual(['descending', 'none']);
+        press('amount');
+        expect([says('amount'), says('date')]).withContext('after the press that clears Amount').toEqual(['none', 'descending']);
+        expect(asked).withContext('the date order asked of the page').toEqual(['desc']);
+      });
+    });
   });
 });
 

@@ -225,8 +225,8 @@
       [dataSource]="sortedTransactions()"
       [trackBy]="trackById"
       matSort
-      matSortActive="date"
-      matSortDirection="desc"
+      [matSortActive]="sortActive()"
+      [matSortDirection]="sortDirection()"
       (matSortChange)="onSortChange($event)"
       class="desktop-table"
     >
