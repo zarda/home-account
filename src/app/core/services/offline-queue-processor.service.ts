@@ -10,6 +10,7 @@ import {
   INVALID_AMOUNT_ERROR,
   RECEIPT_ATTACH_FAILED,
   RECEIPT_IMAGE_LIMIT_ERROR,
+  SaveLandedError,
   TransactionService,
 } from './transaction.service';
 import {
@@ -27,7 +28,7 @@ import { imageMetadataOf, resolveImportDate, toCreateTransactionDTO } from '../u
 import { countSentences, countTypeAnswers, joinSentences } from '../utils/import-review.utils';
 import { planReceiptAttachments } from '../utils/receipt-attachment.utils';
 import { gradeCategorySuggestion } from '../utils/categorization.utils';
-import { baseCurrencyOf, ImagePositionMetadata } from '../../models';
+import { baseCurrencyOf, CreateTransactionDTO, ImagePositionMetadata } from '../../models';
 
 /**
  * Coordinates the asynchronous side of the offline queue.
@@ -108,7 +109,10 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * read that found nothing, a read that threw, or rows the ledger did not
    * take after a good read. It says the receipt stays for another try, or,
    * on the failure that spends the last of `MAX_RETRY_COUNT` (by the count
-   * the entry held when it was peeked), to scan it again. It is raised only
+   * the entry held when it was peeked), to scan it again. Where some of its
+   * rows are in the ledger by then, the notice says how many, as
+   * `markNotImported` describes; a `completed` mark that throws after every
+   * row landed reads the same way. It is raised only
    * when the `failed` mark landed, so never for an entry removed mid-read or
    * on a closed queue, and nothing is said for an entry that was never
    * peeked or that is handed back as `pending`, as one is whose owner is no
@@ -142,6 +146,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
   private async processQueuedImage(id: string): Promise<void> {
     let owner: string | undefined;
     let triesBefore: number | undefined;
+    const progress = { landed: 0 };
+    let landedBefore = 0;
     try {
       const queued = await this.queue.peekQueuedImage(id);
       if (!queued) {
@@ -150,15 +156,16 @@ export class OfflineQueueProcessorService implements OnDestroy {
       }
       owner = queued.userId;
       triesBefore = queued.retryCount;
+      landedBefore = queued.landed ?? 0;
       if (queued.userId !== this.authService.userId()) {
-        await this.queue.updateImageStatus(id, 'pending');
+        await this.handBack(id);
         return;
       }
 
       const file = queuedImageFile(queued);
 
       if (!(await this.aiStrategy.cloudProvidersReady()) || queued.userId !== this.authService.userId()) {
-        await this.queue.updateImageStatus(id, 'pending');
+        await this.handBack(id);
         return;
       }
 
@@ -166,12 +173,12 @@ export class OfflineQueueProcessorService implements OnDestroy {
       try {
         const result = await this.aiStrategy.processReceipt(file);
         if (queued.userId !== this.authService.userId()) {
-          await this.queue.updateImageStatus(id, 'pending');
+          await this.handBack(id);
           return;
         }
         if (result.transactions.length === 0) {
           attempt.failed('nothing_extracted');
-          await this.markNotImported(id, 'No transaction could be read from this receipt', owner, triesBefore);
+          await this.markNotImported(id, 'No transaction could be read from this receipt', owner, triesBefore, landedBefore);
           return;
         }
 
@@ -179,9 +186,10 @@ export class OfflineQueueProcessorService implements OnDestroy {
           { id, rowSeed: queued.rowSeed, owner: queued.userId },
           result.transactions,
           file,
+          progress,
         );
         if (written === null || queued.userId !== this.authService.userId()) {
-          await this.queue.updateImageStatus(id, 'pending');
+          await this.handBack(id, progress.landed);
           return;
         }
         const { landed, refused, receiptsSkipped, typesFlagged } = written;
@@ -208,10 +216,33 @@ export class OfflineQueueProcessorService implements OnDestroy {
       }
     } catch (error) {
       if (owner !== undefined && owner !== this.authService.userId()) {
-        await this.queue.updateImageStatus(id, 'pending');
+        await this.handBack(id, progress.landed);
         return;
       }
-      await this.markNotImported(id, this.errorMessage(error), owner, triesBefore);
+      await this.markNotImported(
+        id, this.errorMessage(error), owner, triesBefore, Math.max(progress.landed, landedBefore),
+      );
+    }
+  }
+
+  /**
+   * Return the entry to `pending`, which spends no try. A queue write that
+   * throws here is logged and goes no further: the entry was not read, or was
+   * read for an owner who has gone, so marking it `failed` in answer would
+   * charge a try on no failure of the receipt's, and letting the throw out
+   * would leave a rejection nobody handles, since the drain is not awaited.
+   * The entry then stands as `processing` until the next launch sweeps it back.
+   *
+   * `landed` is how many of the receipt's rows this try saw in the ledger
+   * before the owner left; above zero it is written to the entry with the
+   * hand-back, so a later try whose read fails still knows of them.
+   */
+  private async handBack(id: string, landed = 0): Promise<void> {
+    try {
+      if (landed > 0) await this.queue.updateImageStatus(id, 'pending', undefined, landed);
+      else await this.queue.updateImageStatus(id, 'pending');
+    } catch (error) {
+      console.error('[OfflineQueueProcessor] The entry was not handed back', id, error);
     }
   }
 
@@ -222,19 +253,49 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * when it never was peeked. The owner is compared with the account signed in
    * once the mark is recorded: with another there, or none, the mark stands
    * and nothing is said.
+   *
+   * `landed` is how many of the receipt's rows are in the ledger as this try
+   * ends, the ones an earlier try wrote among them: the larger of what this
+   * try counted and the `landed` count the entry held when it was peeked. A
+   * try counts only once it reaches the ledger, so one whose read threw or
+   * found nothing counts none itself and stands on the stored count; without
+   * it the last try of a receipt whose first try landed rows would say *Scan
+   * it again*. Above zero the count is written to the entry with the mark,
+   * and the notice says
+   * so, in `import.queuedReceiptPartlyImported`: part of the receipt is in,
+   * and *couldn't be imported* alone would send its reader to enter rows that
+   * are already there. On the last try it says to check the rows against the
+   * receipt and add what is missing (`import.queuedReceiptPartlyGivenUp`), and
+   * not to scan it again: a new scan is a new entry with ids of its own, and
+   * would write the landed rows a second time. A mark whose write throws is logged and nothing is
+   * said either, since the entry did not move.
    */
   private async markNotImported(
     id: string,
     reason: string,
     owner: string | undefined,
     triesBefore: number | undefined,
+    landed: number,
   ): Promise<void> {
-    const recorded = await this.queue.updateImageStatus(id, 'failed', reason);
+    let recorded: boolean;
+    try {
+      recorded = landed > 0
+        ? await this.queue.updateImageStatus(id, 'failed', reason, landed)
+        : await this.queue.updateImageStatus(id, 'failed', reason);
+    } catch (error) {
+      console.error('[OfflineQueueProcessor] The failed mark was not written', id, error);
+      return;
+    }
     this.warnIfDropped(id, recorded);
     if (!recorded || triesBefore === undefined || owner !== this.authService.userId()) return;
-    const message = triesBefore + 1 >= MAX_RETRY_COUNT
-      ? this.translation.t('import.queuedReceiptGivenUp', { tries: MAX_RETRY_COUNT })
-      : this.translation.t('import.queuedReceiptNotImported');
+    const lastTry = triesBefore + 1 >= MAX_RETRY_COUNT;
+    const message = landed > 0
+      ? lastTry
+        ? this.translation.t('import.queuedReceiptPartlyGivenUp', { count: landed, tries: MAX_RETRY_COUNT })
+        : this.translation.t('import.queuedReceiptPartlyImported', { count: landed })
+      : lastTry
+        ? this.translation.t('import.queuedReceiptGivenUp', { tries: MAX_RETRY_COUNT })
+        : this.translation.t('import.queuedReceiptNotImported');
     this.notifications.error(message, { durationMs: this.noticeDurationMs('error', message) });
   }
 
@@ -295,6 +356,11 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * upload refuses costs the photo and not the transaction: the row is
    * rewritten bare and the loss is counted (#334's ruling, on this door).
    *
+   * A row whose write landed while its budget step failed
+   * (SaveLandedError) is a row written: it counts as landed and is not
+   * written again, with or without its photo. A replay would only find it
+   * in the ledger and count it the same.
+   *
    * `landed` includes the rows that were skipped: it is what the receipt
    * produced, which is what the user is told about, not a tally of this
    * particular pass's writes. `receiptsSkipped` is the exception: it counts
@@ -316,11 +382,18 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * row whose photo was refused. Once they differ the loop stops and `null`
    * is returned: nothing more is asked or written, and the caller hands the
    * entry back.
+   *
+   * `progress.landed` is the caller's, and is kept at the count of rows in
+   * the ledger as each one lands or is found there. It is how the caller
+   * knows what a pass that then throws had written, since the throw carries
+   * the ledger's own error and nothing else, and it still holds the count
+   * when a later write to the queue throws.
    */
   private async createTransactions(
     item: { id: string; rowSeed: string | undefined; owner: string },
     transactions: ProcessedTransaction[],
     file: File,
+    progress: { landed: number },
   ): Promise<{ landed: number; refused: number; receiptsSkipped: number; typesFlagged: number } | null> {
     const ownerLeft = (): boolean => item.owner !== this.authService.userId();
     const rowTxIds = await Promise.all(transactions.map((_, index) => queueRowTxId(item, index)));
@@ -365,6 +438,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
         if (ownerLeft()) return null;
         if (await this.transactionService.hasTransaction(rowTxId)) {
           landedRows.push(tx);
+          progress.landed = landedRows.length;
           continue;
         }
         if (ownerLeft()) return null;
@@ -386,15 +460,20 @@ export class OfflineQueueProcessorService implements OnDestroy {
             { id: rowTxId },
           );
         } catch (error) {
-          const message = this.errorMessage(error);
-          const imagesOnly =
-            message === RECEIPT_IMAGE_LIMIT_ERROR || message === RECEIPT_ATTACH_FAILED;
-          if (!withPhoto || !imagesOnly) throw error;
-          if (ownerLeft()) return null;
-          await this.transactionService.addTransaction(bareDto, { id: rowTxId });
-          receiptsSkipped++;
+          if (error instanceof SaveLandedError) {
+            console.warn('[OfflineQueue] Row written, with its budgets not recalculated:', error);
+          } else {
+            const message = this.errorMessage(error);
+            const imagesOnly =
+              message === RECEIPT_IMAGE_LIMIT_ERROR || message === RECEIPT_ATTACH_FAILED;
+            if (!withPhoto || !imagesOnly) throw error;
+            if (ownerLeft()) return null;
+            await this.writeBare(bareDto, rowTxId);
+            receiptsSkipped++;
+          }
         }
         landedRows.push(tx);
+        progress.landed = landedRows.length;
       } catch (error) {
         if (this.errorMessage(error) === INVALID_AMOUNT_ERROR) {
           refused++;
@@ -425,7 +504,22 @@ export class OfflineQueueProcessorService implements OnDestroy {
     };
   }
 
+  /** The row rewritten without its photo; a write that lands with its budget step failed is the row written. */
+  private async writeBare(dto: CreateTransactionDTO, id: string): Promise<void> {
+    try {
+      await this.transactionService.addTransaction(dto, { id });
+    } catch (error) {
+      if (!(error instanceof SaveLandedError)) throw error;
+      console.warn('[OfflineQueue] Row written, with its budgets not recalculated:', error);
+    }
+  }
+
+  /**
+   * The error's message, or `Unknown error` for a thrown value that is no
+   * `Error` or whose message is empty, so the reason handed to the queue with a
+   * `failed` mark is never the empty string.
+   */
   private errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : 'Unknown error';
+    return (error instanceof Error && error.message) || 'Unknown error';
   }
 }

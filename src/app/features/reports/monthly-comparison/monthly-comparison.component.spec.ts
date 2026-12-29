@@ -26,11 +26,13 @@ import {
   catalogTranslationStub,
   colourChannels,
   countNear,
+  isNear,
   paintedPixels,
   pixelsOf,
   createTranslationStub,
   createLocaleFormatStub,
   expectPainted,
+  faceInstalled,
   headingOutline,
   outlineClippedBy,
   pressKey,
@@ -385,12 +387,36 @@ describe('MonthlyComparisonComponent', () => {
       fixture.detectChanges();
     });
 
-    it('formats a tooltip figure through the locale formatter, to two places', () => {
+    it("prints a tooltip figure as Monthly Details prints its cell, through the currency service", () => {
       const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as LabelCallback;
 
-      expect(label({ dataset: { label: 'Income' }, parsed: { y: 5000 } })).toBe('Income: $N(5000|1.2-2)');
-      expect(localeFormat.formatNumber).toHaveBeenCalledOnceWith(5000, '1.2-2');
+      expect(label({ dataset: { label: 'Income' }, parsed: { y: 5000 } })).toBe('Income: USD 5000.00');
+      expect(localeFormat.formatNumber).not.toHaveBeenCalled();
     });
+
+    for (const [currency, income, expense] of [
+      ['USD', '$4,584.01', '$120.50'],
+      ['JPY', '¥4,584', '¥121'],
+      ['KWD', 'KWD\u00a04,584.010', 'KWD\u00a0120.500'],
+    ] as const) {
+      it(`prints a month's bars in ${currency} with that currency's own decimals`, () => {
+        spyOn(TestBed.inject(CurrencyService), 'formatCurrency').and.callFake((amount: number, code: string) =>
+          new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(amount)
+        );
+        component.transactions = [
+          { ...mockTransactions[0], type: 'income', amount: 4584.01, amountInBaseCurrency: 4584.01, date: Timestamp.fromDate(new Date(2024, 4, 3)) },
+          { ...mockTransactions[0], type: 'expense', amount: 120.5, amountInBaseCurrency: 120.5, date: Timestamp.fromDate(new Date(2024, 4, 3)) },
+        ];
+        component.currency = currency;
+        fixture.detectChanges();
+        const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as LabelCallback;
+        const [incomeSet, expenseSet] = component.chartData().datasets;
+        const at = (incomeSet.data as number[]).findIndex(value => value > 0);
+
+        expect([incomeSet, expenseSet].map(dataset => label({ dataset, parsed: { y: dataset.data[at] } })))
+          .toEqual([`${incomeSet.label}: ${income}`, `${expenseSet.label}: ${expense}`]);
+      });
+    }
 
     it('formats a tick through the locale formatter', () => {
       const y = (component.chartOptions()!.scales as Record<string, { ticks?: { callback?: unknown } }>)['y'];
@@ -474,6 +500,13 @@ describe('MonthlyComparisonComponent', () => {
       expect(incomeLastYear.borderWidth).withContext("last year's income edge").toBe(2);
       expect(expensesLastYear.borderColor).toBe(palette.expenseEdge);
       expect(expensesLastYear.borderWidth).withContext("last year's expenses edge").toBe(2);
+    });
+
+    it("edges last year's bars on every side, the one on the axis too, and leaves this year's as Chart.js draws them", () => {
+      const [income, expenses, incomeLastYear, expensesLastYear] = component.chartData().datasets;
+
+      expect([incomeLastYear.borderSkipped, expensesLastYear.borderSkipped]).withContext("last year's").toEqual([false, false]);
+      expect([income.borderSkipped, expenses.borderSkipped]).withContext("this year's").toEqual([undefined, undefined]);
     });
 
     it("keeps this year's bars on their 1px edge, so the 2px edge is last year's alone", () => {
@@ -782,6 +815,41 @@ describe('MonthlyComparisonComponent, through its own template', () => {
       .toBeTrue();
     expect(items[3].fillStyle).withContext("last year's expenses swatch").toBeInstanceOf(CanvasPattern);
     expect(items.map(item => item.lineWidth)).withContext('swatch edges').toEqual([1, 1, 2, 2]);
+  });
+
+  it("paints the bottom edge of last year's hollow income bar, on the axis, and nothing inside it", async () => {
+    const holder = fixture.nativeElement as HTMLElement;
+    holder.style.cssText = 'display: block; inline-size: 800px;';
+    document.body.appendChild(holder);
+    try {
+      render(mockTransactionSet, mockPriorYearSet);
+      const canvas = el().querySelector('.chart-container canvas') as HTMLCanvasElement;
+      const chart = Chart.getChart(canvas) as Chart<'bar'>;
+      chart.resize();
+      chart.update('none');
+      const palette = TestBed.inject(ChartThemeService).palette();
+      const edge = colourChannels(palette.incomeEdge);
+      const bars = chart.getDatasetMeta(2).data.map(bar => bar.getProps(['x', 'y', 'base', 'width'], true));
+      const bar = bars.find(props => props['base'] - props['y'] > 24)!;
+      expect(bar).withContext('a bar of last year tall enough to read inside').toBeDefined();
+      const ratio = chart.currentDevicePixelRatio;
+      chart.draw();
+      const context = canvas.getContext('2d', { willReadFrequently: true })!;
+      const at = (x: number, y: number): [number, number, number, number] => {
+        const [r, g, b, a] = context.getImageData(Math.round(x * ratio), Math.round(y * ratio), 1, 1).data;
+        return [r, g, b, a];
+      };
+
+      expect(isNear(at(bar['x'], bar['y']), edge, 24)).withContext('the top edge').toBeTrue();
+      expect(isNear(at(bar['x'], bar['base'] - 1), edge, 24)).withContext('the bottom edge, on the axis').toBeTrue();
+      const inside = Array.from({ length: Math.floor(bar['base'] - bar['y']) - 8 }, (_, row) => at(bar['x'], bar['y'] + 4 + row));
+      expect(inside.filter(pixel => isNear(pixel, edge, 24)).length).withContext('rows inside the edge painted in its colour').toBe(0);
+      expect(inside.filter(pixel => pixel[3] === 0).length)
+        .withContext('rows inside the edge that are clear, all but the grid lines behind the bar')
+        .toBeGreaterThan(inside.length * 0.9);
+    } finally {
+      holder.remove();
+    }
   });
 
   it('renders one table row per month', () => {
@@ -1240,6 +1308,107 @@ describe("MonthlyComparisonComponent, the sentence for last year's figures in th
         expect(button.getBoundingClientRect().top)
           .withContext('the Retry, below the sentence')
           .toBeGreaterThanOrEqual(alert.getBoundingClientRect().bottom - 0.5);
+      } finally {
+        host.remove();
+      }
+    });
+  }
+});
+
+describe('MonthlyComparisonComponent, Monthly Details with its change rounded as the app rounds it, in a narrowed host (#671)', () => {
+  /**
+   * The faces Monthly Details is read in as the app prints it: the change
+   * beside a figure goes through the real number format, to one decimal, and
+   * the figures through a currency format. The cases above stand an echo in
+   * for `localeNumber`, which prints the change as the division left it,
+   * *11.11111111111111%*, in a table that needs 973px in a Mac's face and
+   * 1070px on the runner, and says nothing about the app's (#671). Each case
+   * here holds the width in two readings: the table's computed least width
+   * is 500px, and what it needs in a 500px container is under 680px. It
+   * needs 600px in Verdana and 537px in Arial; DejaVu Sans, the runner's
+   * face, has Verdana's figures and letters a little wider, and the padding
+   * between cells does not grow with a face, so a tenth more, 660px, is the
+   * most it can ask and 680px leaves it room while failing a column added
+   * or a change printed long. The two later widths, one past what the table
+   * needs and 8px short of it, hold no width: they are found from the
+   * measurement and test only that the scroll region is given and taken
+   * away as the table fits, in whatever face.
+   */
+  const FACES = ['Verdana', 'Arial', "'DejaVu Sans'"] as const;
+  const HOST_PX = 640;
+
+  for (const face of FACES) {
+    it(`prints the change to one decimal, keeps its 500px least width and needs under 680px, is a scroll region where it does not fit and none in a container as wide as it needs, in ${face}`, async () => {
+      if (!faceInstalled(face)) pending(`${face} is not installed on this machine`);
+      const pinned = `${face}, sans-serif`;
+      await TestBed.configureTestingModule({
+        imports: [MonthlyComparisonComponent],
+        providers: [
+          provideAppCharts(),
+          {
+            provide: CurrencyService,
+            useValue: {
+              currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+              getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+              convert: (amount: number) => amount,
+              amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount,
+              formatCurrency: (amount: number, code: string) =>
+                new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).format(amount),
+            },
+          },
+          { provide: TranslationService, useValue: { ...catalogTranslationStub('en'), getIntlLocale: () => INTL_LOCALES.en } },
+          { provide: BreakpointObserver, useValue: { observe: () => new BehaviorSubject(breakpointState(false)).asObservable() } },
+          { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
+          provideNoMotion(),
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(MonthlyComparisonComponent);
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${HOST_PX}px`;
+      host.style.fontFamily = pinned;
+      for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-medium-font', '--mat-sys-label-large-font', '--mat-sys-title-small-font']) {
+        host.style.setProperty(token, pinned);
+      }
+      document.body.appendChild(host);
+      try {
+        fixture.componentInstance.transactions = mockTransactionSet;
+        fixture.componentInstance.currency = 'USD';
+        fixture.componentInstance.dateRange = { start: new Date(2024, 4, 1), end: new Date(2024, 5, 30) };
+        fixture.detectChanges();
+        TestBed.tick();
+        const scroller = host.querySelector('.table-container') as HTMLElement;
+        const table = host.querySelector('table.monthly-table') as HTMLElement;
+        const around = HOST_PX - scroller.clientWidth;
+        const given = () => ['tabindex', 'role', 'aria-labelledby'].map(name => scroller.getAttribute(name));
+        const containerOf = async (width: number): Promise<void> => {
+          host.style.width = `${width + around}px`;
+          await afterTwoFrames();
+          expect(scroller.clientWidth).withContext(`the container, set to ${width}px`).toBe(width);
+        };
+
+        const changes = Array.from(host.querySelectorAll<HTMLElement>('.change-indicator')).map(indicator =>
+          Array.from(indicator.childNodes).filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent?.trim()).join('')
+        );
+        expect(changes).withContext("June's income and expenses against May's, each to one decimal").toEqual(['11.1%', '-33.3%']);
+        for (const cell of Array.from(table.querySelectorAll<HTMLElement>('th, td, .change-indicator'))) {
+          expect(getComputedStyle(cell).fontFamily).withContext(`the face pinned on ${cell.tagName} ${cell.textContent?.trim()}`).toBe(pinned.replace(/'/g, '"'));
+        }
+
+        expect(getComputedStyle(table).minWidth).withContext("the table's least width").toBe('500px');
+        await containerOf(500);
+        const needed = scroller.scrollWidth;
+        expect(needed).withContext('the table needs more than its least width, 500px').toBeGreaterThan(500);
+        expect(needed).withContext('and little more than the 600px it takes in Verdana, far from the 973px the echoed change took').toBeLessThan(680);
+        expect(given()).withContext('at 500px the table scrolls sideways, a region the keyboard reaches').toEqual(['0', 'region', 'monthly-details-title']);
+
+        await containerOf(needed + 1);
+        expect(scroller.scrollWidth).withContext('in a container as wide as it needs, the table is inside it').toBeLessThanOrEqual(scroller.clientWidth);
+        expect(given()).withContext('and is no region').toEqual([null, null, null]);
+
+        await containerOf(needed - 8);
+        expect(scroller.scrollWidth).withContext('8px narrower, it runs past its container').toBeGreaterThan(scroller.clientWidth + 1);
+        expect(given()).withContext('and is a region again').toEqual(['0', 'region', 'monthly-details-title']);
       } finally {
         host.remove();
       }

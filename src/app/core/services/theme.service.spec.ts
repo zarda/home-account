@@ -176,4 +176,25 @@ describe('ThemeService on the real document', () => {
       }
     }
   });
+
+  it('follows the system preference while it lives, and takes its listener off once its injector goes (#621)', () => {
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+    const query = {
+      matches: false,
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
+    } as unknown as MediaQueryList;
+    spyOn(window, 'matchMedia').and.returnValue(query);
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(ThemeService);
+    expect(window.matchMedia).toHaveBeenCalledOnceWith('(prefers-color-scheme: dark)');
+    expect(listeners.size).withContext('listening while the service lives').toBe(1);
+
+    for (const listener of listeners) listener({ matches: true } as MediaQueryListEvent);
+    expect(service.effectiveTheme()).withContext('the system turned dark').toBe('dark');
+
+    TestBed.resetTestingModule();
+
+    expect(listeners.size).withContext('listeners left on the media query').toBe(0);
+  });
 });

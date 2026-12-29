@@ -1,7 +1,7 @@
 /// <reference types="jasmine" />
 import { EnvironmentInjector, createEnvironmentInjector, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialog, type MatDialogConfig } from '@angular/material/dialog';
+import { MatDialog, MatDialogState, type MatDialogConfig } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 
 import { dialogSize } from '../../config/dialog.config';
@@ -79,7 +79,12 @@ const KINDS: readonly (readonly [string, ActionButtonKind])[] = [
   ['mat-mdc-button', 'text'],
 ];
 
-function kindOf(button: HTMLElement): ActionButtonKind {
+/**
+ * Which kind of Material button `button` is, by the host class Material
+ * gives its appearance. It throws for an element that is none, so a spec
+ * that sorts a dialog's buttons by kind cannot count a plain element as one.
+ */
+export function actionButtonKind(button: HTMLElement): ActionButtonKind {
   const found = KINDS.find(([name]) => button.classList.contains(name));
   if (!found) throw new Error(`a dialog action that is not a Material button: ${button.className}`);
   return found[1];
@@ -103,20 +108,25 @@ export function actionRow(root: Element): HTMLElement {
   return rows[0];
 }
 
+/** `el`'s computed style, read in the window of the document that holds it, which may be a frame's. */
+function computed(el: Element): CSSStyleDeclaration {
+  return (el.ownerDocument.defaultView ?? window).getComputedStyle(el);
+}
+
 /** `--border-primary` resolved to the colour a computed style writes, through a probe in `row`. */
 function tokenColour(row: HTMLElement): string {
-  const probe = document.createElement('span');
+  const probe = row.ownerDocument.createElement('span');
   probe.style.color = 'var(--border-primary)';
   row.appendChild(probe);
   try {
-    return getComputedStyle(probe).color;
+    return computed(probe).color;
   } finally {
     probe.remove();
   }
 }
 
 function read(row: HTMLElement): ActionRowLook {
-  const style = getComputedStyle(row);
+  const style = computed(row);
   const padding = sides(style, 'padding');
   const box = row.getBoundingClientRect();
   const borderLeft = px(style.borderLeftWidth);
@@ -137,9 +147,9 @@ function read(row: HTMLElement): ActionRowLook {
   const buttons = Array.from(
     row.querySelectorAll<HTMLElement>('button.mat-mdc-button-base, a.mat-mdc-button-base'),
     button => ({
-      kind: kindOf(button),
+      kind: actionButtonKind(button),
       text: (button.textContent ?? '').trim(),
-      margin: sides(getComputedStyle(button), 'margin'),
+      margin: sides(computed(button), 'margin'),
       ...place(button),
     })
   );
@@ -209,6 +219,149 @@ export function stackedLook(root: Element): StackedLook {
   }
 }
 
+/** A dialog copied into a phone's window: its container there, and its row as that window lays it out. */
+export interface PhoneWindowCopy {
+  /** The copy of the root the reading was asked for, in the frame's document. */
+  container: HTMLElement;
+  look: StackedLook;
+}
+
+/**
+ * Hands `visit` the row under `root` in a phone's window, through the whole
+ * cascade: a copy of the dialog, with the overlay round it, in an inline
+ * frame `width` px wide that holds every rule of this page's stylesheets in
+ * the app's order, the global sheet first and each component's after it.
+ * Karma's window is 756px, so `PHONE_QUERY` never matches there and
+ * `stackedLook` can only lay the phone rule inline, which wins whatever its
+ * weight or its place. In the frame the query matches, as it does on a phone,
+ * and the rule takes the row only if it out-ranks Material's row rule and
+ * every component's by weight and by order (#673). `look.stacks` says the
+ * frame's window matched the query and the rule's selector took the row.
+ *
+ * The copy is of the page as it stands, so put the dialog in the state to
+ * read first; a box read off the copy is in the frame's own coordinates,
+ * comparable with another read there and with nothing in Karma's page. Font
+ * faces are left out, so the frame asks the server for none, and inline
+ * styles (a pinned face) are copied with the nodes. The theme classes on
+ * <html> are copied. The frame leaves the page afterwards, whatever `visit`
+ * did.
+ */
+export function inPhoneWindow(root: Element, visit: (copy: PhoneWindowCopy) => void, width = 320): void {
+  const link = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).find(node =>
+    new URL(node.href).pathname.endsWith('/styles.css')
+  );
+  if (!link?.sheet) throw new Error('the global stylesheet is not linked');
+  const rule = phoneStackRule();
+  const frame = document.createElement('iframe');
+  Object.assign(frame.style, { border: '0', width: `${width}px`, height: '640px' });
+  document.body.appendChild(frame);
+  try {
+    const view = frame.contentWindow!;
+    view.document.open();
+    view.document.write('<!DOCTYPE html><html><head></head><body></body></html>');
+    view.document.close();
+    view.document.documentElement.className = document.documentElement.className;
+    view.document.body.style.overflow = 'hidden';
+    const sheets = [link.sheet, ...Array.from(document.styleSheets).filter(each => each !== link.sheet)];
+    for (const each of sheets) {
+      const copy = view.document.createElement('style');
+      copy.textContent = Array.from(each.cssRules)
+        .filter(found => !(found instanceof CSSFontFaceRule))
+        .map(found => found.cssText)
+        .join('\n');
+      view.document.head.appendChild(copy);
+    }
+    const whole = root.closest('.cdk-overlay-container') ?? root;
+    const marked = 'data-phone-window-root';
+    root.setAttribute(marked, '');
+    let container: HTMLElement | null;
+    try {
+      view.document.body.appendChild(view.document.importNode(whole, true));
+      container = view.document.querySelector<HTMLElement>(`[${marked}]`);
+      container?.removeAttribute(marked);
+    } finally {
+      root.removeAttribute(marked);
+    }
+    if (!container) throw new Error('the dialog did not copy into the frame');
+    const row = actionRow(container);
+    const stacks = view.matchMedia(`(${PHONE_QUERY})`).matches && !!rule && row.matches(rule.selectorText);
+    visit({ container, look: { ...read(row), stacks } });
+  } finally {
+    frame.remove();
+  }
+}
+
+/**
+ * What keeps a button of the row under `container` from holding its words,
+ * one line a finding, empty when every button does: its words drawn on one
+ * line, inside the button's box across, the button inside the row's. The
+ * words are read by a range over the button's label, so what an unbroken run
+ * carries past the label's own box is counted. Reads whichever window
+ * `container` stands in.
+ */
+function buttonWordsUnheld(container: Element, name: string): string[] {
+  const row = actionRow(container);
+  const edge = row.getBoundingClientRect();
+  const buttons = Array.from(row.querySelectorAll<HTMLElement>('button.mat-mdc-button-base, a.mat-mdc-button-base'));
+  const found: string[] = buttons.length > 0 ? [] : [`${name}: the row has no button`];
+  for (const button of buttons) {
+    const label = button.querySelector<HTMLElement>('.mdc-button__label');
+    const at = `${name}: ${(button.textContent ?? '').trim()}`;
+    if (!label || (label.textContent ?? '').trim() === '') {
+      found.push(`${at}: no words`);
+      continue;
+    }
+    const box = button.getBoundingClientRect();
+    const range = label.ownerDocument.createRange();
+    range.selectNodeContents(label);
+    const words = range.getBoundingClientRect();
+    const lines = new Set(Array.from(range.getClientRects(), rect => Math.round(rect.bottom))).size;
+    if (lines !== 1) found.push(`${at}: its words take ${lines} lines`);
+    if (words.left < box.left - ROUND || words.right > box.right + ROUND) found.push(`${at}: its words run out of the button`);
+    if (box.left < edge.left - ROUND || box.right > edge.right + ROUND) found.push(`${at}: the button runs out of the row`);
+  }
+  return found;
+}
+
+/**
+ * What keeps a dialog's actions from holding their words at either of the
+ * row's shapes, empty when they are held, for a width case run in a
+ * catalog's own words (#673): above 480px, as Karma's window lays the row
+ * out, every button on one line of the row with its words whole on one line;
+ * and in a 320px window through the cascade (`inPhoneWindow`), the row
+ * stacked when it holds two buttons or more and each button's words whole on
+ * one line there too. No face is pinned: a CJK catalog is drawn in the
+ * runner's own CJK face, which is what it is read in.
+ */
+export function actionWordsUnheld(container: Element, name: string): string[] {
+  const wide = actionRowLook(container);
+  const wrapped = wide.buttons.some(button => wide.buttons.some(other => button.top >= other.top + other.height - ROUND));
+  const found = wrapped ? [`${name}, above 480px: a button stands under another`] : [];
+  found.push(...buttonWordsUnheld(container, `${name}, above 480px`));
+  inPhoneWindow(container, ({ container: copy, look }) => {
+    if (look.buttons.length > 1 && !(look.stacks && look.flexDirection === 'column')) found.push(`${name}, in a 320px window: the row is not stacked`);
+    found.push(...buttonWordsUnheld(copy, `${name}, in a 320px window`));
+  });
+  return found;
+}
+
+/** Expects `actionWordsUnheld` to find nothing. */
+export function expectActionWordsHeld(container: Element, name: string): void {
+  expect(actionWordsUnheld(container, name)).withContext(`${name}: what keeps the actions from holding their words`).toEqual([]);
+}
+
+/**
+ * The look `inPhoneWindow` reads, for a case that needs nothing else of the
+ * copy. The frame has left the page by the time this returns, so the look's
+ * `row` is in no document.
+ */
+export function cascadedStackLook(root: Element, width = 320): StackedLook {
+  let found: StackedLook | undefined;
+  inPhoneWindow(root, ({ look }) => (found = look), width);
+  if (!found) throw new Error('the phone window gave no look');
+  return found;
+}
+
 const ROUND = 0.5;
 
 /**
@@ -268,7 +421,10 @@ export function expectNotStacked(look: StackedLook, name: string): void {
  * change detection pass and two frames go by. `read` then runs inside
  * `withAppCascade`, with the dialog's container to read the row under. The
  * dialog is closed and its injector destroyed after, whether the case
- * passed, failed or threw.
+ * passed, failed or threw. A dialog the case closed itself is asked for its
+ * state and not waited for: its `afterClosed` has already completed, and
+ * waiting on it would end the case on an empty stream in place of whatever
+ * the case failed on.
  */
 export async function readDialogActions<T>(
   component: Type<T>,
@@ -289,10 +445,12 @@ export async function readDialogActions<T>(
     if (!container) throw new Error('the dialog container is not in the page');
     withAppCascade(() => read(container));
   } finally {
-    const closed = firstValueFrom(ref.afterClosed());
-    ref.close();
-    TestBed.tick();
-    await closed;
+    if (ref.getState() !== MatDialogState.CLOSED) {
+      const closed = firstValueFrom(ref.afterClosed());
+      ref.close();
+      TestBed.tick();
+      await closed;
+    }
     injector.destroy();
     cut.destroy();
   }

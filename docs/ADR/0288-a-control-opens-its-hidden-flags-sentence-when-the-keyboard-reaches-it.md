@@ -76,6 +76,12 @@ only an icon that is named and not hidden. A hidden one it took to sit in a
 control that says its sentence, and no rule asked whether the sentence
 could be seen.
 
+*2026-12-29: the card's amount flag, left here as 0185 had it, is superseded
+by
+[0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+at rest it is a hidden mark inside the amount button, opened by this
+record's directive. Beside an open amount field it is as it was.*
+
 Material 22.2.7, read in
 `node_modules/@angular/material/fesm2022/_tooltip-chunk.mjs` and in the
 CDK's `_overlay-module-chunk.mjs`:
@@ -698,6 +704,10 @@ the sentence is already up during the hold.
   exemption, and the dot is a named `role="img"` that stands in no control
   and takes no focus. Each names itself, so a screen reader reads its
   sentence, and neither shows it to a reader who came by Tab.
+  *Narrowed by
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  the dot is a hidden mark whose sentence the category button says
+  and opens. The seal is as it was.*
 - **On touch the sentence still opens only by a long press on the icon
   itself.** A press elsewhere on the control is the control's, and a tap
   leaves a focus with no indicator, which opens nothing.

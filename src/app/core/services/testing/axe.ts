@@ -320,16 +320,28 @@ function nestedInteractiveOptions(): RunOptions {
  * than read clean, as does a run in which axe skipped the rule on an error
  * ({@link runRefusingSkips}).
  *
+ * A node axe could not decide is a finding too, written
+ * `nested-interactive, left incomplete (<count>): <targets>`: the control
+ * itself when axe filed it under `incomplete`, which counts as judged, and
+ * any node inside a control that passed. Neither is a pass, and read from
+ * `violations` alone both were lost (#693).
+ *
  * It is one rule because a busy state is audited on every control that waits,
  * and the shared pass on each would cost many times more for the same verdict.
  */
 export async function nestedInteractiveFindings(control: Element): Promise<string[]> {
   const results = await runRefusingSkips(control, nestedInteractiveOptions());
-  const judged = [...results.passes, ...results.violations].some(result => result.nodes.some(node => node.element === control));
+  const judged = [...results.passes, ...results.violations, ...results.incomplete].some(result =>
+    result.nodes.some(node => node.element === control)
+  );
   if (!judged) {
     throw new Error('nested-interactive: axe never judged the element itself, so point the run at the control');
   }
-  return summarizeViolations(results);
+  const undecided = results.incomplete.flatMap(result => {
+    const nodes = result.nodes.filter(node => !!node.element && control.contains(node.element));
+    return nodes.length > 0 ? [`${result.id}, left incomplete (${nodes.length}): ${nodes.map(node => node.target.join(' ')).join(', ')}`] : [];
+  });
+  return [...summarizeViolations(results), ...undecided];
 }
 
 /** Expects nothing inside `control` to take focus, by {@link nestedInteractiveFindings}. `label` names the control in a failure. */

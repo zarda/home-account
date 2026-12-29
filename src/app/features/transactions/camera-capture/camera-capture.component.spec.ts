@@ -36,6 +36,7 @@ import {
   paintedBackground,
   paintedColor,
   pressKey,
+  provideNoMotion,
   ratio,
   styleRules,
   textLines,
@@ -45,6 +46,8 @@ import {
   expectStacked,
   readDialogActions,
   stackedLook,
+  expectEdgeFirmInHighContrast,
+  expectActionWordsHeld,
 } from '../../../core/services/testing';
 
 function attemptStub() {
@@ -409,6 +412,28 @@ describe('CameraCaptureComponent', () => {
       expect(strategyService.processMultipleImages).toHaveBeenCalled();
     });
 
+    it('hands over a result of several photos named by the first and counted, in no language of its own', async () => {
+      const component = build().componentInstance;
+      withImages(component, 2);
+
+      await component.processImage();
+
+      const state = router.navigate.calls.mostRecent().args[1]?.state as { importResult: ImportResult };
+      expect(state.importResult.fileName).toBe('f0.jpg');
+      expect(state.importResult.imageCount).toBe(2);
+    });
+
+    it('counts no photos on a result of one', async () => {
+      const component = build().componentInstance;
+      withImages(component, 1);
+
+      await component.processImage();
+
+      const state = router.navigate.calls.mostRecent().args[1]?.state as { importResult: ImportResult };
+      expect(state.importResult.fileName).toBe('f0.jpg');
+      expect(state.importResult.imageCount).toBeUndefined();
+    });
+
     it('falls back for multiple images when strategy throws', async () => {
       strategyService.processMultipleImages.and.rejectWith(new Error('boom'));
       const component = build().componentInstance;
@@ -621,6 +646,7 @@ describe('CameraCaptureComponent processing overlay', () => {
         { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
         { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate']) },
         { provide: DuplicateDetectionService, useValue: jasmine.createSpyObj('DuplicateDetectionService', ['checkDuplicates', 'markDuplicates']) },
+        provideNoMotion(),
       ],
     }).compileComponents();
 
@@ -672,7 +698,7 @@ describe('CameraCaptureComponent processing overlay', () => {
   });
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
-    it(`names each photo's arrows and remove by the photo's number in ${locale}`, () => {
+    it(`names each photo's move menu and remove by the photo's number, and shows the menu's two moves in the catalog's words, in ${locale}`, () => {
       const translations = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
       translations.t.and.callFake(catalogTranslator(locale));
       const t = catalogTranslator(locale, { strict: true });
@@ -683,12 +709,30 @@ describe('CameraCaptureComponent processing overlay', () => {
 
       const buttons = Array.from(fixture.nativeElement.querySelectorAll('.image-actions button')) as HTMLButtonElement[];
       expect(buttons.map(button => accessibleName(button))).toEqual([1, 2].flatMap(index => [
-        t('receiptImages.moveImageUp', { index }),
-        t('receiptImages.moveImageDown', { index }),
+        t('receiptImages.moveImageMenu', { index }),
         t('receiptImages.removeImageNumber', { index }),
       ]));
+      expect(new Set(buttons.map(button => accessibleName(button))).size).withContext('no two alike').toBe(4);
+
+      buttons[0].click();
+      fixture.detectChanges();
+      const panel = document.getElementById(buttons[0].getAttribute('aria-controls') ?? '');
+      const items = Array.from(panel?.querySelectorAll<HTMLButtonElement>('button[mat-menu-item]') ?? []);
+      expect(items.map(item => item.querySelector('.mat-mdc-menu-item-text')?.textContent?.trim()))
+        .toEqual([t('common.moveUp'), t('common.moveDown')]);
+      expect(items.map(item => item.disabled)).withContext("the first photo's Move up, and its Move down").toEqual([true, false]);
+      const hint = fixture.nativeElement.querySelector('.sequence-hint span')?.textContent?.trim() ?? '';
+      expect(hint).withContext(hint).toContain(t('common.moveUp'));
+      expect(hint).withContext(hint).toContain(t('common.moveDown'));
     });
   }
+
+  it('gives a lone photo no move menu, and hides each badge, whose buttons say the number, from a screen reader', () => {
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.move-menu-btn')).withContext('one photo has nowhere to go').toBeNull();
+    expect(fixture.nativeElement.querySelector('.image-number')?.getAttribute('aria-hidden')).toBe('true');
+  });
 
   it("hides the process button's own spinner behind the overlay's", () => {
     component.isProcessing.set(true);
@@ -932,7 +976,7 @@ describe('CameraCaptureComponent processing overlay', () => {
     });
   });
 
-  describe("each photo's up, down and remove, which Material wraps in a 48px touch span each, at the widths the dialog gives a photo (real template)", () => {
+  describe("each photo's move menu and remove, which Material wraps in a 48px touch span each, at the widths the dialog gives a photo (real template)", () => {
     keepThePageWhereFound();
 
     const widths = [
@@ -960,7 +1004,7 @@ describe('CameraCaptureComponent processing overlay', () => {
         for (const item of items) {
           expect(box(item).width).withContext('the photo the grid makes, px').toBeCloseTo(photo, 0);
           const buttons = Array.from(item.querySelectorAll<HTMLButtonElement>('.image-actions button'));
-          expect(buttons.length).withContext('up, down and remove').toBe(3);
+          expect(buttons.length).withContext('the move menu and remove').toBe(2);
           for (const button of buttons) {
             const label = button.getAttribute('aria-label');
             expect(box(button).width).withContext(`${label}: width vs the 40px floor`).toBeGreaterThanOrEqual(40);
@@ -969,7 +1013,7 @@ describe('CameraCaptureComponent processing overlay', () => {
             expect(box(button).right).withContext(`${label}: inside its photo's right edge`).toBeLessThanOrEqual(box(item).right + 0.5);
           }
           const span = (button: HTMLElement) => box(button.querySelector('.mat-mdc-button-touch-target')!);
-          for (const [before, after] of [[buttons[0], buttons[1]], [buttons[1], buttons[2]]]) {
+          for (const [before, after] of [[buttons[0], buttons[1]]]) {
             expect(span(before).right)
               .withContext(`${before.getAttribute('aria-label')}: its touch span ends where ${after.getAttribute('aria-label')}'s begins, or before`)
               .toBeLessThanOrEqual(span(after).left + 0.5);
@@ -1007,12 +1051,46 @@ describe('CameraCaptureComponent processing overlay', () => {
     });
   });
 
-  describe('focus after a photo moves or goes, the pressed button disabled by the move or taken out of the page with its photo (real template)', () => {
+  describe("the camera screen's two outlined boxes, the install hint and a photo's tile, each drawn in Material's outline-variant (real template)", () => {
+    it('keeps each at the colour it was in light and dark, and at 3:1 on the surface under it and 1px thick in both high-contrast palettes', () => {
+      const pwaService = TestBed.inject(PwaService) as jasmine.SpyObj<PwaService>;
+      pwaService.isIOS.and.returnValue(true);
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.background = 'var(--mat-sys-surface)';
+      document.body.appendChild(host);
+      try {
+        component.capturedImages.set([]);
+        fixture.detectChanges();
+        const hint = host.querySelector<HTMLElement>('.ios-hint');
+        expect(hint).withContext('the install hint, on iOS in a browser tab').not.toBeNull();
+        if (hint) expectEdgeFirmInHighContrast(hint, 'border-top-color', "the install hint's border", '--mat-sys-outline-variant');
+
+        component.capturedImages.set([
+          { id: 'i0', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), previewUrl: onePixelGif },
+        ]);
+        fixture.detectChanges();
+        const tile = host.querySelector<HTMLElement>('.image-item');
+        expect(tile).withContext("a photo's tile").not.toBeNull();
+        if (tile) expectEdgeFirmInHighContrast(tile, 'border-top-color', "a photo tile's border", '--mat-sys-outline-variant');
+      } finally {
+        host.remove();
+      }
+    });
+  });
+
+  describe("focus after a photo moves or goes: a move is chosen in the photo's menu, which returns focus to its button, and a remove goes with its photo (real template)", () => {
     const t = catalogTranslator('en', { strict: true });
     const host = () => fixture.nativeElement as HTMLElement;
     const order = () => component.capturedImages().map(image => image.id);
-    const controlsOf = (photo: number) =>
-      Array.from(host().querySelectorAll('.image-item')[photo]?.querySelectorAll<HTMLButtonElement>('.image-actions button') ?? []);
+    const tile = (photo: number) => host().querySelectorAll<HTMLElement>('.image-item')[photo];
+    const menuButton = (photo: number) => tile(photo)?.querySelector<HTMLButtonElement>('.move-menu-btn') ?? null;
+    const removeOf = (photo: number) => tile(photo)?.querySelector<HTMLButtonElement>('.remove-btn') ?? null;
+    /** The items of the menu `button` has open, Move up and then Move down, read from the panel it says it controls. */
+    const menuItems = (button: HTMLButtonElement | null): HTMLButtonElement[] => {
+      const panel = document.getElementById(button?.getAttribute('aria-controls') ?? '');
+      return Array.from(panel?.querySelectorAll<HTMLButtonElement>('button[mat-menu-item]') ?? []);
+    };
     const focusedName = () =>
       document.activeElement instanceof HTMLButtonElement ? accessibleName(document.activeElement) : null;
 
@@ -1032,114 +1110,123 @@ describe('CameraCaptureComponent processing overlay', () => {
      * focuses a button before it presses too; then the render the press asks
      * for and its render hooks, where a focus request lands.
      */
-    function pressFocused(button: HTMLButtonElement | undefined, key?: 'Enter'): void {
+    function pressFocused(button: HTMLButtonElement | null | undefined, key?: 'Enter'): void {
       expect(button).withContext('the button pressed').toBeTruthy();
       if (!button) return;
       button.focus();
       expect(document.activeElement).withContext('the button, focused before the press').toBe(button);
-      if (key) pressKey(button, key);
+      if (key) pressKey(button, key, { legacyKeyCode: true });
       else button.click();
       fixture.detectChanges();
       TestBed.tick();
     }
 
-    it("hands focus to the moved photo's Move down when Enter moves the second of two up to the first place", () => {
+    /** Chooses Move up or Move down from the menu of the photo at `photo`, by Enter twice or by two clicks. */
+    function chooseMove(photo: number, direction: 'up' | 'down', key?: 'Enter'): void {
+      const button = menuButton(photo);
+      pressFocused(button, key);
+      expect(button?.getAttribute('aria-expanded')).withContext('the menu, open').toBe('true');
+      pressFocused(menuItems(button)[direction === 'up' ? 0 : 1], key);
+    }
+
+    it("returns focus to the moved photo's menu button when Enter moves the second of two up to the first place, its Move up then disabled", () => {
       photos(['a', 'b']);
 
-      pressFocused(controlsOf(1)[0], 'Enter');
+      chooseMove(1, 'up', 'Enter');
 
       expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
-      const [up, down] = controlsOf(0);
-      expect(up?.disabled).withContext("the moved photo's Move up").toBeTrue();
-      expect(document.activeElement).withContext("focus, on the moved photo's Move down").toBe(down ?? null);
-      expect(focusedName()).toBe(t('receiptImages.moveImageDown', { index: 1 }));
+      expect(document.activeElement).withContext("focus, on the moved photo's menu button").toBe(menuButton(0));
+      expect(focusedName()).toBe(t('receiptImages.moveImageMenu', { index: 1 }));
+      pressFocused(menuButton(0), 'Enter');
+      expect(menuItems(menuButton(0)).map(item => item.disabled)).withContext('Move up and Move down, at the first place').toEqual([true, false]);
     });
 
-    it("hands focus to the moved photo's Move up when Enter moves the first of two down to the last place", () => {
+    it("returns focus to the moved photo's menu button when Enter moves the first of two down to the last place, its Move down then disabled", () => {
       photos(['a', 'b']);
 
-      pressFocused(controlsOf(0)[1], 'Enter');
+      chooseMove(0, 'down', 'Enter');
 
       expect(order()).withContext('the photos, a moved down').toEqual(['b', 'a']);
-      const [up, down] = controlsOf(1);
-      expect(down?.disabled).withContext("the moved photo's Move down").toBeTrue();
-      expect(document.activeElement).withContext("focus, on the moved photo's Move up").toBe(up ?? null);
-      expect(focusedName()).toBe(t('receiptImages.moveImageUp', { index: 2 }));
+      expect(document.activeElement).withContext("focus, on the moved photo's menu button").toBe(menuButton(1));
+      expect(focusedName()).toBe(t('receiptImages.moveImageMenu', { index: 2 }));
+      pressFocused(menuButton(1), 'Enter');
+      expect(menuItems(menuButton(1)).map(item => item.disabled)).withContext('Move up and Move down, at the last place').toEqual([false, true]);
     });
 
-    it('keeps focus on Move up while the photo can still go up, @for taking its photo out of the page and putting it back', () => {
+    it("keeps focus on the moved photo's menu button through a move among three, the button named by the photo's new number", () => {
       photos(['a', 'b', 'c']);
 
-      pressFocused(controlsOf(2)[0], 'Enter');
+      chooseMove(2, 'up', 'Enter');
 
       expect(order()).withContext('the photos, c moved up').toEqual(['a', 'c', 'b']);
-      const [up] = controlsOf(1);
-      expect(up?.disabled).withContext("the moved photo's Move up").toBeFalse();
-      expect(document.activeElement).withContext("focus, on the moved photo's Move up").toBe(up ?? null);
-      expect(focusedName()).toBe(t('receiptImages.moveImageUp', { index: 2 }));
+      expect(document.activeElement).withContext("focus, on the moved photo's menu button").toBe(menuButton(1));
+      expect(focusedName()).toBe(t('receiptImages.moveImageMenu', { index: 2 }));
     });
 
-    it('keeps focus on Move down while the photo can still go down', () => {
+    it('follows a photo two clicks move to the first place', () => {
+      photos(['a', 'b']);
+
+      chooseMove(1, 'up');
+
+      expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
+      expect(document.activeElement).withContext("focus, on the moved photo's menu button").toBe(menuButton(0));
+    });
+
+    it('moves a photo one place for an Enter held down on a move, and opens the menu no second time', () => {
       photos(['a', 'b', 'c']);
+      const button = menuButton(2);
+      pressFocused(button, 'Enter');
+      const item = menuItems(button)[0];
+      item?.focus();
 
-      pressFocused(controlsOf(0)[1], 'Enter');
+      pressKey(item!, 'Enter', { repeat: true, legacyKeyCode: true });
+      fixture.detectChanges();
+      TestBed.tick();
+      expect(order()).withContext('the photos, c moved up once').toEqual(['a', 'c', 'b']);
 
-      expect(order()).withContext('the photos, a moved down').toEqual(['b', 'a', 'c']);
-      const [, down] = controlsOf(1);
-      expect(down?.disabled).withContext("the moved photo's Move down").toBeFalse();
-      expect(document.activeElement).withContext("focus, on the moved photo's Move down").toBe(down ?? null);
-      expect(focusedName()).toBe(t('receiptImages.moveImageDown', { index: 2 }));
-    });
-
-    it('follows a photo a click moves to the first place', () => {
-      photos(['a', 'b']);
-
-      pressFocused(controlsOf(1)[0]);
-
-      expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
-      expect(document.activeElement).withContext("focus, on the moved photo's Move down").toBe(controlsOf(0)[1] ?? null);
-    });
-
-    it('moves a photo one place for an Enter held down on its arrow', () => {
-      photos(['a', 'b']);
-
-      pressFocused(controlsOf(1)[0], 'Enter');
-      expect(order()).withContext('the photos, b moved up').toEqual(['b', 'a']);
-
-      for (const n of [1, 2, 3]) {
-        const repeat = pressKey(document.activeElement!, 'Enter', { repeat: true });
+      for (const n of [2, 3, 4]) {
+        const repeat = pressKey(document.activeElement!, 'Enter', { repeat: true, legacyKeyCode: true });
         fixture.detectChanges();
         TestBed.tick();
         expect(repeat.defaultPrevented).withContext(`repeat ${n}, cancelled`).toBeTrue();
-        expect(order()).withContext(`the photos, after repeat ${n}`).toEqual(['b', 'a']);
+        expect(order()).withContext(`the photos, after repeat ${n}`).toEqual(['a', 'c', 'b']);
       }
-      expect(focusedName()).toBe(t('receiptImages.moveImageDown', { index: 1 }));
+      expect(menuButton(1)?.getAttribute('aria-expanded')).withContext('the menu, not opened again').toBe('false');
+    });
+
+    it('moves nothing when a move is called past its disabled item', () => {
+      photos(['a', 'b']);
+
+      component.moveImageUp(0);
+      component.moveImageDown(1);
+
+      expect(order()).toEqual(['a', 'b']);
     });
 
     it("hands focus to the remove of the photo that takes the removed one's place when Enter removes the first of two", () => {
       photos(['a', 'b']);
 
-      pressFocused(controlsOf(0)[2], 'Enter');
+      pressFocused(removeOf(0), 'Enter');
 
       expect(order()).withContext('the photos, a removed').toEqual(['b']);
-      expect(document.activeElement).withContext("focus, on b's remove, in a's place").toBe(controlsOf(0)[2] ?? null);
+      expect(document.activeElement).withContext("focus, on b's remove, in a's place").toBe(removeOf(0));
       expect(focusedName()).toBe(t('receiptImages.removeImageNumber', { index: 1 }));
     });
 
     it('hands focus to the remove of the photo before when a click removes the last photo', () => {
       photos(['a', 'b', 'c']);
 
-      pressFocused(controlsOf(2)[2]);
+      pressFocused(removeOf(2));
 
       expect(order()).withContext('the photos, c removed').toEqual(['a', 'b']);
-      expect(document.activeElement).withContext("focus, on b's remove, the photo before").toBe(controlsOf(1)[2] ?? null);
+      expect(document.activeElement).withContext("focus, on b's remove, the photo before").toBe(removeOf(1));
       expect(focusedName()).toBe(t('receiptImages.removeImageNumber', { index: 2 }));
     });
 
     it('hands focus to Take Photo, back with the empty capture area, when Enter removes the only photo', () => {
       photos(['a']);
 
-      pressFocused(controlsOf(0)[2], 'Enter');
+      pressFocused(removeOf(0), 'Enter');
 
       expect(order()).withContext('the photos left').toEqual([]);
       const takePhoto = host().querySelector<HTMLButtonElement>('.capture-button');
@@ -1150,7 +1237,7 @@ describe('CameraCaptureComponent processing overlay', () => {
 
     describe('after a press that held no focus in the photos, as a tap on WebKit', () => {
       function tapRemove(photo: number): void {
-        const remove = controlsOf(photo)[2];
+        const remove = removeOf(photo);
         expect(remove).withContext('the remove tapped').toBeTruthy();
         remove?.click();
         fixture.detectChanges();
@@ -1192,18 +1279,18 @@ describe('CameraCaptureComponent processing overlay', () => {
       });
     });
 
-    it("leaves focus on another photo's arrow, which held it through the press and was not dropped", () => {
+    it("leaves focus on another photo's menu button, which held it through the press and was not dropped", () => {
       photos(['a', 'b', 'c']);
-      const down = controlsOf(0)[1];
-      down?.focus();
-      expect(document.activeElement).withContext("precondition: focus on a's Move down").toBe(down ?? null);
+      const menu = menuButton(0);
+      menu?.focus();
+      expect(document.activeElement).withContext("precondition: focus on a's menu button").toBe(menu);
 
-      controlsOf(1)[2]?.click();
+      removeOf(1)?.click();
       fixture.detectChanges();
       TestBed.tick();
 
       expect(order()).withContext('the photos, b removed').toEqual(['a', 'c']);
-      expect(document.activeElement).toBe(down ?? null);
+      expect(document.activeElement).toBe(menu);
     });
   });
 
@@ -1215,6 +1302,22 @@ describe('CameraCaptureComponent processing overlay', () => {
       camera.capturedImages.set([{ id: 'i0', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), previewUrl: onePixelGif }])
     );
   });
+
+  for (const locale of ['ja', 'tc'] as const) {
+    it(`holds its stroked Cancel, alone, and its stroked ways out beside the filled Process to their words in ${locale}, in the runner's own CJK face: on one line of the row above 480px, and in a 320px window`, async () => {
+      (TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>).t.and.callFake(catalogTranslator(locale));
+      await readDialogActions(CameraCaptureComponent, {}, container => {
+        expect(actionRowLook(container).buttons.map(button => button.text)).toEqual([catalogTranslator(locale, { strict: true })('common.cancel')]);
+        expectActionWordsHeld(container, `the camera, no image, ${locale}`);
+      });
+      await readDialogActions(CameraCaptureComponent, {}, container => {
+        expect(actionRowLook(container).buttons.length).withContext('an image taken').toBeGreaterThan(1);
+        expectActionWordsHeld(container, `the camera, an image taken, ${locale}`);
+      }, camera =>
+        camera.capturedImages.set([{ id: 'i0', file: new File(['x'], 'r.jpg', { type: 'image/jpeg' }), previewUrl: onePixelGif }])
+      );
+    });
+  }
 
   it('holds its way out stroked: Cancel alone with no image, Retake beside the filled Process with one', async () => {
     await readDialogActions(CameraCaptureComponent, {}, container => {

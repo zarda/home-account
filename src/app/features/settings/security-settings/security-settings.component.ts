@@ -22,6 +22,8 @@ import { PIN_LENGTH, isValidPin } from '../../../core/utils/pin-hash.utils';
 import { APP_LOCK_TIMEOUT_MINUTES, effectiveAppLockTimeoutMinutes } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { NewestPick } from '../../../core/utils/newest-pick.utils';
+import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 @Component({
   selector: 'app-security-settings',
@@ -47,6 +49,9 @@ export class SecuritySettingsComponent {
   private biometric = inject(BiometricAuthService);
   private notifications = inject(NotificationService);
   private translation = inject(TranslationService);
+
+  /** Which flip of the switch, and which pick of the timeout, is its newest. */
+  private readonly picks = new NewestPick<'enabled' | 'timeout'>();
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -165,12 +170,13 @@ export class SecuritySettingsComponent {
     this.appLock.clearCredential();
     focusWhenRendered(this.focus, '.pin-actions button[mat-stroked-button]');
     if (this.enabled()) {
+      const newest = this.picks.take('enabled');
       this.enabled.set(false);
       const saved = await this.persist(
         { enableAppLock: false }, 'appLock.enable', failure => this.reportPinRemovedUnsaved(failure)
       );
       if (!saved) {
-        this.enabled.set(this.appLock.isEnabled());
+        if (newest()) this.enabled.set(this.appLock.isEnabled());
         return;
       }
     }
@@ -182,18 +188,27 @@ export class SecuritySettingsComponent {
    * which AppLockService reads to decide whether to lock, and opens no PIN
    * form. The switch itself is set as well as the signal: a refusal that
    * arrives before the page has drawn the flip leaves `[checked]` where it
-   * began, so the binding writes nothing.
+   * began, so the binding writes nothing. Only the newest flip puts it back:
+   * an older one refused while a newer save is out leaves the switch to that
+   * save (ADR 0307). Remove PIN's save counts as a flip of this switch.
+   *
+   * Only the newest flip opens the PIN form too. On a device with no PIN, a
+   * flip on whose save lands after the switch was turned off again would
+   * otherwise ask for a PIN for a lock the reader has just declined.
    */
   async onEnabledChange(event: MatSlideToggleChange): Promise<void> {
     const enabled = event.checked;
+    const newest = this.picks.take('enabled');
     this.enabled.set(enabled);
     if (!(await this.persist({ enableAppLock: enabled }, 'appLock.enable'))) {
-      const stored = this.appLock.isEnabled();
-      this.enabled.set(stored);
-      event.source.checked = stored;
+      if (newest()) {
+        const stored = this.appLock.isEnabled();
+        this.enabled.set(stored);
+        event.source.checked = stored;
+      }
       return;
     }
-    if (enabled && !this.hasCredential()) {
+    if (enabled && newest() && !this.hasCredential()) {
       this.openPinForm();
     }
   }
@@ -201,12 +216,14 @@ export class SecuritySettingsComponent {
   /**
    * A save the account refuses puts the select back to the timeout the profile
    * holds, which AppLockService reads to decide when to lock again. The select
-   * is set as well as the signal, as the switch above is.
+   * is set as well as the signal, as the switch above is, and by the newest
+   * pick alone.
    */
   async onTimeoutChange(event: MatSelectChange): Promise<void> {
     const minutes: number = event.value;
+    const newest = this.picks.take('timeout');
     this.timeoutMinutes.set(minutes);
-    if (!(await this.persist({ appLockTimeoutMinutes: minutes }, 'appLock.timeoutLabel'))) {
+    if (!(await this.persist({ appLockTimeoutMinutes: minutes }, 'appLock.timeoutLabel')) && newest()) {
       const stored = effectiveAppLockTimeoutMinutes(this.authService.currentUser()?.preferences);
       this.timeoutMinutes.set(stored);
       event.source.value = stored;
@@ -232,7 +249,7 @@ export class SecuritySettingsComponent {
       await this.authService.updateUserPreferences(patch);
       return true;
     } catch {
-      report(this.translation.t('settings.saveFailed', { setting: this.translation.t(labelKey) }));
+      report(saveFailedNotice(labelKey, (key, params) => this.translation.t(key, params)));
       return false;
     }
   }

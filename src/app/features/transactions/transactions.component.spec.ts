@@ -31,7 +31,7 @@ import {
   NOTIFICATION_DURATION_MS,
   NotificationService,
 } from '../../core/services/notification.service';
-import { UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
+import { PendingDeleteService, UNDO_WINDOW_MS } from '../../core/services/pending-delete.service';
 import { ANNOUNCEMENT_GAP_MS, AnnouncerService } from '../../core/services/announcer.service';
 import { QuickAddService } from '../../core/services/quick-add.service';
 import { TransactionFormComponent } from './transaction-form/transaction-form.component';
@@ -82,6 +82,7 @@ function createMockWindowSource() {
     reset: jasmine.createSpy('reset').and.resolveTo(undefined),
     refresh: jasmine.createSpy('refresh').and.resolveTo(undefined),
     jumpTo: jasmine.createSpy('jumpTo').and.resolveTo(undefined),
+    settled: jasmine.createSpy('settled').and.resolveTo(undefined),
     isInLoadedRange: jasmine.createSpy('isInLoadedRange').and.returnValue(true),
     requestScrollTo: jasmine.createSpy('requestScrollTo'),
   };
@@ -177,6 +178,8 @@ describe('TransactionsComponent', () => {
   function emitMutation(mutation: Omit<TransactionMutation, 'seq'>): void {
     transactionService.lastMutation.set({ ...mutation, seq: ++mutationSeq });
   }
+
+  afterEach(() => clearKeptDeletes('user-1'));
 
   beforeEach(async () => {
     transactionService = {
@@ -420,10 +423,11 @@ describe('TransactionsComponent', () => {
       }));
     }));
 
-    it('keeps the window in place when the target is already in range', fakeAsync(() => {
+    it('keeps the window in place when the target is already listed', fakeAsync(() => {
       const txn = createTransaction({ id: 'tx-5' });
       transactionService.getTransactionOnce.and.resolveTo(txn);
       windowSource.isInLoadedRange.and.returnValue(true);
+      windowSource.visibleWindow.set([txn]);
       routeSnapshotParams = { tx: 'tx-5' };
 
       const fixture = build();
@@ -432,6 +436,7 @@ describe('TransactionsComponent', () => {
       tick();
 
       expect(windowSource.jumpTo).not.toHaveBeenCalled();
+      expect(windowSource.refresh).not.toHaveBeenCalled();
       expect(windowSource.requestScrollTo).toHaveBeenCalledWith('tx-5');
       expect(dialog.open).toHaveBeenCalledWith(TransactionFormComponent, jasmine.objectContaining({
         data: { mode: 'edit', transaction: txn },
@@ -978,6 +983,10 @@ describe('TransactionsComponent', () => {
     it('jumps once to a date the window does not hold and clears nothing when the filters let the row through', fakeAsync(() => {
       transactionService.getTransactionOnce.and.resolveTo(inJune);
       windowSource.isInLoadedRange.and.returnValue(false);
+      windowSource.jumpTo.and.callFake(() => {
+        windowSource.isInLoadedRange.and.returnValue(true);
+        return Promise.resolve();
+      });
       standingUnder({ ...june, type: 'expense', searchQuery: 'lun' });
 
       queryParams$.next({ tx: 'tx-7' });
@@ -1045,6 +1054,94 @@ describe('TransactionsComponent', () => {
       expect(notifications.info).toHaveBeenCalledTimes(1);
     }));
 
+    describe("a row that answers the search by its typo pass alone and that the window lacks (#678)", () => {
+      const exact = createTransaction({ id: 'tx-9', description: 'Lunxh bar', categoryId: 'c1' });
+
+      /** The jump brings the row beside one that answers the search exactly, which leaves the typo-only row out. */
+      const jumpBringsItUnlisted = (): void => {
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.window.set([exact, lunch]);
+          return Promise.resolve();
+        });
+      };
+
+      it('looks again after the jump, and clears the filters when the row came in unlisted', fakeAsync(() => {
+        echo();
+        jumpBringsItUnlisted();
+        standingUnder({ searchQuery: 'lunxh' });
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).withContext('the jump, taken since the row alone answers the search').toHaveBeenCalledOnceWith(lunch.date);
+        expect(page.externalFilters()).withContext('the filters, cleared after the jump').toEqual({});
+        expect(notifications.info).toHaveBeenCalledOnceWith(
+          echoTranslation('transactions.filtersClearedToShow', { description: 'Lunch' })
+        );
+        expect(dialog.open).withContext('before the cleared set').not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+
+      it('clears nothing after the jump when the row came in listed', fakeAsync(() => {
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.window.set([lunch]);
+          windowSource.visibleWindow.set([lunch]);
+          return Promise.resolve();
+        });
+        standingUnder({ searchQuery: 'lunxh' });
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('clears nothing after a jump that failed', fakeAsync(() => {
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.window.set([exact, lunch]);
+          windowSource.loadError.set('initial');
+          return Promise.resolve();
+        });
+        standingUnder({ searchQuery: 'lunxh' });
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+      }));
+
+      it('does not clear a second time on the pass after a clear, when the search is typed again during that pass\'s jump', fakeAsync(() => {
+        jumpBringsItUnlisted();
+        standingUnder({ searchQuery: 'lunxh' });
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        const cleared = page.externalFilters();
+        windowSource.jumpTo.calls.reset();
+        windowSource.jumpTo.and.callFake(() => {
+          page.onFiltersChanged({ searchQuery: 'lunxh' });
+          windowSource.window.set([exact, lunch]);
+          return Promise.resolve();
+        });
+
+        page.onFiltersChanged({ searchQuery: '' });
+        tick();
+
+        expect(windowSource.jumpTo).withContext('the jump of the pass after the clear').toHaveBeenCalledTimes(1);
+        expect(page.externalFilters()).withContext('the one clear').toBe(cleared);
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+        expect(dialog.open).withContext('a form under the search the reader typed since').not.toHaveBeenCalled();
+      }));
+    });
+
     it('reads a search against the category name the row shows', fakeAsync(() => {
       categoryService.categories.set([createCategory({ id: 'c1', name: 'Eating out' })]);
       standingUnder({ searchQuery: 'eating' });
@@ -1056,6 +1153,206 @@ describe('TransactionsComponent', () => {
       expect(page.externalFilters()).toBeUndefined();
       expect(notifications.info).not.toHaveBeenCalled();
     }));
+
+    describe('with another read of the window out (#678)', () => {
+      it("waits for the refresh a save started before it looks at the window, and reads no second time when that refresh brought the row", fakeAsync(() => {
+        standingUnder(hiding);
+        let land: () => void = () => undefined;
+        windowSource.settled.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+        windowSource.isInLoadedRange.calls.reset();
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.isInLoadedRange).withContext('the window, read while the save\'s refresh is out').not.toHaveBeenCalled();
+        expect(windowSource.refresh).withContext('a refresh that would replace the save\'s').not.toHaveBeenCalled();
+        expect(page.externalFilters()).withContext('filters cleared on the stale window').toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+
+        windowSource.visibleWindow.set([lunch]);
+        windowSource.settled.and.resolveTo(undefined);
+        land();
+        tick();
+
+        expect(windowSource.refresh).withContext('reads of its own, the row listed').not.toHaveBeenCalled();
+        expect(windowSource.jumpTo).not.toHaveBeenCalled();
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      for (const [label, read] of [['refresh', 'refresh'], ['jump', 'jumpTo']] as const) {
+        it(`waits again when a newer read replaced its own ${label} unanswered, and decides on what that one drew`, fakeAsync(() => {
+          standingUnder(hiding);
+          windowSource.isInLoadedRange.and.returnValue(read === 'refresh');
+          let land: () => void = () => undefined;
+          windowSource[read].and.callFake(() => {
+            windowSource.settled.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+            return Promise.resolve();
+          });
+
+          queryParams$.next({ tx: 'tx-7' });
+          tick();
+
+          expect(windowSource[read]).toHaveBeenCalledTimes(1);
+          expect(page.externalFilters()).withContext('filters cleared while the newer read is out').toBeUndefined();
+          expect(dialog.open).not.toHaveBeenCalled();
+
+          windowSource.visibleWindow.set([lunch]);
+          windowSource.settled.and.resolveTo(undefined);
+          land();
+          tick();
+
+          expect(page.externalFilters()).toBeUndefined();
+          expect(notifications.info).not.toHaveBeenCalled();
+          expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+          expect(dialog.open).toHaveBeenCalledTimes(1);
+        }));
+      }
+
+      it('does nothing once the page has been left while it waited', fakeAsync(() => {
+        standingUnder(hiding);
+        let land: () => void = () => undefined;
+        windowSource.settled.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        standing.destroy();
+        land();
+        tick();
+
+        expect(windowSource.refresh).not.toHaveBeenCalled();
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+      }));
+
+      it('says at once that a transaction is gone, without waiting for the window', fakeAsync(() => {
+        standingUnder({});
+        transactionService.getTransactionOnce.and.resolveTo(null);
+        windowSource.settled.and.returnValue(new Promise<void>(() => undefined));
+
+        queryParams$.next({ tx: 'tx-gone' });
+        tick();
+
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    });
+
+    describe('a row on a day the window holds only part of, with no filter set (#678)', () => {
+      it('jumps to its date once the refresh has not brought it, clears nothing and says nothing', fakeAsync(() => {
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.refresh).toHaveBeenCalledTimes(1);
+        expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(lunch.date);
+        expect(windowSource.refresh).toHaveBeenCalledBefore(windowSource.jumpTo);
+        expect(windowSource.jumpTo).toHaveBeenCalledBefore(windowSource.requestScrollTo);
+        expect(page.externalFilters()).toBeUndefined();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('does not jump when the refresh brought the row', fakeAsync(() => {
+        windowSource.refresh.and.callFake(() => {
+          windowSource.visibleWindow.set([lunch]);
+          return Promise.resolve();
+        });
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).not.toHaveBeenCalled();
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('does not jump when the refresh failed: the list says so, and a second read would take its error down', fakeAsync(() => {
+        windowSource.refresh.and.callFake(() => {
+          windowSource.loadError.set('initial');
+          return Promise.resolve();
+        });
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).not.toHaveBeenCalled();
+      }));
+
+      it('does not jump a second time to a date the window did not hold', fakeAsync(() => {
+        windowSource.isInLoadedRange.and.returnValue(false);
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.isInLoadedRange.and.returnValue(true);
+          return Promise.resolve();
+        });
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).toHaveBeenCalledTimes(1);
+        expect(windowSource.refresh).not.toHaveBeenCalled();
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('jumps again when its own jump was replaced, the sort flipped before it landed, and the window that settled does not hold the date', fakeAsync(() => {
+        windowSource.isInLoadedRange.and.returnValue(false);
+        windowSource.jumpTo.and.callFake(() => {
+          windowSource.jumpTo.and.callFake(() => {
+            windowSource.isInLoadedRange.and.returnValue(true);
+            windowSource.visibleWindow.set([lunch]);
+            return Promise.resolve();
+          });
+          page.onDateSortChange('asc');
+          return Promise.resolve();
+        });
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+
+        expect(windowSource.jumpTo).withContext('the jump the sort replaced, and the one after it').toHaveBeenCalledTimes(2);
+        expect(windowSource.refresh).not.toHaveBeenCalled();
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('jumps after the clear too, for a row the cleared window still lacks', fakeAsync(() => {
+        standingUnder(hiding);
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        expect(windowSource.jumpTo).withContext('before the cleared set').not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.jumpTo).toHaveBeenCalledOnceWith(lunch.date);
+        expect(windowSource.jumpTo).toHaveBeenCalledBefore(windowSource.requestScrollTo);
+        expect(notifications.info).withContext('the one notice, of the clear').toHaveBeenCalledTimes(1);
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+      }));
+
+      it('opens no form over the next page when the page is left during that jump', fakeAsync(() => {
+        let land: () => void = () => undefined;
+        windowSource.jumpTo.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+        standingUnder({});
+
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        expect(windowSource.jumpTo).withContext('the jump, out').toHaveBeenCalledTimes(1);
+        standing.destroy();
+        land();
+        tick();
+
+        expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
+        expect(dialog.open).not.toHaveBeenCalled();
+      }));
+    });
 
     it('clears once: a row still not shown after the reset is asked for and opened, with no second clear or notice', fakeAsync(() => {
       standingUnder(hiding);
@@ -1093,11 +1390,11 @@ describe('TransactionsComponent', () => {
     }));
 
     for (const [label, between] of [
-      ['a search committed', { searchQuery: 'dinner' }],
-      ['a filter set that would show the row', { type: 'expense' }],
+      ['a search the panel committed on its timer', { ...hiding, searchQuery: 'dinner' }],
+      ['an amount the panel committed on its timer', { ...hiding, minAmount: 5 }],
       ['the filters that hid the row, sent again', hiding],
     ] as [string, TransactionFilters][]) {
-      it(`lets go of the landing when ${label} arrives before the cleared set, and opens nothing later`, fakeAsync(() => {
+      it(`keeps the landing when ${label} arrives before the panel has taken the cleared set, opens nothing under it, and lands on the cleared set (#678)`, fakeAsync(() => {
         resetShowsTheRowOnceUnfiltered();
         standingUnder(hiding);
         queryParams$.next({ tx: 'tx-7' });
@@ -1109,6 +1406,42 @@ describe('TransactionsComponent', () => {
 
         expect(windowSource.reset).toHaveBeenCalledOnceWith(between, 'desc');
         expect(transactionService.getTransactionOnce).withContext('under the set that is not the cleared one').not.toHaveBeenCalled();
+        expect(dialog.open).withContext('under the set that is not the cleared one').not.toHaveBeenCalled();
+
+        page.onFiltersChanged({});
+        tick();
+
+        expect(windowSource.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledTimes(1);
+
+        page.onFiltersChanged({ type: 'income' });
+        tick();
+        page.onFiltersChanged({});
+        tick();
+
+        expect(dialog.open).withContext('on any later set').toHaveBeenCalledTimes(1);
+        expect(page.externalFilters()).withContext('the one clear').toEqual({});
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    }
+
+    for (const [label, handed] of [
+      ['an insight chip', { searchQuery: 'dinner' }],
+      ['a filter set that would show the row', { type: 'expense' }],
+    ] as [string, TransactionFilters][]) {
+      it(`lets go of the landing when ${label} is handed to the panel in the place of the cleared set, and opens nothing later`, fakeAsync(() => {
+        resetShowsTheRowOnceUnfiltered();
+        standingUnder(hiding);
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        transactionService.getTransactionOnce.calls.reset();
+
+        page.applyExternalFilters(handed);
+        page.onFiltersChanged(handed);
+        tick();
+
+        expect(windowSource.reset).toHaveBeenCalledOnceWith(handed, 'desc');
+        expect(transactionService.getTransactionOnce).withContext('under the set that is not the cleared one').not.toHaveBeenCalled();
 
         page.onFiltersChanged({});
         tick();
@@ -1118,10 +1451,32 @@ describe('TransactionsComponent', () => {
         expect(transactionService.getTransactionOnce).withContext('on any later set').not.toHaveBeenCalled();
         expect(windowSource.requestScrollTo).not.toHaveBeenCalled();
         expect(dialog.open).not.toHaveBeenCalled();
-        expect(page.externalFilters()).withContext('the one clear').toEqual({});
         expect(notifications.info).toHaveBeenCalledTimes(1);
       }));
     }
+
+    it("opens no form when the reader's own search is committed while the pass after the clear still reads the window", fakeAsync(() => {
+      resetShowsTheRowOnceUnfiltered();
+      standingUnder(hiding);
+      queryParams$.next({ tx: 'tx-7' });
+      tick();
+      let land: () => void = () => undefined;
+      windowSource.settled.and.returnValue(new Promise<void>(resolve => (land = resolve)));
+
+      page.onFiltersChanged({});
+      tick();
+      expect(windowSource.settled).withContext('the pass after the clear, waiting on the window').toHaveBeenCalled();
+      expect(dialog.open).not.toHaveBeenCalled();
+
+      page.onFiltersChanged({ searchQuery: 'dinner' });
+      windowSource.settled.and.resolveTo(undefined);
+      land();
+      tick();
+
+      expect(windowSource.requestScrollTo).withContext('a row the reader\'s search leaves out').not.toHaveBeenCalled();
+      expect(dialog.open).withContext('a form over a list without its row').not.toHaveBeenCalled();
+      expect(notifications.info).withContext('the one notice, of the clear').toHaveBeenCalledTimes(1);
+    }));
 
     it('takes a set whose keys hold nothing as the cleared set', fakeAsync(() => {
       resetShowsTheRowOnceUnfiltered();
@@ -1172,9 +1527,9 @@ describe('TransactionsComponent', () => {
 
     describe("while a delete's Undo waits", () => {
       const coffee = createTransaction({ id: 'coffee', description: 'Coffee' });
-      const list = jasmine.createSpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>>(
+      const list = jasmine.createSpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone' | 'deleteTooLate'>>(
         'list',
-        ['deleteFailed', 'deleteUndone']
+        ['deleteFailed', 'deleteUndone', 'deleteTooLate']
       );
 
       it('clears the filters and lands on the row with no notice to take the place of the Undo', fakeAsync(() => {
@@ -1812,7 +2167,7 @@ describe('TransactionsComponent', () => {
     const coffee = createTransaction({ id: 'coffee', description: 'Coffee' });
     const rent = createTransaction({ id: 'rent', description: 'Rent' });
     const tea = createTransaction({ id: 'tea', description: 'Tea' });
-    let list: jasmine.SpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>>;
+    let list: jasmine.SpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone' | 'deleteTooLate'>>;
     let fixture: ComponentFixture<TransactionsComponent>;
     let component: TransactionsComponent;
 
@@ -1844,10 +2199,8 @@ describe('TransactionsComponent', () => {
       land(started(), total, filters);
     }
 
-    afterEach(() => clearKeptDeletes('user-1'));
-
     beforeEach(() => {
-      list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']);
+      list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone', 'deleteTooLate']);
       reads = 0;
       windowSource.countReadsStarted.and.callFake(() => reads);
       fixture = build();
@@ -1888,6 +2241,60 @@ describe('TransactionsComponent', () => {
 
       tick(UNDO_WINDOW_MS);
       expect(transactionService.deleteTransaction).not.toHaveBeenCalled();
+    }));
+
+    it('stays gone when its Undo came too late, and the count is read again, since the read before the press already lacked the row', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+      TestBed.inject(PendingDeleteService).finishingKept('rent', Promise.resolve());
+      flushMicrotasks();
+      counted(2);
+      fixture.detectChanges();
+      windowSource.refresh.calls.reset();
+      windowSource.refresh.and.callFake(() => {
+        counted(2);
+        return Promise.resolve();
+      });
+
+      notices[0].press();
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(windowSource.refresh).withContext('a count read started after the row left the server').toHaveBeenCalledTimes(1);
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).withContext('the header, not one too low').toBe('2');
+      expect(list.deleteTooLate).toHaveBeenCalledOnceWith('rent');
+      expect(list.deleteUndone).not.toHaveBeenCalled();
+      expect(list.deleteFailed).not.toHaveBeenCalled();
+      expect(transactionService.deleteTransaction).withContext('a delete of the page\'s own').not.toHaveBeenCalled();
+
+      tick(UNDO_WINDOW_MS);
+    }));
+
+    it('stays gone when its window ends over a delete made before it, and the count is read again, since no mutation follows to start a read', fakeAsync(() => {
+      void component.onDeleteTransaction(rent, list);
+      TestBed.inject(PendingDeleteService).finishingKept('rent', Promise.resolve());
+      flushMicrotasks();
+      counted(2);
+      fixture.detectChanges();
+      windowSource.refresh.calls.reset();
+      windowSource.refresh.and.callFake(() => {
+        counted(2);
+        return Promise.resolve();
+      });
+      const noticesBefore = notices.length;
+
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+      fixture.detectChanges();
+
+      expect(windowSource.refresh).withContext('a count read started after the row left the server').toHaveBeenCalledTimes(1);
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).withContext('the header, not one too low').toBe('2');
+      expect(notices.length).withContext('a notice more').toBe(noticesBefore);
+      expect(list.deleteTooLate).not.toHaveBeenCalled();
+      expect(list.deleteUndone).not.toHaveBeenCalled();
+      expect(list.deleteFailed).not.toHaveBeenCalled();
+      expect(transactionService.deleteTransaction).withContext('a delete of the page\'s own').not.toHaveBeenCalled();
     }));
 
     it('is deleted once, as the window runs out', fakeAsync(() => {
@@ -3163,6 +3570,19 @@ describe('TransactionsComponent, through its own template', () => {
               .toBe(el().querySelector(phone ? '.period-totals-slot' : '.period-totals-line'));
           });
 
+          it('lands on the Retry of the other placement when the width changed while a sweep that then fails was out', async () => {
+            press(true);
+            mobile(!phone);
+            await settle('unavailable');
+            tickInZone();
+
+            const other = el().querySelector<HTMLElement>(phone ? '.period-totals-retry' : '.period-totals-retry-link');
+            expect(other).withContext("the other placement's Retry").not.toBeNull();
+            expect(retryButton()).withContext("the first placement's Retry, gone with it").toBeNull();
+            expect(announced()).toHaveBeenCalledOnceWith('transactions.totalsUnavailable', 'polite', 'replace');
+            expect(document.activeElement).toBe(other);
+          });
+
           it('moves and announces nothing once the page is left mid-sweep', async () => {
             press(true);
             fixture.destroy();
@@ -3256,7 +3676,7 @@ describe('TransactionsComponent, through its own template', () => {
     const rent = createTransaction({ id: 'rent', description: 'Rent' });
     const oldest = new Date(2024, 11, 5, 12);
     let notice: FakeNotice;
-    let list: jasmine.SpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>>;
+    let list: jasmine.SpyObj<Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone' | 'deleteTooLate'>>;
 
     const listGot = (): boolean =>
       (fixture.debugElement.query(By.directive(TransactionListStubComponent))
@@ -3282,7 +3702,7 @@ describe('TransactionsComponent, through its own template', () => {
     beforeEach(() => {
       notice = new FakeNotice('transactions.deleted', 'common.undo');
       (TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>).withAction.and.returnValue(notice);
-      list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']);
+      list = jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone', 'deleteTooLate']);
     });
 
     it('tells the list the account has rows before the server has answered', fakeAsync(() => {
@@ -3454,7 +3874,7 @@ describe('TransactionsComponent, through its own template', () => {
     ];
     const rent = createTransaction({ id: 'rent', description: 'Rent' });
 
-    void component.onDeleteTransaction(rent, jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone']));
+    void component.onDeleteTransaction(rent, jasmine.createSpyObj('list', ['deleteFailed', 'deleteUndone', 'deleteTooLate']));
     fixture.detectChanges();
     expect(handed()).withContext('while its delete waits').toEqual(['rent']);
 
@@ -3801,6 +4221,58 @@ describe('TransactionsComponent, a link to its saved searches (real template and
       expect(windowMock.reset.calls.mostRecent().args[0]).toEqual({});
       expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
     }));
+
+    for (const [label, type] of [
+      ['a search', (host: HTMLElement) => {
+        const box = host.querySelector<HTMLInputElement>('app-transaction-filters .search-input')!;
+        box.value = 'dinner';
+        box.dispatchEvent(new Event('input'));
+      }],
+      ['an amount', () => {
+        panel().filters.minAmount = 5;
+        panel().onAmountInput();
+      }],
+    ] as [string, (host: HTMLElement) => void][]) {
+      it(`still opens the row when ${label} typed just before View is committed by the panel's own timer before the panel has taken the cleared filters (#678)`, fakeAsync(() => {
+        const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };
+        const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+        const dialog = TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>;
+        transactions.getTransactionOnce.and.resolveTo(yearsAgo);
+        windowMock.reset.and.callFake((filters: TransactionFilters = {}) => {
+          windowMock.visibleWindow.set(Object.keys(filters).length ? [] : [yearsAgo]);
+          return Promise.resolve();
+        });
+        open({});
+        tick();
+        panel().expanded.set(true);
+        fixture.detectChanges();
+        tick();
+        fixture.detectChanges();
+        windowMock.reset.calls.reset();
+
+        type(fixture.nativeElement as HTMLElement);
+        queryParams$.next({ tx: 'tx-7' });
+        tick();
+        expect(fixture.componentInstance.externalFilters()).withContext('the cleared set, handed to the panel').toEqual({});
+        tick(250);
+
+        expect(windowMock.reset).withContext("the timer's set, sent before the cleared one").toHaveBeenCalledTimes(1);
+        expect(Object.keys(windowMock.reset.calls.mostRecent().args[0]).length).toBeGreaterThan(0);
+        expect(dialog.open).withContext("under the timer's set").not.toHaveBeenCalled();
+
+        fixture.detectChanges();
+        tick();
+        fixture.detectChanges();
+
+        expect(panel().filters).toEqual({});
+        expect(windowMock.reset.calls.mostRecent().args[0]).toEqual({});
+        expect(windowMock.requestScrollTo).toHaveBeenCalledOnceWith('tx-7');
+        expect(dialog.open).toHaveBeenCalledOnceWith(TransactionFormComponent, jasmine.objectContaining({
+          data: { mode: 'edit', transaction: yearsAgo },
+        }));
+        expect(notifications.info).toHaveBeenCalledTimes(1);
+      }));
+    }
 
     it('leaves the month the panel opens on alone for a row dated inside it that the window lacks', fakeAsync(() => {
       const transactions = TestBed.inject(TransactionService) as unknown as { getTransactionOnce: jasmine.Spy };

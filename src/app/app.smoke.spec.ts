@@ -43,10 +43,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { DateAdapter } from '@angular/material/core';
 import { MatDatepickerIntl } from '@angular/material/datepicker';
 import { MatSelect } from '@angular/material/select';
-import { MatDialog } from '@angular/material/dialog';
 import { provideAppCharts } from './core/config/chart.config';
 import { provideAppDatepicker } from './core/config/datepicker.config';
-import { provideAppDialogs } from './core/config/dialog.config';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
 import {
@@ -71,6 +69,7 @@ import { CurrencyService } from './core/services/currency.service';
 import { HouseholdService } from './core/services/household.service';
 import { HouseholdPlansService } from './core/services/household-plans.service';
 import { LedgerShareService } from './core/services/ledger-share.service';
+import { BudgetService } from './core/services/budget.service';
 import { RecurringService } from './core/services/recurring.service';
 import { ThemeService } from './core/services/theme.service';
 import { TransactionService } from './core/services/transaction.service';
@@ -91,7 +90,7 @@ import {
   accessibleName,
   auditInView,
   catalogTranslator,
-  closeEveryDialog,
+  bringEmulatorPageOnline,
   createMockUser,
   echoTranslation,
   expectBusyControl,
@@ -100,7 +99,9 @@ import {
   expectPainted,
   headingOutline,
   inPalette,
+  keepRatesCached,
   keepTheThemeWhereFound,
+  leaveEmulatorPage,
   PALETTES,
   pinToggleFace,
   pressKey,
@@ -111,12 +112,13 @@ import {
   underRule,
   unexpectedViolations,
   withScheme,
+  waitOnPage,
   withTheme,
-  provideNoMotion
+  provideNoMotion,
+  type EmulatorPage
 } from './core/services/testing';
 import { BUDGET_TABS } from './features/budgets/budgets.component';
 import { REPORT_TABS } from './features/reports/reports.component';
-import { DEFAULT_USER_PREFERENCES } from './models';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from './core/services/testing/provider-keys';
 
@@ -138,6 +140,10 @@ interface TitleFrame {
  * 24px a side at Karma's 756px, by design. Its title is held all the same.
  */
 const FIRST_BLOCK_EXEMPT: ReadonlySet<string> = new Set(['/import/file']);
+
+/** A header's Back button, an icon button, and the title row's gap after it, px. */
+const BACK_PX = 40;
+const BACK_GAP_PX = 8;
 
 describe('App routes (emulator smoke test)', () => {
   keepTheThemeWhereFound();
@@ -176,6 +182,8 @@ describe('App routes (emulator smoke test)', () => {
   let themeService: ThemeService | undefined;
   /** The dashboard's title, read on the walk's first page, which every later page is held to. */
   let dashboardTitle: TitleFrame | undefined;
+  /** The pages the walk found leading their title row with a Back button. */
+  const backButtonPages = new Set<string>();
 
   async function waitForDom(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
     const deadline = Date.now() + timeoutMs;
@@ -283,7 +291,10 @@ describe('App routes (emulator smoke test)', () => {
    * header starts at the content wrapper's inner edge, so the page pads
    * nothing of its own. A page whose header leads with a Back button starts
    * its row with that button, so the row's first drawn item is what is held
-   * to the dashboard's edge, not the h1 behind it. The dashboard's own title
+   * to the dashboard's edge, not the h1 behind it, and the h1 is held 48px
+   * after it: the 40px button and the row's 8px gap. The first block is the
+   * first element drawn after the header in the page's order, wherever the
+   * page nests its header, not the header's next sibling (#645). The dashboard's own title
    * is read on its first visit, the walk's first page; the walk renders one
    * scheme between its passes, so a colour read on one page is comparable
    * with the next.
@@ -313,11 +324,25 @@ describe('App routes (emulator smoke test)', () => {
     expect(frame.fontWeight).withContext(`${url}: the h1's weight, against the dashboard's`).toBe(dashboardTitle.fontWeight);
     expect(frame.color).withContext(`${url}: the h1's colour, against the dashboard's`).toBe(dashboardTitle.color);
 
+    const leading = Array.from(row.children).find(drawn);
+    if (leading && !leading.classList.contains('page-header-text')) {
+      expect(leading.matches('button, a'))
+        .withContext(`${url}: what leads the title row, a ${leading.tagName.toLowerCase()}, is the Back control`)
+        .toBeTrue();
+      expect(title.getBoundingClientRect().left - frame.start)
+        .withContext(`${url}: the h1's start past the row's, px, behind a ${BACK_PX}px Back button and the row's ${BACK_GAP_PX}px gap`)
+        .toBeCloseTo(BACK_PX + BACK_GAP_PX, 1);
+      backButtonPages.add(url);
+    } else {
+      expect(title.getBoundingClientRect().left - frame.start).withContext(`${url}: the h1's start past the row's, px`).toBeCloseTo(0, 1);
+    }
+
     if (FIRST_BLOCK_EXEMPT.has(url)) return;
     const edge = wrapper.getBoundingClientRect().left + parseFloat(getComputedStyle(wrapper).paddingLeft);
-    let block = header.nextElementSibling;
-    while (block && !drawn(block)) block = block.nextElementSibling;
-    expect(block).withContext(`${url}: a block drawn under the page header`).not.toBeNull();
+    const block = Array.from(wrapper.querySelectorAll('*')).find(
+      el => !header.contains(el) && !el.contains(header) && !!(header.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && drawn(el)
+    );
+    expect(block).withContext(`${url}: a block drawn under the page header`).toBeDefined();
     if (!block) return;
     expect(block.getBoundingClientRect().left)
       .withContext(`${url}: where ${block.tagName.toLowerCase()}, the first block under the header, starts, px, against the content wrapper's inner edge`)
@@ -404,7 +429,8 @@ describe('App routes (emulator smoke test)', () => {
    * setup state, then its member view before and after the household's own
    * budget and goal are made, and the switcher's open panel over two
    * memberships, once the walkthrough's account forms its households) and
-   * /about. Every other route is **unswept**: /lock is never visited — see
+   * /about. /lock is swept in app-lock.smoke.spec.ts, where a locked
+   * session reaches it; every other route is **unswept** — see
    * docs/emulator-blind-spots.md.
    */
   async function expectNoAxeViolations(url: string): Promise<void> {
@@ -1547,6 +1573,9 @@ describe('App routes (emulator smoke test)', () => {
         await expectPage('/search-history', 'aiSearch.historyPageTitle', 'aiSearch.historyEmpty', 'app-search-answer-history');
         await expectPage('/ai', 'aiPage.title', undefined, 'app-ai-settings-page');
         await expectPage('/household', 'household.title', 'household.setup.createTitle', 'app-household');
+        expect([...backButtonPages].sort())
+          .withContext('the pages whose title row was found to lead with a Back button, each held 48px before its h1')
+          .toEqual(['/ai', '/import/file', '/import/history']);
 
         await setDoc(doc(firestore, `users/${uid}`), {
           email: 'test@example.com',
@@ -1683,86 +1712,28 @@ describe('App routes (emulator smoke test)', () => {
 
 describe('the welcome, opened on arrival (emulator smoke test)', () => {
   keepTheThemeWhereFound();
+  keepRatesCached();
 
-  const RATES_CACHE_KEY = 'home-account.exchangeRates';
-  let caseApp: FirebaseApp | undefined;
+  let casePage: EmulatorPage | undefined;
   let welcomeHarness: RouterTestingHarness | undefined;
 
-  async function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      welcomeHarness?.detectChanges();
-      if (predicate()) return;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out waiting for: ${label}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-  }
-
-  beforeAll(() => {
-    localStorage.setItem(
-      RATES_CACHE_KEY,
-      JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
-    );
-  });
-
-  afterAll(() => {
-    localStorage.removeItem(RATES_CACHE_KEY);
-  });
+  const waitFor = (label: string, predicate: () => boolean): Promise<void> =>
+    waitOnPage(label, predicate, () => welcomeHarness?.detectChanges());
 
   afterEach(async () => {
-    const client = caseApp;
-    const page = welcomeHarness;
-    caseApp = undefined;
+    const page = casePage;
+    const harness = welcomeHarness;
+    casePage = undefined;
     welcomeHarness = undefined;
-    try {
-      if (page) {
-        if (TestBed.inject(MatDialog).openDialogs.length > 0) await closeEveryDialog();
-        await TestBed.inject(CurrencyService).ensureRatesLoaded();
-        page.fixture.destroy();
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
-    } finally {
-      if (client) await deleteApp(client).catch(() => undefined);
-      await new Promise(resolve => setTimeout(resolve));
-    }
+    await leaveEmulatorPage(page, harness);
   }, 20000);
 
   it(
     "opens the welcome over the dashboard for an account that has not finished it, and its last step holds one filled button, Add a transaction, with Done stroked",
     async () => {
-      const client = initializeApp(
-        { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
-        `app-welcome-${Date.now()}`
-      );
-      caseApp = client;
-      const clientAuth = getAuth(client);
-      connectAuthEmulator(clientAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
-      const clientFirestore = getFirestore(client);
-      connectFirestoreEmulator(clientFirestore, '127.0.0.1', 8080);
-      const clientStorage = getStorage(client);
-      connectStorageEmulator(clientStorage, '127.0.0.1', 9199);
-      const clientUid = (await signInAnonymously(clientAuth)).user.uid;
-
-      const newcomer = new MockAuthService();
-      newcomer.setMockUser(createMockUser(clientUid, { preferences: { ...DEFAULT_USER_PREFERENCES } }));
+      casePage = await bringEmulatorPageOnline('app-welcome', [], { onboardingCompleted: undefined });
+      const newcomer = TestBed.inject(AuthService) as unknown as MockAuthService;
       expect(newcomer.currentUser()?.preferences?.onboardingCompleted).withContext("the account's stored flag").toBeUndefined();
-      TestBed.configureTestingModule({
-        providers: [
-          provideRouter(routes),
-          provideNoMotion(),
-          provideHttpClient(),
-          provideAppDatepicker(),
-          provideAppCharts(),
-          provideAppDialogs(),
-          { provide: Firestore, useValue: clientFirestore },
-          { provide: Auth, useValue: clientAuth },
-          { provide: Storage, useValue: clientStorage },
-          { provide: AuthService, useValue: newcomer }
-        ],
-        teardown: { destroyAfterEach: false }
-      });
       welcomeHarness = await RouterTestingHarness.create();
       await welcomeHarness.navigateByUrl('/dashboard');
 
@@ -1797,23 +1768,14 @@ describe('the welcome, opened on arrival (emulator smoke test)', () => {
 
 describe('a dialog at work, a card before its first answer and a phone\'s row of filters (emulator smoke test)', () => {
   keepTheThemeWhereFound();
+  keepRatesCached();
 
-  const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const CASE_TIMEOUT = 60000;
-  let caseApp: FirebaseApp | undefined;
+  let casePage: EmulatorPage | undefined;
   let harness: RouterTestingHarness | undefined;
 
-  async function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      harness?.detectChanges();
-      if (predicate()) return;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out waiting for: ${label}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-  }
+  const waitFor = (label: string, predicate: () => boolean): Promise<void> =>
+    waitOnPage(label, predicate, () => harness?.detectChanges());
 
   /**
    * Brings the case's client online over an account with one expense in the
@@ -1822,22 +1784,16 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
    * breakpoints the pages ask the CDK for.
    */
   async function bringOnline(name: string, windowWidth = window.innerWidth): Promise<void> {
-    const client = initializeApp(
-      { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
-      `app-states-${name}-${Date.now()}`
+    const page = await bringEmulatorPageOnline(
+      `app-states-${name}`,
+      [{ provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(windowWidth)) }],
+      { enableWeeklyRecap: true }
     );
-    caseApp = client;
-    const clientAuth = getAuth(client);
-    connectAuthEmulator(clientAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
-    const clientFirestore = getFirestore(client);
-    connectFirestoreEmulator(clientFirestore, '127.0.0.1', 8080);
-    const clientStorage = getStorage(client);
-    connectStorageEmulator(clientStorage, '127.0.0.1', 9199);
-    const clientUid = (await signInAnonymously(clientAuth)).user.uid;
+    casePage = page;
 
     const lastWeek = Timestamp.fromDate(addDays(recapWindow(new Date()).start, 2));
-    await addDoc(collection(clientFirestore, `users/${clientUid}/transactions`), {
-      userId: clientUid,
+    await addDoc(collection(page.firestore, `users/${page.uid}/transactions`), {
+      userId: page.uid,
       type: 'expense',
       categoryId: 'food',
       amount: 18,
@@ -1850,27 +1806,6 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
       updatedAt: lastWeek,
       isRecurring: false
     });
-
-    const signedIn = new MockAuthService();
-    signedIn.setMockUser(createMockUser(clientUid, {
-      preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true, enableWeeklyRecap: true }
-    }));
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        provideNoMotion(),
-        provideHttpClient(),
-        provideAppDatepicker(),
-        provideAppCharts(),
-        provideAppDialogs(),
-        { provide: Firestore, useValue: clientFirestore },
-        { provide: Auth, useValue: clientAuth },
-        { provide: Storage, useValue: clientStorage },
-        { provide: AuthService, useValue: signedIn },
-        { provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(windowWidth)) }
-      ],
-      teardown: { destroyAfterEach: false }
-    });
     harness = await RouterTestingHarness.create();
   }
 
@@ -1881,33 +1816,12 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
     return en;
   }
 
-  beforeAll(() => {
-    localStorage.setItem(
-      RATES_CACHE_KEY,
-      JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
-    );
-  });
-
-  afterAll(() => {
-    localStorage.removeItem(RATES_CACHE_KEY);
-  });
-
   afterEach(async () => {
-    const client = caseApp;
-    const page = harness;
-    caseApp = undefined;
+    const page = casePage;
+    const routed = harness;
+    casePage = undefined;
     harness = undefined;
-    try {
-      if (page) {
-        if (TestBed.inject(MatDialog).openDialogs.length > 0) await closeEveryDialog();
-        await TestBed.inject(CurrencyService).ensureRatesLoaded();
-        page.fixture.destroy();
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
-    } finally {
-      if (client) await deleteApp(client).catch(() => undefined);
-      await new Promise(resolve => setTimeout(resolve));
-    }
+    await leaveEmulatorPage(page, routed);
   }, 20000);
 
   it(
@@ -2030,6 +1944,37 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
       expect(card()!.querySelector('.bill-row .bill-name')?.textContent?.trim()).withContext('the first row').toBe('Smoke rent');
       expect(card()!.querySelector('[role="progressbar"]')).withContext('the spinner, once answered').toBeNull();
       expect(recap()?.querySelector('.recap-bills')).withContext("the recap's bills line, once answered").toBeTruthy();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "draws no budgets line in the weekly recap until the budgets' first read answers, so nothing says every budget is on track before one was read",
+    async () => {
+      await bringOnline('budgets-first-read');
+      const en = inEnglishWords();
+      const budgets = TestBed.inject(BudgetService);
+      const answer = new Subject<void>();
+      const read = budgets.getBudgets.bind(budgets);
+      const opened = spyOn(budgets, 'getBudgets').and.callFake(() => answer.pipe(take(1), switchMap(() => read())));
+
+      await harness!.navigateByUrl('/dashboard');
+      const recap = (): HTMLElement | null => document.querySelector<HTMLElement>('app-weekly-recap .recap-card');
+      await waitFor('the recap and the recent row, read while the budgets are not', () => {
+        if (recap()?.textContent?.includes(en('recap.budgetsOnTrack'))) {
+          throw new Error('the recap said every budget is on track before the budgets had answered');
+        }
+        return !!recap() && !!document.querySelector('app-recent-transactions app-transaction-row');
+      });
+
+      expect(opened).withContext('the read of the budgets, opened once and held').toHaveBeenCalledTimes(1);
+      expect(recap()!.querySelector('.recap-budgets')).withContext("the recap's budgets line before the answer").toBeNull();
+
+      answer.next();
+      await waitFor("the recap's budgets line", () => !!recap()?.querySelector('.recap-budgets'));
+      expect(recap()!.querySelector('.recap-budgets')?.textContent?.trim())
+        .withContext('the line, once the account was read to hold no budget over its limit')
+        .toBe(en('recap.budgetsOnTrack'));
     },
     CASE_TIMEOUT
   );

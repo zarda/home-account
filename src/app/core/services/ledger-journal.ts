@@ -22,6 +22,8 @@
  * gone.
  */
 
+import { swallowed } from '../utils/swallowed.utils';
+
 /** One copy to look at again: the household's and the row's ids. */
 export interface LedgerJournalRow {
   hid: string;
@@ -89,7 +91,8 @@ function writeJson(key: string, value: unknown): void {
     const store = storage();
     if (value === null) store?.removeItem(key);
     else store?.setItem(key, JSON.stringify(value));
-  } catch {
+  } catch (error) {
+    swallowed(error, 'unwritable storage loses the entry, and the weekly full pass is the floor');
   }
 }
 
@@ -220,7 +223,8 @@ export function clearLedgerDeviceState(uid: string): void {
       const key = store.key(i);
       if (key?.startsWith(prefix)) keys.push(key);
     }
-  } catch {
+  } catch (error) {
+    swallowed(error, 'storage that cannot be listed cannot be searched, so the sweep stamps stay');
   }
   for (const key of keys) writeJson(key, null);
 }

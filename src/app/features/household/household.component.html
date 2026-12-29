@@ -68,9 +68,10 @@
           [class.load-failed-landing]="client.gone() && !client.canReload"
           [attr.tabindex]="client.gone() && !client.canReload ? -1 : null"
         >
-          {{ (membershipsFailed() ? 'household.membershipsUnavailable' : 'household.unavailable') | translate }}
           @if (client.gone() && !client.canReload) {
-            {{ 'common.reopenApp' | translate }}
+            {{ unavailableBeforeReopen() }}{{ 'common.reopenApp' | translate }}
+          } @else {
+            {{ (membershipsFailed() ? 'household.membershipsUnavailable' : 'household.unavailable') | translate }}
           }
         </span>
         @if (!client.gone() || client.canReload) {
@@ -88,6 +89,9 @@
     @case ('notLoaded') {
       <div class="household-not-loaded">
         <app-empty-state
+          tabindex="-1"
+          role="region"
+          [attr.aria-label]="'household.notLoadedTitle' | translate"
           icon="cloud_off"
           [headingLevel]="2"
           [title]="'household.notLoadedTitle' | translate"

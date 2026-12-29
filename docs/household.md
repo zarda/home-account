@@ -116,7 +116,8 @@ copy to exactly these fields ([below](#the-rules-and-what-they-cost)), and
   them if the profile has changed, as the rules allow. A member whose
   account gave no name is stored with an empty name, never a word, and every
   page shows them as *A member* (*a member* mid-sentence; メンバー, 成員) in
-  the reader's own language. Their own header calls them *No name set*
+  the reader's own language, with a number on the members list where two or
+  more gave none. Their own header calls them *No name set*
   ([ADR 0182](ADR/0182-a-control-reads-in-the-accounts-language-and-date-format-and-nothing-re-provides-materials-adapter-or-words.md),
   [i18n.md](i18n.md#a-person-with-no-name)).
 - **Anyone who joins later** sees every row already shared into the
@@ -451,8 +452,8 @@ would say the account is in no such household; the member view follows
 once the connection brings it.
 
 **A memberships read that fails.** When the read of the account's index,
-`users/<uid>/households`, fails, or its listener ends in any way on a
-client that shut down, the page says *Your households couldn't be loaded.*
+`users/<uid>/households`, fails before it has answered, or its listener
+ends in any way on a client that shut down, the page says *Your households couldn't be loaded.*
 (`household.membershipsUnavailable`) with *Retry*, or *Reload page* on a
 gone client, and on a device the sentence that says to open the app
 again. It never offers the setup then, a setup the viewer had opened from
@@ -464,9 +465,9 @@ choice made from what the index last answered would open a setup, or ask
 for a household, behind the notice; the switcher is back once the read is
 heard. The line under the page's title is the general one for that long,
 *Share the transactions you choose with the people you live with*
-(`household.subtitle`), whether the read failed before any answer or
-after one: the member's line speaks of a household's members, and none
-is named while the switcher is away. A household's own read that fails
+(`household.subtitle`), whether the notice stands over a read that never
+answered or one that had: the member's line speaks of a household's
+members, and none is named while the switcher is away. A household's own read that fails
 keeps the member's line, the switcher still naming it
 ([ADR 0275](ADR/0275-the-household-page-has-one-subtitle-when-its-memberships-failed-to-load.md)).
 The address is kept: with nothing
@@ -485,6 +486,45 @@ account has gone, and an abort on a client that stands, are a sign-out
 under the listener and read as no household, as before; a sign-out does
 not show the notice
 ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
+
+### When a household read stops
+
+Four of the household's reads are held under the shell's stale mark, as a
+list's read is ([page-states.md](page-states.md#stale)): the account's
+memberships, its own member document, the household document and the
+household's members. A failed read that follows an answer, from any of the
+four, keeps the household on show and every other listener open. The shell
+says *Some of what's shown may be out of date.*, and its **Refresh** opens
+the stopped read again; the line leaves when the server answers it. The
+page draws no notice of its own for that, the switcher stays, and focus
+stays where the reader had it.
+
+What still reaches the page's own states: a failure before the first
+answer, a refusal at any time, and the abort a client that shut down ends
+its listeners with. So a memberships read refused while the account is
+signed in, and a shutdown, take a household that was on show off the page
+and draw the notice above, as before.
+
+A household formed or joined is selected only once the memberships read
+lists it, and a read held stale lists nothing new. So a create or a join
+that landed, and a leave or a dissolve once the membership has ended, open
+every read held stale again, as *Refresh* does; the new household is
+selected when the reopened memberships read answers. A client that shuts
+down while the memberships read is held ends the own-member listener
+instead, and that ending reads as *unavailable*, never as the set-up.
+
+The mark leaves with the listener it stood over: on *Retry*, on a move to
+another household, when the page is left, and on an account change. The
+memberships notice, *Your households couldn't be loaded.*, does not stand
+beside a mark of the household's own reads, since the error that draws it
+closes the listeners those marks would stand over. That is as far as the
+rule goes: a household or members read that fails before its first answer,
+while the memberships or the own-member read stands marked, draws the
+page's notice and its *Retry* beside the shell's line and its *Refresh*,
+and a mark another service's read raised shows over either notice. Offline
+the stale line is empty, so *Household changes need a connection.* stands
+alone. The lost-access notice can stand with it; the two say different
+things ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **Losing access.** A removal or a dissolve is reported only when the server
 confirms the account's own member document is gone, never from the cache,
@@ -540,9 +580,19 @@ user tells one row's from the next:
 
 The descriptions that only repeated the item went; *Try again* keeps the
 line that says how the purge stands. A member with no name is *A member*
-(*a member* mid-sentence) on *Remove* and *Try again*, so two such members
-read alike there, and two received invites from households of one name read
-alike on *Accept* and *Decline* ([Known gaps](#known-gaps)). The members,
+(*a member* mid-sentence) on *Remove* and *Try again*. Where two or more
+members of the list gave no name, `namelessOrdinals` numbers them by their
+order in it (the number travels as `listNumber`: `ordinal` names a Tailwind
+utility, and `stylesheet:check` fails a source file that holds the word),
+and each reads `household.unnamedMemberNumbered`, *A member (1)*
+(*a member (2)* mid-sentence; メンバー（1）, 成員（1）), on its chip, its
+buttons, its confirmation and its notice; a removal keeps the number its row
+had when it was pressed. An invite that carries its inviter's name reads
+`household.setup.acceptNamedFrom` and `declineNamedFrom`, *Accept the invite
+to {{name}} from {{inviter}}*, so two invites from households of one name
+are told apart; one with no inviter name keeps the keys above
+([Known gaps](#known-gaps);
+[ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). The members,
 plans and setup specs read each name through the real catalogs in en, ja and
 tc, and the walkthrough reads *Revoke* and *Add contribution* as slotted keys
 ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
@@ -558,12 +608,17 @@ leaving, dissolving, a lost membership and a switch swap one view for
 another, and focus goes to the first heading of the view that came in. After
 *Retry* focus stands on the page's heading, taken without a scroll, while the
 connection is out, and then goes to whatever replaced the notice: the page
-keeps the heading with the swap that press armed, so only that swap's landing
-moves focus on from it, and one that ends on the notice that the household is
-not loaded on this device has no landing and leaves focus on the heading. A
-change of household still leaves focus on the switcher while the household
-switched to loads
-([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
+keeps its hold with the swap that press armed, so only that swap's landing
+moves focus on from the heading, and only focus the hold put there: a reader
+who went to the heading by a key or a pointer, or came back to it, stays. A retry that
+ends on the notice that the household is not loaded on this device lands on
+the notice, a region named by its title with `tabindex="-1"`, and the swap
+goes on waiting for the household's own view, which takes focus when the
+connection brings it. A change of household still leaves focus on the
+switcher while the household switched to loads, and where it ends on that
+same notice
+([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
+[ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 Once the Firestore client
 has shut down, the failed notice's one button reads *Reload page* and
 reloads, its words changing under focus that rests on it; in the native app
@@ -1087,7 +1142,9 @@ rules' own comments count them:
   `notLoaded` offline when this device has never cached the household or
   the account's member document in it, `none`, `member`, or `unavailable`
   when the household could not be read, or while the read of the index
-  itself stands failed, which `membershipsFailed` tells apart),
+  itself stands failed, which `membershipsFailed` tells apart; a read that
+  fails after it answered changes no status, being held under the stale
+  mark),
   `household`, `ownMember`, `members` (the owner first, then by joining
   order), `isOwner`, `receivedInvites`, `sentInvites`, and per household
   `lostHouseholds` and `lostAccess`. Its writes are `create`, `accept`,
@@ -1603,16 +1660,29 @@ the first sign.
   too.
 - **The switcher's other names can be stale.** An entry's name is refreshed
   only when its household is opened.
-- **The household's live reads carry no stale mark.** The shell's line
-  for rows that stopped updating covers the reads the personal pages hold;
-  the household's reads have their own states and are not among them
-  ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
-- **A household on show is replaced by the notice when the memberships
-  read fails after it answered.** The household's own listeners are closed
-  with it, where a list keeps its rows after such a failure and the shell
-  marks them old. The smoke case fails the read by a stand-in before the
-  SDK; an `unavailable` the server itself sends was not driven
-  ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md)).
+- **The two invite reads carry no stale mark.** A failed invites read
+  reads as no invites. The household's other four reads are held
+  ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+- **A household on show is still replaced by the notice when its
+  memberships read is refused while the account is signed in,** or when
+  the client shuts down. A failed read that follows an answer no longer
+  does that. The smoke cases stop and refuse the read by a stand-in before
+  the SDK; an `unavailable` or a refusal the server itself sends was not
+  driven
+  ([ADR 0267](ADR/0267-a-failed-memberships-read-is-unavailable-not-none.md),
+  [ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+- **A memberships read whose only answer was an empty cache, and which
+  then fails, reads as no household:** the set-up form under the stale
+  line, where it used to draw the notice. A household formed there is
+  selected once the reopened read lists it; with the server out of reach
+  that refresh ends at its bound with the set-up still on screen, and a
+  second press forms a second household ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+- **The page's *Retry* can stand beside the shell's *Refresh*:** a
+  household or members read that fails before its first answer while the
+  memberships or the own-member read stands marked ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+- **An own member read whose only answer was *nothing cached*, and which
+  then fails, is held:** the page waits under the stale line until a
+  *Refresh* is answered ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
   A refusal the rules send is, on another account's index
   ([ADR 0269](ADR/0269-a-memberships-read-refused-while-signed-in-is-unavailable.md)).
 - **A refusal of the account's own member document still reads as no
@@ -1680,14 +1750,16 @@ the first sign.
   sees the copy, and a device the account never opens again never finishes
   it
   ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
-- **Two nameless members, or two households of one name, read alike.**
-  *Remove* and *Try again* name a member by their display name, and two
-  members who gave none both read *a member*: a member carries no address to
-  tell them apart. *Accept* and *Decline* name the household alone, and an
-  account can hold invites from several households, so two from households
-  of one name read alike on both; naming the inviter too was raised and not
-  taken up
-  ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
+- **Nameless members are numbered on the members list alone, by its
+  order.** The overview's chips, the plans' contribution rows and a shared
+  row's chip read *A member* for each, the number is stored nowhere, and a
+  nameless member who leaves renumbers those after them. A removal keeps
+  the number its row had when it was pressed, so while its purge runs or
+  stands failed that number can match the one a remaining member now reads,
+  and two failed removals can show two *Try again* buttons of one name. Two invites from
+  households of one name whose inviters gave no name still read alike on
+  *Accept* and *Decline*
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Delete all transactions** takes the copies out after the rows; if that
   purge fails, the page says the households still show them, and copies of
   rows that no longer exist stay until it is run again or the next full

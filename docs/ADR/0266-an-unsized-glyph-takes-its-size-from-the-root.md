@@ -262,6 +262,10 @@ and a form field's suffix.
 
 - **Menu items and field suffixes are 7.2px wider at *Extra large*,** and
   no case measures either on a 320px phone.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  `glyph-size.spec.ts` measures a menu and a field with a suffix as
+  a 320px phone holds them.*
 - **The type group has 7 to 8px to spare on a 320px phone at *Extra
   large*,** in Verdana. A longer word, or a wider face, would use it.
 - **Material's px glyphs stay**, as the table lists: at *Extra large* a
@@ -277,3 +281,7 @@ and a form field's suffix.
   its row in each. No case holds it at *Large*.
   Read in view on 2026-12-23: the same three rows at *Large*, 344.8 in
   345, 319.8 in 320 and 264.8 in 265, by a real Enter and a real Escape.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  the group's cases hold it at *Large*, full and narrow, in three
+  languages.*

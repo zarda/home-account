@@ -30,13 +30,38 @@ export function accountDisplayName(name: string | null | undefined, t: Translate
  * forms because a sentence can open with it or carry it mid-way ("A member
  * was removed" against "Remove a member?"); a language that does not tell
  * them apart gives both keys the same words.
+ *
+ * `listNumber` is the member's place among those of one list who gave no name,
+ * counted from 1 (`namelessOrdinals`). With it the word is followed by that
+ * number, "a member (2)", so two such members are told apart: a member
+ * carries no address to do it by. It is ignored for a member who gave a
+ * name.
  */
 export function memberDisplayName(
   name: string | null | undefined,
   t: Translate,
-  form: 'start' | 'inline' = 'start'
+  form: 'start' | 'inline' = 'start',
+  listNumber?: number
 ): string {
-  return givenName(name) || (form === 'inline' ? t('household.unnamedMemberInline') : t('household.unnamedMember'));
+  const given = givenName(name);
+  if (given) return given;
+  if (listNumber === undefined) {
+    return form === 'inline' ? t('household.unnamedMemberInline') : t('household.unnamedMember');
+  }
+  return form === 'inline'
+    ? t('household.unnamedMemberInlineNumbered', { n: listNumber })
+    : t('household.unnamedMemberNumbered', { n: listNumber });
+}
+
+/**
+ * The place of each member who gave no name among the nameless of one list,
+ * in the list's order and counted from 1, by uid. Empty unless two or more
+ * gave none: a lone nameless member needs no number to be told from the
+ * rest.
+ */
+export function namelessOrdinals(members: readonly { uid: string; displayName?: string | null }[]): Map<string, number> {
+  const nameless = members.filter(member => !givenName(member.displayName));
+  return new Map(nameless.length > 1 ? nameless.map((member, at) => [member.uid, at + 1]) : []);
 }
 
 /**

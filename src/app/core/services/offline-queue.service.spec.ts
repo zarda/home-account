@@ -3,6 +3,7 @@ import { WritableSignal, computed, signal } from '@angular/core';
 import { openDB } from 'idb';
 import {
   DB_NAME,
+  MAX_RETRY_COUNT,
   OfflineQueueService,
   QUEUE_CLOSED_FOR_UPGRADE,
   QUEUE_NOT_SIGNED_IN,
@@ -12,6 +13,7 @@ import {
 import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
+import { QueueSyncNoticeService } from './queue-sync-notice.service';
 
 async function waitFor(pred: () => boolean, timeout = 3000): Promise<void> {
   const start = Date.now();
@@ -35,6 +37,8 @@ describe('OfflineQueueService', () => {
   /** The Auto-sync switch, as the strategy service's preferences carry it. */
   let autoSync: WritableSignal<boolean>;
   let strategy: Pick<AIStrategyService, 'preferences'>;
+  /** Stands in for the notices a sync raises; the queue's cases read what it was handed. */
+  let syncNotice: jasmine.SpyObj<QueueSyncNoticeService>;
   /**
    * Armed before the service is injected: anything the constructor or the
    * database's open logged would land before `isReady()` answers, so a spy
@@ -49,6 +53,7 @@ describe('OfflineQueueService', () => {
     userId = signal<string | null>('user-a');
     autoSync = signal(true);
     strategy = { preferences: computed(() => ({ autoSync: autoSync() })) };
+    syncNotice = jasmine.createSpyObj<QueueSyncNoticeService>('QueueSyncNoticeService', ['afterReconnect', 'afterSyncNow']);
 
     TestBed.configureTestingModule({
       providers: [
@@ -56,6 +61,7 @@ describe('OfflineQueueService', () => {
         { provide: PwaService, useValue: pwa },
         { provide: AuthService, useValue: { userId } },
         { provide: AIStrategyService, useValue: strategy },
+        { provide: QueueSyncNoticeService, useValue: syncNotice },
       ],
     });
     consoleLogSpy = spyOn(console, 'log');
@@ -83,6 +89,7 @@ describe('OfflineQueueService', () => {
         { provide: PwaService, useValue: pwa },
         { provide: AuthService, useValue: { userId } },
         { provide: AIStrategyService, useValue: strategy },
+        { provide: QueueSyncNoticeService, useValue: syncNotice },
       ],
     });
     const reopened = TestBed.inject(OfflineQueueService);
@@ -164,6 +171,53 @@ describe('OfflineQueueService', () => {
       expect(img?.status).toBe('failed');
       expect(img?.retryCount).toBe(1);
       expect(img?.lastError).toBe('boom');
+    });
+
+    it('charges a try for a failure whose reason is empty, and stores a named one', async () => {
+      const id = await service.queueImage(imageFile());
+
+      await service.updateImageStatus(id, 'failed', '');
+
+      const [stored] = await service.getPendingImages();
+      expect(stored.retryCount).toBe(1);
+      expect(stored.lastError).toBe('Unknown error');
+    });
+
+    it('charges no try for a status written with no reason at all', async () => {
+      const id = await service.queueImage(imageFile());
+
+      await service.updateImageStatus(id, 'processing');
+      await service.updateImageStatus(id, 'pending');
+
+      const [stored] = await service.getPendingImages();
+      expect(stored.retryCount).toBe(0);
+      expect(stored.lastError).toBeUndefined();
+    });
+
+    it('keeps the count of landed rows it is handed with a mark, and never lets a later mark lower it', async () => {
+      const id = await service.queueImage(imageFile());
+      expect((await service.peekQueuedImage(id))?.landed).toBeUndefined();
+
+      await service.updateImageStatus(id, 'failed', 'boom', 2);
+      expect((await service.peekQueuedImage(id))?.landed).toBe(2);
+
+      await service.updateImageStatus(id, 'failed', 'boom');
+      await service.updateImageStatus(id, 'pending', undefined, 1);
+      const stored = await service.peekQueuedImage(id);
+      expect(stored?.landed).toBe(2);
+      expect(stored?.retryCount).toBe(2);
+    });
+
+    it('answers true for a mark that landed when the recount after it throws, and logs the recount', async () => {
+      const id = await service.queueImage(imageFile());
+      const logged = spyOn(console, 'error');
+      const counter = service as unknown as { updatePendingCount(): Promise<void> };
+      spyOn(counter, 'updatePendingCount').and.rejectWith(new Error('refused'));
+
+      await expectAsync(service.updateImageStatus(id, 'failed', 'boom')).toBeResolvedTo(true);
+
+      expect((await service.peekQueuedImage(id))?.status).toBe('failed');
+      expect(logged).toHaveBeenCalledOnceWith('[OfflineQueue] Failed to recount pending items:', jasmine.any(Error));
     });
 
     it('reports a status update for a record that is gone', async () => {
@@ -325,6 +379,19 @@ describe('OfflineQueueService', () => {
       expect(await service.syncQueue()).toEqual({ sent: 2, failed: 1, brokeOff: false });
     });
 
+    it('answers partly for each receipt out of tries that has rows in the ledger, and leaves it out with none', async () => {
+      const bare = await service.queueImage(imageFile('a.jpg'));
+      const half = await service.queueImage(imageFile('b.jpg'));
+      for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(bare, 'failed', 'e');
+      for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(half, 'failed', 'e', 2);
+
+      const outcome = await service.syncQueue();
+
+      expect(outcome).toEqual({ sent: 0, failed: 2, brokeOff: false, partly: 1 });
+      await service.removeImage(half);
+      expect('partly' in await service.syncQueue()).toBeFalse();
+    });
+
     it('hands receipts over only after its last queue write, so no receipt answers before the sync does', async () => {
       await service.queueImage(imageFile('a.jpg'));
       await service.queueImage(imageFile('b.jpg'));
@@ -345,6 +412,107 @@ describe('OfflineQueueService', () => {
       expect(order.filter(step => step === 'write').length).toBeGreaterThan(0);
       expect(order.slice(-2)).toEqual(['hand-over', 'hand-over']);
       expect(order.slice(0, -2)).not.toContain('hand-over');
+    });
+
+    it('answers before a read of the queue begun at the hand-over can, so nothing that reads the queue stands between the hand-over and the return', async () => {
+      await service.queueImage(imageFile('a.jpg'));
+      await service.queueImage(imageFile('b.jpg'));
+      const order: string[] = [];
+      const listener = (e: Event) => {
+        order.push('hand-over');
+        void service.peekQueuedImage((e as CustomEvent<{ id: string }>).detail.id).then(() => order.push('read'));
+      };
+      window.addEventListener('process-queued-image', listener);
+      try {
+        await service.syncQueue();
+        order.push('answered');
+        await waitFor(() => order.filter(step => step === 'read').length === 2);
+      } finally {
+        window.removeEventListener('process-queued-image', listener);
+      }
+
+      expect(order).toEqual(['hand-over', 'hand-over', 'answered', 'read', 'read']);
+    });
+
+    describe('on a reconnect', () => {
+      async function reconnect(): Promise<void> {
+        window.dispatchEvent(new Event('online'));
+        await waitFor(() => service.isSyncing());
+        await waitFor(() => !service.isSyncing());
+        await new Promise((r) => setTimeout(r, 25));
+      }
+
+      it('hands what the sync answered to the reconnect notice, with the queue\'s count of tries', async () => {
+        await service.queueImage(imageFile('a.jpg'));
+        const spent = await service.queueImage(imageFile('b.jpg'));
+        for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(spent, 'failed', 'e');
+
+        await reconnect();
+
+        expect(syncNotice.afterReconnect.calls.allArgs()).toEqual([
+          [{ sent: 1, failed: 1, brokeOff: false }, MAX_RETRY_COUNT],
+        ]);
+        expect(syncNotice.afterSyncNow).not.toHaveBeenCalled();
+      });
+
+      it('hands on a sync that broke off', async () => {
+        await service.queueImage(imageFile());
+        spyOn(console, 'error');
+        spyOn(service, 'getPendingImages').and.rejectWith(new Error('IDB down'));
+
+        await reconnect();
+
+        expect(syncNotice.afterReconnect.calls.allArgs()).toEqual([
+          [{ sent: 0, failed: 0, brokeOff: true }, MAX_RETRY_COUNT],
+        ]);
+      });
+
+      it('raises the notice before a read of the queue begun at the hand-over can answer', async () => {
+        const spent = await service.queueImage(imageFile('a.jpg'));
+        for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(spent, 'failed', 'e');
+        await service.queueImage(imageFile('b.jpg'));
+        const order: string[] = [];
+        syncNotice.afterReconnect.and.callFake(() => { order.push('notice'); });
+        const listener = (e: Event) => {
+          order.push('hand-over');
+          void service.peekQueuedImage((e as CustomEvent<{ id: string }>).detail.id).then(() => order.push('read'));
+        };
+        window.addEventListener('process-queued-image', listener);
+        try {
+          window.dispatchEvent(new Event('online'));
+          await waitFor(() => order.includes('read'));
+        } finally {
+          window.removeEventListener('process-queued-image', listener);
+        }
+
+        expect(order).toEqual(['hand-over', 'notice', 'read']);
+      });
+
+      it('says nothing when the account changed while the sync ran: the counts were another account\'s', async () => {
+        const spent = await service.queueImage(imageFile());
+        for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(spent, 'failed', 'e');
+        const read = service.getPendingImages.bind(service);
+        spyOn(service, 'getPendingImages').and.callFake(async () => {
+          const images = await read();
+          userId.set('user-b');
+          return images;
+        });
+
+        await reconnect();
+
+        expect(syncNotice.afterReconnect).not.toHaveBeenCalled();
+      });
+
+      it('raises nothing itself for a sync asked for by hand, which its caller reports', async () => {
+        const spent = await service.queueImage(imageFile());
+        for (let i = 0; i < MAX_RETRY_COUNT; i++) await service.updateImageStatus(spent, 'failed', 'e');
+
+        expect(await service.syncQueue()).toEqual({ sent: 0, failed: 1, brokeOff: false });
+        await new Promise((r) => setTimeout(r, 25));
+
+        expect(syncNotice.afterReconnect).not.toHaveBeenCalled();
+        expect(syncNotice.afterSyncNow).not.toHaveBeenCalled();
+      });
     });
 
     it('still hands over the receipts it had marked when a later one cannot be written', async () => {

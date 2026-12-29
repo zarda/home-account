@@ -14,11 +14,20 @@ export type WindowSortDirection = 'asc' | 'desc';
 export type WindowLoadError = 'initial' | 'prev' | 'next';
 
 /**
- * The window is capped at MAX_WINDOW rows. A fetch may briefly grow it to
- * MAX_WINDOW + BATCH_SIZE; crossing that threshold is what "confirms" the
- * scroll direction, and only then is a batch discarded from the opposite end.
- * A single direction flip therefore never refetches rows that were just
- * dropped, and drops always happen well outside the viewport.
+ * The window is capped at MAX_WINDOW rows the list shows: the rows left once
+ * the client-only filters have run (visibleWindow). A fetch may briefly grow
+ * it to MAX_WINDOW + BATCH_SIZE of them; crossing that threshold is what
+ * "confirms" the scroll direction, and only then are rows discarded from the
+ * opposite end. A single direction flip therefore never refetches rows that
+ * were just dropped, and drops always happen well outside the viewport.
+ *
+ * The cap counted fetched rows once. Under a search that matched a few rows
+ * of an account past the cap, the list stayed shorter than its scroller with
+ * both edges in reach, each page at one edge dropped rows at the other, the
+ * list asked for them back, and the two went on until the list's own fetch
+ * cap stopped them wherever they stood: matches the window had held were
+ * gone, with nothing on screen to scroll for them. With no client-only
+ * filter the two counts are one.
  */
 export const MAX_WINDOW = 100;
 export const BATCH_SIZE = 25;
@@ -79,6 +88,12 @@ export class TransactionWindowService {
    */
   private currentOp: symbol | null = null;
 
+  /**
+   * The newest reset, refresh or jump while it is out, and null once it has
+   * ended (track). A scroll page is not one: it replaces no rows.
+   */
+  private newestRead: Promise<void> | null = null;
+
   /** Backoff base for fetch retries; tests shrink this to keep specs fast. */
   retryBaseDelayMs = 1000;
 
@@ -111,6 +126,9 @@ export class TransactionWindowService {
   /**
    * Starts true: the page renders before the filter bar emits its initial
    * filter set (which triggers the first reset), and the spinner covers that gap.
+   * The newest reset, refresh or jump lowers it as it ends, landed or failed:
+   * one that overtakes the first reset is then the read the page waits on,
+   * and the reset it replaced lowers nothing.
    */
   readonly isInitialLoading = signal<boolean>(true);
   /** Which edge a scroll prefetch is currently loading (drives the edge spinners). */
@@ -169,10 +187,14 @@ export class TransactionWindowService {
    * query's behavior on filter changes); scroll fetches are blocked meanwhile
    * by the operation lock, so stale cursors are never used with new filters.
    */
-  async reset(
+  reset(
     filters: TransactionFilters = {},
     sort: WindowSortDirection = 'desc'
   ): Promise<void> {
+    return this.track(this.readFirstPage(filters, sort));
+  }
+
+  private async readFirstPage(filters: TransactionFilters, sort: WindowSortDirection): Promise<void> {
     if (!this.authService.userId()) return;
 
     const op = this.takeLock();
@@ -238,21 +260,12 @@ export class TransactionWindowService {
         this.items = [...this.items, ...page.items];
         this.snaps = [...this.snaps, ...(page.snapshots as PageCursor[])];
         if (page.items.length < BATCH_SIZE) this.reachedEnd.set(true);
-        if (this.items.length >= TRIM_THRESHOLD) {
-          const excess = this.items.length - MAX_WINDOW;
-          this.items = this.items.slice(excess);
-          this.snaps = this.snaps.slice(excess);
-          this.reachedStart.set(false);
-        }
+        if (this.dropPast(TRIM_THRESHOLD, 'head')) this.reachedStart.set(false);
       } else {
         this.items = [...page.items, ...this.items];
         this.snaps = [...(page.snapshots as PageCursor[]), ...this.snaps];
         if (page.items.length < BATCH_SIZE) this.reachedStart.set(true);
-        if (this.items.length >= TRIM_THRESHOLD) {
-          this.items = this.items.slice(0, MAX_WINDOW);
-          this.snaps = this.snaps.slice(0, MAX_WINDOW);
-          this.reachedEnd.set(false);
-        }
+        if (this.dropPast(TRIM_THRESHOLD, 'tail')) this.reachedEnd.set(false);
       }
 
       this.publish();
@@ -282,7 +295,11 @@ export class TransactionWindowService {
   }
 
   /** Re-fetch the current view after a mutation, without blanking the list. */
-  async refresh(): Promise<void> {
+  refresh(): Promise<void> {
+    return this.track(this.readAgain());
+  }
+
+  private async readAgain(): Promise<void> {
     if (!this.authService.userId()) return;
 
     const op = this.takeLock();
@@ -302,7 +319,8 @@ export class TransactionWindowService {
         this.reachedStart.set(true);
         this.reachedEnd.set(page.items.length < requested);
       } else {
-        const requested = this.items.length + BATCH_SIZE;
+        const held = this.items.length;
+        const requested = held + BATCH_SIZE;
         const page = await this.fetchPage(
           { startAtValues: [this.items[0].date], limit: requested },
           gen
@@ -312,9 +330,10 @@ export class TransactionWindowService {
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
         this.reachedEnd.set(page.items.length < requested);
-        if (this.items.length > MAX_WINDOW) {
-          this.items = this.items.slice(0, MAX_WINDOW);
-          this.snaps = this.snaps.slice(0, MAX_WINDOW);
+        if (this.dropPast(MAX_WINDOW + 1, 'tail')) {
+          this.reachedEnd.set(false);
+        } else if (page.items.length === requested) {
+          this.keepFirst(held);
           this.reachedEnd.set(false);
         }
       }
@@ -323,6 +342,7 @@ export class TransactionWindowService {
     } catch {
       if (gen === this.generation) this.loadError.set('initial');
     } finally {
+      if (gen === this.generation) this.isInitialLoading.set(false);
       this.releaseLock(op);
     }
   }
@@ -335,7 +355,11 @@ export class TransactionWindowService {
    * first row, not from a date value, so the two pages meet exactly even where
    * rows share a date.
    */
-  async jumpTo(date: Timestamp): Promise<void> {
+  jumpTo(date: Timestamp): Promise<void> {
+    return this.track(this.readAround(date));
+  }
+
+  private async readAround(date: Timestamp): Promise<void> {
     if (!this.authService.userId()) return;
 
     const op = this.takeLock();
@@ -382,6 +406,7 @@ export class TransactionWindowService {
     } catch {
       if (gen === this.generation) this.loadError.set('initial');
     } finally {
+      if (gen === this.generation) this.isInitialLoading.set(false);
       this.releaseLock(op);
     }
   }
@@ -405,6 +430,44 @@ export class TransactionWindowService {
     if (t > hi) return desc ? this.reachedStart() : this.reachedEnd();
     if (t < lo) return desc ? this.reachedEnd() : this.reachedStart();
     return true;
+  }
+
+  /**
+   * Cuts the window back to MAX_WINDOW rows the list shows once it holds
+   * `threshold` of them or more, dropping from `end`, and says whether it
+   * cut. The cut falls beside the last shown row kept, so every fetched row
+   * between two shown rows stays and the cursors still stand on the
+   * window's own first and last rows.
+   */
+  private dropPast(threshold: number, end: 'head' | 'tail'): boolean {
+    const shown = applyClientTransactionFilters(this.items, this.filters(), {
+      categoryNames: this.categoryNames()
+    });
+    if (shown.length < threshold) return false;
+
+    if (end === 'head') {
+      const from = this.items.indexOf(shown[shown.length - MAX_WINDOW]);
+      this.items = this.items.slice(from);
+      this.snaps = this.snaps.slice(from);
+    } else {
+      const to = this.items.indexOf(shown[MAX_WINDOW - 1]) + 1;
+      this.items = this.items.slice(0, to);
+      this.snaps = this.snaps.slice(0, to);
+    }
+    return true;
+  }
+
+  /**
+   * Cuts a re-read window back to the `count` rows it held before the read.
+   * The read asks for a batch more than was held, and where the rows shown
+   * stay under the cap (a search that matches few) nothing else cut that
+   * batch off again: every refresh left the window a batch longer than the
+   * last. Only a full page is cut, so a row added inside a window that has
+   * reached the end stays.
+   */
+  private keepFirst(count: number): void {
+    this.items = this.items.slice(0, count);
+    this.snaps = this.snaps.slice(0, count);
   }
 
   /**
@@ -462,6 +525,29 @@ export class TransactionWindowService {
       })
       .catch(() => null)
       .then(total => ({ seq, filters, total }));
+  }
+
+  /** Holds `read` as the newest reset, refresh or jump until it ends, however it ends. */
+  private track(read: Promise<void>): Promise<void> {
+    this.newestRead = read;
+    const ended = (): void => {
+      if (this.newestRead === read) this.newestRead = null;
+    };
+    read.then(ended, ended);
+    return read;
+  }
+
+  /**
+   * Resolves once no reset, refresh or jump is out, landed or failed: the one
+   * out now, and any that replaces it meanwhile. A caller that is about to
+   * decide something from the window waits on it first, since a read that is
+   * out will replace the rows it would have read (#678), and waits on it again
+   * after a read of its own, which a newer one may have replaced unanswered.
+   */
+  async settled(): Promise<void> {
+    while (this.newestRead) {
+      await this.newestRead.catch(() => undefined);
+    }
   }
 
   private takeLock(): symbol {

@@ -119,7 +119,10 @@ export class PendingDeleteResume {
    * may have finished it, or this page confirmed it again, since the records
    * were read. A row this page confirms again while its row is read is left
    * to the page, whose Undo is up; one it confirms again while the delete
-   * runs keeps the page's record, for the page to settle. The record goes
+   * runs keeps the page's record, for the page to settle. The page is told
+   * of the delete as it starts (PendingDeleteService.finishingKept), so an
+   * Undo pressed over a row this delete took says it came too late, not
+   * that the row was restored. The record goes
    * only while its account is still the one signed in, so steps a sign-out
    * cut short run again at its next start.
    *
@@ -140,8 +143,10 @@ export class PendingDeleteResume {
       : await this.firestore.getDocument<Transaction>(`users/${uid}/transactions/${id}`);
     if (this.auth.userId() !== uid || this.pendingDeletes.holds(id)) return;
     if (row) {
+      const deleting = this.transactions.deleteTransaction(id);
+      this.pendingDeletes.finishingKept(id, deleting);
       try {
-        await this.transactions.deleteTransaction(id);
+        await deleting;
       } catch (error) {
         if (error instanceof DeleteLandedError && !this.pendingDeletes.holds(id)) markKeptDeleteLanded(uid, id);
         throw error;

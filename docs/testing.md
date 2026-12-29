@@ -25,7 +25,9 @@ it means a coverage target can never be met by writing smoke specs. A
 `*.forced-colors.spec.ts` is a unit spec that needs a browser rendering
 forced colours, so `test:ci`'s second `--exclude` leaves it out and
 `npm run test:forced-colors` runs it, locally (*Forced colours, in a lane of
-their own*, below).
+their own*, below). `npm run test:reduced-motion` is no tier of its own: it
+runs the unit tier again, whole, on a page that asks for reduced motion,
+locally too (*Reduced motion, in a lane of its own*, below).
 
 A smoke spec imports the Firebase SDK through `@angular/fire`
 (`@angular/fire/app`, `/auth`, `/firestore`, `/firestore/lite`, `/storage`),
@@ -164,6 +166,13 @@ three signed in at the same time, and each tier has its own shape for that.
   through: while the case says so, a write is sent to a second client of
   the case's own that it has terminated, and the SDK's own refusal comes
   back; otherwise the write is the service's own, on the client that runs.
+  Two more cases there need no second client. One has the emulator's rules
+  refuse the save: the profile is patched past the rules with a `photoURL`
+  that is no string, which `userOptionalsValid` holds every later update
+  to, so the pick's write comes back `permission-denied` from the server,
+  and the case reads the code off the seam. The other fails the Japanese
+  catalog's request through `HttpTestingController` and reads that the
+  seam was never called.
   Its one case sends three picks that way, lands a save, and reads *Theme*,
   *Language* and *Reduce motion* against their services. Both clients are
   deleted in `afterEach`, and each catalog the page asks for is answered
@@ -200,7 +209,11 @@ callable and the two cleanup triggers, `onHouseholdMemberDeleted` and
 their Admin SDK dependencies and the mapping from a delete event to the
 cleanup's input are pinned over fakes by `npm --prefix functions test`
 (`tsc`, then `node --test` over `functions/lib/*.test.js`), the first step
-in CI. `index-wiring.test.ts` there loads `index.ts` itself, which reaches
+in CI. The workspace has a `package.json` and a lockfile of its own, and
+the root's `npm ci` installs nothing there: in a fresh checkout or
+worktree run `npm --prefix functions ci` first, as CI does in the same
+step, or `tsc` stops on every module it cannot find and the tests never
+start (#710). `index-wiring.test.ts` there loads `index.ts` itself, which reaches
 no network at load, and reads each trigger's endpoint as the Firebase CLI
 deploys it: the delete event type, the exact document path and
 `retry: true`, on which the handler's "rethrown, so delivered again"
@@ -288,6 +301,16 @@ origins, with pools of their own.
   `afterEach`. Deleting every app in `afterAll` keeps each case's client
   online through every later case
   ([ADR 0184](ADR/0184-the-lock-fails-closed-while-the-profile-is-unknown.md)).
+- **A second network toggle on a file's shared client.**
+  `firestore.service.smoke.spec.ts` keeps one client for the file and
+  switches its network off and on in one case. A second case that did the
+  same on that client stalled `household-ledger.service.smoke.spec.ts`, two
+  files on, every time: its owner's second write waited 45 s, with the
+  file's app long deleted, and the full run was green again with that one
+  case skipped. Which requests stayed open was not established. The case,
+  the cache-then-server one for `subscribeToCollectionAnswers`, now signs
+  in a client of its own and deletes it as it ends
+  ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 ## A page opens first on the household its cache remembers
 
@@ -417,20 +440,29 @@ to [ADR 0220](ADR/0220-a-link-to-a-section-names-it-with-section-and-the-page-br
   pass `preventScroll: true`, and so sees the header's reset. It does not
   tell the reset at `NavigationEnd` from the one after the render, the
   document's half was not seen to fail, and the two skips, a claimed
-  landing and a reader's own scroll, are held by `header.component.spec.ts`
-  alone.
+  landing and a reader's own scroll, by wheel, touch or a scrolling key,
+  are held by `header.component.spec.ts` alone.
 - **The phone drawer**, at a phone's breakpoint: opened on `/import/file`
   it marks no item as the current page and rests focus on the `nav`; on
   `/transactions` focus is on that page's link
   ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)).
 
 *View*'s move on the transactions page is proved beside that page's other
-emulator cases, in `transaction-overflow.smoke.spec.ts`, made as View makes
-it, the id merged into the address in place of the entry: *shows a row the
-type filter hides when View moves to it on the page: the filters cleared,
-the row listed, one notice that says so and one edit form*, and *leaves
-the transactions page for the dashboard before it on one Back after View's
-move on the page opened its one form*. A third makes the move with no
+emulator cases, in `transaction-overflow.smoke.spec.ts`. Two make the move
+as View makes it, the id merged into the address in place of the entry.
+*Shows a row the type filter hides when View moves to it on the page: the
+filters cleared, the row listed, one notice that says so and one edit
+form* seeds its row a day down the list and reads that it stands inside
+the scroller afterwards. Two save the row's own form (`saveAndPressView`)
+and press View on the notice that raises: *leaves the transactions page
+for the dashboard before it on one Back after the form's own View, pressed
+on the notice of its save, opened its one form*, which reads the options
+the router was given, and *shows a row its own save renamed out of the
+search in force when View is pressed on that save's notice*, whose row is
+seeded under a category the search does not answer to, since the search
+reads a row's category too
+([ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+The other makes the move with no
 filter set, onto a row outside the month the page opens on: *shows a row
 dated two months back when View moves to it under the month the page opens
 on: the row listed, one notice that says all dates are shown, not that
@@ -510,7 +542,14 @@ to the card
 *a doubted date, a currency not read and a doubted type each open their
 sentence when the keyboard reaches their control on the review, and Escape
 and leaving close it* walks the card's three hidden flags, and reads that
-Escape leaves focus on the control and opens nothing (ADR 0288). *says once
+Escape leaves focus on the control and opens nothing (ADR 0288). *takes the
+reason off a doubted amount the reviewer retypes, writes the typed figure
+with no mark of the doubt, and records two photos by a name and a count*
+reads the amount's flag from its button's name, retypes the amount, and
+reads the stored import record's `fileName` and `imageCount` through the
+rules
+([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
+*says once
 that shared files were lost when the sign-in navigation replaces the arrival
 that says so, held at its guard until the stash's count has answered, and
 still lists the earlier share* runs on a route of its own, whose guard holds
@@ -553,8 +592,14 @@ held to a 375px window's 343px column*, beside the five unit cases of
 `transaction-row.component.spec.ts` and the four of *on a transaction
 row, whose host takes the press its button's 24px line does not* in
 `audit-probes.spec.ts`, which hold P3 and P4 to reading a row's button by
-its row
-([ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md)).
+its row. The same file holds P3 and P4 to the part of a control its
+scroller shows, to a control a clip that does not scroll cuts off as a
+failure, to a fixed or absolute control cut only by what contains it and
+to a fixed bar as a layer of its own (*over what a press can reach*, 28
+cases), and P1 and P2 to leaving a row's drawer of swipe actions out
+(*over a row with its swipe actions put away*, six)
+([ADR 0317](ADR/0317-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md),
+[ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md)).
 
 The other cases use `MockAuthService` with onboarding complete, and the
 ones on the real service store a profile with onboarding complete, so the
@@ -902,6 +947,14 @@ it asserts:
 What a missing piece looks like, since none of it names the cause:
 
 - *MatDatepicker: No provider found for DateAdapter* — no adapter at all.
+- An Escape that closes nothing. `MatDatepicker.close()` returns at once
+  while the picker's content is still arriving, about 150 ms, and the
+  picker has already prevented the key. A case that presses Escape as soon
+  as the picker holds focus passes or fails by the run's speed; wait for
+  the content to lose `mat-datepicker-content-animating` and for its
+  animations to end first, as `pickerAtRest()` does in
+  `transaction-preview-table.component.spec.ts`
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - `NG0201` *No provider found for `Auth`*, through `DateFormatService` and
   `AuthService` — the app's adapter without the helper's `AuthService` stub.
   The picker's own optional `inject(DateAdapter)` is a directive inject, and
@@ -926,11 +979,13 @@ Each job below had a copy in some spec, and each has one helper now
 ([ADR 0171](ADR/0171-second-copies-fold-into-one-copy-of-each-helper.md),
 [ADR 0187](ADR/0187-repeated-controls-name-their-item-the-upload-area-has-one-button-and-numbers-photos-among-photos-resting-text-is-a-token-sentences-end-in-the-readers-stop-and-a-spec-that-expects-nothing-fails.md),
 [ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md),
-[ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)).
-The first thirty-two rows reach a spec through the barrel's `index.ts`;
-`silenceFirebaseWarnings` is imported from its own file, the page guard by
+[ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md),
+[ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)).
+The first forty-three rows reach a spec through the barrel's `index.ts`,
+all but `keepTheTitleWhereFound`, which is imported from `page-title.ts`;
+`silenceFirebaseWarnings` and `firstSilencing` are imported from their own file, the page guard by
 the test main alone, `withEveryCardShown` lives beside the card it serves,
-and the last two are app code. A new case uses them; a local copy is a
+and the last three are app code. A new case uses them; a local copy is a
 second copy. None of the test-only files ships a class: Tailwind's `content`
 in `tailwind.config.js` leaves out every spec, every `*.testing.ts` helper,
 the whole `core/services/testing/` folder and the test main, so a class a
@@ -945,19 +1000,22 @@ exclusion the config holds*).
 | `holdsShownWords(name, shown, locale)`, `shownRuns(control)` | `axe.ts` | Whether a name holds the words its control shows whole, so a voice user can say what they see (WCAG 2.5.3, Label in Name): both read without regard to case in the reader's locale, by `INTL_LOCALES`, with a run of white space read as one space. The words must stand as words in the name, with no letter or digit beside them: *Edit* inside *Credit card* is not held. Beside a Han or kana character the edge is not read, since Japanese and Chinese put no space between words. It throws for a control that shows no words, which every name would hold. `shownRuns` gives each run of words a control shows, as a voice user sees them: its text nodes in order, each with its white space read as one space, past a `mat-icon`'s ligature and whatever an `aria-hidden` element holds. A name built in TypeScript, which no gate reads, is held run by run: each run `shownRuns` gives, through `holdsShownWords`, in each language. Twenty-six component specs read `holdsShownWords` (`git grep -l 'holdsShownWords(' -- 'src/**/*.spec.ts'` lists them beside `axe.spec.ts`); the review card's, the spending chart's, the transaction form's, the AI page's and the sign-in page's specs read `shownRuns`, and `axe.spec.ts` holds both. |
 | `headingsOutOfOrder(root)`, `expectHeadingsInOrder(root, where?)`, `pageHeadingsOutOfOrder(root)`, `expectPageHeadingsInOrder(root, where?)`, `headingOutline(root)` | `axe.ts` | `heading-order` alone over `root`, with a line that says so when it found no heading to order (*What the shared axe pass runs*, below); the import wizard's upload step reads it over its own markup. The page pair reads a root that stands for a whole page: the same lines, and one more, `heading-order: the page opens at h2, not h1`, when the first heading a reader reaches (drawn, not `visibility: hidden`, under no `inert` or `aria-hidden="true"` element, the first one `heading-order` itself orders) is not an `h1`. The walkthrough runs it on every page and Reports tab it opens, and the sign-in page's spec over its page. `headingOutline` lists every h1 to h6 under `root`, in order, reached or not, each as its tag and its trimmed text, `h2 Budget Progress`, so a spec holds the outline whole; it reads a heading's text, an icon's ligature included, not the name a reader moving by heading hears. The outline cases read it, the empty state's (`h3 No data`) among them, but for three specs that keep a reader of their own: the welcome's, which reads each heading by its accessible name, since its title's text carries its icon's ligature (ADR 0202), the household plans', which reads a heading's text without its icon or a member's initial, and the household members', which reads the last two headings as `H3:` and their text. |
 | `runRefusingSkips(context, options)`, `skippedOnError(results)`, `settleAnimations(doc)` | `axe.ts` | A pass that skipped no rule. axe files a rule that throws under `incomplete` with its error and runs on, so a pass read from its violations reads clean where the rule never ran. Every run in `axe.ts`, the shared pass, the contrast sweep and the heading runs, goes through `runRefusingSkips`, which throws `axe skipped <id> (<message>) on an error` instead, each rule `skippedOnError` finds named in turn; a case that runs axe with options of its own calls it too, as `monthly-comparison.component.spec.ts` does. `settleAnimations` jumps every running transition and finite animation to its end before a pass reads colours, and leaves an endless one running. `axe.spec.ts` holds the refusal (*refuses a pass in which axe skipped a rule on an error*; *refuses color-contrast thrown on a page pinned above the viewport*). |
-| `nestedInteractiveFindings(control)`, `expectNoNestedInteractive(control, label)`, `expectBusyControl(control, name, label)` | `axe.ts`; the last in `busy-control.ts` | A control read while it is busy. The first two run `nested-interactive` alone over one control, and refuse a control the rule never judged. `expectBusyControl` expects the accessible name, `aria-busy="true"` and a spinner with no `tabindex`, then runs that rule ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)). |
+| `nestedInteractiveFindings(control)`, `expectNoNestedInteractive(control, label)`, `expectBusyControl(control, name, label)` | `axe.ts`; the last in `busy-control.ts` | A control read while it is busy. The first two run `nested-interactive` alone over one control, and refuse a control the rule never judged. `expectBusyControl` expects the accessible name, `aria-busy="true"` and a spinner with no `tabindex`, then runs that rule ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md)). A node axe leaves `incomplete` inside the control is a finding too, written `nested-interactive, left incomplete (<n>): <targets>`: the rule ran and could not decide, which a pass read from its violations alone took for clean (#693). |
 | `describeSpinnerWhileOut({ waitsFor, words, host, draw })` | `spinner-while-out.ts` | A dashboard card's spinner while its read is out, called inside the card's own `describe`. It registers a describe of eight cases, *its spinner, while the read is out*: in en, ja and tc, the spinner named in the words drawn under it, and those words whole inside a 280px card at the largest text size; and nothing for axe to report over the loading card in either theme. `waitsFor` is what the titles say it waits for, `words` the caption in each catalog, `host` the card's element, read before each case, and `draw` renders the card with its read out through the translator it is handed. Budget Progress's, Upcoming Bills' and Recent Transactions' specs call it ([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)). |
 | `standOnThePage(host)`, `expectEachContrastScored(parts)`, `expectContrastScored(el, label)`, `contrastUnscored(parts)` | `axe.ts` | Contrast that was really scored (*Karma's frame is 413 px tall*, below). |
 | `tokenValue`, `computedAs`, `paintedVerdict`, `expectPainted`, `expectToken`, `PALETTES`, `inPalette`, `selectorsOf(list)` | `painted-contrast.ts` | A node held to a token as painted, in each palette (*Colour, as painted*, below). `expectToken` holds a value with no ratio to hold, an edge's colour say, to a token; `computedAs` reads what a raw value computes to. `selectorsOf` splits a selector list at its top-level commas and leaves `:is(a, b)` whole, for a case that looks a rule up in the CSSOM; the focus indicator's and the upload area's specs read it. |
-| `keepTheThemeWhereFound()` | `painted-contrast.ts` | Called first in a describe's body: its `beforeEach` records `<html>`'s app classes (the two theme classes, high contrast and reduced motion) and its font scale before any other hook of the describe runs, and its `afterEach` puts them back after every other one. For a describe whose module outlives its cases (`teardown: { destroyAfterEach: false }`) and builds `ThemeService` or `AccessibilityService`: each stamps on `<html>` what it resolves to, and a module kept alive never lets its injector go, so neither puts back what it found. Eighteen smoke specs call it, and `painted-contrast.spec.ts` holds it (*The page guard*, below). |
+| `keepTheThemeWhereFound()` | `painted-contrast.ts` | Called first in a describe's body: its `beforeEach` records `<html>`'s app classes (the two theme classes, high contrast and reduced motion) and its font scale before any other hook of the describe runs, and its `afterEach` puts them back after every other one. For a describe whose module outlives its cases (`teardown: { destroyAfterEach: false }`) and builds `ThemeService` or `AccessibilityService`: each stamps on `<html>` what it resolves to, and a module kept alive never lets its injector go, so neither puts back what it found. Twenty-two smoke specs call it, and `painted-contrast.spec.ts` holds it (*The page guard*, below). |
 | `readIndicator(control, parts?)`, `buttonIndicatorParts`, `chipIndicatorParts`, `chipRemoveIndicatorParts`, `expectIndicatorInEveryPalette(control, label, { colourToken, parts })` | `focus-indicator.ts` | A Material control's focus indicator, read off the CSSOM without focusing the control, and held in each palette to the design (*A focus indicator, from the CSSOM*, below). A button's parts are the default; a chip, a chip's remove, or another control's own parts are handed in. |
 | `outlineClippedBy(el)` | `focus-indicator.ts` | The ancestors that cut off the focus outline an element draws round itself, each by its tag and classes, for an element that is no Material control and shows the app's own `:focus-visible` outline: a scroll region, say. An outline is drawn outside the border box, `outline-offset` away and `outline-width` thick, so the element's own overflow cuts none of it and the first box that can is its parent; an ancestor cuts it as it cuts a Material indicator, by an overflow that is not visible, paint containment or a clip-path (*A focus indicator, from the CSSOM*, below). The case focuses the element as a key press does first, through the CDK's `FocusMonitor.focusVia(el, 'keyboard')`, and holds that it then matches `:focus-visible`, since the width and the offset are computed from the rule that applies then. An outline takes no room in the layout, so no scroller scrolls to show a part of it an ancestor cuts. The scroll region directive's spec holds that the helper can fail: with 8px between the region and a frame that hides overflow it names nothing, and with the frame at the region's own edge it names `div.frame.tight`. That spec, the confirm dialog's and Monthly Comparison's read it ([ADR 0244](ADR/0244-a-region-that-scrolls-takes-focus-a-name-and-its-keys.md)). |
-| `rulesUnder(media, selector)`, `expectOneRule`, `withInlineStyle`, `underRule` | `style-rules.ts` | A phone rule Karma's 756px window never applies. `rulesUnder` finds the rules under a media query whose selector matches, by a pattern or a test of the caller's own; `expectOneRule` fails unless there is one, however many copies the CSSOM holds; `withInlineStyle` lays a style on nodes while a callback runs and puts each node's own back after, passed, failed or thrown; `underRule` lays a found rule through it, and fails the case when the rule or its nodes are missing. |
+| `indicatorCornersCutBy(indicator)`, `cornersCut(outer, inner)` | `focus-indicator.ts` | The corners of a focus indicator's line that a rounded ancestor cuts, each as the ancestor's tag and classes and the corner's name. The clip check reads boxes, and a box a clipping ancestor holds can still lose a corner to its rounding: this reads the same ancestors at their padding edge with their radius less the border, scaled as CSS scales radii that outrun a side, and walks the line's own corner arcs against them. `focus-indicator.spec.ts` reads a toggle group's first and last segment and a panel's header with it; `cornersCut` is the geometry over two rounded boxes (#621). |
+| `rulesUnder(media, selector)`, `expectOneRule`, `withInlineStyle`, `underRule`, `specificityOf(selector)`, `outranks(a, b)` | `style-rules.ts` | A phone rule Karma's 756px window never applies. `rulesUnder` finds the rules under a media query whose selector matches, by a pattern or a test of the caller's own; `expectOneRule` fails unless there is one, however many copies the CSSOM holds; `withInlineStyle` lays a style on nodes while a callback runs and puts each node's own back after, passed, failed or thrown; `underRule` lays a found rule through it, and fails the case when the rule or its nodes are missing. `specificityOf` weighs one plain selector as ids, classes and types, and throws for one that holds a functional pseudo-class, whose weight it does not read; `outranks` says whether one weight beats another outright, equal weights not, since order decides those. Use the pair where a case must show that one of the app's rules beats one of Material's by its selector and not by the order two sheets load in, which Karma and the built app do not share (#673). |
 | `placeholderWidthPx(input)`, `contentWidthPx(input, clip?)` | `placeholder-width.ts` | A placeholder's width, and the room it is drawn in. It sits on its input's one line and the input's `scrollWidth` does not count it, so `placeholderWidthPx` lays it out in a hidden probe beside the input, in the input's font. `contentWidthPx` is the input's content box, inside its borders and padding, ending at `clip`'s right edge where that comes sooner: a chip list's input runs past its field's infix, and the infix is what cuts the hint. The review card's split hint, the Tags hint in the filter panel and in the transaction form, and the budget dialog's start date hint read both. |
 | `hostWide(fixture)`, `expectStandsAtShellEdge(fixture, selector, maxWidth)`, `WIDE_HOST_WIDTH` | `page-frame.ts` | A page held to the shell's frame ([layout.md](layout.md#the-shells-frame)). `hostWide` hosts the page in a block 1400px wide, wider than any cap a page used to carry, since Karma's window is narrower than the shell's own 1280px and a centred wrapper would compute no margin there. `expectStandsAtShellEdge` fails unless the page's outer wrapper stands at the host's left edge, pads nothing inline and caps its width at `800px`, on a reading page, or `none`. The specs of Settings, About, search history, import history and `/ai` call it with `800px`, and those of budgets, the data hub, the household and Smart Import with `none`; Reports' spec reads its tab card with `hostWide`. A stubbed template has no wrapper to read, so in a spec whose first describe stubs the template the case stands in the describe that renders it ([ADR 0212](ADR/0212-a-page-stands-in-the-shells-frame-at-one-left-edge-with-one-reading-column-and-one-title-and-the-totals-follow-their-own-width.md)). |
-| `expectGroupHeldToRow({ fixture, row, width, scale, group })`, `expectLabelWhole(group, segment, name)`, `brokenWords(label)`, `pinToggleFace(host)`, `atExtraLarge(fixture)` | `toggle-row.ts` | A toggle group held to its row ([layout.md](layout.md#a-toggle-group-in-a-narrow-row)). `expectGroupHeldToRow` pins the face, sizes the row that names the container to `width`, sets the text size, then checks each segment in turn and fails unless, with it checked, the group is no wider than its row, every segment's words are whole and the checked label is at weight 600. `brokenWords` lists the words of a label laid across two lines, a one-word CJK label counting as one word; `expectLabelWhole` fails on a group that clips its content or a label past its segment's edge. `pinToggleFace` pins `Verdana, 'DejaVu Sans', sans-serif` on the host and on the font tokens the toggles read (*Karma serves no fonts*, below). `atExtraLarge` sets the Extra large scale through the `AccessibilityService` the page builds, since a scale stamped on `<html>` before the page is built is taken off by the service's first pass, and expects a 20.8px root. The specs of the four groups that take the narrow rule, the theme toggle's overflow spec, the period strip's and the bottom bar's read them ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)). |
+| `expectGroupHeldToRow({ fixture, row, width, scale, group })`, `expectLabelWhole(group, segment, name)`, `brokenWords(label)`, `pinToggleFace(host)`, `atTextSize(fixture, scale)`, `atExtraLarge(fixture)` | `toggle-row.ts` | A toggle group held to its row ([layout.md](layout.md#a-toggle-group-in-a-narrow-row)). `expectGroupHeldToRow` pins the face, sizes the row that names the container to `width`, sets the text size, then checks each segment in turn and fails unless, with it checked, the group is no wider than its row, every segment's words are whole and the checked label is at weight 600. `atTextSize` sets *Large* (1.15) or *Extra large* (1.3) through the service and checks the root's size; `atExtraLarge` is its 1.3. `brokenWords` lists the words of a label laid across two lines, a one-word CJK label counting as one word; `expectLabelWhole` fails on a group that clips its content or a label past its segment's edge. `pinToggleFace` pins `Verdana, 'DejaVu Sans', sans-serif` on the host and on the font tokens the toggles read (*Karma serves no fonts*, below). `atExtraLarge` sets the Extra large scale through the `AccessibilityService` the page builds, since a scale stamped on `<html>` before the page is built is taken off by the service's first pass, and expects a 20.8px root. The specs of the four groups that take the narrow rule, the theme toggle's overflow spec, the period strip's and the bottom bar's read them ([ADR 0213](ADR/0213-a-toggle-group-in-a-narrow-row-tightens-drops-its-icon-and-wraps-last-and-a-narrow-bars-links-share-by-their-words.md)). |
 | `iconBox(icon)`, `iconSquare(token)`, `glyphBox(icon)`, `expectGlyphSquare(icon, size, name)`, `overflowOf(holder)`, `expectIconHeld(holder, icon, name, allowed?)`, `expectIconCentred(holder, icon, name)` | `icon-box.ts` | A glyph's size, and its place in what holds it, at any text size ([accessibility.md](accessibility.md#font-size-is-a-variable-not-a-class)). `iconBox` reads a `mat-icon`'s font size, its line box and its laid-out width and height, each rounded to a hundredth of a pixel, and `iconSquare` gives the four alike for an icon sized by a font-size token. `glyphBox` is `iconBox` with the icon's own padding taken off: Material pads a form field's suffix icon 12px a side, outside the `1em` its rule gives it, so `iconBox` reads 40px wide for a 16px glyph. `expectGlyphSquare` holds the four readings of `glyphBox` to `size`, each to a tenth of a pixel, and `name` says which glyph at which text size in the failure. `expectIconHeld` holds the glyph's box inside its holder's on every side, to half a pixel, and the holder's content to running no further past it than `allowed`, which is nothing unless the case read one: Material's icon button and its chip carry a touch target larger than themselves, and a field's wrapper holds such a button, so each overflows by a few px with its glyph well inside, and a case on one reads `overflowOf` at the default text size and passes it for the reading at Extra large. `expectIconCentred` holds the room before the glyph and after it alike, and above it and below it, to half a pixel. Two pitfalls. A rect snaps to a sixty-fourth of a pixel, so an 18px glyph at Extra large reads 23.39 and not 23.4: `expect(iconBox(icon)).toEqual(iconSquare('--text-lg'))` is exact to a hundredth and fails there, and a case compares with the figure, to a tenth, through `expectGlyphSquare`. And a table of sizes that multiplies prints a float in its case's title, `18 * 1.3` being `23.400000000000002`, so a row carries both figures written out (`size: 18, large: 23.4`). Twelve specs read a glyph this way, the bottom bar's two, the import review's and `phone-rows.smoke.spec.ts` among them ([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md)). |
 | `afterTwoFrames()` | `frames.ts` | A wait for work that lands in a frame's rendering steps, after that frame's animation callbacks have run: a `ResizeObserver`'s report, and a render hook's focus fix-up. One `requestAnimationFrame` callback runs ahead of both and finds neither; the second frame's runs after the first frame has finished. The tab strip's spec, `budgets.overflow.spec.ts`, and the household plans section's spec and its budget dialog's read it, and the scroll region directive's spec waits with it for the size reports its host's attributes follow. |
+| `keepTheTitleWhereFound()` | `page-title.ts` | Called in a describe's body: a `beforeEach` records the document's title and an `afterEach` puts it back. For a describe that navigates through the real route table, whose title strategy writes the title and never takes it back; the page guard names a spec that leaves one (*The page guard*, below) |
+| `needsMotion()` | `no-motion.ts` | Called first in a case that reads a transition or an animation while it runs: marks the case pending, with the reason, on a page that answers `(prefers-reduced-motion: reduce)`, where the test page ends every transition at once, and does nothing on any other (*Reduced motion, in a lane of its own*, below) |
 | `keepThePageWhereFound()` | `page-scroll.ts` | Called in a describe's body: a `beforeEach` records the page's scroll and an `afterEach` puts it back, both ways, so a case that scrolls the page leaves it where it found it rather than at its top (*The page a spec starts on*, below). `page-scroll.spec.ts` holds it. |
 | `pressKey(target, key, { repeat, legacyKeyCode })` | `key-press.ts` | A key as the browser delivers it to a focused control: a keydown that bubbles and can be cancelled, then the button's own click for the press its keypress or keyup makes, unless the keydown was cancelled, since a synthetic keydown presses nothing. `key` is Enter, Space, End, Home, Escape or ArrowRight; End and Home only move, a key manager to its last item and its first, a scroll region to its end and its start, and press nothing. Escape and ArrowRight press nothing either: Escape is taken by whatever stands open over the control, and an arrow moves within a group. A synthetic keydown scrolls nothing either: what the browser would have scrolled is read from whether the keydown came back cancelled (*A spec's key reaches a handler, and scrolls nothing*, below). `repeat` is a held key's auto-repeat: a repeated Enter presses as the first one did, and a repeated Space presses nothing by itself, but arms the button it reaches for the keyup that ends the hold. It stops at the keydown, so it presses nothing for a repeated Space; a case that lets the key go sends its own keyup. `legacyKeyCode` puts on the keydown the `keyCode` Chrome sends with it (Enter 13, Escape 27, Space 32, End 35, Home 36, ArrowRight 39), which Material and the CDK still read in places: a key manager moves on it, a menu trigger notes from it that the keyboard opened its menu, an open tooltip closes on Escape's, and a button toggle group moves on an arrow's. It is off unless asked for, so a case written without it reads the keydown it always did, and an Escape or an arrow sent without it reaches neither the tooltip nor the group. `key-press.spec.ts` pins the codes of all six keys both ways, that End, Home, Escape and ArrowRight press nothing, and that whatever takes Home on the way can cancel it. The upload area's, the filter panel's, the review card's, the dashboard layout settings', the household members' and the focus hand-off's specs read it, the scroll region directive's and Monthly Comparison's read it for Home and End, the hidden flags' cases (`open-flag-tooltip.directive.spec.ts`, the review card's and the transaction form's specs, `import-wizard.smoke.spec.ts` and `routes-arrival.smoke.spec.ts`) close a flag's sentence with its Escape, `legacyKeyCode` on, and `delete-undo.smoke.spec.ts` deletes a row through its menu and the real confirm with it, `legacyKeyCode` on. |
 | `dragByHandle(fixture, dragged, over, during)`, `fileRowOf(root, name)`, `mouse(target, type, x, y)` | `drag-by-handle.ts` | A real drag of a photo by its handle onto the row that shows another file, the way a mouse makes one, on the upload area a fixture drew, alone or inside the wizard. The handle is scrolled into view, and the press lands on what a pointer at its middle hits, which must be the handle or inside it: a handle covered, cut off or deaf to the pointer throws, naming what the pointer would press. The press carries a button held and a click count, or CDK takes it for a screen reader's; the first move goes past CDK's 5px start threshold and the second holds the pointer in the middle of the row it is dragged over, where one render runs. A drag that did not start, with no preview lifted, throws before `during` runs. `during` runs once the pointer has been held past the 200ms glide of the rows CDK slides aside, so a row's drawn place is the one a user sees. The release always follows, and no render runs until the preview has gone, since the drop lands only once the dragged row has glided into its slot, a transition `provideNoMotion` does not reach. `fileRowOf` finds a listed row by its file name, never the slot or the preview a drag leaves; `mouse` is one mouse event with the left button held from its press until its release. The upload area's spec and `import-wizard.smoke.spec.ts` read it. `dragByTouch(fixture, dragged, over, during)` makes the same drag with a finger: the same handle, places, waits and refusals, its touch events built as CDK's own test fakes build theirs, the finger numbered 0, not the -1 CDK takes for a screen reader's. CDK tells a touch from a mouse by the event's type alone, so Karma's Chrome, with no touch screen, runs CDK's touch path, which takes the lifted finger for the release. It sets nothing on the page but the scroll that brings the handle into view, which the calling spec puts back. For 800ms after a touch drag starts, CDK ignores a mouse press on that row, so a `dragByHandle` on it waits that long. The upload area's spec reads it (*reorders photos by a touch drag on the handle, the CSV held still*), with a window `touchmove` listener that reads each move cancelled by CDK, so the page does not pan under the finger; a WebKit finger on a device is the iPhone simulator's run D1 in [e2e.md](e2e.md#d1-a-touch-drag-in-the-upload-list), where neither the page nor the list scrolled. |
@@ -966,16 +1024,25 @@ exclusion the config holds*).
 | `pressMenuEntry(fixture, trigger, entry)`, `closeEveryDialog()` | `menu-dialog.ts` | A dialog opened from a menu's entry, as a press opens it, given back once the menu has left the page, and every dialog closed after a case. A synthetic click moves no focus, so the trigger and the entry are focused before each is clicked, as a press focuses them, and the entry is what the dialog records as where focus goes back. What keeps a case about that return honest is the `TestBed.tick()` after the entry's click, which runs the dialog's focus trap (zone-mode `detectChanges` runs no render hook), and the check that focus is then inside the dialog: without them, focus stays on the trigger the menu's close focused, the dialog skips its restore, and the case passes whatever the app does. `dialog.config.spec.ts` and `transaction-list.component.spec.ts` read them. |
 | `FakeNotice`, `provideNoPendingDelete()` | `fake-notice.ts`, `no-pending-delete.ts` | A notice with an action as its caller sees one, driven by the spec: `press()` presses its action, `left()` is the dismissal Material reports once the notice has gone, which may come after the next notice has opened, and `hold()` is the pointer or focus holding it. `pending-delete.service.spec.ts` and `transactions.component.spec.ts` read it. And a `PendingDeleteService` with no delete waiting or running, for a component with a sign-out door whose spec is not about that door: the real one would bring the transaction write path, and Firestore, with it. The header's specs and the settings page's read it ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)). |
 | `quietConsole(method, prefixes)`, `consoleLines(spy, prefix)`, `unreadLines(spy)`, `expectEveryHeldLineRead(spy)` | `console-quiet.ts` | A spy on `console.warn` or `console.error` for a spec whose cases make the code under test warn on purpose. It holds back every line whose first argument starts with one of `prefixes`, expected or not, and hands any other line to the method the console had before the spy, so a line nobody expected still prints: a bare spy would hide it, and `callThrough` would print the expected lines into the run. `consoleLines` gives the held lines that start with one prefix, each as its arguments, and marks them read. A held line prints nothing, so a spec that holds lines calls `expectEveryHeldLineRead` in its `afterEach`, and a held line no case read fails the case that caused it. `console-quiet.spec.ts` holds both methods, and shows `expectEveryHeldLineRead` fail on a line left unread and pass once every line was read, with the global `expect` stood in for while it runs so that its expectation is read rather than made. The household ledger's and plans' specs and the export spec read it (*The noise floor*, below). |
-| `withAppCascade(fn)` | `app-cascade.ts` | The app's sheet order: the global sheet copied rule for rule to the head of `<head>`, its link disabled while `fn` runs and put back after, a throw included. A case about a global rule that meets a Material rule reads under it, since Karma links the global sheet last (*A global rule that ties a Material rule*, below). Synchronous: `inPalette` nests inside it, `underRule` does not. |
+| `withAppCascade(fn)`, `firstRuleApart(own, copy)` | `app-cascade.ts` | The app's sheet order: the global sheet copied rule for rule to the head of `<head>`, its link disabled while `fn` runs and put back after, a throw included. `firstRuleApart` compares two rule lists by each rule's `cssText` and answers the first place they differ, or null; the helper throws on it, naming the rule. A case about a global rule that meets a Material rule reads under it, since Karma links the global sheet last (*A global rule that ties a Material rule*, below). Synchronous: `inPalette` nests inside it, `underRule` does not. |
 | `componentCss(component)`, `componentRules(component)`, `mountUnderSheet(component, html)` | `component-sheet.ts` | A component's compiled stylesheets, read off its definition without rendering it: the text, with the renderer's two placeholders filled in; its style rules in order, media blocks walked into; and markup laid on the page under that sheet, scoped as the renderer scopes it, with a `remove()` that takes both off again. For reading what one rule declares or paints where rendering the component would need its whole set-up (*A component's stylesheet is read without rendering it*, below). Throws for a component that carries no stylesheet. |
-| `actionRowLook(root)`, `stackedLook(root)`, `expectSharedRow`, `expectStacked`, `expectNotStacked`, `readDialogActions(component, config, read, prepare?)`, `phoneStackRule()` | `dialog-actions.ts` | A dialog's action row ([layout.md](layout.md#the-action-row)). `actionRowLook` reads the one `mat-dialog-actions` under `root`: its padding, gap, top line, placement, and each button's kind (from Material's host classes), height, margin and start edge. `stackedLook` reads it under the 480px phone rule, laid inline when the rule's selector takes the row, so it can run inside `withAppCascade`. `expectSharedRow` holds 16px by 24px padding, an 8px gap, a 1px solid line in `--border-primary` and no margin on any button; `expectStacked` a column with 12px by 16px padding, each button on the start edge and the content's width, in DOM order; `expectNotStacked` a lone button left its own width. `readDialogActions` opens the dialog through a `MatDialog` of its own, so Material's dialog sheet is in the page, and reads it inside `withAppCascade`. |
-| `expectGlyphInIconSlot(host, button, name)` | `button-glyph.ts` | A primary button's glyph in Material's icon slot: Verdana pinned on `host`, the `mat-icon` a direct child of the button before its label, the margins Material sets on a filled button's glyph (8px after, -8px before), and its middle within 1px of the words', refusing an empty glyph box or words box. |
+| `actionRowLook(root)`, `stackedLook(root)`, `expectSharedRow`, `expectStacked`, `expectNotStacked`, `readDialogActions(component, config, read, prepare?)`, `phoneStackRule()`, `actionButtonKind(button)`, `inPhoneWindow(root, visit, width?)`, `cascadedStackLook(root, width?)`, `actionWordsUnheld(container, name)`, `expectActionWordsHeld(container, name)` | `dialog-actions.ts` | A dialog's action row ([layout.md](layout.md#the-action-row)). `actionRowLook` reads the one `mat-dialog-actions` under `root`: its padding, gap, top line, placement, and each button's kind (from Material's host classes), height, margin and start edge. `stackedLook` reads it under the 480px phone rule, laid inline when the rule's selector takes the row, so it can run inside `withAppCascade`. `expectSharedRow` holds 16px by 24px padding, an 8px gap, a 1px solid line in `--border-primary` and no margin on any button; `expectStacked` a column with 12px by 16px padding, each button on the start edge and the content's width, in DOM order; `expectNotStacked` a lone button left its own width. `readDialogActions` opens the dialog through a `MatDialog` of its own, so Material's dialog sheet is in the page, and reads it inside `withAppCascade`. `readDialogActions` reads only a dialog whose state is open, so a case cannot read one already on its way out, and `actionButtonKind` names a button's Material kind by its host class and throws for an element that is none. `stackedLook` lays the phone rule inline, which wins whatever its weight or its place; `inPhoneWindow` reads the row through the whole cascade instead: a copy of the dialog and the overlay round it in an inline frame 320px wide that holds every rule of the page's sheets in the app's order, the global sheet first, so `(max-width: 480px)` really matches and the rule takes the row only if it out-ranks Material's and every component's. `cascadedStackLook` is that reading for a case that wants the look alone. Use `expectStacked(cascadedStackLook(root))` where the claim is that the phone rule wins, and `stackedLook` where it is what the rule sets. A box read off the copy is in the frame's coordinates, comparable only with another read there. `expectActionWordsHeld` is the width case for a dialog drawn in a catalog's own words: above 480px every button on one line of the row with its words whole on one line, and in the 320px window the row stacked and each button's words whole there too (`actionWordsUnheld` lists what fails). No face is pinned for it, since a CJK catalog is read in the runner's own CJK face (#673). |
+| `expectGlyphInIconSlot(host, button, name)`, `glyphToWordsGap(button)` | `button-glyph.ts` | A primary button's glyph in Material's icon slot: Verdana pinned on `host`, the `mat-icon` a direct child of the button before its label, the margins Material sets on a filled button's glyph (8px after, -8px before), and its middle within 1px of the words', refusing an empty glyph box or words box. `glyphToWordsGap` is how far the button's words start after its glyph ends, px, by the button's own direction, negative where the glyph stands after the words and null where there is no glyph or no words; the helper's own spec holds the margins in a right-to-left button as well (#673). |
 | `paintedPixels(fill, size?)`, `colourChannels`, `pixelsOf`, `isNear`, `countNear` | `pattern-pixels.ts` | What a chart dataset's fill paints. A `CanvasPattern` keeps its tile to itself, so the fill is painted on a canvas and its pixels counted against a colour, to a tolerance that absorbs a part-clear colour's rounding (`chart-pattern.utils.spec.ts`, the Monthly Comparison hatch). |
-| `expectEdgeFirmInHighContrast(el, property, label, was?)` | `divider-edge.ts` | A divider in the four palettes: in light and dark the colour of the token it was drawn in before (`--surface-muted` by default), in both high-contrast palettes at least 3:1 against what is painted under it, or under the box's parent for a line drawn as a 1px box's fill. |
-| `silenceFirebaseWarnings()` | `silence-firebase-warnings.ts` | AngularFire's injection-context lines, called at module scope by each file that prints them (*The noise floor*, below). |
-| The page guard; `pageSnapshot`, `pageChanges`, `putPageBack`, `settlePage`, `leftBehindFailure`, `seedReporter` | `page-guard.ts`, imported by `src/test-main.ts` alone; `page-state.ts` | Puts the page back before every spec of every run and fails the run a spec left changed, and prints a failing run's seed (*The page guard*, below). No spec imports the guard; `page-state.ts` registers nothing, so `page-state.spec.ts` calls each of its functions on the page as it stands. |
+| `expectEdgeFirmInHighContrast(el, property, label, was?)`, `edgeWidth(el, property)` | `divider-edge.ts` | A divider in the four palettes: in light and dark the colour of the token it was drawn in before (`--surface-muted` by default), in both high-contrast palettes at least 3:1 against what is painted under it, or under the box's parent for a line drawn as a 1px box's fill; and in each palette at least 1px thick. `edgeWidth` is that thickness: a border's computed width on its side, or the box's own shorter side for a line drawn as a fill, so a divider that kept its colour and lost its width fails. `divider-edge.spec.ts` holds both. |
+| `bringEmulatorPageOnline(name, providers?, preferences?)`, `leaveEmulatorPage(page, harness)`, `waitOnPage(label, predicate, render?, timeoutMs?)`, `keepRatesCached()`, `tabLabelled(root, label)` | `emulator-page.ts` | A routed page over a client of the case's own on the three emulators, for a smoke file that opens real routes (#645). `bringEmulatorPageOnline` signs a fresh client in anonymously and sets the TestBed up over it: the real routes, no motion, the app's datepicker, charts and dialog options, the client's Firestore, Auth and Storage, and a `MockAuthService` whose user has the emulator's uid and has finished onboarding; a case's own providers are laid last. The module is kept between cases, so the describe calls `keepTheThemeWhereFound()`. `leaveEmulatorPage`, called from `afterEach`, closes every dialog, lets the rates load finish, destroys the routed page and then waits, in place of the fixed 300 ms the files used to pause for, on two of the things a page leaves out on its client, under one deadline of fifteen seconds from the first wait (a third argument sets another), which is inside the twenty an `afterEach` gives the leave, so a wait that runs out fails by its own name: the closed months' backfill the dashboard and Reports' Insights tab start (`InsightSnapshotService.isGenerating()`), a run of reads and writes one after another, and the writes the client had queued, until each is acknowledged, accepted or refused (`waitForPendingWrites`). Two things are not waited for: the recurring catch-up the dashboard starts and does not await (`RecurringService.catchUpRecurringTransactions`), and a `runTransaction` commit, which `waitForPendingWrites` does not count among the queued writes; a case that leaves either out waits for it itself. The pause was hiding the first: with the writes' wait alone, a full smoke run printed seven `[InsightSnapshot] Generation failed: … Firestore shutting down` lines from the two files, each a backfill read that met a deleted client between two of its writes. The client is deleted in a `finally` (*Six connections to the emulator*). `waitOnPage` asks every 100 ms, renders before each ask, and throws *Timed out waiting for:* with the label. `keepRatesCached` stores the three rates the pages convert with for the describe's length. `tabLabelled` finds a Material tab by any wording its label carries, icon left out, and throws with the wordings it read when none or two carry it, so no case picks a tab by its place in the row. `dialog-sizes.smoke.spec.ts` and `phone-rows.smoke.spec.ts` were the first to stand on it. `emulator-page.spec.ts` holds the wait and the tab lookup, and `emulator-page.smoke.spec.ts` the client, the providers, a real route, a leave that waited for a write still out, a leave that waited for a backfill whose first read the case held half a second, and a leave given one second whose backfill ended at 400 ms and whose write was never acknowledged, which failed by the writes' wait inside that second with the client deleted. `preferences` are laid over the mock user's, for a case whose account has a switch on or has not finished its welcome (`onboardingCompleted: undefined`); `app.smoke.spec.ts`'s second and third describes, `chart-figures.smoke.spec.ts` and `provider-stand-in.smoke.spec.ts` open their pages through it too (#693). The files that still set a page up themselves, and keep their own 300 ms, each need something it does not give: the real `AuthService`, catalogs over HTTP, a second client, or a client shut down mid-case. |
+| `pressAndReadTheHold(retry, render?)` | `retry-hold.ts` | Where focus stands while a read a Retry reopened is still out: focuses the button and presses it, as a reader at the keyboard does, ticks the application until focus has left both the body and the button or two seconds have passed, pauses 200 ms and reads again, so a hold that moves on is seen, and answers the element that holds focus, the body when nothing did. `render` is the routed page's `detectChanges`. `failed-reads.smoke.spec.ts`'s three hold cases call it, where it was a closure before; `retry-hold.spec.ts` holds a hand-off's heading, a hold that moves on, a press nothing holds and focus on the button at the press. |
+| `saveFailed(setting)`, `saveFailedKeyed(labelKey)` | `save-failed.ts` | The notice of a setting the account did not save, as a spec expects it: in the catalog's English words, the control's label in the slot, for a spec whose translator reads the catalog, and as a translator that echoes its key and parameters writes it. The seven settings specs and two smoke files read them where each carried a copy of the sentence; `core/utils/save-failed.utils.spec.ts` holds both to the catalogs and to `saveFailedNotice`, the one function the app builds the notice with ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). |
+| `provideProviderStandIn(answers?)`, `ProviderStandIn`, `storeStandInKey(firestore, uid)`, `STAND_IN_KEY`, `holdKeyRead()` | `provider-stand-in.ts` | A provider that answers, where the emulators have none (#678, #680). `provideProviderStandIn` hands back the providers to lay into the TestBed and a handle: the providers put a subclass of `OpenAIService` in its place whose two sends, text and vision, answer from what the case staged by prompt id (`answer(promptId, …)`: text, an object written as JSON, an `Error` to reject with, or a function of the prompt, which may answer later), and whose SDK load hands back a client that throws if called, so no vendor's code is loaded and nothing leaves the page. Everything above the transport is the app's own: the stored keys' read, the façade's bring-up and tear-down, the prompt registry, the answer's parser and the strategy's choice of provider. The handle lists each prompt sent, with its rendered words and its images (`sent`, `sentFor(promptId)`); a prompt no answer was staged for is listed in `unanswered` and rejects naming it. The rejection reaches a case only where the app lets it through: the category suggestion, the batch categorization, the tag suggestion and the CSV mapping answer a default over it (`runOrDefault` in `cloud-llm-provider.base.ts`), so a case about one of those expects `unanswered` empty. The vision send reads its signal before it asks and again once the answer is in, so an answer held back past an abort is not handed to the app; the text send is given no signal. The stand-in comes up only for an account that stores an OpenAI key, as the real one does, and `storeStandInKey` writes one where `ProviderKeyService` reads it. `holdKeyRead()` stands in front of that read through the TestBed's `FirestoreService` and holds it open until `release()`, when the real read runs; `asked()` counts the reads made. `provider-stand-in.smoke.spec.ts` holds it on the emulators: Smart Search answered with staged filters through `NlSearchService`, a receipt scan answered through `AIStrategyService.processReceipt` with the photo among the sent images, an account with no key and an unstaged prompt, a category suggestion with no answer staged that answers the default and is listed in `unanswered`, a scan aborted while its answer was held, and a bring-up that waits on a held key read. Three cases of `routes-arrival.smoke.spec.ts` use it on the real routes: Smart Search's *apply filters*, `/ai?section=api-keys` over a held key read, and the add form's own scan of a photo of two receipts, which stages `receiptParse`, `multiImageReceipts` and `categorizeTransactions`. The TestBed's location keeps a navigation's state to itself, so a case that needs a freshly opened wizard to take a hand-off lays the state into the window's `history` as the move starts, as that case does ([ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)). |
+| `BUSY_BUTTONS`, `busyArcRatios(button)`, `expectBusyArcSeen(theme, button, render, label)` | `busy-control.ts` | The controls that say `aria-busy` while they wait, and whether the arc of the spinner most of them draw can be seen. `BUSY_BUTTONS` lists the nineteen by the file their markup is in, a template or the component's source where the template is inline, with how each stands while busy: *filled, stays enabled* (three: the feedback dialog's Send and the budget and transaction forms' submits), *filled, disabled* or *not filled*. `npm run busy:check` (`scripts/check-busy-list.mjs`, in CI's static job after its `--self-test`) holds the list to the sources: it counts the `aria-busy` bindings of every template and every source that is not a spec (`[attr.aria-busy]`, `[aria-busy]`, `[ariaBusy]` and the interpolated `attr.aria-busy="{{ … }}"`), comments stepped over with strings and regex literals kept, and fails a file with more bindings than rows, a row with no binding left, a control listed twice, and a *filled, stays enabled* row whose spec beside it never calls `expectBusyArcSeen`. It compares counts by file, so which row stands for which binding, and whether a standing is true, stay the author's. `busyArcRatios` gives each arc's contrast against the fill painted under the button, and `expectBusyArcSeen` holds a button that stays enabled to 3:1 in light and in dark, where the arc would otherwise be the primary colour on a primary fill. A new control of that standing takes a row in the list and one `expectBusyArcSeen` call in its own spec (#693). |
+| `amountRow(first, second)`, `fieldOfControl(root, control)`, `readAmountRow`, `readLabel`, `expectFieldLabelWhole` | `amount-row.ts` | A row of two fields that `_amount-row.scss` lays side by side where there is room and one under the other where there is not. Each form's spec draws its own dialog and hands the two fields over; `expectStacked`, `expectSideBySide` and `expectLabelsWhole` then read the row one way in every form, each label in its catalog's words and no wider than its box. Use it for any row that takes the `amount-row` mixin; a third member of the row, a remove button say, is read in the form's own spec (#645). |
+| `describeSavedAnswerPin(stage)`, `firstFace(element)` | `saved-answer-pin.ts` | The pin on a saved answer's row, called inside the describe of each list that draws the rows (the saved answers page, Smart Search's own list): the pressed pin drawn in the filled face and the other in the outlined, in every palette, a press swapping the face and `aria-pressed` together, and the name, the ligature, the hidden glyph and both boxes kept either way. `stage` runs before each case and stores one pinned and one unpinned answer. A third list of the rows calls it too (#673). |
+| `endPast(outer, inner)`, `gapAfter(row, before, after)`, `insideEndPast(scroller, inner)`, `scrollToInlineEnd(scroller)` | `inline-edges.ts` | A row's end edge, read by the row's own direction, so one case runs left-to-right and right-to-left: how far a box's end runs past another's, the room between two neighbours, the same against a scroller's inside as scrolled now, and a scroll to the end of the line, whose `scrollLeft` falls below 0 in a right-to-left scroller. Use them wherever a case would subtract one box's right edge from another's (#693). |
+| `silenceFirebaseWarnings()`, `firstSilencing()` | `silence-firebase-warnings.ts` | AngularFire's injection-context lines, called at module scope by each file that prints them (*The noise floor*, below). `firstSilencing` answers what the stand-in `console.warn` saw on the bundle's first call, the one that spends the one-time advisory before any spec can spy on the console: the lines it dropped and the lines it passed on. `silence-firebase-warnings.smoke.spec.ts` holds it to one line dropped and none of AngularFire's passed on, so an advisory whose wording changed fails there (#621). |
+| The page guard; `pageSnapshot`, `pageChanges`, `putPageBack`, `settlePage`, `leftBehindFailure`, `seedReporter`, `stampHostScheme` | `page-guard.ts`, imported by `src/test-main.ts` alone; `page-state.ts` | Gives `<html>` its theme class before the first spec, puts the page back before every spec of every run and fails the run a spec left changed, and prints a failing run's seed (*The page guard*, below). No spec imports the guard; `page-state.ts` registers nothing, so `page-state.spec.ts` calls each of its functions on the page as it stands. |
 | `withEveryCardShown(root, pass)` | `features/ai/import/transaction-preview-table/transaction-preview-table.testing.ts`, beside the review card | A pass over the whole review list. The list clips at its `70dvh` cap, about two cards in Karma's frame, and axe takes a clipped card as off screen; this lets the list out to its full height for the pass, checks that every card then sits inside the container, and puts the cap back. It throws when there is no review list under `root`. |
 | `focusWhenRendered(context, target, { onlyIfDropped, from })` | `shared/utils/focus-when-rendered.ts`, app code | Focus on the first of `target`'s selectors, one selector or a list of fallbacks, found under the host once the next render has settled; or on an element given as itself or by a function read at that render, wherever it stands, for a surface whose heading is outside its host (`pageHeadingOf(host)` beside it answers the `h1.page-title` of the page a host is drawn in; [ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)). Without options it moves focus wherever focus is by then: the review card, the filter panel's Clear all, keyboard-applied suggestion and save-search box, the dashboard layout settings and the split parts call it so. With `onlyIfDropped` it moves focus only when focus has fallen to the page (`focusDropped`) or was left inside `from`, and leaves it wherever else the reader has put it: the household page, with the switcher as `from` after a switch, and its sections, the plans section with the control an action was taken from as `from`; the receipt viewer and the note translation lens, each with its own host as `from`; the upload area's pick, its file remove when focus was in the area as it was pressed, and its photo move, whose menu returns focus by itself and which fills in only where the render dropped it; and the transaction list after a delete, and after Undo with the notice as `from` when focus is in it. Thirty-nine app files call it, and lint refuses a `.focus()` inside an `afterNextRender` hook anywhere else (`RENDER_HOOK_FOCUS_SELECTOR` in `eslint.config.js`); a focus a hook reaches through a method is not read, as Upcoming Bills' row focus is not. Every caller drops the repeats of Enter and Space held down across the hand-off until a keyup or a fresh keydown of either, so a held Enter presses once. Its guard listens on the window in the capture phase: zone.js runs every capture listener of one event on one target from a single native listener, registered with the first one's options, and the CDK's `InputModalityDetector` registers the document's keydown as passive before any control renders, so a `preventDefault` in a capture listener on the document does nothing. A press whose focus something else carries, as a menu's return does, stands the same guard through `dropRepeatsOfHeldKey(context)`, exported beside it, which the upload area's move calls ([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)). `focus-when-rendered.spec.ts` holds where focus lands, `onlyIfDropped`, the held key, with and without a hand-off, and the hand-off a destroyed component takes with it. It is the only copy: `household-focus.ts` and the four components that kept their own no longer do ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md), [ADR 0201](ADR/0201-focus-goes-through-one-helper-one-indicator-marks-every-material-control-a-picker-gives-focus-back-to-its-menus-button-focus-after-a-delete-follows-the-row-that-followed-and-nothing-focused-stays-under-the-undo-notice.md)). |
+| `holdFocusWhenRendered(context, target, previous?, { scrollTo })`, `inView(element)`, `holdsFocus(region)` | `shared/utils/focus-when-rendered.ts`, app code | The hold every *Retry* makes while its read is out, and the two questions asked around it. The hold stands focus on `target` only where the press held it, without a scroll unless `scrollTo` is set, releases `previous`, and answers a `FocusHold`: `standing()` is the heading while the focus on it is the hold's own, null where the hold never landed, once focus has left the heading or a pointer was pressed on it, and once released; `pressInView()` is whether the control the press was made from, or, once it has gone, the spot it stood on moved by the scroll since the press's render, is in view; `release()` ends it. A landing passes the hold as `held:` to `focusWhenRendered`, which then moves on only focus the hold put on the heading, and focuses a landing that is out of view with `preventScroll` while the press is in view. `inView` reads an element's box against the window and every ancestor that clips it, each less its `scroll-padding-top`. `holdsFocus` is whether focus is on or inside a region, null answering false; it replaces the copies four components kept. `focus-when-rendered.spec.ts` holds each, under *holdFocusWhenRendered*, *inView* and *holdsFocus*, in a host of the spec's own that scrolls ([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)). |
 | `focusDropped()` | `core/utils/focus.utils.ts`, app code | Whether focus has fallen to the page: `document.activeElement` is `null` or `<body>`, as it is once the element holding it is removed. The dialogs' return to a menu's button, `focusWhenRendered`'s `onlyIfDropped`, the household page, the transactions page and the transaction list read it. |
 
 ### A delete that waits, in a spec
@@ -1005,7 +1072,9 @@ A spec that builds the real one gives its doubles what the service reads:
   browser's Web Locks through. Each delete spec keeps a `FakeLocks` of its
   own, a lock manager by shape: `pending-delete.service.spec.ts`'s grants a
   request a turn after it is made, or leaves it waiting, or refuses it, as
-  the case says; `pending-delete-resume.spec.ts`'s grants as one origin's tabs
+  the case says, and drops a waiting request whose signal aborts, as the
+  browser does (`heedsSignal`, off for the one case that plays a late
+  grant); `pending-delete-resume.spec.ts`'s grants as one origin's tabs
   share a name and answers an `ifAvailable` request null at once while the
   name is held, as the browser's does. A case about the browser's own locks
   hands in `navigator.locks` and reads what it holds through
@@ -1015,7 +1084,11 @@ A spec that builds the real one gives its doubles what the service reads:
   runs on the token's default, the browser's own, as *PendingDeleteService,
   in each catalog* does.
 - **The kept delete**: each case removes the account's key
-  (`keptDeletesKey(uid)`) from local storage, and the resume spec keeps
+  (`keptDeletesKey(uid)`) from local storage, in a describe's outermost
+  `afterEach` and not one nested describe's: a case that leaves its page
+  with a delete still running keeps the record, and
+  `transactions.component.spec.ts` once left one for whichever case next
+  counted the account's records, and the resume spec keeps
   accounts of its own, `resume-spec-account` and `resume-spec-other`, so a
   key another spec left is never one it reads.
 
@@ -1071,8 +1144,12 @@ first expects that window to be the shortest one offered, ten seconds:
 SDK's timers with it. Its top-level `afterEach` flushes what still waits,
 deletes the case's client and removes the account's kept key.
 `app.config.spec.ts`'s *armPendingDeleteResume* describe holds
-what the start arms; the `provideAppInitializer` line in `appConfig` that
-calls it is held by no spec, as `armLedgerSweep`'s is not. On the emulators,
+what the start arms. The `provideAppInitializer` lines in `appConfig` that
+call it, `armLedgerSweep` and the notification taps' are held by one case,
+which runs every initializer of `appConfig` in an injector that gives out
+only `Injector`: the three armings run, and each of the others is refused
+at its first `inject`
+([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). On the emulators,
 `delete-undo.smoke.spec.ts` plays a page closed inside the window and a
 device with no connection
 ([emulator-blind-spots.md](emulator-blind-spots.md#a-page-that-closes-inside-the-undo-window-557)).
@@ -1182,8 +1259,8 @@ today:
 - `routes-arrival.smoke.spec.ts`: a spy in `configure()`, for every case,
   though only the guard's, the household sign-out's and the walk's build
   the real service.
-- `profile-settings.component.smoke.spec.ts`: an inert function, its one
-  case signing in once on a client of its own.
+- `profile-settings.component.smoke.spec.ts`: an inert function, each of
+  its three cases signing in once on a client of its own.
 
 Every other suite provides an `AuthService` double and never builds the
 listener. A tenth that builds the real one must provide the token too.
@@ -1323,40 +1400,52 @@ is held at three tiers, and each has one file to add a new surface to.
 
 **The stand-in.** `failingListener()`, in
 `core/services/testing/failing-listener.ts`, answers what
-`FirestoreService.subscribeToCollection` would:
+`FirestoreService.subscribeToCollection` would, or, for a read a service
+holds, `subscribeToCollectionAnswers`:
 
 | Member | What it is |
 |---|---|
-| `stream` | the observable the spec hands to the service |
-| `emit(rows)` | delivers a later snapshot |
+| `stream` | the observable the spec hands to the service for `subscribeToCollection`: the rows alone |
+| `answers` | the same listener for `subscribeToCollectionAnswers`: each snapshot as a `HeldAnswer`, saying whether the server gave it |
+| `emit(rows)` | delivers a later snapshot, as the server's |
+| `tell(answer)` | delivers one as it is: from the cache (`fromCache(rows)`), or a repeat of the rows before it |
 | `fail(error)` | delivers an error inside `NgZone.run`, where AngularFire runs every callback |
 | `inAngularZone` | one entry per `fail`, whether it ran inside the zone: the positive control |
 
-Called with rows it emits them as it opens; called with none it opens
-silent, which is a read that has not answered. `emit` and `fail` throw
-until something has subscribed.
+Called with rows it emits them as it opens, as the server's; called with
+none it opens silent, which is a read that has not answered. `emit`, `tell`
+and `fail` throw until something has subscribed. Beside it,
+`answeredByServer(stream)` turns a plain stand-in, `of(rows)` for one,
+into what `subscribeToCollectionAnswers` answers, and `fromServer(rows)`
+and `fromCache(rows)` make one answer.
 
-**A read held through a late stop.** `expectHeldThroughALateStop()`, in
-`core/services/testing/held-read.ts`, drives one read a service holds in
-`StaleReadsService.hold` over two failing listeners
+**A read held through a late stop.** `expectHeldUntilTheServerAnswers()`,
+in `core/services/testing/held-read.ts`, drives one read a service holds
+in `StaleReadsService.hold` over two failing listeners
 ([page-states.md](page-states.md#stale),
-[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
-It is handed the `subscribeToCollection` spy, the service's read, the
-first rows and newer ones, the owner and the read's words as the warning
-names them, and optionally the service's signal. It answers, fails the
-listener with `unavailable`, and expects that the subscriber heard neither
-an error nor a completion, the signal kept the very value it held, the
-stop was warned of once under the owner's name and marked, and nothing
+[ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md),
+[ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+It is handed the `subscribeToCollectionAnswers` spy, the service's read,
+the first rows and newer ones, the owner and the read's words as the
+warning names them, and optionally the service's signal. It answers, fails
+the listener with `unavailable`, and expects that the subscriber heard
+neither an error nor a completion, the signal kept the very value it held,
+the stop was warned of once under the owner's name and marked, and nothing
 reached `NgZone.onError`; then calls `refresh()` and expects a second
-listener, whose answer clears the mark. Each of the nine services that
-hold a read has a describe *a read held through a late stop* built on it.
-**A service that wraps a new live read adds one case there.** The hold
-itself, its refresh and the 15-second bound are
-`stale-reads.service.spec.ts`'s.
+listener. That listener gives the first rows again from the cache, which
+reach the page and leave the mark and the refresh standing; a repeat of
+them, which tells the page nothing; the newer rows from the server, which
+clear the mark; and a repeat of those. Each of the nine services that hold
+a read has a describe *a read held through a late stop* built on it. **A
+service that wraps a new live read adds one case there.** The hold itself,
+its refresh and the 15-second bound are `stale-reads.service.spec.ts`'s,
+and the household's four held reads are driven in
+`household.service.spec.ts`, over its own subjects.
 
 **The pages, over real services.** `src/app/failed-reads.spec.ts` mounts
 each page over its real service and `MockFirestoreService`, with
-`subscribeToCollection` spied and answered by path: a listener lined up
+`subscribeToCollection` and `subscribeToCollectionAnswers` both spied and
+answered by path from one queue: a listener lined up
 for a collection is the next one that collection is asked for, and a
 collection with none lined up answers an empty list. Two describes hold
 the two kinds of surface:
@@ -1375,7 +1464,15 @@ the two kinds of surface:
   the landing after, back on *Retry* when it fails again, left where the
   reader moved it, and unmoved by a press made with focus elsewhere; and
   a fifth, the heading focused without a scroll, where the call passes
-  `withoutScroll: true`, as every surface but the dashboard's five does.
+  `withoutScroll: true`, as every surface but the dashboard's four cards
+  does. More run for every surface
+  ([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)):
+  focus the reader held elsewhere at the press and then took to the heading
+  stays, focus that left the heading and came back stays, a second failure
+  leaves that reader too, the heading draws the app's one outline, solid,
+  2px, offset 2px and clipped by nothing (`outlineClippedBy`), and, where
+  the call names a `farLanding`, a landing staged out of view is focused
+  with `preventScroll` and the page is not scrolled.
   Goals, Recurring and the category
   manager are mounted for it in a host of the spec's own, under a page
   header or inside an expansion panel; Reports, its comparison, Forecast
@@ -1499,7 +1596,12 @@ on a client of its own that `afterEach` deletes, and each with a
   hold and answer their read with it. The transaction list's first page is
   no listener, so nothing `tapReads` wraps: a stand-in on `getPage` fails
   it, then holds the page *Retry* asks for again, then hands it to the
-  emulator.
+  emulator. Two more read the landings
+  ([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)):
+  a reader who leaves the budgets page's heading and comes back to it is
+  still on it once the emulator answers, and Reports' *Show as table*,
+  below the shell's scroll container, takes focus where it stands and the
+  page is not taken down to it.
 
 ### The other page states
 
@@ -1682,10 +1784,24 @@ reads it under the app's sheet order.
 barrel) gives a spec that order. It finds the `<link rel="stylesheet">`
 whose path ends in `/styles.css` and throws if there is none; copies its
 parsed rules, as `cssText`, into a `<style>` prepended to `<head>`, ahead of
-every component `<style>`, and throws unless the copy holds as many rules as
-the sheet; disables the link; runs `fn`; and in a `finally` enables the link
-and removes the copy. `app-cascade.spec.ts` holds the copy rule for rule and
-the link back on after a return and after a throw. A case reads under both
+every component `<style>`, and throws unless the copy holds the sheet's
+rules one for one, each with the same `cssText` (`firstRuleApart`, which
+names the first rule that copied differently or went missing); disables
+the link; runs `fn`; and in a `finally` enables the link and removes the
+copy. `app-cascade.spec.ts` holds the copy rule for rule by that
+comparison, a changed, a missing and an extra rule each told, and the link
+back on after a return and after a throw.
+
+**The sheet's one-class rules are swept by a table.**
+`global-material-ties.spec.ts` lists the eighteen selectors of
+`src/styles.scss` that name a Material class with one class's weight and
+declare a property Material might declare too, renders each control, and
+reads each declared property in Karma's order and in the app's. A value
+that differs between the two orders is a tie the sheet order decides. A
+first case finds the one-class rules in the sheet and fails on one the
+table does not list, so a new rule joins the sweep or the case says why
+not; another proves the method on a tie made for the purpose. The sweep
+found none. A case reads under both
 orders by running its reads twice:
 
 ```ts
@@ -1790,15 +1906,18 @@ A dialog takes a named size, `...dialogSize(name)`
 ([layout.md](layout.md#dialogs)), and no call to `.open(…)` passes a
 `width`, `maxWidth` or `minWidth`. `eslint.config.js` refuses one with a
 `no-restricted-syntax` selector over the object literal a `.open(…)` call is
-given, the key bare or quoted. It is appended to the app block's array and
-restated in the analytics transport's block, because that block replaces the
-array; specs resolve neither block, so a spec may open a dialog at any width.
+given, the key bare or quoted. It is in the one list every block over the app's `.ts` files takes, whole
+or less what that block exempts (the analytics transport, FitTextDirective
+and the testing helpers each have one, because a later block replaces the
+array); specs resolve none of them, so a spec may open a dialog at any
+width.
 The selector reads only the literal: a config held in a constant, or spread
 in from one, is not seen, so none is kept in one.
 
 `npm run lint-guards:check` (`scripts/check-lint-guards.mjs`) carries its own
 copy of the selector as a plain string, so a drift from `eslint.config.js`
-shows as a resolved-selector mismatch, and lists it under both populations.
+shows as a resolved-selector mismatch, and lists it under all four populations
+of app code.
 Its `--self-test`, which the check runs first, holds ten cases: a `width`, a
 `maxWidth`, a `minWidth` and a quoted `'width'` refused once each in app
 code, and a `width` refused once in the analytics transport; a spread named
@@ -2075,7 +2194,8 @@ than 3,000px by a run's end. `angular.json`'s test options therefore hold
   the viewport's scrollbar drawn, so a fixture is
   748px wide whether or not the page overflows. The rule lives in
   `core/services/testing/test-page.scss`, which only the test target's
-  `styles` lists.
+  `styles` lists. The sheet holds one more rule since, for a page that
+  asks for reduced motion (*Reduced motion, in a lane of its own*, below).
 - **A spec holds both.** `test-page.spec.ts`, *the page a spec starts on*:
   *holds no HTML reporter, which would grow the page by a node a spec* and
   *scrolls its body, as the page did under jasmine's stylesheet*. With the
@@ -2133,15 +2253,75 @@ above its fixture on purpose.
 
 **The page guard.** `core/services/testing/page-guard.ts`, imported by the
 test main alone, puts the page back before every spec of every run, Karma
-and smoke alike, and fails the run a spec left changed
-([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)):
+and smoke alike, fails the run a spec left a class or the font scale
+changed in, and names the spec that left one of six other things
+([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md),
+[ADR 0318](ADR/0318-the-page-guard-puts-back-and-names-six-more-things-a-spec-leaves-and-fails-no-run-for-them.md)):
 
 - **What it reads.** Before each spec, a top-level `beforeEach` compares
   `<html>`'s app classes (`light-theme`, `dark-theme`, `high-contrast` and
   `reduced-motion`, `APP_CLASSES` in `page-state.ts`), the font scale
   (`--app-font-scale` on `<html>`'s own style), `<html lang>` and the
   page's scroll with what the spec before started from, puts them back, and
-  remembers which spec left them.
+  remembers which spec left them. It reads six more things the same way:
+  `<body>`'s own child nodes and what stands in each `.cdk-overlay-container`,
+  both by identity; the element that holds focus; `<html dir>`; the
+  document's title; and each `theme-color` meta with its content.
+- **What is named and fails nothing.** A node left on `<body>` is taken
+  off, an overlay left open is taken out of its container, focus left on a
+  node is blurred, and the direction, the title and the theme-color metas
+  are put back as they were. Each spec that left one is named in one line
+  the run prints at its end, through the console Karma captures:
+  *[page guard] N specs left the page changed beside what fails a run. Each
+  was put back before the next spec; fix each at its cause:*, then a line a
+  spec. A run that names none prints nothing. None of the six fails a
+  run, and no lane fails on the line, so it is read at the end of a run by
+  whoever made it. A node taken off `<body>` and focus gone back to
+  `<body>` are no change.
+- **A module kept between cases is exempt from the six.** A spec that sets
+  `teardown: { destroyAfterEach: false }` never lets its injector go, so its
+  overlay container, what is open in it, its router's title and what holds
+  focus stand for its later cases. 23 of the emulator lane's 71 specs keep
+  theirs, each that brings a page online through `bringEmulatorPageOnline`
+  among them; the others tear theirs down and are read as any spec is,
+  `dashboard-shutdown.smoke.spec.ts` for one. The
+  guard's top-level `afterEach` runs before TestBed's own, while the module
+  still stands, and asks TestBed whether it is kept (`keepsItsModule`).
+  After such a spec the six are neither put back nor named, and the page as
+  it stands is what the next spec starts from; its classes, scale, language
+  and scroll are read as any spec's are.
+- **A spec that navigates puts the title back.** The real route table hands
+  each page's name to `AppTitleStrategy`, which writes the document's
+  title, and nothing takes it back when the module goes.
+  `keepTheTitleWhereFound()` (`page-title.ts`), called in a describe's
+  body, records the title before each case and puts it back after;
+  `page-arrival.service.spec.ts`, `app.routes.spec.ts` and
+  `dashboard-shutdown.smoke.spec.ts` call it, the three the guard named.
+  It named 41 cases of theirs, each one that left a title; the describes
+  that call the helper hold 51 between them.
+- **What the page starts with.** As the guard's module loads, before
+  jasmine runs a spec, `stampHostScheme` gives `<html>` the theme class
+  `ThemeService` resolves to with no saved preference: `dark-theme` on a
+  host whose scheme is dark, `light-theme` on any other, and nothing when
+  the page already carries one. `ThemeService` is built lazily in a spec's
+  page and stamps from an effect, so a component's first render used to be
+  laid out with neither class. Material's `light-dark()` pairs already
+  followed the host then, since `html` declares `color-scheme: light dark`
+  (`src/styles.scss`); what did not was the app's own tokens, the
+  `--surface-*`, `--text-*` and `--border-*` families, which `:root` sets
+  to their light values and `.dark-theme` alone overrides. A style read
+  forced during that render therefore painted the app's light tokens, and
+  on a dark host the class landing afterwards moved each of them and
+  started a colour transition on every node that paints one (#693). The guard's first snapshot is taken after the
+  stamp, so the stamped class is the page every spec starts from and is put
+  back to, and the service, which puts back the two classes it found as its
+  injector goes, finds that one. CI's runner renders light and this
+  machine's dark, so the class differs by host, as the service's own does.
+  `test-page.spec.ts` holds the page (*carries the one theme class
+  ThemeService resolves to on this host, before any component renders*) and
+  `page-state.spec.ts` the stamp (*stamps the host scheme's theme class on a
+  page that carries neither*, *leaves a page the theme class it already
+  carries, whatever the host scheme*).
 - **What fails.** A scroll is put back quietly, since a focus below the fold
   scrolls the page by nature, and a language too, since a spec of the real
   `setLocale` sets it by nature; left behind, it would carry a `:lang(ja)`
@@ -2151,7 +2331,11 @@ and smoke alike, and fails the run a spec left changed
   once, at its end, naming each spec and what it left, through `fail()` in a
   top-level `afterAll`, never through `expect`: an expectation set from a
   hook every spec runs would count as each spec's own, and a spec that sets
-  none would no longer fail (*A spec that expects nothing fails*).
+  none would no longer fail (*A spec that expects nothing fails*). The host
+  scheme's own theme class left behind is no longer seen: it is the page's
+  resting state since the stamp, so a spec that adds the class the page
+  already carries, or whose `ThemeService` stamps it and never takes it
+  off, changes nothing the guard compares.
 - **Why between specs.** The guard's module imports
   `@angular/core/testing`, whose top-level hooks therefore register first;
   jasmine runs `beforeEach` hooks in the order they were registered and
@@ -2170,11 +2354,18 @@ and smoke alike, and fails the run a spec left changed
   need goes in a `beforeEach` and is put back in an `afterEach`; a change
   its `afterAll` leaves is named as left by its last spec.
 - **What it does not watch.** `cdk-global-scrollblock`, which comes and goes
-  with a dialog's overlay (*reads cdk-global-scrollblock as no change*);
-  `<html>`'s `dir`; classes on `<body>`, the notice's
-  `action-notice-shown` among them; the `theme-color` meta; open overlays;
-  timers; storage; the document's title; and focus. `ThemeService`'s
-  listener on the system scheme is never removed. `page-state.spec.ts` holds
+  with a dialog's overlay (*reads cdk-global-scrollblock as no change*) and
+  stays when the guard takes out the overlay that set it; classes on
+  `<body>`, the notice's `action-notice-shown` among them; timers; storage;
+  a node moved or changed inside; and an overlay the CDK lays beside its
+  trigger, outside any container. `page-state.spec.ts` holds the six
+  readings under *what a spec leaves beside `<html>`'s classes*, one case
+  for each reading and its put-back, with *leaves what a module kept
+  between cases left, unnamed and where it is, and still puts a class
+  back*, *asks TestBed whether the running spec keeps its module* and
+  *prints the specs once, through the log it is given, and fails nothing*.
+  A step of the guard on a page that did not change takes about 3 µs,
+  some 45 ms over a run of 16,330 cases. `page-state.spec.ts` also holds
   what it reads, puts back and names (*names a theme class left on
   `<html>`*, *names a font scale left on `<html>`*, *names a language left
   on `<html>`, and puts it back as found, unset included*, *names a scroll the case
@@ -2226,7 +2417,11 @@ A width spec pins a face with the runner's metrics instead:
 few pixels of DejaVu Sans), and the same value on `--mat-sys-body-large-font`,
 `--mat-sys-body-small-font` and `--mat-sys-label-large-font`, because
 Material's fields and buttons take their face from those tokens and never
-inherit the host's. A floated outline label is laid out at up to 133% of its
+inherit the host's. A `mat-table`'s header cells read a fourth,
+`--mat-sys-title-small-font`, and its body cells `--mat-sys-body-medium-font`:
+a table case pins both and checks each cell's computed face, as
+`monthly-comparison.component.spec.ts`'s rounded-change case does
+([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)). A floated outline label is laid out at up to 133% of its
 field and drawn at 75%, so a long label makes the field's `scrollWidth`
 exceed its `clientWidth` while nothing visible overflows; measure the label's
 drawn box instead. The phone-width describe in
@@ -2621,7 +2816,9 @@ scrolled Karma's page 258px (*The page a spec starts on*).
   settles when `fn` is async. It is for probing tokens and stylesheet rules.
   It stamps exactly one because Material's `--mat-sys-*` are `light-dark()`
   pairs that follow `color-scheme`: a probe with neither class reads the
-  host's OS scheme.
+  host's OS scheme. A spec's page starts with the host scheme's class, which
+  the page guard stamps (*The page guard*), so a probe that wants a named
+  scheme still asks for it.
 - Anything that reads `ThemeService.effectiveTheme()` (the category chip,
   the `categoryGlyph` pipe, the chart palette) ignores the classes. Drive it
   through the service: `withScheme(themeService, scheme, fn)` from `axe.ts`,
@@ -2750,7 +2947,7 @@ That flag turns `(forced-colors: active)` on in ChromeHeadless on macOS, and
 so does `--blink-settings=inForcedColors=true`; `--force-prefers-contrast`
 and `--enable-features=ForcedColors` turn nothing on. `test:ci` leaves these
 specs out with its second `--exclude`, and CI never runs them: the lane is
-local, like `test:ios`. Two files, twelve cases.
+local, like `test:ios`. Three files, eighteen cases.
 `focus-indicator.forced-colors.spec.ts` first reads that it *runs in forced
 colours*, so a run in a browser that renders none fails rather than passes,
 then that *a focused Material button keeps an outline*, every kind the app
@@ -2758,13 +2955,63 @@ holds; that a sidebar link's indicator stands inside the outline that marks
 the page's own link; that a resting filled button, flat, warn or raised,
 keeps the 1px solid outline Material's own sheet draws round it there, off
 its face, and a warn button the boundary and words of its primary twin
-([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)); and that a narrow toggle row keeps Material's band on its checked
+([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)); that a resting stroked button draws one line, its 1px border
+on every side in one colour off the surface, with no outline round it;
+that a resting FAB, a mini FAB and the transactions page's own Add are
+bounded by the transparent 1px border Material lays over the face on
+`::before`, which forced colours paint, off the surface around it, the
+glyph off the face; that the line over a dialog's row of buttons is solid,
+a pixel or more, off the dialog's surface
+([ADR 0319](ADR/0319-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)); and that a narrow toggle row keeps Material's band on its checked
 segment. `state-cues.forced-colors.spec.ts` reads its own *runs in forced
 colours*, then the four state cues through the real components, each mark
 against the surface painted under it (`paintedBackground`, every colour
 asserted opaque first): a pinned and an unpinned pin by face and font-set
 class, the chosen month chip's tick, the chosen period's tick, and the
 saved row's ring and glyph in the phone list and in the table ([ADR 0248](ADR/0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md)).
+`shell-lines.forced-colors.spec.ts` reads its own *runs in forced colours*,
+then the shell's stale line and offline line: each box stands on the very
+colour painted under its host, the warning fill unpainted, and draws a
+solid edge of a pixel or more on all four sides in one opaque colour that
+is not that surface, with its words off it too; the stale line's *Refresh*
+keeps an outline on four sides. At rest each box reads an edge `0px` wide
+([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+
+**Reduced motion, in a lane of its own.** `npm run test:reduced-motion`
+runs the whole unit suite, `test:ci`'s two excludes kept and no coverage
+taken, through `karma.reduced-motion.conf.cjs`: the forced-colours
+configuration with one launcher changed, ChromeHeadless started with
+`--force-prefers-reduced-motion`, which turns
+`(prefers-reduced-motion: reduce)` on for `matchMedia` and for every
+`@media` rule. It is the page a machine with Reduce Motion on gives
+`test:ci`. The lane is local, like `test:forced-colors`, and CI never runs
+it ([ADR 0319](ADR/0319-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)).
+
+- **The test page ends a transition at once there.** Under the query, and
+  under its own `reduced-motion` class, `styles.scss` gives every element
+  `transition-duration: 0.01ms !important`, so a property with no
+  transition of its own has one, and a width, a padding or a font size is
+  read in the task that set it at the value it had before. The first run
+  under the launcher failed 378 cases for that. `test-page.scss` therefore
+  holds a second rule, under the same query, that gives every element, and
+  every element under the class, `transition-duration: 0s !important`; it
+  comes after the app's sheet and wins the tie. The class is named because
+  the real `AccessibilityService` stamps it where the page answers the
+  query. On a page that answers `no-preference` the rule applies to
+  nothing. `test-page.spec.ts` holds it: *ends a transition at once on a
+  machine that asks for reduced motion, after the 0.01ms the app gives
+  every element there*.
+- **A case that reads motion while it runs calls `needsMotion()` first.**
+  The helper (`no-motion.ts`) marks the case pending, with the reason, on a
+  page that answers the query and does nothing on any other. Twenty
+  cases call it: eleven of the returning header's tooltip and its slide,
+  the one that reads the app's 0.01ms among them, four of
+  `painted-contrast.spec.ts`, the list's two-second flash twice, two of the
+  axe harness's and the period selector's tick. A case whose code asks
+  `matchMedia` for the feature stands in for the answer instead, as the
+  review card's two scroll cases do.
+- **The run.** 16,328 passed and 23 were skipped, the twenty and the three
+  the suite already skips, in about three minutes.
 
 ### An option or a menu item in a state
 

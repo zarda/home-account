@@ -30,8 +30,27 @@ rather than a habit:
 | What reads comments | What it does with them |
 |---|---|
 | `colors:check`, `direction:check` | Read their markers out of comments, so those comments stay, each with its reason |
-| Tailwind | Reads every non-spec `.ts` and `.html` under `src` as class candidates, comments and JSDoc included. A word in a comment could ship a utility: `.ring` once did, and one template comment was the only source of `.sticky` until the strip took it. A word in a JSDoc still can, which is why a reason moved into JSDoc under `src` names no utility, and why `stylesheet:check` holds Tailwind's layer to the 128 class selectors it records |
-| ESLint | `no-empty` and `@typescript-eslint/no-empty-function` pass a block that holds only a comment, and 39 blocks in `src` once passed for that reason alone. Now none does: `no-empty` takes `allowEmptyCatch` in `eslint.config.js`, a catch that swallows says why in its function's JSDoc, an arrow that does nothing returns `undefined`, and the one empty `else` is gone. A directive's reason stands after its ` -- `, not in a comment beside it |
+| Tailwind | Reads every non-spec `.ts` and `.html` under `src` as class candidates, comments and JSDoc included. A word in a comment could ship a utility: `.ring` once did, and one template comment was the only source of `.sticky` until the strip took it. A word in a JSDoc still can, which is why a reason moved into JSDoc under `src` names no utility, and why `stylesheet:check` holds Tailwind's layer to the 121 class selectors it records |
+| ESLint | `no-empty` and `@typescript-eslint/no-empty-function` pass a block that holds only a comment, and 39 blocks in `src` once passed for that reason alone. Now none does: `no-empty` refuses an empty `catch` with every other empty block (`allowEmptyCatch` is off in `eslint.config.js`), a catch that swallows calls `swallowed(error, 'why')` (`core/utils/swallowed.utils.ts`) with the reason as its second argument, an arrow that does nothing returns `undefined`, and the one empty `else` is gone. A directive's reason stands after its ` -- `, not in a comment beside it |
+
+A `catch` that drops a failure on purpose is written
+`catch (error) { swallowed(error, 'a refused write costs one repeat next visit'); }`.
+The helper does nothing at run time: it prints nothing, so the unit lane's
+console floor is untouched, and it changes no control flow, so every site is
+the `catch` it was. Lint holds it from both sides. `no-empty` fails an empty
+`catch`, in app code and specs alike, and a `no-restricted-syntax` selector
+fails a `swallowed(…)` call unless it has exactly two arguments and the
+second is a string literal of at least three words: no reason, an empty one,
+`'ignored'`, a template literal and a reason held in a constant all fail.
+`lint-guards:check` resolves `no-empty` for app code, a spec, a testing
+helper and FitTextDirective and fails if `allowEmptyCatch` comes back on, and
+lists the reason selector in every population of `.ts` files. What the words
+say is a reviewer's question; the rule asks only that they are there. A
+promise's `.catch(() => {})` and `.catch(() => undefined)` are arrow
+functions, not `catch` blocks, and are not read. `ng lint` reads `src/**`
+only: `functions/` and `scripts/` are separate programs outside it
+(`functions/src` holds no empty `catch`)
+([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 
 ## What counts as JSDoc
 
@@ -109,6 +128,26 @@ against `environment.prod-local.sha256`, out of every mode that writes, and
 `.vscode/environment.ts` with it. Naming an ignored file on the command line is
 refused, not read.
 
+The default mode also reads the whole listing for what the scope misses. A
+listed file of a kind one of the readers takes (a script, a template, a
+stylesheet, a Swift or shell file) that `populationOf()` does not reach, and
+that no entry of `LEFT_OUT` in `scripts/check-comments.mjs` leaves out with
+its reason, fails the run, named under the top-level folder it stands in:
+
+```
+comments:check: tools/ holds 1 file of a kind the rule reads that its scope does not name: tools/a.mjs.
+Name the folder in populationOf() in scripts/check-comments.mjs, or leave the files out in LEFT_OUT there with the reason; see docs/code-comments.md.
+```
+
+So a new top-level folder of scripts is read or refused, never passed over,
+and so is a script in a part of a known folder the rule does not reach: one
+under `functions/` outside `functions/src/`, a second script under `public/`,
+a `.ts` under `docs/`. The check runs whatever paths the command was given,
+since it is about the listing, not about the files asked for. `LEFT_OUT` has
+two entries today: the `.html` pages under `docs/`, which are
+documents a probe or an audit renders, and the Swift package Capacitor
+generates under `ios/App/CapApp-SPM/`.
+
 In scope:
 
 - `src/**`: scripts, specs, smoke specs, templates, `index.html`, stylesheets, and
@@ -122,10 +161,10 @@ In scope:
 - the Swift sources, Capacitor's own package under `ios/App/CapApp-SPM/`
   aside.
 
-That is 1,135 files today: under `src`, 406 non-spec scripts (the testing
-helpers among them), 419 unit, smoke and forced-colours specs, 96 templates
-and `index.html`, and 105 stylesheets; 33 under `scripts/`, its two shell
-scripts among them; 23 tool scripts under `docs/`; 30 under
+That is 1,216 files today: under `src`, 438 non-spec scripts (the testing
+helpers among them), 462 unit, smoke and forced-colours specs, 97 templates
+and `index.html`, and 107 stylesheets; 35 under `scripts/`, its two shell
+scripts among them; 23 tool scripts under `docs/`; 31 under
 `functions/src/`; the 5 root configs; the worker; and 16 Swift sources.
 
 Out, each for a reason:
@@ -134,9 +173,9 @@ Out, each for a reason:
 |---|---|
 | `project.pbxproj`, `Package.resolved`, the storyboards, `ios/App/CapApp-SPM/`, the lockfiles | Tools write them: Xcode, SwiftPM, Interface Builder, Capacitor and npm, and the next write would put any edit back. CapApp-SPM's `Package.swift` says so on its first lines |
 | YAML (`ci.yml`'s 318 `#` lines, the setup action's 20, Dependabot's), JSON and JSONC (the tsconfigs' two CLI lines each), plists, `.strings`, `.gitignore`, `.npmrc` | Data and configuration formats: no JSDoc, no declarations, and the comments in a workflow file are its documentation |
-| `firestore.rules` (505 `//` lines), `storage.rules` (47) | The rules language has no JSDoc, so their reasons would have nowhere to go but a new document; and `storage.service.spec.ts` reads `storage.rules` as text |
+| `firestore.rules` (526 `//` lines), `storage.rules` (49) | The rules language has no JSDoc, so their reasons have nowhere to go but a document of their own. [rules-reasons.md](rules-reasons.md) is that document, written so the lines can leave (#621); they have not left yet, and `storage.service.spec.ts` reads `storage.rules` as text |
 | Markdown | Prose, not code |
-| `docs/model-probe/receipts.html` | Not on the list. Under `docs/` the scope names only the `.mjs` and `.js` tool scripts, and this page of receipt fixtures, which a probe renders to images, is neither. Naming it brings it in |
+| `docs/model-probe/receipts.html` | Left out by name: `LEFT_OUT` in the gate leaves the `.html` pages under `docs/` unread, as documents a probe or an audit renders. Under `docs/` the scope names only the `.mjs` and `.js` tool scripts; a `.ts` or a `.scss` there would fail the listing check until it is named |
 
 ## How each file is read
 
@@ -147,16 +186,18 @@ corrupt the gates' own fixtures, which hold comment syntax in strings.
 | Population | Reader |
 |---|---|
 | `.ts`, `.js`, `.mjs`, `.cjs` | TypeScript's parse. Every comment is the trivia before some token, so the gate reads each token's trivia and nothing else; `ts.getJSDocCommentsAndTags` says which block a declaration owns |
-| `.html`, inline `template:` | Angular's `parseTemplate` with `collectCommentNodes`. An inline template is read only in a `@Component` decorator or an `overrideComponent` call's `set` or `add`; a `<!--` in any other string is text. Each expression Angular parsed (a binding, an interpolation, an event handler, an `@let` value, a block's expression) is read for the `//` comment Angular's expression parser drops, by that parser's own rule: the first `//` outside quotes, running to the expression's end or, in an interpolation, to its `}}`. A `//` in a component's `host:` bindings, which Angular drops too, is read as text |
+| `.html`, inline `template:` | Angular's `parseTemplate` with `collectCommentNodes`. An inline template is read only in a `@Component` decorator or an `overrideComponent` call's `set` or `add`; a `<!--` in any other string is text. Each expression Angular parsed (a binding, an interpolation, an event handler, an `@let` value, a block's expression) is read for the `//` comment Angular's expression parser drops, by that parser's own rule: the first `//` outside quotes, running to the expression's end or, in an interpolation, to its `}}`. The value of each `[…]` and `(…)` key in the `host:` of a `@Component` or `@Directive` decorator is an expression too, and is read by the same rule, as the string it is: `'[class.on]': 'on() // why'` is a hit of kind `expression` on the binding's line. A key that binds nothing (`class`, `'data-href'`) holds text, and so does a `//` inside a string in the expression (`"'https://x.test/a'"`). A `host` object outside those decorators is not read. `--write` refuses a file holding such a comment, since the string it stands in prints differently once cut: it is deleted by hand. Where the string holds a backslash escape the hit stands at the value's first line |
 | `.scss`, inline `styles:` | A lexer that follows strings, an unquoted `url(…)` (so `url(//x.test/a.png)` is text) and `#{…}` interpolation |
 | Swift | The gate's own copy of the lexer `check-i18n.mjs` reads the widget with, pinned by the gate's self-test rather than by check-i18n's: nested block comments, `"""` blocks, `#"…"#` raw strings and `\( … )` interpolation |
-| Shell | A `#` starts a comment only at the start of a word, outside quotes and heredoc bodies, so `$#`, `${#x}` and `a#b` are code. A `$'…'` string runs past its backslash escapes, `\'` among them. A heredoc's body ends where bash ends it, at its delimiter: the word after `<<` or `<<-` with its quotes removed, so `<<\EOF`, `<<E"O"F` and `<<$'EOF'` end at a line `EOF`, `<<'END TEXT'` at `END TEXT` and `<<""` at the first empty line. A `<<<` here-string has no body, and a `<<` inside `$((…))`, `((…))` or `$[…]` is a shift, not a heredoc. A `#` after a blank inside `${…}` is still read as a comment, and one inside backquotes as running past the closing backquote: the proof's `bash -n` refuses the strip that cuts either open. A delimiter in `$'…'` holding an escape bash decodes, `\n` or `\x41`, is read as the letters written (`n`, `x41`), so its body runs on past the line bash ends it at, and a comment in that stretch is not found; nothing in it is cut |
+| Shell | A `#` starts a comment only at the start of a word, outside quotes and heredoc bodies, so `$#`, `${#x}` and `a#b` are code. A `$'…'` string runs past its backslash escapes, `\'` among them. A heredoc's body ends where bash ends it, at its delimiter: the word after `<<` or `<<-` with its quotes removed, so `<<\EOF`, `<<E"O"F` and `<<$'EOF'` end at a line `EOF`, `<<'END TEXT'` at `END TEXT` and `<<""` at the first empty line. A `<<<` here-string has no body, and a `<<` inside `$((…))`, `((…))` or `$[…]` is a shift, not a heredoc. Inside `${…}`, which the first `}` outside a quote closes, a `#` is text wherever it stands (`${x:- #b}`, `${x/ #/y}`), on one line or several; a `$(…)` or backquotes opened inside hold commands again, and a comment there is a comment. Inside backquotes a comment ends at the closing backquote when that comes before the line's end, since bash cuts the backquoted text out before it reads it: in `` echo `echo a # b` c `` the comment is `# b`, and a strip leaves `` echo `echo a` c ``. A delimiter in `$'…'` is decoded as bash decodes it (the letter escapes, octal, `\xHH`, `\uHHHH`, `\UHHHHHHHH`, `\cX`; any other keeps its backslash), so `<<$'\x41'` ends at a line `A`, and one that decodes to two lines, `<<$'E\nF'`, matches no line and runs to the end of the file, in bash as here. Still misread: a `#` after a blank inside `$((…))` or `((…))` is taken for a comment, and the proof's `bash -n` refuses the strip that cuts it open; nothing inside `"…"` is looked at, so a comment in a `$(…)` or backquotes standing in double quotes is not found; and a `#` that a backslash and a newline join to the word before it is taken for a comment |
 
 ## The gate
 
 `scripts/check-comments.mjs`. Each mode reads one set of files, every file in
 scope unless paths are given (a path may be a folder, meaning every file in
-scope under it).
+scope under it). The script runs when node is given its own path or a
+symlink to it: the module's file and the path node was given are compared
+with the links in both resolved.
 
 | Command | What it does |
 |---|---|
@@ -168,7 +209,7 @@ scope under it).
 | `--prove <rev> [paths]` | Compares each file with `git show <rev>:<path>` by the equalities below; with no paths, every file in scope that differs from `rev`, and with `--root` and no paths, every file in scope that stands under the root, changed or not. A file `rev` does not hold is counted apart, not failed |
 | `--dry-run` | With `--write` or `--to-jsdoc`: proves every file in memory and writes nothing |
 | `--root <dir>` | Reads and writes the same repository paths under another directory, such as a copy of the tree in the temp directory |
-| `--self-test` | The gate's own must-hit and must-not-hit fixtures for every reader, and the evaluator and check behind each mode: the strip and what refuses its write, every proof, the JSDoc conversion and what refuses it, and `--report`'s rows, 137 cases today. Over a scratch repository in the OS temp directory, whose git is never pointed at the caller's repository by a hook's `GIT_DIR`, it runs `--added`; `--write`'s own loop, with and without `--dry-run`, on a file it refuses and one it takes; and `--prove`'s, with no paths and with paths, against `git show`. The loops of the default mode, `--report` and `--to-jsdoc` are not run |
+| `--self-test` | The gate's own must-hit and must-not-hit fixtures for every reader, and the evaluator and check behind each mode: the strip and what refuses its write, every proof, the JSDoc conversion and what refuses it, and `--report`'s rows, 156 cases today. Over a scratch repository in the OS temp directory, whose git is never pointed at the caller's repository by a hook's `GIT_DIR`, it runs `--added`; `--write`'s own loop, with and without `--dry-run`, on a file it refuses and one it takes; `--prove`'s, with no paths and with paths, against `git show`; and, from the listing git gives down to what is printed, written and returned, the default mode's loop (comments found, none found, a folder the scope does not name, both at once), `--report`'s and `--to-jsdoc`'s, with and without `--dry-run`. The command line's own parse and the exit code set from a loop's answer are not run |
 
 The kinds a refused comment is listed with: `line` (alone on its line),
 `trailing` (after code), `inline` (code after it on the same line), `block`,
@@ -223,7 +264,10 @@ those lexers is the self-test: its cases read Swift's string forms and the
 shell's quotes, `$'…'` strings, heredocs however their delimiters are quoted,
 here-strings and arithmetic, and strip a Swift file and a shell script that hold
 them. For shell, `bash -n` shares no code with the lexer: a strip that cuts a
-quote, a backquote or a `${…}` open no longer parses, and is refused. A line cut
+quote or an arithmetic `((…))` open no longer parses, and is refused. A
+comment cut at a closing backquote is compared with the blanks before it
+taken too, as the strip takes them, so the blank a strip removes before the
+backquote is not read as a change. A line cut
 from a heredoc's body still parses, so there only the self-test's heredoc cases
 stand between a misread delimiter and a deleted line of data. The Swift compile
 around a sweep catches a strip that leaves broken code, but not text cut from
@@ -367,6 +411,10 @@ the JSDoc of the declaration under them.
   JSDoc, three arrows returning `undefined` and one empty `else` gone. A
   stripped copy of the tree before it linted with 39 errors, after it with
   none.
+- Since then the 34 empty `catch` blocks left in `src` each call
+  `swallowed(error, '…')`, and `allowEmptyCatch` is off: the reason that
+  stood in the function's JSDoc is also on the line that drops the failure,
+  and a new `catch` cannot be written empty.
 - *docs: comments that stood above declarations become their JSDoc*:
   `--to-jsdoc` turned 635 runs in 128 files into JSDoc, 5 of them merged
   into one already there, every file proved equal. JSDoc blocks went from

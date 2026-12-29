@@ -187,7 +187,7 @@ describe('BudgetsComponent', () => {
     tick();
 
     const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
-    expect(notifications.error).toHaveBeenCalledWith('common.error');
+    expect(notifications.error.calls.allArgs()).toEqual([['budget.deleteFailed']]);
     expect(console.error).toHaveBeenCalled();
   }));
 
@@ -238,9 +238,28 @@ describe('BudgetsComponent', () => {
       build().componentInstance.confirmDelete(createBudget());
       tick();
 
-      expect(notifications().error).toHaveBeenCalledOnceWith('common.error');
+      expect(notifications().error).toHaveBeenCalledOnceWith('budget.deleteFailed');
       expect(notifications().success).not.toHaveBeenCalled();
     }));
+
+    for (const [locale, words] of [
+      ['en', "Couldn't delete budget Coffee."],
+      ['ja', '予算「Coffee」を削除できませんでした。'],
+      ['tc', '無法刪除預算「Coffee」。'],
+    ] as const) {
+      it(`names the budget whose delete failed from the catalog, in ${locale}`, fakeAsync(() => {
+        const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+        budgetService.deleteBudget.and.rejectWith(new Error('fail'));
+        spyOn(console, 'error');
+
+        build().componentInstance.confirmDelete(createBudget({ id: 'b7', name: 'Coffee' }));
+        tick();
+
+        expect(notifications().error.calls.allArgs()).toEqual([[words]]);
+      }));
+    }
 
     it('a declined confirm raises nothing', fakeAsync(() => {
       dialog.open.and.returnValue({ afterClosed: () => of(false) } as never);

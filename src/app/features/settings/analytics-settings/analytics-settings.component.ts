@@ -6,6 +6,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { TranslationService } from '../../../core/services/translation.service';
 import { canDisableUsageAnalytics, usageAnalyticsEnabled } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 /**
  * Usage-statistics setting.
@@ -49,7 +50,7 @@ export class AnalyticsSettingsComponent {
       });
     } catch {
       this.notifications.error(
-        this.translation.t('settings.saveFailed', { setting: this.translation.t('analytics.enable') })
+        saveFailedNotice('analytics.enable', (key, params) => this.translation.t(key, params))
       );
       this.revert(event);
     }

@@ -115,3 +115,38 @@ export async function underRule(
   if (!rule || nodes.length === 0) return;
   await withInlineStyle(nodes, rule.style.cssText, fn);
 }
+
+/** A selector's weight in the cascade, as ids, then classes, then types. */
+export type SelectorWeight = readonly [ids: number, classes: number, types: number];
+
+/**
+ * The weight of one plain selector (no selector list): each id; each class,
+ * attribute selector and pseudo-class; each element name and pseudo-element.
+ * Combinators weigh nothing. A functional pseudo-class (`:not()`, `:is()`,
+ * `:has()`, `:where()`) takes its weight from its argument, which this count
+ * does not read, so a selector that holds one is refused rather than weighed
+ * wrongly.
+ *
+ * Use it with `outranks` where a case has to show that one of the app's
+ * rules beats a rule of Material's by its selector and not by the order two
+ * sheets happen to load in, which Karma and the built app do not share (#673).
+ */
+export function specificityOf(selector: string): SelectorWeight {
+  if (selector.includes('(')) {
+    throw new Error(`specificityOf: ${selector} holds a functional pseudo-class, which this count does not weigh`);
+  }
+  const pseudoElements = selector.match(/::[\w-]+/g) ?? [];
+  const rest = selector.replace(/::[\w-]+/g, '');
+  const ids = rest.match(/#[\w-]+/g) ?? [];
+  const classes = rest.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g) ?? [];
+  const types = rest.replace(/#[\w-]+|\.[\w-]+|\[[^\]]*\]|:[\w-]+/g, ' ').match(/[a-z][\w-]*/gi) ?? [];
+  return [ids.length, classes.length, types.length + pseudoElements.length];
+}
+
+/** Whether weight `a` beats `b` outright: ids first, then classes, then types. Equal weights do not, since order decides those. */
+export function outranks(a: readonly number[], b: readonly number[]): boolean {
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i];
+  }
+  return false;
+}

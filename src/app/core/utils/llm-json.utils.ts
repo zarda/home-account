@@ -15,6 +15,7 @@
  * row nobody can vouch for.
  */
 import { AI_ANSWER_INCOMPLETE } from './ai-error.utils';
+import { swallowed } from './swallowed.utils';
 
 /** Rows read out of a model answer, and whether the tail had to be dropped. */
 export interface ParsedModelArray {
@@ -86,7 +87,8 @@ export function parseModelJsonArray(payload: string): ParsedModelArray {
     if (Array.isArray(parsed)) {
       return { rows: parsed, salvaged: false };
     }
-  } catch {
+  } catch (error) {
+    swallowed(error, 'a payload that does not parse falls through to the salvage below');
   }
 
   const cut = lastCompleteElementEnd(payload);
@@ -96,7 +98,8 @@ export function parseModelJsonArray(payload: string): ParsedModelArray {
       if (Array.isArray(salvagedRows) && salvagedRows.length > 0) {
         return { rows: salvagedRows, salvaged: true };
       }
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a salvage that does not parse either keeps nothing, and the throw below is the answer');
     }
   }
 

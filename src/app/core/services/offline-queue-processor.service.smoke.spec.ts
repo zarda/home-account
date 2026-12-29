@@ -807,6 +807,164 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       .toBe(1);
   }, 30000);
 
+  it('says how many of a queued receipt\'s transactions are in when a later row does not land, finds the landed row in the ledger on the next try instead of writing it again, and says both are in once the rest lands', async () => {
+    const notices = noticesInEnglish();
+    const row = (amount: number, description: string) => ({
+      date: new Date(2026, 5, 15),
+      description,
+      amount,
+      type: 'income' as const,
+      currency: 'USD',
+      confidence: 0.9,
+      source: 'cloud' as const,
+      suggestedCategoryId: 'salary',
+    });
+    ai.processReceipt.and.resolveTo({
+      transactions: [row(451.11, 'Smoke half landed, first'), row(451.22, 'Smoke half landed, second')],
+      source: 'cloud',
+      confidence: 0.9,
+      processingTimeMs: 1,
+    });
+    const ledger = TestBed.inject(TransactionService);
+    const write = ledger.addTransaction.bind(ledger);
+    let refusing = true;
+    const writes = spyOn(ledger, 'addTransaction').and.callFake((dto, options) =>
+      refusing && dto.description === 'Smoke half landed, second'
+        ? Promise.reject(new Error('Firestore down'))
+        : write(dto, options),
+    );
+    const stored = async (amount: number): Promise<number> =>
+      (await firestoreService.getCollection<{ amount: number }>(`users/${uid}/transactions`))
+        .filter((t) => t.amount === amount).length;
+    const HALF = '1 transaction from a queued receipt was imported, but the receipt couldn\'t be finished. It stays in the queue for another try.';
+    const TWO_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE };
+    const id = await queue.queueImage(receiptFile('half.jpg'));
+
+    for (const tries of [1, 2]) {
+      notices.error.calls.reset();
+      await queue.syncQueue();
+      await waitFor(() => notices.error.calls.any());
+
+      expect(notices.error.calls.allArgs()).withContext(`the error notices of try ${tries}`).toEqual([[HALF, TWO_SENTENCES]]);
+      const entry = await queue.peekQueuedImage(id);
+      expect([entry?.status, entry?.retryCount]).withContext(`the stored entry after try ${tries}`).toEqual(['failed', tries]);
+      expect([await stored(451.11), await stored(451.22)]).withContext(`the two rows in the ledger after try ${tries}`).toEqual([1, 0]);
+    }
+    expect(writes.calls.allArgs().filter(([dto]) => dto.description === 'Smoke half landed, first').length)
+      .withContext('writes of the row that landed on the first try, over both tries')
+      .toBe(1);
+    expect(notices.success).withContext('a notice that the receipt was imported, while half of it was not').not.toHaveBeenCalled();
+
+    refusing = false;
+    await queue.syncQueue();
+    await waitFor(() => notices.success.calls.any());
+
+    expect(notices.success.calls.allArgs()).withContext('the notice once the rest landed').toEqual([['2 transactions imported']]);
+    expect(await storedStatus(id)).withContext('the entry in the queue\'s own store').toBe('completed');
+    expect([await stored(451.11), await stored(451.22)]).withContext('the two rows in the ledger, each once').toEqual([1, 1]);
+  }, 45000);
+
+  it('remembers in the queue\'s own store that a row landed, so a last try whose read throws says to check it and not to scan again, and the next sync counts the receipt as partly in', async () => {
+    const notices = noticesInEnglish();
+    const row = (amount: number, description: string) => ({
+      date: new Date(2026, 5, 15),
+      description,
+      amount,
+      type: 'income' as const,
+      currency: 'USD',
+      confidence: 0.9,
+      source: 'cloud' as const,
+      suggestedCategoryId: 'salary',
+    });
+    ai.processReceipt.and.resolveTo({
+      transactions: [row(452.11, 'Smoke remembered, first'), row(452.22, 'Smoke remembered, second')],
+      source: 'cloud',
+      confidence: 0.9,
+      processingTimeMs: 1,
+    });
+    const ledger = TestBed.inject(TransactionService);
+    const write = ledger.addTransaction.bind(ledger);
+    spyOn(ledger, 'addTransaction').and.callFake((dto, options) =>
+      dto.description === 'Smoke remembered, second' ? Promise.reject(new Error('Firestore down')) : write(dto, options),
+    );
+    const TWO_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE };
+    const id = await queue.queueImage(receiptFile('remembered.jpg'));
+
+    await queue.syncQueue();
+    await waitFor(() => notices.error.calls.any());
+    const first = await queue.peekQueuedImage(id);
+    expect([first?.status, first?.retryCount, first?.landed]).withContext('the stored entry after the try that landed a row').toEqual(['failed', 1, 1]);
+
+    ai.processReceipt.and.rejectWith(new Error('AI_CLOUD_UNAVAILABLE'));
+    for (let tries = 2; tries <= MAX_RETRY_COUNT; tries++) {
+      notices.error.calls.reset();
+      await queue.syncQueue();
+      await waitFor(() => notices.error.calls.any());
+    }
+
+    expect(notices.error.calls.allArgs()).withContext('the notice of the try that spent the last').toEqual([[
+      `1 transaction from a queued receipt was imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check it against the receipt and add what is missing.`,
+      TWO_SENTENCES,
+    ]]);
+    const last = await queue.peekQueuedImage(id);
+    expect([last?.status, last?.retryCount, last?.landed]).withContext('the stored entry out of tries').toEqual(['failed', MAX_RETRY_COUNT, 1]);
+    expect(await queue.syncQueue()).withContext('the next sync').toEqual({ sent: 0, failed: 1, brokeOff: false, partly: 1 });
+  }, 45000);
+
+  it('says a receipt whose last try the launch sweep charged is out of tries when the device comes online, before the receipt handed over beside it has been read', async () => {
+    autoSyncSwitch(true);
+    const spent = await queue.queueImage(receiptFile('spent.jpg'));
+    for (let tries = 1; tries < MAX_RETRY_COUNT; tries++) await queue.updateImageStatus(spent, 'failed', 'AI_CLOUD_UNAVAILABLE');
+    await queue.updateImageStatus(spent, 'processing');
+    processor.ngOnDestroy();
+    queue.ngOnDestroy();
+    await configure();
+    const swept = await queue.peekQueuedImage(spent);
+    expect([swept?.status, swept?.retryCount]).withContext('the entry the launch found half read').toEqual(['pending', MAX_RETRY_COUNT]);
+
+    const notices = noticesInEnglish();
+    let answer: (read: Awaited<ReturnType<AIStrategyService['processReceipt']>>) => void = () => undefined;
+    ai.processReceipt.and.returnValue(new Promise(resolve => (answer = resolve)));
+    const fresh = await queue.queueImage(receiptFile('fresh.jpg'));
+    await waitFor(() => queue.hasPendingItems());
+
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => notices.error.calls.any());
+
+    expect(notices.error.calls.allArgs())
+      .withContext('the reconnect\'s notice')
+      .toEqual([[
+        `1 queued receipt couldn't be imported after ${MAX_RETRY_COUNT} tries. Scan it again.`,
+        { durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE },
+      ]]);
+    expect(notices.info).withContext('a notice of how many went to the reader, which nobody asked for').not.toHaveBeenCalled();
+    expect(notices.success).withContext('a receipt\'s own notice, with its read still out').not.toHaveBeenCalled();
+    expect(await storedStatus(fresh)).withContext('the receipt handed over beside it').toBe('processing');
+    await waitFor(() => counts().failed === 1);
+    expect(counts()).withContext('the card\'s counts while the read is out').toEqual({ waiting: 0, reading: 1, failed: 1 });
+
+    answer({
+      transactions: [{
+        date: new Date(2026, 5, 15),
+        description: 'Smoke read after the reconnect notice',
+        amount: 733.19,
+        type: 'income',
+        currency: 'USD',
+        confidence: 0.9,
+        source: 'cloud',
+        suggestedCategoryId: 'salary',
+      }],
+      source: 'cloud',
+      confidence: 0.9,
+      processingTimeMs: 1,
+    });
+    await waitFor(() => notices.success.calls.any());
+
+    expect(notices.success.calls.allArgs()).withContext('the read receipt\'s own notice, after it').toEqual([['1 transaction imported']]);
+    expect(await storedStatus(spent)).withContext('the receipt out of tries, which no read was asked for').toBe('failed');
+    expect(ai.processReceipt).withContext('reads asked for').toHaveBeenCalledTimes(1);
+  }, 45000);
+
   describe('a second account signing in while a receipt is being read', () => {
     /**
      * The session itself moves, on the Auth emulator, so the rules would take

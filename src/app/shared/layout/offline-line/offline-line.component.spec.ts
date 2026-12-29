@@ -4,7 +4,16 @@ import { Router, RouterOutlet, Routes, provideRouter } from '@angular/router';
 import { OfflineLineComponent } from './offline-line.component';
 import { PwaService } from '../../../core/services/pwa.service';
 import { type SupportedLocale, TranslationService } from '../../../core/services/translation.service';
-import { catalogTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import {
+  PALETTES,
+  catalogTranslationStub,
+  channels,
+  expectEdgeFirmInHighContrast,
+  inPalette,
+  paintedBackground,
+  ratio,
+  provideNoMotion,
+} from '../../../core/services/testing';
 
 describe('OfflineLineComponent', () => {
   const WORDS: Record<SupportedLocale, string> = {
@@ -163,6 +172,29 @@ describe('OfflineLineComponent', () => {
 
       expect(marked(routes)).toEqual(['/household']);
     });
+  });
+
+  it("draws an edge round its box in the colour of its words, which holds 3:1 against the box's fill and the page under it in both high-contrast palettes", () => {
+    create();
+    go(false);
+    const edged = line();
+    const style = getComputedStyle(edged);
+
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      expect(style.getPropertyValue(`border-${side}-width`)).withContext(`${side}, its width`).toBe('1px');
+      expect(style.getPropertyValue(`border-${side}-style`)).withContext(`${side}, its style`).toBe('solid');
+    }
+    expect([style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft])
+      .withContext('the padding, a pixel less each way so the box is the size it was')
+      .toEqual(['11px', '15px', '11px', '15px']);
+    expectEdgeFirmInHighContrast(edged, 'border-top-color', "the box's edge", '--color-warning-text');
+    for (const { name, classes } of PALETTES) {
+      inPalette(classes, () => {
+        expect(ratio(channels(getComputedStyle(edged).borderTopColor).rgb, paintedBackground(host().parentElement!)))
+          .withContext(`${name}: the edge against the page under the box`)
+          .toBeGreaterThanOrEqual(3);
+      });
+    }
   });
 
   it('marks the line with the cloud_off icon, hidden from a screen reader', () => {

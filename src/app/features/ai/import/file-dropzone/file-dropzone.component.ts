@@ -28,6 +28,7 @@ import {
   ShareRefusalReason,
 } from '../../../../core/services/share-intake.service';
 import { TranslationService } from '../../../../core/services/translation.service';
+import { AnnouncerService } from '../../../../core/services/announcer.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
 import { looksLikeImageFile } from '../../../../core/utils/file.utils';
 import { joinSentences } from '../../../../core/utils/import-review.utils';
@@ -72,6 +73,7 @@ let hintSeq = 0;
 export class FileDropzoneComponent implements OnDestroy {
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
+  private announcer = inject(AnnouncerService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
   private destroyRef = inject(DestroyRef);
@@ -160,7 +162,11 @@ export class FileDropzoneComponent implements OnDestroy {
   /** The badges, the rows' move menus and the drag handles stand once two photos are listed. */
   readonly hasMultipleImages = computed(() => this.photoCount() > 1);
 
-  /** What Browse's aria-describedby names: the hint under the zone's title. */
+  /**
+   * What Browse's aria-describedby names, the hint under the zone's title,
+   * and Add more's once files are listed: the same sentence, kept for a
+   * screen reader alone where the list stands in the hint's place.
+   */
   readonly hintId = `dropzone-hint-${++hintSeq}`;
 
   /** The hidden input whose own click opens the picker. */
@@ -287,6 +293,21 @@ export class FileDropzoneComponent implements OnDestroy {
     this.refusals.set(refused);
 
     if (validFiles.length === 0) return [];
+    this.listFiles(validFiles);
+    this.announcer.announce(this.translationService.t('import.filesListed', { count: this.selectedFiles().length }), 'polite', 'replace');
+    return this.multiple ? validFiles : this.selectedFiles();
+  }
+
+  /**
+   * Puts what `take` passed on the list. The list is a `role="list"` of
+   * items, and a pick or a drop that listed a file is followed by one polite
+   * sentence saying how many files are listed now: the rows arrive in place
+   * of the empty zone, or under rows already there, and nothing else tells a
+   * screen reader that the pick took. The count is the list's state, so it
+   * replaces a count still waiting to be said. A remove says nothing, since its
+   * landing reads the row that took the removed one's place.
+   */
+  private listFiles(validFiles: File[]): void {
     if (this.multiple) {
       this.mintPreviews(validFiles);
       this.selectedFiles.update(current => {
@@ -299,7 +320,7 @@ export class FileDropzoneComponent implements OnDestroy {
           ...validFiles.filter(other),
         ];
       });
-      return validFiles;
+      return;
     }
     const kept = validFiles.slice(0, 1);
     this.selectedFiles().forEach(f => {
@@ -307,7 +328,6 @@ export class FileDropzoneComponent implements OnDestroy {
     });
     this.mintPreviews(kept);
     this.selectedFiles.set(kept);
-    return kept;
   }
 
   /**

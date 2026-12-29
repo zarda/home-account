@@ -31,18 +31,24 @@
  * at the root (the configs), `public/share-target-sw.js`, the introduction's template, stylesheet
  * and script under `landing/`, the shell scripts and the Swift sources but Capacitor's generated
  * package. Data and configuration formats, generated files and the
- * security rules stay out, each for the reason the reference doc gives.
+ * security rules stay out, each for the reason the reference doc gives. The default mode also
+ * reads the whole listing for a file of a kind a reader takes (a script, a template, a stylesheet,
+ * a Swift or shell file) that populationOf() does not reach and no LEFT_OUT entry leaves out with
+ * its reason, and fails naming the top-level folder it stands in: a new folder of scripts is read
+ * or refused, never passed over.
  *
  * How each is read, never by a pattern over raw text: TypeScript's own parse for `.ts`, `.js`, `.mjs`
  * and `.cjs`, where every comment is trivia before some token, so a `//` in a string, a template
  * literal or a pattern is never one; Angular's template parser, comment nodes collected, and each
  * binding, interpolation, handler and block expression it parsed read for the `//` comment Angular's
  * expression parser drops, by that parser's own rule, for `.html` and for the `template:` of a
- * `@Component` or of an `overrideComponent`; a lexer that knows strings, an unquoted `url()` and
+ * `@Component` or of an `overrideComponent`, and the same rule for the value of each `[…]` and
+ * `(…)` key in the `host:` of a `@Component` or `@Directive`; a lexer that knows strings, an unquoted `url()` and
  * `#{…}` for `.scss` and for those components' `styles:`; a lexer that knows Swift's strings, `"""`
  * blocks, raw strings, interpolation and nested block comments; a `#` reader for shell that knows
- * quotes, `$'…'` and its escapes, heredocs and the quoting of their delimiters, here-strings, and
- * the shifts of arithmetic.
+ * quotes, `$'…'` and its escapes, `${…}`, where a `#` is text, backquotes, where a comment ends at
+ * the closing one, heredocs and the quoting of their delimiters, a `$'…'` one decoded as bash
+ * decodes it, here-strings, and the shifts of arithmetic.
  *
  * Modes:
  *   - With none, every refused comment as `path:line kind`, and exit 1 when there is one.
@@ -90,36 +96,44 @@
  *     knows only where comments stand.
  *   - The files outside the scope: YAML, JSON, plists, `.strings`, the rules files, generated sources.
  *   - A `<!--` in a string that is not a component's template or styles: it is text.
- *   - A `//` in a component's `host:` bindings, which Angular drops as it does in a template: the
- *     strings of `host:` are read as text.
+ *   - A `//` in a `host:` binding whose value is not a plain string in the decorator itself: one
+ *     built with a substitution, kept in a constant, or under a decorator imported by another name.
+ *     One that is found is reported, and --write refuses its file, since the string prints
+ *     differently once cut: it is deleted by hand. Where the string holds an escape the finding
+ *     stands at the value's first line, not the comment's own.
+ *   - A file of a kind no reader takes: a folder of Python or Ruby scripts is not a folder the
+ *     listing check knows to ask about.
  *   - A JSDoc block TypeScript leaves unattached, after a decorator or inside a one-line object
  *     literal: it is reported as a comment, which is what TypeScript makes of it as well.
  *   - A Swift or shell literal its own lexer misreads. The line-for-line proof reads both versions
  *     with that same lexer, so text it took for a comment is blanked in one and gone from the
  *     other, and the two compare equal. The self-test's literal cases hold the lexers. The shell
- *     lexer still reads a `#` after a blank inside `${…}` as a comment, and one inside backquotes
- *     as running past the closing backquote; `bash -n`, which shares no code with it, refuses the
- *     strip that cuts such a construct open. It reads a heredoc delimiter in `$'…'` that holds an
- *     escape bash decodes, `\n` or `\x41`, as the letters written (`n`, `x41`), so that body runs
- *     on past the line bash ends it at, to a line spelling those or to the end of the file, and a
- *     comment in that stretch is not found. The Swift compile catches only a strip that leaves
- *     code broken, not text cut from inside a string.
+ *     lexer still reads a `#` after a blank inside `$((…))` or `((…))` as a comment; `bash -n`,
+ *     which shares no code with it, refuses the strip that cuts such a construct open. It does
+ *     not look inside `"…"`, so a comment in a `$(…)` or backquotes standing in double quotes is
+ *     not found, and it reads a `#` that a backslash and a newline join to the word before it as
+ *     a comment. A `\u` or `\U` escape in a `$'…'` delimiter is decoded as bash 4.2 and later
+ *     decode it; an older bash keeps the letters. The Swift compile catches only a strip that
+ *     leaves code broken, not text cut from inside a string.
  *
  * `--self-test` runs every reader over embedded must-hit and must-not-hit fixtures, and the
  * evaluator and the check behind each mode: the strip and what refuses its write, every proof, the
  * JSDoc conversion and what refuses it, and --report's rows. Over a scratch repository in the OS
  * temp directory it runs --added; --write's own loop, with and without --dry-run, on a file it
- * refuses and one it takes; and --prove's, with no paths and with paths, against `git show`. The
- * loops of the default mode, --report and --to-jsdoc are not run. comments:check chains it first.
+ * refuses and one it takes; --prove's, with no paths and with paths, against `git show`; and,
+ * from the listing git gives down to what is printed, written and returned, the loops of the
+ * default mode (comments found, none found, a folder the scope does not name), of --report and
+ * of --to-jsdoc with and without --dry-run. The command line's own parse and the exit code set
+ * from a loop's answer are not run. comments:check chains it first.
  * As with the other gate scripts there is no .spec.ts: the self-test is the spec.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { ASTWithSource, Interpolation, parseTemplate } from '@angular/compiler';
 
 const require = createRequire(import.meta.url);
@@ -174,6 +188,56 @@ export function populationOf(path) {
   if (path.startsWith('docs/')) return DOCS_TOOL_EXTENSIONS.has(extension) ? 'ts' : null;
   if (!path.includes('/')) return script ? 'ts' : null;
   return null;
+}
+
+/** Every extension one of the readers takes, wherever populationOf() takes it. */
+const READ_EXTENSIONS = new Set([...SCRIPT_EXTENSIONS, '.html', '.scss', '.swift', '.sh']);
+
+/**
+ * The files of a kind the readers take that the rule leaves unread on purpose: each entry a path
+ * prefix, the extensions left out under it, and the reason. A file of such a kind that
+ * populationOf() does not reach and no entry covers fails the default mode.
+ */
+export const LEFT_OUT = [
+  {
+    under: 'docs/',
+    extensions: new Set(['.html']),
+    reason: 'a page under docs/ is a document a probe or an audit renders, not code; only the tool scripts there are read',
+  },
+  {
+    under: GENERATED_SWIFT,
+    extensions: new Set(['.swift']),
+    reason: 'Capacitor writes the package again on every sync, and its files ask not to be edited',
+  },
+];
+
+/**
+ * The listed paths of a kind the readers take that the rule neither reads nor leaves out by a
+ * LEFT_OUT entry, grouped by the top-level folder each stands in (`the root` for a path with no
+ * folder), folders and paths in order. A new folder of scripts lands here until populationOf()
+ * names it, and so does a script in a part of a known folder the rule does not reach, such as one
+ * under `functions/` outside `functions/src/`.
+ */
+export function unreadFolders(paths) {
+  const folders = new Map();
+  for (const path of paths) {
+    const extension = extname(path);
+    if (!READ_EXTENSIONS.has(extension) || populationOf(path)) continue;
+    if (LEFT_OUT.some(entry => path.startsWith(entry.under) && entry.extensions.has(extension))) continue;
+    const slash = path.indexOf('/');
+    const folder = slash === -1 ? 'the root' : path.slice(0, slash + 1);
+    folders.set(folder, [...(folders.get(folder) ?? []), path]);
+  }
+  return [...folders].sort(([a], [b]) => (a < b ? -1 : 1)).map(([folder, held]) => ({ folder, paths: [...new Set(held)].sort() }));
+}
+
+/** What the default mode prints for each folder unreadFolders() found. */
+function unreadMessage(unread) {
+  if (unread.length === 0) return [];
+  return [
+    ...unread.map(({ folder, paths }) => `comments:check: ${folder} holds ${counted(paths.length, 'file')} of a kind the rule reads that its scope does not name: ${paths.slice(0, 3).join(', ')}${paths.length > 3 ? ', …' : ''}.`),
+    `Name the folder in populationOf() in scripts/check-comments.mjs, or leave the files out in LEFT_OUT there with the reason; see ${DOC}.`,
+  ];
 }
 
 /** The offset each line of `text` starts at. */
@@ -431,23 +495,27 @@ function propertyName(node) {
   return name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : undefined;
 }
 
+/** Whether an object literal is the argument of a decorator written `@name({…})`. */
+function decorates(object, name) {
+  const call = object.parent;
+  return (
+    Boolean(call) &&
+    ts.isCallExpression(call) &&
+    call.arguments[0] === object &&
+    ts.isIdentifier(call.expression) &&
+    call.expression.text === name &&
+    Boolean(call.parent) &&
+    ts.isDecorator(call.parent)
+  );
+}
+
 /**
  * Whether an object literal is Angular component metadata: the argument of a `@Component`
  * decorator, or the `set` or `add` of an `overrideComponent` call.
  */
 function isComponentMetadata(object) {
   const call = object.parent;
-  if (
-    call &&
-    ts.isCallExpression(call) &&
-    call.arguments[0] === object &&
-    ts.isIdentifier(call.expression) &&
-    call.expression.text === 'Component' &&
-    call.parent &&
-    ts.isDecorator(call.parent)
-  ) {
-    return true;
-  }
+  if (decorates(object, 'Component')) return true;
   if (!call || !ts.isPropertyAssignment(call) || !['set', 'add'].includes(propertyName(call))) return false;
   const options = call.parent;
   const override = options?.parent;
@@ -491,6 +559,41 @@ function inlineLiterals(sourceFile) {
   };
   visit(sourceFile);
   return found.sort((a, b) => a.contentStart - b.contentStart);
+}
+
+/**
+ * The `//` comments Angular's expression parser drops from the `host:` bindings and listeners of a
+ * script's component and directive metadata, as ranges of the file's text. Only a key written
+ * `[…]` or `(…)` binds an expression; any other is an attribute, whose value is text. The value is
+ * read as the string it is, by the rule a template's expression is read by. Where the value holds
+ * no escape its comment is the range from the `//` to the last character before the closing quote;
+ * where it holds one, the offsets of the string and of its source differ, and the whole value is
+ * the range. A value with a substitution is not read.
+ */
+function hostExpressionRanges(sourceFile) {
+  const found = [];
+  const take = node => {
+    if (!ts.isStringLiteral(node) && !ts.isNoSubstitutionTemplateLiteral(node)) return;
+    const [from, to] = expressionComments(node.text, false);
+    if (from === undefined) return;
+    const contentStart = node.getStart(sourceFile) + 1;
+    const contentEnd = node.end - 1;
+    const plain = sourceFile.text.slice(contentStart, contentEnd) === node.text;
+    found.push(plain ? { start: contentStart + from, end: contentStart + to, style: 'expression' } : { start: contentStart, end: contentEnd, style: 'expression' });
+  };
+  const visit = node => {
+    if (ts.isObjectLiteralExpression(node) && (isComponentMetadata(node) || decorates(node, 'Directive'))) {
+      for (const property of node.properties) {
+        if (!ts.isPropertyAssignment(property) || propertyName(property) !== 'host' || !ts.isObjectLiteralExpression(property.initializer)) continue;
+        for (const binding of property.initializer.properties) {
+          if (ts.isPropertyAssignment(binding) && /^[[(]/.test(propertyName(binding) ?? '')) take(binding.initializer);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return found;
 }
 
 /** A script's own comments, classified: JSDoc and the overview kept, directives kept with reasons. */
@@ -760,11 +863,15 @@ function shifted(ranges, offset) {
   return ranges.map(range => ({ ...range, start: range.start + offset, end: range.end + offset }));
 }
 
-/** Every comment of a script, its components' inline templates and styles included, in order. */
+/**
+ * Every comment of a script, in order: its own, those of its components' inline templates and
+ * styles, and those Angular drops from its components' and directives' `host:` expressions.
+ */
 function scriptComments(path, text) {
   const sourceFile = parseScript(path, text);
   const starts = lineStarts(text);
   const records = classifyScript(path, text, sourceFile, starts);
+  records.push(...classifyTemplate(text, starts, hostExpressionRanges(sourceFile)));
   for (const literal of inlineLiterals(sourceFile)) {
     if (literal.lang === 'html') {
       records.push(...classifyTemplate(text, starts, shifted(templateRanges(literal.raw, path), literal.contentStart)));
@@ -896,6 +1003,29 @@ function swiftComments(text) {
   });
 }
 
+/** What a letter after a backslash stands for in `$'…'`. */
+const ANSI_C_LETTERS = { a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v', '\\': '\\', "'": "'", '"': '"', '?': '?' };
+
+/**
+ * What the escape whose backslash stands just before `at` decodes to inside `$'…'`, and how many
+ * characters after the backslash it takes, by bash's rule: a letter of ANSI_C_LETTERS; one to three
+ * octal digits; `x` and one or two hexadecimal digits; `u` and up to four, or `U` and up to eight,
+ * a code point; `c` and a character, that control character. Any other keeps its backslash, as
+ * bash keeps it.
+ */
+function ansiCEscape(source, at) {
+  const rest = source.slice(at, at + 9);
+  const octal = /^[0-7]{1,3}/.exec(rest);
+  if (octal) return { text: String.fromCharCode(parseInt(octal[0], 8) & 0xff), length: octal[0].length };
+  const coded = /^x([0-9a-fA-F]{1,2})/.exec(rest) ?? /^u([0-9a-fA-F]{1,4})/.exec(rest) ?? /^U([0-9a-fA-F]{1,8})/.exec(rest);
+  if (coded && parseInt(coded[1], 16) <= 0x10ffff) return { text: String.fromCodePoint(parseInt(coded[1], 16)), length: coded[0].length };
+  const control = /^c([^])/.exec(rest);
+  if (control) return { text: String.fromCharCode(control[1].charCodeAt(0) & 0x1f), length: 2 };
+  const letter = source[at];
+  if (letter === undefined) return { text: '\\', length: 0 };
+  return Object.hasOwn(ANSI_C_LETTERS, letter) ? { text: ANSI_C_LETTERS[letter], length: 1 } : { text: `\\${letter}`, length: 1 };
+}
+
 /**
  * Where the word after a heredoc's `<<` or `<<-` ends, and the delimiter bash makes of it: blanks
  * skipped, the word running to the first unquoted blank, newline or operator character, its quotes
@@ -903,10 +1033,10 @@ function swiftComments(text) {
  * newline follows it; `'…'` holds every character to its closing quote; `"…"` drops a backslash
  * before `$`, a backquote, `"`, `\` or a newline; `$'…'` and `$"…"` lose their `$`. So `<<\EOF`,
  * `<<E"O"F` and `<<$'EOF'` end at a line `EOF`, `<<'END TEXT'` at `END TEXT`, and `<<""` at the
- * first empty line. In `$'…'` a backslash stands for the character after it, which is how bash
- * reads `\'`, `\"` and `\\`; bash decodes `\n` or `\x41` instead, so such a delimiter is read here
- * as `n` or `x41`, and its body runs on to a line spelling that or to the end of the file. Null
- * when no word follows.
+ * first empty line. In `$'…'` each backslash escape is decoded by ansiCEscape(), as bash decodes
+ * it, so `<<$'\x41'` ends at a line `A`; a delimiter that decodes to more than one line, as
+ * `<<$'E\nF'` does, matches no line, and its body runs to the end of the file, in bash as here.
+ * Null when no word follows.
  */
 function heredocDelimiter(source, from) {
   let at = from;
@@ -920,8 +1050,13 @@ function heredocDelimiter(source, from) {
       if (source[at] === '"') continue;
       at += 1;
       while (at < source.length && source[at] !== "'") {
-        if (source[at] === '\\') at += 1;
-        word += source[at] ?? '';
+        if (source[at] === '\\') {
+          const escape = ansiCEscape(source, at + 1);
+          word += escape.text;
+          at += 1 + escape.length;
+          continue;
+        }
+        word += source[at];
         at += 1;
       }
       at += 1;
@@ -962,7 +1097,11 @@ function heredocDelimiter(source, from) {
 /**
  * A shell script's comments and literal spans. A `#` starts a comment only at the start of a word,
  * outside quotes and heredoc bodies, so `$#`, `${#x}` and `a#b` are code and the first line's
- * shebang is not a comment. A `$'…'` string runs past each backslash escape, `\'` among them. A
+ * shebang is not a comment. Inside `${…}`, which the first `}` outside a quote closes, a `#` is
+ * text wherever it stands, but for one inside a `$(…)` or backquotes opened there, which hold
+ * commands again. Inside backquotes a comment ends at the closing backquote when that comes before
+ * the line's end, since bash cuts the backquoted text out before it reads it; such a comment is
+ * marked `cut`. A `$'…'` string runs past each backslash escape, `\'` among them. A
  * heredoc's body ends at the line heredocDelimiter() reads from its word, as bash ends it; a `<<<`
  * here-string has no body, and a `<<` inside `$((…))`, `((…))` or `$[…]` is a shift, not a heredoc.
  */
@@ -970,6 +1109,7 @@ function lexShell(source) {
   const comments = [];
   const literals = [];
   const heredocs = [];
+  const nesting = [];
   let arithmetic = 0;
   let brackets = 0;
   let at = 0;
@@ -1031,10 +1171,46 @@ function lexShell(source) {
       at = stop;
       continue;
     }
-    if (c === '#' && (at === 0 || /[\s;&|()<>]/.test(source[at - 1]))) {
+    const inside = nesting[nesting.length - 1];
+    if (c === '$' && source[at + 1] === '{') {
+      nesting.push('brace');
+      at += 2;
+      continue;
+    }
+    if (c === '}' && inside === 'brace') {
+      nesting.pop();
+      at += 1;
+      continue;
+    }
+    if (c === '`') {
+      const opened = nesting.lastIndexOf('backquote');
+      if (opened === -1) nesting.push('backquote');
+      else nesting.length = opened;
+      at += 1;
+      continue;
+    }
+    if (inside === 'brace' && c === '$' && source[at + 1] === '(') {
+      nesting.push('paren');
+      at += 2;
+      continue;
+    }
+    if (inside === 'paren' && (c === '(' || c === ')')) {
+      if (c === '(') nesting.push('paren');
+      else nesting.pop();
+      at += 1;
+      continue;
+    }
+    if (c === '#' && inside !== 'brace' && (at === 0 || /[\s;&|()<>`]/.test(source[at - 1]))) {
       const newline = source.indexOf('\n', at);
-      const stop = newline === -1 ? source.length : newline;
-      comments.push({ start: at, end: source[stop - 1] === '\r' ? stop - 1 : stop, style: 'line' });
+      let stop = newline === -1 ? source.length : newline;
+      let cut = false;
+      if (nesting.includes('backquote')) {
+        let next = at;
+        while (next < stop && source[next] !== '`') next += source[next] === '\\' ? 2 : 1;
+        cut = next < stop;
+        stop = Math.min(stop, next);
+      }
+      comments.push({ start: at, end: source[stop - 1] === '\r' ? stop - 1 : stop, style: 'line', ...(cut && { cut }) });
       at = stop;
       continue;
     }
@@ -1343,12 +1519,17 @@ function proveScript(path, before, after, loadPaths) {
 
 /**
  * A Swift or shell file's code, line for line: comments blanked, whitespace outside literals
- * collapsed, each line trimmed, blank lines dropped.
+ * collapsed, each line trimmed, blank lines dropped. A shell comment `cut` at a closing backquote
+ * goes with the blanks before it instead, as a strip takes it, so that no blank is left standing
+ * before the backquote in one version and not the other.
  */
 function codeLines(text, lex) {
   const { comments, literals } = lex(text);
   const chars = text.split('');
-  for (const { start, end } of comments) for (let at = start; at < end; at += 1) if (chars[at] !== '\n') chars[at] = ' ';
+  for (const { start, end, cut } of comments) {
+    for (let at = start; at < end; at += 1) if (chars[at] !== '\n') chars[at] = cut ? '' : ' ';
+    for (let at = start - 1; cut && at >= 0 && /[ \t]/.test(chars[at]); at -= 1) chars[at] = '';
+  }
   const literal = new Uint8Array(text.length);
   for (const [from, to] of literals) literal.fill(1, from, to);
   let out = '';
@@ -2018,10 +2199,10 @@ function repositoryRoot() {
   return git(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }).trim();
 }
 
-/** Every path git tracks or would track (untracked, not ignored) that the rule reads. */
-function filesInScope(root) {
-  const listed = git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root }).split('\0');
-  return [...new Set(listed.filter(path => path && populationOf(path)))].sort();
+/** Every path git tracks or would track (untracked, not ignored), read with `env` when one is given. */
+function listedPaths(root, env) {
+  const listed = git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, env }).split('\0');
+  return [...new Set(listed.filter(Boolean))].sort();
 }
 
 /** A path with forward slashes, as git lists it. */
@@ -2098,9 +2279,13 @@ function countsByKind(comments) {
   return [...counts].sort((a, b) => b[1] - a[1]).map(([kind, count]) => `${kind} ${count}`).join(', ');
 }
 
-/** The default mode: every refused comment in the files read. */
-function runAll(options, root, inScope) {
+/**
+ * The default mode: every refused comment in the files read, and every folder holding a file of a
+ * kind the rule reads that its scope does not name, whatever paths were asked for.
+ */
+function runAll(options, root, inScope, unread = []) {
   const files = selectFiles(options, root, inScope);
+  const unnamed = unreadMessage(unread);
   const hits = [];
   const filesWithHits = new Set();
   for (const { path, file } of files) {
@@ -2111,11 +2296,13 @@ function runAll(options, root, inScope) {
   }
   if (hits.length === 0) {
     console.log(`comments:check: no comment but JSDoc and the listed directives, across ${counted(files.length, 'file')} in scope.`);
-    return 0;
+    for (const line of unnamed) console.error(line);
+    return unnamed.length > 0 ? 1 : 0;
   }
   console.log(hits.map(hit => `${hit.path}:${hit.from} ${hit.kind}`).join('\n'));
   console.error(`\ncomments:check: ${counted(hits.length, 'comment')} in ${filesWithHits.size} of ${counted(files.length, 'file')} (${countsByKind(hits)}).`);
   console.error(`Move what a comment knows into JSDoc, a spec title, a withContext or a doc, then delete it; see ${DOC}.`);
+  for (const line of unnamed) console.error(line);
   return 1;
 }
 
@@ -2143,8 +2330,8 @@ function addedSummary({ shown, hits, read, held }) {
 }
 
 /** --added: the branch's own refused comments on the lines it added. */
-function runAdded(options, root) {
-  const { base, hits, read, held } = addedHits({ root, rev: options.added });
+function runAdded(options, root, env) {
+  const { base, hits, read, held } = addedHits({ root, rev: options.added, env });
   const summary = addedSummary({ shown: `${options.added} (merge base ${base.slice(0, 8)})`, hits, read, held });
   for (const line of summary.out) console.log(line);
   for (const line of summary.err) console.error(line);
@@ -2262,6 +2449,21 @@ function runProve(options, root, inScope, env) {
   return failed ? 1 : 0;
 }
 
+/**
+ * One mode run over the repository at `root`, and the exit code it leaves. The paths are listed
+ * once, by git, run with `env` when one is given: the self-test passes its fixture's.
+ */
+function runMode(options, root, env) {
+  if (options.added) return runAdded(options, root, env);
+  const listed = listedPaths(root, env);
+  const inScope = listed.filter(path => populationOf(path));
+  if (options.report) return runReport(options, root, inScope);
+  if (options.toJsDoc) return runToJsDoc(options, root, inScope);
+  if (options.write) return runWrite(options, root, inScope);
+  if (options.prove) return runProve(options, root, inScope, env);
+  return runAll(options, root, inScope, unreadFolders(listed));
+}
+
 /** The command line: one mode, its options, and the exit code it leaves. */
 function main(argv) {
   let options;
@@ -2277,14 +2479,7 @@ function main(argv) {
     return;
   }
   try {
-    const root = repositoryRoot();
-    const inScope = options.added ? [] : filesInScope(root);
-    if (options.added) process.exitCode = runAdded(options, root);
-    else if (options.report) process.exitCode = runReport(options, root, inScope);
-    else if (options.toJsDoc) process.exitCode = runToJsDoc(options, root, inScope);
-    else if (options.write) process.exitCode = runWrite(options, root, inScope);
-    else if (options.prove) process.exitCode = runProve(options, root, inScope);
-    else process.exitCode = runAll(options, root, inScope);
+    process.exitCode = runMode(options, repositoryRoot());
   } catch (error) {
     console.error(`comments:check: ${error.message}`);
     process.exitCode = 2;
@@ -2375,6 +2570,35 @@ function selfTest() {
     cases.push({ name, ok: JSON.stringify(actual) === JSON.stringify(expected), actual, expected });
   }
 
+  const linked = { '/repo/scripts/check-comments.mjs': '/repo/scripts/check-comments.mjs', '/tmp/link.mjs': '/repo/scripts/check-comments.mjs', '/tmp/other.mjs': '/tmp/other.mjs' };
+  const resolved = path => {
+    if (!Object.hasOwn(linked, path)) throw new Error(`no such file ${path}`);
+    return linked[path];
+  };
+  check(
+    'the script is run when node is given its own path or a symlink to it, and not when given another file, a path that does not resolve, or none',
+    ['/repo/scripts/check-comments.mjs', '/tmp/link.mjs', '/tmp/other.mjs', '/tmp/gone.mjs', undefined].map(given => isEntryPoint('file:///repo/scripts/check-comments.mjs', given, resolved)),
+    [true, true, false, false, false],
+  );
+  check(
+    'a file of a kind the rule reads, in a folder its scope does not name or in an unread part of one it names, is listed under its top-level folder, and what the rule reads, leaves out by name or has no reader for is not',
+    unreadFolders(['tools/b/c.ts', 'tools/a.mjs', 'tools/data.json', 'src/a.ts', 'src/a.json', 'docs/x.html', 'docs/tools/a.mjs', 'docs/tools/a.ts', 'functions/build.mjs', 'functions/src/a.ts', 'public/extra.js', 'public/share-target-sw.js', 'ios/App/CapApp-SPM/Package.swift', 'ios/App/App/A.swift', 'ios/App/a.html', 'README.md', '.github/workflows/ci.yml', '.github/scripts/a.cjs', 'page.html', 'eslint.config.js']),
+    [
+      { folder: '.github/', paths: ['.github/scripts/a.cjs'] },
+      { folder: 'docs/', paths: ['docs/tools/a.ts'] },
+      { folder: 'functions/', paths: ['functions/build.mjs'] },
+      { folder: 'ios/', paths: ['ios/App/a.html'] },
+      { folder: 'public/', paths: ['public/extra.js'] },
+      { folder: 'the root', paths: ['page.html'] },
+      { folder: 'tools/', paths: ['tools/a.mjs', 'tools/b/c.ts'] },
+    ],
+  );
+  check(
+    'a stylesheet under docs/ is listed, since no page there has one to leave out',
+    unreadFolders(['docs/model-probe/page.scss', 'docs/x.html']),
+    [{ folder: 'docs/', paths: ['docs/model-probe/page.scss'] }],
+  );
+  check('each entry of the files left out names where, which kinds and why', LEFT_OUT.filter(entry => !entry.under.endsWith('/') || entry.extensions.size === 0 || entry.reason.trim().length < 20), []);
   check(
     'reads the introduction\'s template, stylesheet and script, and not its copy or pictures',
     ['landing/template.html', 'landing/landing.css', 'landing/analytics.js', 'landing/copy/en.json', 'landing/img/en/a.webp', 'landing/robots.txt', 'landing/sitemap.xml'].map(populationOf),
@@ -2607,6 +2831,26 @@ function selfTest() {
     heredocs.flatMap((line, index) => (line.endsWith('# after it') ? [`${index + 2} trailing`] : [])),
   );
   check(
+    "a shell heredoc delimiter in `$'…'` is decoded as bash decodes it, so the body ends at the decoded word, and one that decodes to two lines never ends",
+    [
+      kindsOf('scripts/a.sh', src('#!/bin/bash', "cat <<$'\\x41'", '# in the body', 'A', 'echo done # after it')),
+      kindsOf('scripts/a.sh', src('#!/bin/bash', "cat <<$'E\\tF\\101'", '# in the body', 'E\tFA', 'echo done # after it')),
+      kindsOf('scripts/a.sh', src('#!/bin/bash', "cat <<$'E\\nF'", '# in the body', 'E', 'F', 'nF', 'EnF', '# still the body')),
+      kindsOf('scripts/a.sh', src('#!/bin/bash', "cat <<$'E\\qF'", '# in the body', 'E\\qF', 'echo done # after it')),
+    ],
+    [['5 trailing'], ['5 trailing'], [], ['5 trailing']],
+  );
+  check(
+    'a shell `#` after a blank inside `${…}` is text, on one line or two, and a comment after the closing brace is still a hit',
+    kindsOf('scripts/a.sh', src('#!/bin/bash', 'echo ${x:-a #b} c # one', 'echo ${x:- #b}', 'echo ${x/ #/y} ${#x} ${x:-{a #b}}', 'echo ${x:-a', '  #b} d # two', 'f() { echo ${x}; } # three')),
+    ['2 trailing', '6 trailing', '7 trailing'],
+  );
+  check(
+    'a shell comment inside backquotes ends at the closing backquote or at its line, whichever comes first, and inside a `${…}` within them it is text',
+    hitsIn('shell', 'scripts/a.sh', src('#!/bin/bash', 'echo `echo a # b` c', 'echo `echo a # b', 'echo z` d # e', 'echo `echo ${x:-a #b}` f', 'echo ${x:-`echo a # g`} h', 'echo ${x:-$(echo a # i', ')} j # k', 'echo `echo \\`echo a\\` # x` y')).map(comment => `${comment.from} ${comment.kind} ${comment.text}`),
+    ['2 inline # b', '3 trailing # b', '4 trailing # e', '6 inline # g', '7 trailing # i', '8 trailing # k', '9 inline # x'],
+  );
+  check(
     'a shell `<<<` here-string and a `<<` in `$[…]` arithmetic start no heredoc',
     kindsOf('scripts/a.sh', src('#!/bin/bash', 'cat <<<word', '# a note', 'echo $[n<<shift]', '# another')),
     ['3 line', '5 line'],
@@ -2713,6 +2957,29 @@ function selfTest() {
     "a component's inline template expression comment is a hit, on the file's line",
     kindsOf('src/app/a.component.ts', src("import { Component } from '@angular/core';", '@Component({', "  selector: 'app-a',", '  template: `<b>{{ a // b }}</b>`,', '})', 'export class AComponent {}')),
     ['4 expression'],
+  );
+  const hosted = (decorator, ...bindings) => src(`import { ${decorator} } from '@angular/core';`, `@${decorator}({`, "  selector: 'app-a',", '  host: {', ...bindings.map(binding => `    ${binding},`), '  },', '})', 'export class A {}');
+  check(
+    "a `//` Angular drops from a `host:` binding or listener of a component or a directive is a hit, on the binding's line",
+    [
+      kindsOf('src/app/a.component.ts', hosted('Component', "'[class.on]': 'on() // why'", "'(click)': 'toggle() // note'", "'[attr.title]': `name // why`")),
+      kindsOf('src/app/a.directive.ts', hosted('Directive', "'[class.on]': 'on()'", "'(keydown.enter)': \"go($event) // it's the one key\"")),
+    ],
+    [['5 expression', '6 expression', '7 expression'], ['6 expression']],
+  );
+  check(
+    "a `//` in a `host:` attribute that binds nothing, in a string inside a host expression, or in a `host` object that is no component's or directive's, is text",
+    [
+      kindsOf('src/app/a.component.ts', hosted('Component', "'data-href': 'https://x.test/a'", "'[attr.href]': \"'https://x.test/a'\"", "'[attr.title]': 'a + \\'//\\' + b'", "class: 'a // b'")),
+      kindsOf('src/app/a.ts', src('export const options = {', '  host: {', "    '[class.on]': 'on() // why',", '  },', '};')),
+    ],
+    [[], []],
+  );
+  const hostComment = hosted('Component', "'[class.on]': 'on() // why'");
+  check(
+    '--write: a file whose `host:` binding holds a comment is refused, since the string it stands in prints differently once cut',
+    [stripComments('ts', 'src/app/a.component.ts', hostComment).text.includes("'on()'"), /^prints differently/.test(prove('ts', 'src/app/a.component.ts', hostComment, stripComments('ts', 'src/app/a.component.ts', hostComment).text, {}).reason ?? '')],
+    [true, true],
   );
   check(
     "an `overrideComponent` call's `set` template and `add` styles are read, and their comments are hits",
@@ -2823,11 +3090,17 @@ function selfTest() {
   check('--prove: text that a removed comment split and its removal joins differs', prove('html', 'src/app/a.html', 'foo <!-- c --> bar\n', 'foo bar\n', {}).ok, false);
   check('--prove: a stylesheet that compiles to other CSS differs', prove('scss', 'src/app/a.scss', '.a { color: red; }\n', '.a { color: blue; }\n', {}).ok, false);
   check('--prove: a Swift line that changed outside its comments differs', prove('swift', 'ios/App/App/A.swift', 'let a = 1 // c\n', 'let a = 2\n', {}).ok, false);
-  const backquoted = src('#!/bin/bash', 'echo `echo hi # x` done');
+  const backquoted = src('#!/bin/bash', 'echo `echo hi # x` done', 'echo ${x:-a #b} # y');
   check(
-    "--prove: a shell strip bash no longer parses differs, though the lexer, taking a `#` in backquotes for a comment, reads its lines as equal",
-    [strip('scripts/a.sh', backquoted), prove('shell', 'scripts/a.sh', backquoted, strip('scripts/a.sh', backquoted), {})].map(value => (typeof value === 'string' ? value : [value.ok, /^does not parse as bash/.test(value.reason ?? '')])),
-    [src('#!/bin/bash', 'echo `echo hi'), [false, true]],
+    '--write: a comment inside backquotes goes and its closing backquote stays, a `#` inside `${…}` stays, and bash still parses the strip',
+    [strip('scripts/a.sh', backquoted), prove('shell', 'scripts/a.sh', backquoted, strip('scripts/a.sh', backquoted), {}).ok],
+    [src('#!/bin/bash', 'echo `echo hi` done', 'echo ${x:-a #b}'), true],
+  );
+  const based = src('#!/bin/bash', '(( n = 2 # 1 ))');
+  check(
+    '--prove: a shell strip bash no longer parses differs, though the lexer, taking a `#` after a blank in arithmetic for a comment, reads its lines as equal',
+    [strip('scripts/a.sh', based), prove('shell', 'scripts/a.sh', based, strip('scripts/a.sh', based), {})].map(value => (typeof value === 'string' ? value : [value.ok, /^does not parse as bash/.test(value.reason ?? '')])),
+    [src('#!/bin/bash', '(( n = 2'), [false, true]],
   );
 
   const toJsDoc = (text, path = 'src/app/a.ts') => convertRuns(path, text).text;
@@ -3334,6 +3607,71 @@ function selfTest() {
       modes.differing,
       [1, ['differs src/y.html', 'comments:check --prove HEAD: 2 file(s)', '  html   0 equal, 1 differ, 0 not at HEAD', '  ts     0 equal, 0 differ, 1 not at HEAD']],
     );
+    const noisy = src('// about a', 'export const a = 1;', 'export const b = 2; // why');
+    const documented = src('/** The c. */', 'export const c = 3;');
+    const rows = printed => printed.map(line => {
+      const row = JSON.parse(line);
+      return [row.file, row.range.from, row.range.to, row.kind, row.text, row.owner];
+    });
+    let loops;
+    try {
+      put('src/loop/n.ts', noisy);
+      put('src/loop/clean.ts', documented);
+      put('src/loop/n.html', src('<p>x</p>', '<!-- note -->'));
+      const named = quietly(() => runMode({ paths: ['src/loop'] }, repo, env));
+      const clean = quietly(() => runMode({ paths: ['src/loop/clean.ts'] }, repo, env));
+      put('tools/a.mjs', src('export const t = 1;'));
+      const unnamed = quietly(() => runMode({ paths: ['src/loop/clean.ts'] }, repo, env));
+      const both = quietly(() => runMode({ paths: ['src/loop/n.html'] }, repo, env));
+      rmSync(join(repo, 'tools'), { recursive: true });
+      const [reportCode, reportLines] = quietly(() => runMode({ report: true, paths: ['src/loop'] }, repo, env));
+      const rehearsed = [...quietly(() => runMode({ toJsDoc: true, dryRun: true, paths: ['src/loop'] }, repo, env)), readFileSync(join(repo, 'src/loop/n.ts'), 'utf8')];
+      const converted = [...quietly(() => runMode({ toJsDoc: true, paths: ['src/loop'] }, repo, env)), readFileSync(join(repo, 'src/loop/n.ts'), 'utf8')];
+      const after = quietly(() => runMode({ paths: ['src/loop/n.ts'] }, repo, env));
+      loops = { named, clean, unnamed, both, report: [reportCode, rows(reportLines)], rehearsed, converted, after };
+    } catch (error) {
+      const threw = `threw: ${String(error.message ?? error).split('\n')[0]}`;
+      loops = { named: threw, clean: threw, unnamed: threw, both: threw, report: threw, rehearsed: threw, converted: threw, after: threw };
+    }
+    const hint = `Move what a comment knows into JSDoc, a spec title, a withContext or a doc, then delete it; see ${DOC}.`;
+    const unnamedLines = [
+      'comments:check: tools/ holds 1 file of a kind the rule reads that its scope does not name: tools/a.mjs.',
+      `Name the folder in populationOf() in scripts/check-comments.mjs, or leave the files out in LEFT_OUT there with the reason; see ${DOC}.`,
+    ];
+    check(
+      "the default mode's loop: over a folder of the paths git lists, every refused comment is printed by file and line, counted by kind, and the run exits 1",
+      loops.named,
+      [1, ['src/loop/n.html:2 html\nsrc/loop/n.ts:1 line\nsrc/loop/n.ts:3 trailing', '\ncomments:check: 3 comments in 2 of 3 files (html 1, line 1, trailing 1).', hint]],
+    );
+    check("the default mode's loop: a file with JSDoc alone passes, counted, and the run exits 0", loops.clean, [0, ['comments:check: no comment but JSDoc and the listed directives, across 1 file in scope.']]);
+    check(
+      "the default mode's loop: a script in a top-level folder the scope does not name fails the run, whatever paths were asked for and though they hold no comment",
+      loops.unnamed,
+      [1, ['comments:check: no comment but JSDoc and the listed directives, across 1 file in scope.', ...unnamedLines]],
+    );
+    check(
+      "the default mode's loop: the unnamed folder is printed under the comments when there are both",
+      loops.both,
+      [1, ['src/loop/n.html:2 html', '\ncomments:check: 1 comment in 1 of 1 file (html 1).', hint, ...unnamedLines]],
+    );
+    check(
+      "--report's loop: one JSON row per block of each file read, a template's owner named only when its class file is in scope, and the run exits 0",
+      loops.report,
+      [0, [['src/loop/n.html', 2, 2, 'html', '<!-- note -->', 'src/loop/n.ts'], ['src/loop/n.ts', 1, 1, 'line', '// about a', null], ['src/loop/n.ts', 3, 3, 'trailing', '// why', null]]],
+    );
+    check(
+      "--to-jsdoc --dry-run's loop: the run above a declaration is counted and proved, and nothing is written",
+      loops.rehearsed,
+      [0, ['comments:check --to-jsdoc --dry-run: 1 run(s) in 1 file(s) would become JSDoc (0 merged into one there), proved equal; 0 file(s) refused.'], noisy],
+    );
+    check(
+      "--to-jsdoc's loop: the run is written as its declaration's JSDoc, a trailing comment is left, and the default mode then finds that one alone",
+      [loops.converted, loops.after],
+      [
+        [0, ['comments:check --to-jsdoc: 1 run(s) in 1 file(s) became JSDoc (0 merged into one there), proved equal; 0 file(s) refused.'], src('/** about a */', 'export const a = 1;', 'export const b = 2; // why')],
+        [1, ['src/loop/n.ts:3 trailing', '\ncomments:check: 1 comment in 1 of 1 file (trailing 1).', hint]],
+      ],
+    );
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -3354,5 +3692,18 @@ function selfTest() {
   console.log(`check-comments self-test: ${cases.length} passed`);
 }
 
-const invoked = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
-if (invoked) main(process.argv.slice(2));
+/**
+ * Whether node was started on this module: the module's own file and the path node was given name
+ * one file once `real` has resolved the links in both, so a run through a symlink is a run. A path
+ * that cannot be resolved is not this module.
+ */
+export function isEntryPoint(moduleUrl, argv1, real = realpathSync) {
+  if (argv1 === undefined) return false;
+  try {
+    return real(fileURLToPath(moduleUrl)) === real(resolve(argv1));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint(import.meta.url, process.argv[1])) main(process.argv.slice(2));

@@ -38,26 +38,89 @@ export function containsPotentialXSS(text: string): boolean {
 const HEADING_LINE = /^<h[1-3][\s>]/;
 
 /**
+ * The mark that opens a code fence: three or more backticks or tildes at
+ * the start of a line, after spaces and after a list marker when the fence
+ * is written on the item's own line, with any language after them. The
+ * marker is any CommonMark has, `-`, `*`, `+`, or up to nine digits and a
+ * `.` or `)`, with whatever white space parts it from the fence. A run
+ * of backticks with another backtick later on its line opens none, as
+ * CommonMark has it: that line is prose holding inline code, and reading it
+ * as a fence would turn every line after it into code.
+ */
+const FENCE_OPEN = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(`{3,}(?!.*`)|~{3,})/;
+
+/** A line that closes the fence `mark` opened: the same character, as many or more, and nothing after. */
+function closesFence(line: string, mark: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.length >= mark.length && trimmed === mark[0].repeat(trimmed.length);
+}
+
+/** Text as HTML that the parser reads back as that text, so a tag written in it makes no element. */
+function asText(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** A line of prose with the subset's inline and heading marks made HTML. */
+function markedLine(line: string): string {
+  return line
+    .replace(/^### (.*?)$/gm, '<h3 class="markdown-h3">$1</h3>')
+    .replace(/^## (.*?)$/gm, '<h2 class="markdown-h2">$1</h2>')
+    .replace(/^# (.*?)$/gm, '<h1 class="markdown-h1">$1</h1>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>');
+}
+
+/**
  * The small markdown subset the models are asked for: headings, bold, italic,
  * bullet lists and paragraphs.
  *
+ * The lines between two code fences are kept as written, in one
+ * `<pre class="markdown-code"><code>`: a `## ` line there is a line of code
+ * and no heading in the card's outline, and a `- ` or a `**` is no list and
+ * no bold. They are written as text, the one escaping this function does,
+ * since a tag between fences is code to show and never markup to build. A
+ * fence nothing closes runs to the end of the text, as CommonMark has it.
+ * Inline code, a single backtick pair, is not read: its words stay in the
+ * prose with their backticks.
+ *
  * The caller must check `containsPotentialXSS` first and sanitise instead of
- * trusting the result — this function does no escaping of its own.
+ * trusting the result: outside a fence this function does no escaping of
+ * its own.
  */
 export function markdownToHtml(markdown: string): string {
-  let html = markdown;
-
-  html = html.replace(/^### (.*?)$/gm, '<h3 class="markdown-h3">$1</h3>');
-  html = html.replace(/^## (.*?)$/gm, '<h2 class="markdown-h2">$1</h2>');
-  html = html.replace(/^# (.*?)$/gm, '<h1 class="markdown-h1">$1</h1>');
-  html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-  html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
-
-  const lines = html.split('\n');
   const processed: string[] = [];
   let inList = false;
+  let fence: { mark: string; lines: string[] } | null = null;
 
-  for (const line of lines) {
+  const closeList = () => {
+    if (inList) {
+      processed.push('</ul>');
+      inList = false;
+    }
+  };
+  const closeFence = () => {
+    if (fence) {
+      processed.push(`<pre class="markdown-code"><code>${asText(fence.lines.join('\n'))}</code></pre>`);
+      fence = null;
+    }
+  };
+
+  for (const written of markdown.split('\n')) {
+    if (fence) {
+      if (closesFence(written, fence.mark)) {
+        closeFence();
+      } else {
+        fence.lines.push(written);
+      }
+      continue;
+    }
+    const opened = FENCE_OPEN.exec(written);
+    if (opened) {
+      closeList();
+      fence = { mark: opened[1], lines: [] };
+      continue;
+    }
+    const line = markedLine(written);
     if (line.trim().startsWith('- ')) {
       if (!inList) {
         processed.push('<ul class="markdown-list">');
@@ -65,10 +128,7 @@ export function markdownToHtml(markdown: string): string {
       }
       processed.push(`<li>${line.trim().substring(2)}</li>`);
     } else {
-      if (inList) {
-        processed.push('</ul>');
-        inList = false;
-      }
+      closeList();
       if (HEADING_LINE.test(line)) {
         processed.push(line);
       } else if (line.trim()) {
@@ -77,9 +137,8 @@ export function markdownToHtml(markdown: string): string {
     }
   }
 
-  if (inList) {
-    processed.push('</ul>');
-  }
+  closeList();
+  closeFence();
 
   return processed.join('');
 }

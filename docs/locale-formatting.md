@@ -80,13 +80,21 @@ never kept: it is written with its symbol and a fixed figure each time.
 A chart's figures are formatted from inside the Chart.js callbacks. An axis
 tick keeps the short form, the currency's symbol and
 `formatNumber(Number(value))`. A tooltip's money line prints what the chart's
-table prints, through `formatCurrency(value, currency)`, on Forecast and on
-Spending Analysis alike; the savings rate keeps one decimal and a percent
-sign, and Forecast prints no line for a point with no finite value, as its
-table leaves the cell empty. The callbacks read the language when they run,
-not when the options are built, so a chart redrawn after a language switch
+table prints, through `formatCurrency(value, currency)`, on Forecast, on
+Spending Analysis and on Monthly Comparison alike, whose table is *Monthly
+Details*; the savings rate keeps one decimal and a percent sign, and
+Forecast prints no line for a point with no finite value, as its table
+leaves the cell empty. The callbacks read the language when they run, not
+when the options are built, so a chart redrawn after a language switch
 follows it
-([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md)).
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md);
+[ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
+
+A currency's decimal places are its own in every one of them: none for the
+yen, two for the dollar, three for the Kuwaiti dinar and the Bahraini
+dinar. `currency.service.spec.ts` reads *KWD 1,234.568* and *BHD 0.500*
+through `formatCurrency` in en-US, ja-JP and zh-TW, and each chart's spec
+reads a dinar point's tooltip beside its table's cell.
 
 ### A share is a whole percent
 
@@ -113,7 +121,9 @@ summary step, Import History's totals and the duplicate warning's rows read
 it; the summary's figures and Import History's totals carry `appFitText`,
 since a figure that cannot break after its sign must fit its box
 ([ADR 0230](ADR/0230-a-sides-figure-carries-its-sign-joined-and-a-zero-carries-none.md)).
-The list rows' `signedAmountText` still writes its sign with no joiner.
+The list rows' `signedAmountText` writes the same joiner between its sign
+and its figure, on a transaction row and on the review card's amount
+([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 
 ### Times take the locale's own clock
 
@@ -264,6 +274,16 @@ are the same writers. A stored value is looked up with `Object.hasOwn`,
 since it is a string from the account document. The date pickers read the
 same preference (below), so an input shows a date the way the row it edits
 does.
+
+**A format the account refuses is not shown.** Settings' *Date Format*
+select saves the pick as it is made. A refused save puts the select, and the
+worked example under it, back to `DateFormatService.preference()`, which is
+what every date is written and read by ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)). Only the newest pick does
+so: with two picks out at once, an older one that is refused leaves the
+select to the newer save ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). On the emulators,
+`profile-settings.component.smoke.spec.ts` picks `YYYY-MM-DD` on a profile
+the rules refuse an update to and reads the select back on `auto` and its
+example unchanged.
 
 ### A range, and a date with its time
 
@@ -426,7 +446,10 @@ side goes through `signedFigure`, never a `+` or `-` written before an
 interpolation. If you find
 yourself writing `toLocaleDateString()`, `toLocaleTimeString()`,
 `toLocaleString()` or a `new Intl.…` in feature code, the question is which
-of the two kinds above it is. Rendered values belong here. Stored or matched
+of the two kinds above it is. `npm run dates:check` counts
+`toLocaleDateString(` and a `localeDate:'short'` against a baseline that may
+only shrink ([dates.md](dates.md#a-date-printed-past-the-date-writers)).
+Rendered values belong here. Stored or matched
 values belong pinned, with JSDoc saying so, since the code carries no
 comment ([code-comments.md](code-comments.md)) — the three sites that called
 `toLocale*` with no argument at all were following the *browser's* locale,

@@ -24,8 +24,9 @@ import { catalogTranslator, accessibleName, headingOutline, provideNoMotion, tok
 import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
+import { saveFailed } from '../../../core/services/testing/save-failed';
+import { AnalyticsService } from '../../../core/services/analytics.service';
 
-const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
 const selected = (value: string): MatSelectChange => ({ value, source: {} }) as MatSelectChange;
 
@@ -85,7 +86,10 @@ describe('ProfileSettingsComponent', () => {
         { code: 'ja', name: 'Japanese', nativeName: '日本語' }
       ]
     });
-    mockTranslationService.setLocale.and.callFake(async locale => requestedLocale.set(locale));
+    mockTranslationService.setLocale.and.callFake(async locale => {
+      requestedLocale.set(locale);
+      return true;
+    });
     mockTranslationService.t.and.callFake((key: string) => key);
 
     serviceTheme = signal<ThemePreference>('light');
@@ -597,14 +601,97 @@ describe('ProfileSettingsComponent', () => {
       }
 
       it('shows the language the page fell back to when the picked catalog did not load', async () => {
-        mockTranslationService.setLocale.and.callFake(async () => requestedLocale.set('en'));
+        mockTranslationService.setLocale.and.callFake(async () => {
+          requestedLocale.set('en');
+          return false;
+        });
 
         pick('settings.language', 'ja');
         await settle();
 
         expect(select('settings.language').value).withContext("the select's value").toBe('en');
         expect(select('settings.language').triggerValue).withContext('the words it shows').toBe('English');
-        expect(mockAuthService.updateUserPreferences).withContext('what is saved is the pick, as before').toHaveBeenCalledOnceWith({ language: 'ja' });
+      });
+
+      it('saves no language whose catalog did not load, and reports no change of setting', async () => {
+        mockTranslationService.setLocale.and.callFake(async () => {
+          requestedLocale.set('en');
+          return false;
+        });
+        const tracked = spyOn(TestBed.inject(AnalyticsService), 'trackSettingsChange');
+
+        pick('settings.language', 'ja');
+        await settle();
+
+        expect(mockTranslationService.setLocale).toHaveBeenCalledOnceWith('ja');
+        expect(mockAuthService.updateUserPreferences)
+          .withContext('saves, with the page still drawn in English')
+          .not.toHaveBeenCalled();
+        expect(tracked).withContext('changes of setting reported').not.toHaveBeenCalled();
+        expect(notifications.error).withContext('a failed save, which none was').not.toHaveBeenCalled();
+      });
+
+      it('saves the language once its catalog has loaded, and reports the change', async () => {
+        const tracked = spyOn(TestBed.inject(AnalyticsService), 'trackSettingsChange');
+
+        pick('settings.language', 'ja');
+        await settle();
+
+        expect(mockAuthService.updateUserPreferences.calls.allArgs()).toEqual([[{ language: 'ja' }]]);
+        expect(tracked.calls.allArgs()).toEqual([[{ setting: 'language' }]]);
+      });
+
+      it('saves no language to an account signed in after the pick, while its catalog was out', async () => {
+        let land: (arrived: boolean) => void = () => undefined;
+        mockTranslationService.setLocale.and.callFake((locale: SupportedLocale) => {
+          requestedLocale.set(locale);
+          return new Promise<boolean>(resolve => (land = resolve));
+        });
+        const tracked = spyOn(TestBed.inject(AnalyticsService), 'trackSettingsChange');
+
+        pick('settings.language', 'ja');
+        await settle();
+        (mockAuthService.userId as unknown as WritableSignal<string | null>).set('user-2');
+        land(true);
+        await settle();
+
+        expect(mockAuthService.updateUserPreferences).withContext("saves to the account that did not pick it").not.toHaveBeenCalled();
+        expect(tracked).withContext('changes of setting reported').not.toHaveBeenCalled();
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+
+      it('puts no select back for an account signed in after the pick, when the catalog then fails', async () => {
+        let land: (arrived: boolean) => void = () => undefined;
+        mockTranslationService.setLocale.and.callFake(() => new Promise<boolean>(resolve => (land = resolve)));
+        const event = selected('ja');
+        const source = event.source as unknown as { value?: string };
+
+        const done = component.onLanguageChange(event);
+        (mockAuthService.userId as unknown as WritableSignal<string | null>).set(null);
+        land(false);
+        await done;
+
+        expect('value' in source).withContext("the select, written to").toBeFalse();
+        expect(mockAuthService.updateUserPreferences).not.toHaveBeenCalled();
+      });
+
+      it('saves only the newer of two languages picked while the first catalog is out', async () => {
+        let landFirst: () => void = () => undefined;
+        mockTranslationService.setLocale.and.callFake((locale: SupportedLocale) => {
+          requestedLocale.set(locale);
+          return locale === 'ja' ? new Promise<boolean>(resolve => (landFirst = () => resolve(true))) : Promise.resolve(true);
+        });
+
+        pick('settings.language', 'ja');
+        pick('settings.language', 'tc');
+        await settle();
+        landFirst();
+        await settle();
+
+        expect(mockAuthService.updateUserPreferences.calls.allArgs())
+          .withContext('saves: the language the page ended on, once')
+          .toEqual([[{ language: 'tc' }]]);
+        expect(select('settings.language').value).toBe('tc');
       });
     });
 
@@ -620,6 +707,76 @@ describe('ProfileSettingsComponent', () => {
       await settle();
 
       expect(mockTransactionService.resnapshotBaseCurrency).toHaveBeenCalledOnceWith('JPY');
+    });
+
+    describe('two picks on one select, both saves out at once', () => {
+      const ORDERS = [
+        ['while the second is still out, which then lands', 'refused-then-landed'],
+        ['late, after the second has landed', 'landed-then-refused'],
+        ['and the second is refused after it', 'both-refused'],
+      ] as const;
+
+      for (const [when, order] of ORDERS) {
+        const taken = order !== 'both-refused';
+
+        it(`shows ${taken ? 'the second currency, which the account took' : "the account's currency"} when the first is refused ${when}`, async () => {
+          const first = holdSave();
+          pick('settings.currency', 'TWD');
+          await settle();
+          const second = holdSave();
+          pick('settings.currency', 'JPY');
+          await settle();
+          const land = (): void => {
+            accountHolds({ baseCurrency: 'JPY' });
+            second.land();
+          };
+
+          if (order === 'landed-then-refused') land();
+          first.refuse();
+          await settle();
+          expect(select('settings.currency').value).withContext('the select once the first refusal is in').toBe('JPY');
+          if (order === 'refused-then-landed') land();
+          if (order === 'both-refused') second.refuse();
+          await settle();
+
+          const shown = taken ? 'JPY' : 'USD';
+          expect(select('settings.currency').value).withContext("the select's value").toBe(shown);
+          expect(select('settings.currency').triggerValue).withContext('the words it shows').toContain(`(${shown})`);
+          expect(component.baseCurrency).withContext('the field behind it').toBe(shown);
+          expect(mockTransactionService.resnapshotBaseCurrency.calls.allArgs())
+            .withContext('recalculations')
+            .toEqual(taken ? [['JPY']] : []);
+          expect(notifications.error.calls.count()).withContext('error notices, one for each refused save').toBe(taken ? 1 : 2);
+        });
+
+        it(`shows ${taken ? 'the second date format, which the account took' : "the account's date format"}, and its example, when the first is refused ${when}`, async () => {
+          const first = holdSave();
+          pick('settings.dateFormat', 'DD/MM/YYYY');
+          await settle();
+          const second = holdSave();
+          pick('settings.dateFormat', 'YYYY-MM-DD');
+          await settle();
+          const land = (): void => {
+            accountHolds({ dateFormat: 'YYYY-MM-DD' });
+            second.land();
+          };
+
+          if (order === 'landed-then-refused') land();
+          first.refuse();
+          await settle();
+          expect(select('settings.dateFormat').value).withContext('the select once the first refusal is in').toBe('YYYY-MM-DD');
+          if (order === 'refused-then-landed') land();
+          if (order === 'both-refused') second.refuse();
+          await settle();
+
+          const shown = taken ? 'YYYY-MM-DD' : 'MM/DD/YYYY';
+          expect(select('settings.dateFormat').value).withContext("the select's value").toBe(shown);
+          expect(component.dateFormat).withContext('the field behind it').toBe(shown);
+          expect(field('settings.dateFormat').nativeElement.querySelector('mat-hint').textContent)
+            .withContext('the example under it')
+            .toContain(taken ? '2024-12-31' : '12/31/2024');
+        });
+      }
     });
   });
 });

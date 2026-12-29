@@ -7,6 +7,7 @@ import { StaleReadsService } from './stale-reads.service';
 import {
   AggregateAnswer,
   AggregateOperation,
+  SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH,
   SearchAnswerRecord,
   SearchRecord,
   TransactionFilters,
@@ -101,7 +102,7 @@ export class SearchAnswerHistoryService {
 
     return this.staleReads
       .hold('SearchAnswerHistory', 'saved answers', () =>
-        this.firestoreService.subscribeToCollection<SearchRecord>(this.userAnswersPath, {
+        this.firestoreService.subscribeToCollectionAnswers<SearchRecord>(this.userAnswersPath, {
           orderBy: [{ field: 'lastUsedAt', direction: 'desc' }]
         }))
       .pipe(
@@ -142,7 +143,7 @@ export class SearchAnswerHistoryService {
       return;
     }
 
-    await this.create(userId, fields);
+    if (this.storable(fields)) await this.create(userId, fields);
   }
 
   /**
@@ -165,7 +166,20 @@ export class SearchAnswerHistoryService {
       return;
     }
 
-    await this.create(userId, fields);
+    if (this.storable(fields)) await this.create(userId, fields);
+  }
+
+  /**
+   * Whether the rules would store a new record: a scope whose category id is
+   * longer than they hold one to (SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH) is
+   * refused there, so it is not sent. Asked only before a create: a record
+   * stored before the bound keeps its scope, which an update never writes,
+   * so the rules allow its refresh and it is refreshed as any. The question was answered all the
+   * same; it only takes no slot in the history. Cutting the id instead
+   * would store a scope the figures were not computed over.
+   */
+  private storable(fields: SearchAnswerSnapshot | SearchFilterSnapshot): boolean {
+    return (fields.scope.categoryId?.length ?? 0) <= SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH;
   }
 
   private findByIdentity(

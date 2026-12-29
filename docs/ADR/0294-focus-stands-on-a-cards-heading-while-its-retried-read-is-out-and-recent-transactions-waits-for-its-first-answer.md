@@ -380,6 +380,10 @@ that answers as it is subscribed to, which `failed-reads.spec.ts` holds.
 - **Focus the reader puts on the heading themselves is moved on** when that
   heading's read lands, as above. Nothing on the page marks whose focus it
   is.
+  *Closed by
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  the hold knows whether the focus on its heading is its own, and the
+  landing moves on only that.*
 - **A card's heading takes focus with the browser's own scroll.** A heading
   out of view is scrolled into view. A card's stands right above its failed
   state, so the move is small where the card fits the screen. No card was
@@ -389,6 +393,10 @@ that answers as it is subscribed to, which `failed-reads.spec.ts` holds.
   period selector's chosen button, at the top of the page, and the page
   goes there with it, as it did before this record. A second failure lands
   on *Retry*, which is where the page already stood.
+  *Closed by
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  a landing out of view is focused where it stands while the *Retry* that
+  was pressed is still in view.*
 - **The *Retry* of the other pages still drops focus to the document while
   the read is out**: Budgets, Goals, Recurring, the category manager,
   Reports, Forecast, Import history and Search history, the household, and
@@ -407,6 +415,10 @@ that answers as it is subscribed to, which `failed-reads.spec.ts` holds.
 - **The indicator is not measured on every heading.** The cases cover the
   three that newly take focus, and neither the insights card's title nor
   the page's `h1`. The outline's bottom edge is not read.
+  *Closed by
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  the shared helper reads the outline, and what clips it, on every
+  surface's heading.*
 - **The spinner's words are its name and drawn text both**, as 0282 lists
   for every loading line the shared spinner draws.
 - **No screen reader was run and no device was used.** How the heading, the

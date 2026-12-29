@@ -48,7 +48,7 @@ import { QuickAddService } from '../../core/services/quick-add.service';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
-import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
+import { FocusContext, focusWhenRendered, holdsFocus } from '../../shared/utils/focus-when-rendered';
 import { TranslationService } from '../../core/services/translation.service';
 import {
   NOTICE_MS_PER_EXTRA_SENTENCE,
@@ -315,6 +315,13 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    */
   private pendingOpenClearedFilters = false;
   /**
+   * The cleared set that landing handed the filters panel, as the page holds
+   * it (externalFilters): while the page still holds this very object, the
+   * panel is to take it and send an empty set, and anything else it sends
+   * first was on its way before the clear (see onFiltersChanged).
+   */
+  private pendingOpenClear: TransactionFilters | undefined;
+  /**
    * The ?tx= the page was built with, until the route's first answer has
    * carried it: that one is opened after the first window seed, and every
    * ?tx= after it is opened where the page stands (see ngOnInit).
@@ -535,9 +542,20 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    *
    * An arrival's id lands on the first set the panel sends, whatever it
    * holds. An id parked by a landing that cleared the filters lands only on
-   * a set with no filter in it, the cleared one. Any other set reaching the
-   * page first (a search committed meanwhile, an insight chip, filters handed
-   * over from another page) means the filters have been changed since: the id
+   * a set with no filter in it, the cleared one, and never on a set that
+   * holds a filter.
+   *
+   * Such a set can reach the page before the cleared one in two ways. The
+   * panel takes the cleared set at the next render, and one of its own
+   * timers can fire first: the search box and the amount boxes commit what
+   * was typed a quarter of a second after the last key, and send the old
+   * filters with it. That set is not the reader changing the filters since
+   * the clear, and the panel still takes the cleared set and sends it next,
+   * so the id stays parked for it (#678). It used to be let go there, which
+   * left the filters cleared and said and no row opened. The other way is a
+   * set handed to the panel in the cleared one's place, an insight chip or
+   * filters from another page: the page then no longer holds the cleared set
+   * it parked with (pendingOpenClear), no empty set will follow, and the id
    * is let go, so no form opens later under filters the reader chose.
    */
   onFiltersChanged(filters: TransactionFilters): void {
@@ -549,8 +567,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     const pending = this.pendingOpenTxId;
     if (!pending) return;
     const filtersCleared = this.pendingOpenClearedFilters;
+    if (filtersCleared && this.hasFilterSet() && this.externalFilters() === this.pendingOpenClear) return;
     this.pendingOpenTxId = null;
     this.pendingOpenClearedFilters = false;
+    this.pendingOpenClear = undefined;
     if (filtersCleared && this.hasFilterSet()) return;
     void reset
       .then(() => this.openLinkedTransaction(pending, filtersCleared))
@@ -587,7 +607,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * says and moves nothing.
    */
   private async followTotals(sweep: () => Promise<boolean>): Promise<void> {
-    const held = !!this.totalsGroup()?.contains(this.focus.host.ownerDocument.activeElement);
+    const held = holdsFocus(this.totalsGroup());
     if (held) focusWhenRendered(this.focus, TOTALS_GROUP, { onlyIfDropped: true });
     if (!(await sweep()) || this.destroyRef.destroyed) return;
     this.announcer.announce(this.totalsAnnouncementText(), 'polite', 'replace');
@@ -611,9 +631,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * drawn at a time, so the button found is the one that held focus.
    */
   private focusInPlaceOfRetryTotals(): void {
-    const { host } = this.focus;
-    const active = host.ownerDocument.activeElement;
-    if (!active || active !== host.querySelector(TOTALS_RETRY)) return;
+    if (!holdsFocus(this.focus.host.querySelector(TOTALS_RETRY))) return;
     focusWhenRendered(this.focus, [TOTALS_RETRY, TOTALS_GROUP], { onlyIfDropped: true });
   }
 
@@ -707,11 +725,21 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * through the filters panel, one notice names the row they were cleared
    * for, and the landing runs again after the reset the panel's emission
    * causes (onFiltersChanged), told not to clear a second time. A row the
-   * filters let through is missing for another reason, such as a day with
-   * more rows than the window holds: its date is jumped to, and nothing is
-   * cleared or said. Nor is anything while the refresh or the jump has
-   * failed (the window's loadError), since the list then says nothing of
-   * the filters; with no filter set; or for a row already listed.
+   * filters let through, or one missing with no filter set, is missing for
+   * another reason, such as a day with more rows than the window holds, the
+   * window's edge falling inside it: its date is jumped to, and nothing is
+   * cleared or said. That jump is made with a filter set and with none, and
+   * on the pass after a clear as on the first (#678); a date already jumped
+   * to is not jumped to twice, unless that jump was replaced before it
+   * landed, by a flipped date sort say, and the window that settled does not
+   * hold the date: it is then jumped to once more. After that jump the row is looked for once
+   * more, and the filters are cleared if it came in unlisted: a row that
+   * answers the search by its typo pass alone is let through while the
+   * window lacks it, and is left out once the jump brings it in beside a row
+   * that answers exactly, the typo pass being read over the whole window
+   * (filtersHide). Nothing is cleared, jumped to or said while
+   * the refresh or the jump has failed (the window's loadError), since the
+   * list then says nothing of the filters, nor for a row already listed.
    *
    * The notice says which it was. With dates alone set (onlyDatesSet, read
    * before the clear) it says all dates are shown: the panel opens on this
@@ -726,6 +754,21 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * over it would edit a row being deleted. The reads above leave time to
    * confirm one after View was pressed, so it is looked for after the first
    * read and again before the form opens, and no filter is cleared for it.
+   *
+   * The window is never read while another read of it is out (#678). A save
+   * refreshes the window as it lands, and View can be pressed inside that
+   * refresh: read then, the window is the one from before the save, and the
+   * landing's own refresh and the save's would cross, the later replacing
+   * the earlier unanswered. So the landing waits for the window to settle
+   * before its first look, and again after each read of its own (landed).
+   * A transaction that is gone is said so before any of that.
+   *
+   * The pass after a clear opens nothing under a filter. The cleared set lets
+   * the parked id go as that pass begins (onFiltersChanged), so a search the
+   * reader commits while it still reads the window is applied with nothing
+   * parked to stop on it: the pass looks once its last wait is over, and with
+   * a filter set it scrolls to nothing and opens nothing, as a set that
+   * reaches the page before the pass does (#678). The clear was already said.
    *
    * A page left while any of those reads was out does none of this: it clears
    * nothing, says nothing and opens nothing over the page the reader went to.
@@ -745,41 +788,74 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       sayGone();
       return;
     }
+    await this.windowSource.settled();
+    if (this.destroyRef.destroyed) return;
     const inRange = this.windowSource.isInLoadedRange(transaction.date);
     if (!inRange) {
-      await this.windowSource.jumpTo(transaction.date);
+      await this.landed(this.windowSource.jumpTo(transaction.date));
     } else if (!this.isListed(id)) {
-      await this.windowSource.refresh();
+      await this.landed(this.windowSource.refresh());
     }
     if (this.destroyRef.destroyed) return;
     const mayClear = !filtersCleared && !this.hidden().has(id);
-    if (mayClear && !this.isListed(id) && this.hasFilterSet() && !this.windowSource.loadError()) {
-      if (this.filtersHide(transaction)) {
-        const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
-        const datesAlone = onlyDatesSet(this.currentFilters());
-        this.pendingOpenTxId = id;
-        this.pendingOpenClearedFilters = true;
-        this.applyExternalFilters({});
-        const description = quotedTransactionName(transaction.description, t);
-        this.sayForView(
-          datesAlone
-            ? t('transactions.datesWidenedToShow', { description })
-            : t('transactions.filtersClearedToShow', { description })
-        );
-        return;
-      }
-      if (inRange) {
-        await this.windowSource.jumpTo(transaction.date);
+    if (this.stillToFind(id)) {
+      if (mayClear && this.clearedFiltersFor(transaction)) return;
+      if (inRange || !this.windowSource.isInLoadedRange(transaction.date)) {
+        await this.landed(this.windowSource.jumpTo(transaction.date));
         if (this.destroyRef.destroyed) return;
+        if (mayClear && this.stillToFind(id) && this.clearedFiltersFor(transaction)) return;
       }
     }
     if (this.hidden().has(id)) {
       sayGone();
       return;
     }
+    if (filtersCleared && this.hasFilterSet()) return;
     this.windowSource.requestScrollTo(id);
     if (this.transactionFormIsOpen()) return;
     this.openEditDialog(transaction);
+  }
+
+  /**
+   * Whether View has yet to find its row and may still look: the window does
+   * not list it, the page does not hide it as a row being deleted, and the
+   * last read did not fail, since the list then shows that error and a
+   * second read would take it down.
+   */
+  private stillToFind(id: string): boolean {
+    return !this.isListed(id) && !this.hidden().has(id) && !this.windowSource.loadError();
+  }
+
+  /**
+   * Clears the filters for a row they hide and says so, parking the row for
+   * the reset the cleared set causes (onFiltersChanged). False, with nothing
+   * done, when no filter is set or the filters let the row through.
+   */
+  private clearedFiltersFor(transaction: Transaction): boolean {
+    if (!this.hasFilterSet() || !this.filtersHide(transaction)) return false;
+    const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
+    const datesAlone = onlyDatesSet(this.currentFilters());
+    this.pendingOpenTxId = transaction.id;
+    this.pendingOpenClearedFilters = true;
+    this.applyExternalFilters({});
+    this.pendingOpenClear = this.externalFilters();
+    const description = quotedTransactionName(transaction.description, t);
+    this.sayForView(
+      datesAlone
+        ? t('transactions.datesWidenedToShow', { description })
+        : t('transactions.filtersClearedToShow', { description })
+    );
+    return true;
+  }
+
+  /**
+   * Waits for a read of the window View asked for, and then for the window
+   * to settle: a newer read, a save's refresh or a changed sort, replaces
+   * this one unanswered, and the rows to decide on are the ones it draws.
+   */
+  private async landed(read: Promise<void>): Promise<void> {
+    await read;
+    await this.windowSource.settled();
   }
 
   /**
@@ -898,16 +974,33 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * fails brings the row back, which PendingDeleteService names in the error
    * notice, and the list, which hands focus on as a row leaves, is told it
    * is back.
+   *
+   * An Undo that came too late, over a row the kept deletes' finish had
+   * deleted, leaves the row as gone as a delete carried out. The count
+   * published by then may already lack the row, and no mutation follows to
+   * start another, so the window is refreshed here: its count read, started
+   * after the row left the server, is the one that lets the hidden row go
+   * (`hiddenCounted`), where the header would have stayed one too low. The
+   * list is told, to hand on the focus the Undo notice drops as it leaves.
+   *
+   * A window that ended over such a row, with no Undo pressed
+   * ('deleted-before'), is the same case with nothing to say: the page sent
+   * no delete, so no mutation follows, and the window is refreshed for the
+   * same count read. No notice is opened and the list is told nothing, the
+   * Undo notice having left on its own.
    */
   async onDeleteTransaction(
     transaction: Transaction,
-    list: Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone'>
+    list: Pick<TransactionListComponent, 'deleteFailed' | 'deleteUndone' | 'deleteTooLate'>
   ): Promise<void> {
     this.hide(transaction);
     const outcome = await this.pendingDelete.defer(transaction);
-    if (outcome === 'deleted') {
+    if (outcome === 'deleted' || outcome === 'deleted-before' || outcome === 'too-late') {
       this.markDeleted(transaction.id);
-      if (!this.destroyRef.destroyed) void this.readEarliest();
+      if (this.destroyRef.destroyed) return;
+      void this.readEarliest();
+      if (outcome !== 'deleted') void this.windowSource.refresh();
+      if (outcome === 'too-late') list.deleteTooLate(transaction.id);
       return;
     }
 

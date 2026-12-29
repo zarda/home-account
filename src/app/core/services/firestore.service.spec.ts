@@ -543,7 +543,8 @@ describe('FirestoreService', () => {
       ['subscribeToCollection', over => over.subscribeToCollection('users/u1/transactions')],
       ['subscribeToDocument', over => over.subscribeToDocument('users/u1')],
       ['subscribeToDocumentWithMetadata', over => over.subscribeToDocumentWithMetadata('users/u1')],
-      ['subscribeToCollectionWithMetadata', over => over.subscribeToCollectionWithMetadata('users/u1/transactions')]
+      ['subscribeToCollectionWithMetadata', over => over.subscribeToCollectionWithMetadata('users/u1/transactions')],
+      ['subscribeToCollectionAnswers', over => over.subscribeToCollectionAnswers('users/u1/transactions')]
     ];
 
     const MALFORMED: [string, (over: FirestoreService) => Observable<unknown>][] = [
@@ -553,6 +554,9 @@ describe('FirestoreService', () => {
       ['subscribeToDocument', over => over.subscribeToDocument('users/u1/transactions')],
       ['subscribeToDocumentWithMetadata', over => over.subscribeToDocumentWithMetadata('users/u1/transactions')],
       ['subscribeToCollectionWithMetadata', over => over.subscribeToCollectionWithMetadata('users/u1/transactions', {
+        where: [{ field: 'categoryId', op: 'in', value: [] }]
+      })],
+      ['subscribeToCollectionAnswers', over => over.subscribeToCollectionAnswers('users/u1/transactions', {
         where: [{ field: 'categoryId', op: 'in', value: [] }]
       })]
     ];

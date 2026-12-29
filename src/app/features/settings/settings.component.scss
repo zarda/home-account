@@ -150,10 +150,12 @@
   transition: all 0.2s ease;
   margin-bottom: 8px;
 
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
-    background: var(--surface-hover);
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      background: var(--surface-hover);
+    }
   }
 
   &:active {
@@ -214,9 +216,11 @@
     transition: transform 0.2s ease;
   }
 
-  &:hover .link-card-arrow {
-    transform: translateX(4px);
-    color: var(--color-accent);
+  @media (hover: hover) {
+    &:hover .link-card-arrow {
+      transform: translateX(4px);
+      color: var(--color-accent);
+    }
   }
 }
 

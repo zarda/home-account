@@ -38,6 +38,7 @@ import { TranslationService } from './core/services/translation.service';
 import { WeeklyRecapService } from './core/services/weekly-recap.service';
 import { WidgetSnapshotService } from './core/services/widget-snapshot.service';
 import { APP_BREAKPOINTS } from './core/layout/breakpoints';
+import { joinSentences } from './core/utils/import-review.utils';
 import { addMonths, monthWindow } from './core/utils/transaction-date.utils';
 import {
   FailingListener,
@@ -54,9 +55,12 @@ import {
   createRecurring,
   createTransaction,
   failingListener,
+  fromServer,
   provideNoMotion,
   quietConsole,
 } from './core/services/testing';
+import { outlineClippedBy } from './core/services/testing/focus-indicator';
+import { inView } from './shared/utils/focus-when-rendered';
 import { ImportHistoryComponent } from './features/ai/import/import-history/import-history.component';
 import { SearchAnswerHistoryComponent } from './features/ai/search-history/search-answer-history.component';
 import { BudgetsComponent } from './features/budgets/budgets.component';
@@ -280,6 +284,13 @@ const SURFACES: readonly Surface[] = [
 
 const coded = (code: string): Error => Object.assign(new Error(code), { code });
 
+/** A listener lined up for a read, as either of FirestoreService's two collection reads answers it. */
+type LinedUp = Pick<FailingListener<unknown>, 'stream' | 'answers'>;
+
+/** Every call the two stand-ins for FirestoreService's collection reads took. */
+const opened = (...reads: jasmine.Spy[]): [string, QueryOptions | undefined][] =>
+  reads.flatMap(read => read.calls.allArgs() as [string, QueryOptions | undefined][]);
+
 /** A Retry, the read it reopens, and where focus stands while that read is out and after. */
 interface HeldRetry {
   /** Mounts the surface with its read failed, and hands back the listener its Retry opens. */
@@ -297,6 +308,12 @@ interface HeldRetry {
   tabStop?: boolean;
   /** True for a hold the page is not scrolled to. */
   withoutScroll?: boolean;
+  /**
+   * True for a landing that can stand a screen away from its Retry, as a
+   * tab's label does from a table under it: the surface is then read in a
+   * scroll port 120px high, where the landing is out of view.
+   */
+  farLanding?: boolean;
   answer: () => unknown[];
   landing: string;
 }
@@ -311,6 +328,7 @@ function holdsFocusOnItsHeading({
   hold,
   tabStop = false,
   withoutScroll = false,
+  farLanding = false,
   answer,
   landing,
 }: HeldRetry): void {
@@ -399,36 +417,48 @@ function holdsFocusOnItsHeading({
     expect(document.activeElement).withContext('focus, once the read answered').toBe(elsewhere);
   });
 
-  if (tabStop) {
-    it('leaves a reader who went elsewhere and came back to its heading, a tab stop, on it once the read answers', async () => {
-      const second = await failedThenHeld();
+  it('leaves a reader who held focus elsewhere at the press and went to its heading while the read was out on it, the hold having never stood', async () => {
+    const second = await failedThenHeld();
+    focusElsewhere();
 
-      await press(retry);
-      expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
-      focusElsewhere();
-      held().focus();
-      expect(document.activeElement).withContext('focus, brought back by the reader').toBe(held());
+    found(retry).click();
+    await settle();
+    held().focus();
+    expect(document.activeElement).withContext('focus, put on the heading by the reader').toBe(held());
 
-      second.emit(answer());
-      await settle();
+    second.emit(answer());
+    await settle();
 
-      expect(document.activeElement).withContext('focus, once the read answered').toBe(held());
-    });
+    expect(document.activeElement).withContext('focus, once the read answered').toBe(held());
+  });
 
-    it('leaves that reader on its heading when the retried read fails again', async () => {
-      const second = await failedThenHeld();
+  it(`leaves a reader who went elsewhere and came back to its heading${tabStop ? ', a tab stop,' : ''} on it once the read answers`, async () => {
+    const second = await failedThenHeld();
 
-      await press(retry);
-      focusElsewhere();
-      held().focus();
+    await press(retry);
+    expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
+    focusElsewhere();
+    held().focus();
+    expect(document.activeElement).withContext('focus, brought back by the reader').toBe(held());
 
-      second.fail(coded('unavailable'));
-      await settle();
+    second.emit(answer());
+    await settle();
 
-      expect(document.activeElement).withContext('focus, once the read failed again').toBe(held());
-    });
+    expect(document.activeElement).withContext('focus, once the read answered').toBe(held());
+  });
 
-  }
+  it('leaves that reader on its heading when the retried read fails again', async () => {
+    const second = await failedThenHeld();
+
+    await press(retry);
+    focusElsewhere();
+    held().focus();
+
+    second.fail(coded('unavailable'));
+    await settle();
+
+    expect(document.activeElement).withContext('focus, once the read failed again').toBe(held());
+  });
 
   if (tabStop && heldAgain) {
     it('still hands focus on from a second Retry after a reader came back to its heading on the first', async () => {
@@ -450,6 +480,55 @@ function holdsFocusOnItsHeading({
     });
   }
 
+  if (!tabStop) {
+    it("draws the app's one focus indicator whole on its heading while the retried read is out", async () => {
+      await failedThenHeld();
+
+      await press(retry);
+
+      const title = held();
+      expect(document.activeElement).withContext('focus, while the read is out').toBe(title);
+      expect(title.matches(':focus-visible')).withContext('the heading, focused by the keyboard').toBeTrue();
+      const style = getComputedStyle(title);
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-primary)';
+      title.appendChild(probe);
+      const primary = getComputedStyle(probe).color;
+      probe.remove();
+      expect(style.outlineStyle).withContext('the outline').toBe('solid');
+      expect(style.outlineWidth).withContext("the outline's width").toBe('2px');
+      expect(style.outlineOffset).withContext("the outline's offset").toBe('2px');
+      expect(style.outlineColor).withContext("the outline's colour").toBe(primary);
+      expect(outlineClippedBy(title)).withContext('the boxes that cut the outline off').toEqual([]);
+    });
+  }
+
+  if (farLanding) {
+    it('focuses a landing that stands out of view where it stands, and leaves the page where the reader pressed', async () => {
+      const second = await failedThenHeld();
+      const port = root();
+      port.style.display = 'block';
+      port.style.height = '120px';
+      port.style.overflowY = 'auto';
+      await settle();
+
+      await press(retry);
+      expect(document.activeElement).withContext('focus, while the read is out').toBe(held());
+      second.emit(answer());
+      const before = port.scrollTop;
+      const focus = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
+      await settle();
+
+      const target = found(landing);
+      expect(document.activeElement).withContext('focus, once the read answered').toBe(target);
+      expect(focus.calls.all().filter(call => call.object === target).map(call => call.args))
+        .withContext("the landing's focus")
+        .toEqual([[{ preventScroll: true }]]);
+      expect(inView(target)).withContext('the landing, in view').toBeFalse();
+      expect(port.scrollTop).withContext('the port, where it stood as the read answered').toBe(before);
+    });
+  }
+
   if (withoutScroll) {
     it('stands focus on its heading without scrolling the page to it', async () => {
       await failedThenHeld();
@@ -466,7 +545,8 @@ function holdsFocusOnItsHeading({
 describe('A read that fails at its listener (#564)', () => {
   let firestore: MockFirestoreService;
   let listen: jasmine.Spy;
-  let queued: Map<string, Observable<unknown[]>[]>;
+  let listenForAnswers: jasmine.Spy;
+  let queued: Map<string, LinedUp[]>;
   let fixture: ComponentFixture<unknown>;
   let reload: jasmine.Spy;
   /** True for a case set in the native app, which has no page to reload; read as the first failed state is built. */
@@ -482,13 +562,13 @@ describe('A read that fails at its listener (#564)', () => {
    */
   function line<T>(surface: Surface, listener: FailingListener<T>): FailingListener<T> {
     const path = pathOf(surface);
-    queued.set(path, [...(queued.get(path) ?? []), listener.stream as Observable<unknown[]>]);
+    queued.set(path, [...(queued.get(path) ?? []), listener as LinedUp]);
     return listener;
   }
 
   /** How many listeners the surface's collection has been asked for. */
   function listeners(surface: Surface): number {
-    return listen.calls.allArgs().filter(([path]) => path === pathOf(surface)).length;
+    return opened(listen, listenForAnswers).filter(([path]) => path === pathOf(surface)).length;
   }
 
   function settle(): void {
@@ -529,7 +609,10 @@ describe('A read that fails at its listener (#564)', () => {
     queued = new Map();
     firestore = new MockFirestoreService();
     listen = spyOn(firestore, 'subscribeToCollection').and.callFake(
-      ((path: string) => queued.get(path)?.shift() ?? of([])) as never
+      ((path: string) => queued.get(path)?.shift()?.stream ?? of([])) as never
+    );
+    listenForAnswers = spyOn(firestore, 'subscribeToCollectionAnswers').and.callFake(
+      ((path: string) => queued.get(path)?.shift()?.answers ?? of(fromServer([]))) as never
     );
     const auth = new MockAuthService();
     auth.setAuthenticated(true, USER);
@@ -709,7 +792,7 @@ describe('A read that fails at its listener (#564)', () => {
         expect(host().querySelector('app-load-failed button')).withContext('a button that could do nothing').toBeNull();
         expect(alert?.textContent?.replace(/\s+/g, ' ').trim())
           .withContext('the alert')
-          .toBe(`${say(surface.sentence)} ${say('common.reopenApp')}`);
+          .toBe(joinSentences(say, say(surface.sentence), say('common.reopenApp')));
         expect(document.activeElement).withContext('focus').toBe(alert);
         expect(reload).not.toHaveBeenCalled();
       });
@@ -799,7 +882,8 @@ const windowFrom = (start: Date): string => `${TRANSACTIONS}#from:${start.getTim
 
 describe("A period's read that fails at its listener (#564)", () => {
   let listen: jasmine.Spy;
-  let queued: Map<string, Observable<unknown[]>[]>;
+  let listenForAnswers: jasmine.Spy;
+  let queued: Map<string, LinedUp[]>;
   let fixture: ComponentFixture<unknown>;
 
   const say = catalogTranslator('en', { strict: true });
@@ -818,7 +902,7 @@ describe("A period's read that fails at its listener (#564)", () => {
    * answered with. A read with none lined up answers an empty list.
    */
   function line<T>(read: string, listener: FailingListener<T> = failingListener<T>()): FailingListener<T> {
-    queued.set(read, [...(queued.get(read) ?? []), listener.stream as Observable<unknown[]>]);
+    queued.set(read, [...(queued.get(read) ?? []), listener as LinedUp]);
     return listener;
   }
 
@@ -829,12 +913,12 @@ describe("A period's read that fails at its listener (#564)", () => {
    */
   function lineShutDown(read: string): void {
     const refused = throwError(() => coded('failed-precondition'));
-    queued.set(read, [...(queued.get(read) ?? []), refused]);
+    queued.set(read, [...(queued.get(read) ?? []), { stream: refused, answers: refused }]);
   }
 
   /** How many listeners `read` has been asked for. */
   function listeners(read: string): number {
-    return listen.calls.allArgs().filter(([path, options]) => readOf(path, options) === read).length;
+    return opened(listen, listenForAnswers).filter(([path, options]) => readOf(path, options) === read).length;
   }
 
   function settle(): void {
@@ -875,7 +959,11 @@ describe("A period's read that fails at its listener (#564)", () => {
     queued = new Map();
     const firestore = new MockFirestoreService();
     listen = spyOn(firestore, 'subscribeToCollection').and.callFake(
-      ((path: string, options?: QueryOptions) => queued.get(readOf(path, options))?.shift() ?? of([])) as never
+      ((path: string, options?: QueryOptions) => queued.get(readOf(path, options))?.shift()?.stream ?? of([])) as never
+    );
+    listenForAnswers = spyOn(firestore, 'subscribeToCollectionAnswers').and.callFake(
+      ((path: string, options?: QueryOptions) =>
+        queued.get(readOf(path, options))?.shift()?.answers ?? of(fromServer([]))) as never
     );
     const auth = new MockAuthService();
     auth.setAuthenticated(true, USER);
@@ -1162,8 +1250,96 @@ describe("A period's read that fails at its listener (#564)", () => {
         retry: '.reports-tabs .mat-mdc-tab-body-active .load-failed-retry',
         hold: 'h1.page-title',
         withoutScroll: true,
+        farLanding: true,
         answer: lunch,
         landing: '.reports-tabs .mat-mdc-tab-body-active app-chart-data-table button',
+      });
+
+      /** The period's first read failed, its Retry pressed with focus on it, and the retried read left out. */
+      async function retriedAndOut(): Promise<void> {
+        const first = line(thisMonth());
+        mount(ReportsComponent);
+        fail(first, 'unavailable');
+        await landed();
+        line(thisMonth());
+        press('.reports-tabs .load-failed-retry');
+        await landed();
+        expect(document.activeElement).withContext('focus, while the retried read is out').toBe(host().querySelector('h1.page-title'));
+      }
+
+      const lastMonthsLunch = (): unknown[] => [
+        createTransaction({
+          id: 'supper',
+          amount: 42.5,
+          date: Timestamp.fromDate(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15)),
+        }),
+      ];
+
+      it('hands focus on from its heading once the read that replaced the retried one answers, where the period was changed by a tap that took no focus', async () => {
+        await retriedAndOut();
+        const replacing = line(lastMonth());
+
+        host().querySelector<HTMLElement>('app-period-selector mat-button-toggle[value="lastMonth"] button')!.click();
+        await landed();
+        expect(document.activeElement).withContext('focus, while the replacing read is out').toBe(host().querySelector('h1.page-title'));
+
+        replacing.emit(lastMonthsLunch());
+        await landed();
+
+        const landing = body().querySelector<HTMLElement>('app-chart-data-table button');
+        expect(landing).withContext("the body's first control").not.toBeNull();
+        expect(document.activeElement).withContext('focus, once the replacing read answered').toBe(landing);
+      });
+
+      it('hands focus from its heading to Retry when the read that replaced the retried one fails', async () => {
+        await retriedAndOut();
+        const replacing = line(lastMonth());
+
+        host().querySelector<HTMLElement>('app-period-selector mat-button-toggle[value="lastMonth"] button')!.click();
+        await landed();
+        fail(replacing, 'unavailable');
+        await landed();
+
+        const again = host().querySelector<HTMLElement>('.load-failed-retry');
+        expect(again).withContext('the Retry, shown again').not.toBeNull();
+        expect(document.activeElement).withContext('focus').toBe(again);
+      });
+
+      it('leaves focus on the period control a reader changed the period with, when the read that replaced the retried one answers', async () => {
+        await retriedAndOut();
+        const replacing = line(lastMonth());
+
+        choosePeriod('lastMonth');
+        await landed();
+        const pressed = document.activeElement;
+        expect(pressed?.closest('app-period-selector')).withContext('focus, on the period selector').not.toBeNull();
+        replacing.emit(lastMonthsLunch());
+        await landed();
+
+        expect(document.activeElement).withContext('focus').toBe(pressed);
+      });
+
+      it('owes no landing to a period change that follows a retried read which answered', async () => {
+        const first = line(thisMonth());
+        mount(ReportsComponent);
+        fail(first, 'unavailable');
+        await landed();
+        const second = line(thisMonth());
+        press('.reports-tabs .load-failed-retry');
+        second.emit(lunch());
+        await landed();
+        (document.activeElement as HTMLElement | null)?.blur();
+        expect(document.activeElement).withContext('focus, left on the document before the change').toBe(document.body);
+        const replacing = line(lastMonth());
+
+        host().querySelector<HTMLElement>('app-period-selector mat-button-toggle[value="lastMonth"] button')!.click();
+        await landed();
+        replacing.emit(lastMonthsLunch());
+        await landed();
+
+        expect(document.activeElement)
+          .withContext('focus, still on the document, where an owed landing would have taken it')
+          .toBe(document.body);
       });
     });
 
@@ -1403,6 +1579,62 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(document.activeElement).withContext('focus').toBe(container);
       });
 
+      it("hands focus to Monthly Details' table at a width the app gives, the table keeping its 500px floor, where the returning column takes it 6px past its container", async () => {
+        if (TestBed.inject(BreakpointObserver).isMatched(APP_BREAKPOINTS.mobile)) {
+          pending('a phone-wide window never draws the returning column');
+          return;
+        }
+        const scrolledBy = (box: HTMLElement): number => box.scrollWidth - box.clientWidth;
+        const FLOOR_PX = 500;
+        const PAST_PX = 6;
+        const face = "Verdana, 'DejaVu Sans', sans-serif";
+        const pinFace = (): void => {
+          host().style.fontFamily = face;
+          for (const token of ['--mat-sys-body-large-font', '--mat-sys-body-small-font', '--mat-sys-label-large-font']) {
+            host().style.setProperty(token, face);
+          }
+        };
+        /** The narrowest the table can be laid, read with its floor and its width taken off for the reading alone. */
+        const narrowest = (table: HTMLElement): number => {
+          const { minWidth, width } = table.style;
+          table.style.minWidth = '0';
+          table.style.width = 'min-content';
+          const read = table.offsetWidth;
+          table.style.minWidth = minWidth;
+          table.style.width = width;
+          return read;
+        };
+
+        const wide = await retryTheComparison(1100, async () => pinFace());
+        const withColumn = narrowest(wide.querySelector<HTMLElement>('table')!);
+        fixture.destroy();
+        if (withColumn - PAST_PX < FLOOR_PX) {
+          pending(`this face lays the table with its column in ${withColumn}px, under the 500px floor that would then absorb the column`);
+          return;
+        }
+
+        const container = await retryTheComparison(1100, async () => {
+          pinFace();
+          const without = host().querySelector<HTMLElement>('app-monthly-comparison .table-container')!;
+          host().style.width = `${host().offsetWidth - without.clientWidth + withColumn - PAST_PX}px`;
+          await afterTwoFrames();
+          settle();
+
+          expect(without.clientWidth).withContext('the container, px').toBe(withColumn - PAST_PX);
+          expect(getComputedStyle(without.querySelector('table')!).minWidth).withContext("the table's floor, as the app sets it").toBe(`${FLOOR_PX}px`);
+          expect(scrolledBy(without)).withContext('the table without the column, past its container, px').toBeLessThanOrEqual(1);
+          expect(without.hasAttribute('tabindex')).withContext('the container without the column, a tab stop').toBeFalse();
+        });
+
+        expect(container.querySelector<HTMLElement>('th:last-child')!.textContent?.trim())
+          .withContext('the returned column')
+          .toBe(say('reports.yoyChange'));
+        expect(scrolledBy(container)).withContext('the table with the column, past its container, px').toBeGreaterThan(1);
+        expect(container.getAttribute('tabindex')).withContext('the container, a tab stop').toBe('0');
+        expect(container.getAttribute('role')).withContext("the container's role").toBe('region');
+        expect(document.activeElement).withContext('focus').toBe(container);
+      });
+
       it('hands focus back to its Retry when the retried read fails again', async () => {
         const before = failingListener<unknown>();
         await mountOnMonthly(before);
@@ -1432,6 +1664,7 @@ describe("A period's read that fails at its listener (#564)", () => {
           retry: 'app-monthly-comparison .prior-year-failed .load-failed-retry',
           hold: 'app-monthly-comparison #monthly-details-title',
           withoutScroll: true,
+          farLanding: true,
           answer: lunchLastYear,
           landing: '.reports-tabs [role="tab"][aria-selected="true"]',
         });
@@ -1773,7 +2006,129 @@ describe("A period's read that fails at its listener (#564)", () => {
         ...onTheDashboard(() => thisMonth()),
         retry: '.period-load-failed .load-failed-retry',
         hold: 'h1.page-title',
+        farLanding: true,
         answer: lunch,
+        landing: 'app-period-selector .mat-button-toggle-checked button',
+      });
+    });
+
+    describe('in its comparison with the period before (#675)', () => {
+      const LINE = '.previous-period-failed';
+      const RETRY = `${LINE} .load-failed-retry`;
+      const sentence = (): string | undefined => host().querySelector(`${LINE} [role="alert"]`)?.textContent?.trim();
+      const compared = (): boolean => (host().querySelector('app-financial-summary')?.textContent ?? '').includes(say('dashboard.vsPreviousPeriod'));
+      const supper = (): unknown[] => [
+        createTransaction({
+          id: 'supper',
+          amount: 40,
+          date: Timestamp.fromDate(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 15)),
+        }),
+      ];
+
+      beforeEach(() => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+      });
+
+      it('says the period before could not be loaded, under the totals it leaves standing, with a Retry', () => {
+        const before = line(lastMonth());
+        mount(DashboardComponent);
+        expect(host().querySelector(LINE)).withContext('the line, while the read is out').toBeNull();
+
+        fail(before, 'unavailable');
+
+        expect(sentence()).withContext('the sentence, as an alert').toBe(say('dashboard.previousPeriodLoadFailed'));
+        expect(host().querySelector(RETRY)?.textContent).withContext('the button').toContain(say('common.retry'));
+        expect(host().querySelector('app-financial-summary')?.textContent).withContext('the totals').toContain('$42.50');
+        expect(compared()).withContext('a comparison drawn').toBeFalse();
+        const order = host().querySelector('app-financial-summary')!.compareDocumentPosition(host().querySelector(LINE)!);
+        expect(order & Node.DOCUMENT_POSITION_FOLLOWING).withContext('the line, after the totals').toBeTruthy();
+      });
+
+      for (const code of ['aborted', 'permission-denied']) {
+        it(`says nothing when the first read of the period before stops with ${code}, which is no failure`, () => {
+          const before = line(lastMonth());
+          mount(DashboardComponent);
+
+          fail(before, code);
+
+          expect(host().querySelector(LINE)).toBeNull();
+        });
+      }
+
+      it('says nothing of a read that stops after it answered, and keeps the comparison', () => {
+        const before = line(lastMonth());
+        mount(DashboardComponent);
+        before.emit(supper());
+        settle();
+        expect(compared()).withContext('the comparison, once answered').toBeTrue();
+
+        fail(before, 'permission-denied');
+
+        expect(host().querySelector(LINE)).toBeNull();
+        expect(compared()).withContext('the comparison, after the stop').toBeTrue();
+      });
+
+      it('takes the line away while its Retry is out, and draws the comparison once that answers', async () => {
+        const second = await failedThenHeld(lastMonth());
+
+        press(RETRY);
+
+        expect(listeners(lastMonth())).withContext('reads of the period before').toBe(2);
+        expect(host().querySelector(LINE)).withContext('the line, while the read is out').toBeNull();
+
+        second.emit(supper());
+        settle();
+
+        expect(host().querySelector(LINE)).withContext('the line, once answered').toBeNull();
+        expect(compared()).withContext('the comparison').toBeTrue();
+      });
+
+      for (const code of ['unavailable', 'permission-denied']) {
+        it(`stands failed again, focus back on its Retry, when the retried read stops with ${code}`, async () => {
+          const second = await failedThenHeld(lastMonth());
+
+          press(RETRY);
+          fail(second, code);
+
+          expect(sentence()).toBe(say('dashboard.previousPeriodLoadFailed'));
+          expect(document.activeElement).withContext('focus').toBe(host().querySelector(RETRY));
+        });
+      }
+
+      it('lets the line go with the period it was of, when another period is chosen', async () => {
+        await failedThenHeld(lastMonth());
+        expect(sentence()).withContext('the line, before the change').toBeDefined();
+
+        host().querySelector<HTMLElement>('app-period-selector mat-button-toggle[value="lastMonth"] button')!.click();
+        settle();
+
+        expect(host().querySelector(LINE)).toBeNull();
+      });
+
+      it("reads the period before again on the period's own Retry, and stands failed again if that is refused", () => {
+        const period = line(thisMonth());
+        queued.set(thisMonth(), [period as LinedUp]);
+        const before = line(lastMonth());
+        mount(DashboardComponent);
+        fail(before, 'unavailable');
+        fail(period, 'unavailable');
+        expect(host().querySelector(LINE)).withContext('the line, with the totals gone').toBeNull();
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const second = line(lastMonth());
+
+        press('.period-load-failed .load-failed-retry');
+        fail(second, 'permission-denied');
+
+        expect(listeners(lastMonth())).withContext('reads of the period before').toBe(2);
+        expect(sentence()).withContext('the line, the totals back').toBe(say('dashboard.previousPeriodLoadFailed'));
+      });
+
+      holdsFocusOnItsHeading({
+        ...onTheDashboard(() => lastMonth()),
+        retry: RETRY,
+        hold: 'h1.page-title',
+        withoutScroll: true,
+        answer: supper,
         landing: 'app-period-selector .mat-button-toggle-checked button',
       });
     });
@@ -2604,7 +2959,7 @@ describe("A period's read that fails at its listener (#564)", () => {
       it('leaves the budgets line out while the budgets read is not read, a held Retry included, and brings it back once it answers', () => {
         const first = line(BUDGETS);
         mount(DashboardComponent);
-        expect(recapLine('.recap-budgets')).withContext('the budgets line, before the stop').not.toBeNull();
+        expect(recapLine('.recap-budgets')).withContext('the budgets line, while the first read is out').toBeNull();
 
         fail(first, 'unavailable');
 
@@ -3144,13 +3499,75 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(summarise.calls.count()).withContext('summaries asked for').toBe(requests + 1);
       });
 
-      it('writes the summary again when the budgets arrive after it was written', async () => {
+      it("writes no summary while the budgets' first read is out, and one, with the budgets, once it answers", async () => {
         const budgets = line(BUDGETS);
         mount(DashboardComponent);
         await landed();
+        expect(summarise.calls.count()).withContext('summaries asked for, before the budgets').toBe(0);
+        expect(card()?.querySelector('app-loading-spinner')).withContext("the card's spinner, meanwhile").not.toBeNull();
+
+        budgets.emit(books());
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(1);
+        expect(budgetsSummarised().length).withContext('budgets summarised').toBe(1);
+        expect(note()).withContext('the note').toBeNull();
+      });
+
+      it("writes one summary, with its note, once the budgets' first read fails", async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        await landed();
+        expect(summarise.calls.count()).withContext('summaries asked for, before the stop').toBe(0);
+
+        fail(budgets, 'unavailable');
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(1);
+        expect(sentence()).withContext('the sentence').toBe(say('ai.budgetsLeftOut'));
+      });
+
+      it("keeps the summary drawn and asks for no second one while a Retry of the failed budgets read is out, and once it fails again", async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        fail(budgets, 'unavailable');
+        await landed();
+        expect(summarise.calls.count()).withContext('summaries asked for, before the Retry').toBe(1);
+        const again = line(BUDGETS);
+
+        press(NOTE_RETRY);
+        await landed();
+
+        expect(card()!.querySelector('.structured-content')?.textContent?.trim()).withContext('the summary, with the Retry out').toBe('A summary.');
+        expect(card()!.querySelector('app-loading-spinner')).withContext("the card's spinner, with the Retry out").toBeNull();
+
+        fail(again, 'unavailable');
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(1);
+        expect(card()!.querySelector('.structured-content')?.textContent?.trim()).withContext('the summary, once the Retry failed').toBe('A summary.');
+        expect(sentence()).withContext('the sentence').toBe(say('ai.budgetsLeftOut'));
+      });
+
+      it("writes one summary, with no note, once the budgets' first read is refused", async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        await landed();
+
+        fail(budgets, 'permission-denied');
+        await landed();
+
+        expect(summarise.calls.count()).withContext('summaries asked for').toBe(1);
+        expect(note()).withContext('the note').toBeNull();
+      });
+
+      it('writes the summary again when a budget is added after it was written', async () => {
+        const budgets = line(BUDGETS);
+        mount(DashboardComponent);
+        budgets.emit([]);
+        await landed();
         const requests = summarise.calls.count();
-        expect(requests).withContext('summaries asked for, before the budgets').toBeGreaterThan(0);
-        expect(budgetsSummarised().length).withContext('budgets summarised, before they arrive').toBe(0);
+        expect(requests).withContext('summaries asked for, with no budget').toBe(1);
 
         budgets.emit(books());
         await landed();

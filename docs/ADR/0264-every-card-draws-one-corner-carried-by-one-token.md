@@ -223,6 +223,9 @@ the not-loaded note, and the two high-contrast palettes at these widths.
   `/transactions` at 375px, in journey 197's further reading. It is
   still in no list of the spec.
   Read in view on 2026-12-23: 16px on its four corners at 375px again.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  it is in the list of drawn cards.*
 - **The spec's two lists are written by hand.** A new card's class has to
   be added to one of them to be held.
 - **`.select-bar.selecting` on Transactions draws `--radius-lg`.** It is a

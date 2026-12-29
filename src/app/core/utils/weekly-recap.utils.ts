@@ -12,6 +12,7 @@ import {
   dayKey,
   weekWindow,
 } from './transaction-date.utils';
+import { swallowed } from './swallowed.utils';
 
 /** 09:00 local, the hour the bill reminders already use. */
 export const RECAP_NUDGE_HOUR = 9;
@@ -198,7 +199,8 @@ export function readDismissedRecapWeek(uid: string): string | null {
 export function writeDismissedRecapWeek(uid: string, key: string): void {
   try {
     localStorage.setItem(weeklyRecapStorageKeys(uid).dismissed, key);
-  } catch {
+  } catch (error) {
+    swallowed(error, 'a refused write costs one repeat of the card, never a failed dismissal');
   }
 }
 
@@ -211,6 +213,7 @@ export function clearWeeklyRecapDeviceState(uid: string): void {
   try {
     localStorage.removeItem(keys.dismissed);
     localStorage.removeItem(keys.narrative);
-  } catch {
+  } catch (error) {
+    swallowed(error, 'a store that refuses removal refuses reads too, so neither key can be acted on');
   }
 }

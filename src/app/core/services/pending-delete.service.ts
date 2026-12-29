@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { DEFAULT_UNDO_WINDOW_SECONDS, Transaction, effectiveUndoWindowMs, undoWindowLabel } from '../../models';
+import { DEFAULT_UNDO_WINDOW_SECONDS, Transaction, undoWindowLabel } from '../../models';
 import { AnnouncerService } from './announcer.service';
 import { AuthService } from './auth.service';
 import { ActionNotice, NotificationService } from './notification.service';
@@ -14,6 +14,7 @@ import {
 import { DeleteLandedError, TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
+import { UndoWindowService } from './undo-window.service';
 
 /**
  * How long a deleted transaction's Undo is offered to an account that chose
@@ -31,9 +32,20 @@ export const SIGN_OUT_WAIT_MS = 5_000;
  * in (nobody, or someone else). Nobody is told of that last one, and the
  * device keeps it for that account's next signed-in start
  * (pending-delete-store.ts). A delete whose commit landed is carried out,
- * whether or not the budget recalculation after it was.
+ * whether or not the budget recalculation after it was. 'too-late' is a
+ * delete carried out too, by the kept deletes' finish, with its Undo pressed
+ * after: the row is as gone as one deleted, and the caller is told apart
+ * since the row left the server before this outcome, not with it.
+ * 'deleted-before' is the same delete with no Undo pressed, its window
+ * ended or flushed: this page sent no delete of its own, so no mutation of
+ * its own follows the outcome, and nothing is said. Either of the two ends
+ * 'signed-out' instead, its record kept, when the kept deletes' finish made
+ * the delete with the account that asked no longer signed in.
  */
-export type PendingDeleteOutcome = 'undone' | 'deleted' | 'failed' | 'signed-out';
+export type PendingDeleteOutcome = 'undone' | 'deleted' | 'deleted-before' | 'too-late' | 'failed' | 'signed-out';
+
+/** What a kept delete's finish made of its row: deleted, deleted with its budget recalculation owed, or not deleted. */
+type KeptFinish = 'made' | 'owed' | 'failed';
 
 /** The one delete waiting for its window to end. */
 interface Pending {
@@ -86,7 +98,8 @@ interface Pending {
  * was left once neither holds it. The notice has no duration of its own: it
  * stays up under a dialog, and is neither shown nor announced again once
  * the dialog has gone. Its length is the one the account chose
- * (effectiveUndoWindowMs), read as each delete is asked for; a window the
+ * (effectiveUndoWindowMs), or one just picked in Settings whose save has
+ * not answered yet (UndoWindowService), read as each delete is asked for; a window the
  * account turned off runs no timer, and its delete waits for a flush,
  * another delete, or its notice leaving. A notice that leaves the screen
  * for any other reason than its Undo (another notice took its place) makes
@@ -112,6 +125,7 @@ export class PendingDeleteService {
   private transactions = inject(TransactionService);
   private notifications = inject(NotificationService);
   private auth = inject(AuthService);
+  private undoWindow = inject(UndoWindowService);
   private announcer = inject(AnnouncerService);
   private translation = inject(TranslationService);
   private zone = inject(NgZone);
@@ -124,7 +138,9 @@ export class PendingDeleteService {
   /** Deletes running now; a flush resolves once they have all settled. */
   private readonly running = new Set<Promise<void>>();
   /** Deletes that failed and are not yet told (reportFailures), oldest first. */
-  private readonly failed: Pick<Pending, 'owner' | 'name'>[] = [];
+  private readonly failed: (Pick<Pending, 'owner' | 'name'> & { sentence: string })[] = [];
+  /** What the kept deletes' finish made of each row it is deleting, or deleted under a delete this page waits on (finishingKept). */
+  private readonly keptFinishes = new Map<string, Promise<KeptFinish>>();
   /** What lets go of each row lock this page holds or has asked for (holdLock). */
   private readonly heldLocks = new Set<() => void>();
 
@@ -178,7 +194,7 @@ export class PendingDeleteService {
     const release = this.holdLock(owner, transaction.id);
     if (owner) keepDelete(owner, transaction);
 
-    const windowMs = effectiveUndoWindowMs(this.auth.currentUser()?.preferences);
+    const windowMs = this.undoWindow.windowMs();
     const t = (key: string, params?: Record<string, string | number>) => this.translation.t(key, params);
     const name = quotedTransactionName(transaction.description, t);
     const undo = this.translation.t('common.undo');
@@ -204,6 +220,7 @@ export class PendingDeleteService {
       notice,
       settle: (result, budgetOwed = false) => {
         this.unsettled.delete(transaction.id);
+        this.keptFinishes.delete(transaction.id);
         if (owner && budgetOwed) markKeptDeleteLanded(owner, transaction.id);
         else if (owner && result !== 'signed-out') forgetKeptDelete(owner, transaction.id);
         release();
@@ -267,6 +284,32 @@ export class PendingDeleteService {
   }
 
   /**
+   * Told by the kept deletes' finish (pending-delete-resume.ts) that it is
+   * deleting this row now, with the promise of that delete. The finish left
+   * the row alone while this page held it; a row the reader confirms again
+   * after the finish began its delete is deleted under this page's Undo all
+   * the same, and that Undo must not say it restored a row that is gone
+   * (takeBack, #621).
+   *
+   * What the delete came to is kept while it runs, and after it only for a
+   * delete this page still waits on: a delete that failed left the row
+   * standing, and one made with no Undo of this page over it is nobody's to
+   * take back, so either is forgotten as it ends. The rest goes as the page's
+   * own delete settles.
+   */
+  finishingKept(id: string, made: Promise<unknown>): void {
+    const came: Promise<KeptFinish> = made.then(
+      () => 'made',
+      error => (error instanceof DeleteLandedError ? 'owed' : 'failed')
+    );
+    this.keptFinishes.set(id, came);
+    void came.then(result => {
+      if (this.keptFinishes.get(id) !== came) return;
+      if (result === 'failed' || !this.unsettled.has(id)) this.keptFinishes.delete(id);
+    });
+  }
+
+  /**
    * Makes the waiting delete real now, and resolves once every delete
    * running has settled, so a sign-out door that awaits it signs out after
    * the delete, never in the middle of it.
@@ -307,28 +350,87 @@ export class PendingDeleteService {
    * keeps waiting, leaves the delete to run as it would, and a lock granted
    * after its delete settled is let go at once. Nothing here throws or
    * leaves a rejection unhandled.
+   *
+   * The request carries an abort signal, which letting go raises (#621). A
+   * request still queued behind another holder then leaves the queue, where
+   * it used to stay until it was granted and let go, and another tab's start
+   * meanwhile found the row's lock asked for and skipped the row. A lock
+   * already granted is not touched by the signal: it goes as the promise it
+   * holds resolves.
    */
   private holdLock(owner: string | null, id: string): () => void {
     let letGo!: () => void;
     const held = new Promise<void>(resolve => (letGo = resolve));
+    const asking = new AbortController();
     const release = () => {
       this.heldLocks.delete(release);
       letGo();
+      asking.abort();
     };
     if (!owner || !this.locks) return release;
     this.heldLocks.add(release);
     try {
-      void this.locks.request(pendingDeleteLockName(owner, id), () => held).catch(release);
+      void this.locks
+        .request(pendingDeleteLockName(owner, id), { signal: asking.signal }, () => held)
+        .catch(release);
     } catch {
       release();
     }
     return release;
   }
 
+  /**
+   * Undo: the delete is taken back and the row announced restored, unless
+   * the kept deletes' finish is deleting the row or has deleted it since
+   * (finishingKept). Then nothing is restored until that delete has said how
+   * it went. Made, the row is gone: the delete ends 'too-late', its
+   * record marked landed when the budget is still owed, and the reader is
+   * told the Undo came too late, in an error notice opened as a failed
+   * delete's is, once no Undo notice is up (reportFailures).
+   *
+   * Signed in means one thing in both branches that ask it, and the same as
+   * in finish (signedInFor): the page's signal names the account that asked
+   * and the SDK's session still does too, so another tab's sign-out counts
+   * before this page's signal has moved. Made with that account no longer
+   * signed in, nobody is told and the delete ends 'signed-out' with its
+   * record kept for that account's next start, which sweeps the receipt and
+   * recalculates the budget. Failed, the row still stands and is restored as
+   * ever, while that account is still signed in. Failed with it no longer
+   * signed in, nothing is announced: the delete ends 'signed-out', and its
+   * record goes all the same, since its reader took the delete back and no
+   * later start may make it. The Undo notice goes at the press either way,
+   * and the row stays this page's to settle meanwhile (holds).
+   */
   private takeBack(record: Pending): void {
     this.pending = null;
     this.stop(record);
     record.notice.dismiss();
+    const keptFinish = this.keptFinishes.get(record.id);
+    if (!keptFinish) {
+      this.restore(record);
+      return;
+    }
+    void keptFinish.then(result => {
+      if (result === 'failed') {
+        if (this.signedInFor(record)) {
+          this.restore(record);
+          return;
+        }
+        if (record.owner) forgetKeptDelete(record.owner, record.id);
+        record.settle('signed-out');
+        return;
+      }
+      if (result === 'made' && !this.signedInFor(record)) {
+        record.settle('signed-out');
+        return;
+      }
+      record.settle('too-late', result === 'owed');
+      this.failed.push({ owner: record.owner, name: record.name, sentence: 'transactions.undoTooLate' });
+      this.reportFailures();
+    });
+  }
+
+  private restore(record: Pending): void {
     record.settle('undone');
     this.announcer.announce(this.translation.t('transactions.restored', { description: record.name }), 'polite');
     this.reportFailures();
@@ -345,19 +447,58 @@ export class PendingDeleteService {
    *
    * A delete that rejects with DeleteLandedError is made: only its budget
    * recalculation is owed, which its record is kept for.
+   *
+   * A row the kept deletes' finish is deleting, or has deleted under this
+   * page's Undo (finishingKept), is not deleted a second time: a second
+   * delete reads the row as gone, recalculates nothing and forgets the
+   * record a budget step still owed, and counts the receipt images out
+   * twice. What that delete came to is waited for, in the deletes a flush
+   * waits on: made, this one ends 'deleted-before', carried out with no
+   * delete of this page's; made with its budget owed, the same, its record
+   * marked landed for the next start to recalculate; made with the account
+   * no longer signed in by then, 'signed-out' with its record kept; failed,
+   * the row still stands and is deleted here, for the account still signed
+   * in by then.
    */
   private finish(record: Pending): void {
     this.pending = null;
     this.stop(record);
     record.notice.dismiss();
 
-    const signedIn = this.auth.userId();
-    if (signedIn === null || signedIn !== record.owner || !this.auth.stillSignedInAs(signedIn)) {
+    if (!this.signedInFor(record)) {
       record.settle('signed-out');
       return;
     }
 
-    const running = this.transactions.deleteTransaction(record.id).then(
+    const keptFinish = this.keptFinishes.get(record.id);
+    const running = keptFinish
+      ? keptFinish.then(result => {
+        if (result === 'made' && !this.signedInFor(record)) {
+          record.settle('signed-out');
+          return undefined;
+        }
+        if (result !== 'failed') {
+          record.settle('deleted-before', result === 'owed');
+          return undefined;
+        }
+        if (this.signedInFor(record)) return this.remove(record);
+        record.settle('signed-out');
+        return undefined;
+      })
+      : this.remove(record);
+    this.running.add(running);
+    void running.then(() => this.running.delete(running));
+    this.reportFailures();
+  }
+
+  private signedInFor(record: Pending): boolean {
+    const signedIn = this.auth.userId();
+    return signedIn !== null && signedIn === record.owner && this.auth.stillSignedInAs(signedIn);
+  }
+
+  /** The delete itself, settled whichever way it goes; never rejects. */
+  private remove(record: Pending): Promise<void> {
+    return this.transactions.deleteTransaction(record.id).then(
       () => record.settle('deleted'),
       error => {
         if (error instanceof DeleteLandedError) {
@@ -367,17 +508,15 @@ export class PendingDeleteService {
         }
         console.error('[PendingDelete] Delete failed:', error);
         record.settle('failed');
-        this.failed.push({ owner: record.owner, name: record.name });
+        this.failed.push({ owner: record.owner, name: record.name, sentence: 'transactions.deleteFailed' });
         this.reportFailures();
       }
     );
-    this.running.add(running);
-    void running.then(() => this.running.delete(running));
-    this.reportFailures();
   }
 
   /**
-   * Names each row whose delete failed in the error notice, but only once no
+   * Names each row whose delete failed, or whose Undo came too late
+   * (takeBack), in the error notice, but only once no
    * Undo notice is up. A failure arrives late, up to a window after its
    * confirm, and by then the next row's notice may be the one on screen: an
    * error notice opened over it would take it down, and a notice that leaves
@@ -395,9 +534,9 @@ export class PendingDeleteService {
     void Promise.resolve().then(() => {
       if (this.pending) return;
       const signedIn = this.auth.userId();
-      for (const { owner, name } of this.failed.splice(0)) {
+      for (const { owner, name, sentence } of this.failed.splice(0)) {
         if (signedIn === null || signedIn !== owner) continue;
-        this.notifications.error(this.translation.t('transactions.deleteFailed', { description: name }));
+        this.notifications.error(this.translation.t(sentence, { description: name }));
       }
     });
   }

@@ -5,21 +5,30 @@ import { AccessibilityService } from '../accessibility.service';
 import { FONT_SCALES } from '../../../models';
 import { settleAnimations } from './axe';
 
+/** The text sizes Settings offers past the default: Large and Extra large. */
+export type LargerTextSize = 1.15 | 1.3;
+
 /**
- * Sets the Extra large scale through the AccessibilityService the page
- * builds and reads the root font-size it gives, once the transitions the
- * scale started are finished. A scale stamped on `<html>` by hand before the
- * page is built does not hold: the service's first pass at the default scale
- * takes it off, and the case measures at 16px. The service puts back the
- * scale it found once its injector goes.
+ * Sets a text size through the AccessibilityService the page builds and
+ * reads the root font-size it gives, once the transitions the scale started
+ * are finished. A scale stamped on `<html>` by hand before the page is built
+ * does not hold: the service's first pass at the default scale takes it
+ * off, and the case measures at 16px. The service puts back the scale it
+ * found once its injector goes.
  */
-export function atExtraLarge(fixture: ComponentFixture<unknown>): void {
-  TestBed.inject(AccessibilityService).setFontScale(FONT_SCALES[2]);
+export function atTextSize(fixture: ComponentFixture<unknown>, scale: LargerTextSize): void {
+  if (!FONT_SCALES.includes(scale)) throw new Error(`toggle-row: ${scale} is no text size Settings offers`);
+  TestBed.inject(AccessibilityService).setFontScale(scale);
   fixture.detectChanges();
   settleAnimations(document);
-  expect(getComputedStyle(document.documentElement).fontSize)
-    .withContext('the root font-size at the Extra large scale, 16px × 1.3')
-    .toBe('20.8px');
+  expect(parseFloat(getComputedStyle(document.documentElement).fontSize))
+    .withContext(`the root font-size at text size ${scale}, 16px × ${scale}`)
+    .toBeCloseTo(16 * scale, 3);
+}
+
+/** Sets the Extra large scale, 1.3, as `atTextSize` does: a 20.8px root. */
+export function atExtraLarge(fixture: ComponentFixture<unknown>): void {
+  atTextSize(fixture, 1.3);
 }
 
 /**

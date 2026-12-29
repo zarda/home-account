@@ -2,7 +2,11 @@
  * P1, sideways overflow. capture-overflow.mjs's measure() over its own watch
  * list (content outside a clip that does not scroll, a hidden overflow-x that
  * holds more than it shows, a box that cut off its own wrapped text, a box
- * past the window's edge), then whether the page or the shell's scroller
+ * past the window's edge), a row's drawer of swipe actions left out of what
+ * its row holds, since it stands past the row's clip by design until a swipe
+ * brings it in: the row's width is read with each `.row-swipe-actions`
+ * directly inside it taken out of the layout, and the drawer is put back as
+ * it was. Then whether the page or the shell's scroller
  * scrolls sideways and, when one does, the innermost elements that reach past
  * its right edge. Every other box that scrolls sideways round more than it
  * shows is listed as information, with its tabindex, role and label, for the
@@ -54,6 +58,23 @@
     }
     return null;
   };
+  const drawersOf = (el) => [...el.querySelectorAll(':scope > .row-swipe-actions')];
+  const leftOut = new Set();
+  const heldWidth = (el) => {
+    const drawers = drawersOf(el);
+    if (!drawers.length) return el.scrollWidth;
+    const kept = drawers.map((d) => ({
+      d, styled: d.hasAttribute('style'), value: d.style.getPropertyValue('display'), priority: d.style.getPropertyPriority('display'),
+    }));
+    for (const { d } of kept) d.style.setProperty('display', 'none', 'important');
+    const width = el.scrollWidth;
+    for (const { d, styled, value, priority } of kept) {
+      if (value) d.style.setProperty('display', value, priority); else d.style.removeProperty('display');
+      if (!styled && d.getAttribute('style') === '') d.removeAttribute('style');
+      leftOut.add(d);
+    }
+    return width;
+  };
   const seen = {};
   const find = (el, what, label, kind, detail) => add(sel(el), { what, label, kind, detail }, 'fail');
 
@@ -81,8 +102,9 @@
         if (clips(c.cs.overflowY) && (r.bottom > cr.bottom + 1 || r.top < cr.top - 1)) {
           find(el, what, label, 'clipped-y', `${Math.round(r.top)}..${Math.round(r.bottom)} outside ${Math.round(cr.top)}..${Math.round(cr.bottom)} of ${name}`);
         }
-        if (clips(c.cs.overflowX) && c.el.scrollWidth > c.el.clientWidth + 1) {
-          find(el, what, label, 'unscrollable-overflow', `${name} scrollWidth ${c.el.scrollWidth} > clientWidth ${c.el.clientWidth}`);
+        const held = clips(c.cs.overflowX) ? heldWidth(c.el) : 0;
+        if (held > c.el.clientWidth + 1) {
+          find(el, what, label, 'unscrollable-overflow', `${name} scrollWidth ${held} > clientWidth ${c.el.clientWidth}`);
         }
         if (scrolls(c.cs.overflowX) && c.cs.scrollbarWidth === 'none') {
           find(el, what, label, 'hidden-scrollbar', name);
@@ -140,7 +162,7 @@
 
   const findings = rows.filter((row) => row.verdict === 'fail').length;
   add('(summary)', {
-    findings, width: window.innerWidth, innerScrollers: inner.length,
+    findings, width: window.innerWidth, innerScrollers: inner.length, drawersLeftOut: leftOut.size,
     watched: Object.entries(seen).filter(([, n]) => n > 0).map(([what, n]) => `${what} ${n}`),
   }, findings ? 'fail' : 'pass');
   return rows;

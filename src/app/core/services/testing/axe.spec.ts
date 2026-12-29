@@ -30,6 +30,7 @@ import {
   unexpectedViolations,
   withScheme,
 } from './axe';
+import { needsMotion } from './no-motion';
 import { keepThePageWhereFound } from './page-scroll';
 
 /**
@@ -466,6 +467,41 @@ describe('the axe harness', () => {
       part('.focusable').remove();
       await expectAsync(nestedInteractiveFindings(host)).withContext('a control under the element').toBeRejectedWithError(unjudged);
     });
+
+    describe('with a node axe left incomplete (#693)', () => {
+      const leaving = (selector: string, from: 'passes' | 'nowhere') => {
+        const run = axe.run.bind(axe) as (context: ElementContext, options: RunOptions) => Promise<AxeResults>;
+        spyOn(axe, 'run').and.callFake(((context: ElementContext, options: RunOptions) =>
+          run(context, options).then(results => {
+            const left = { id: 'nested-interactive', nodes: [{ element: part(selector), target: [selector] }] };
+            const passes =
+              from === 'passes'
+                ? results.passes.map(pass => ({ ...pass, nodes: pass.nodes.filter(node => node.element !== part(selector)) }))
+                : results.passes;
+            return { ...results, passes, incomplete: [...results.incomplete, left as unknown as IncompleteResult] };
+          })) as unknown as typeof axe.run);
+      };
+
+      it('names a control axe filed under incomplete as left incomplete, where it threw that the run was pointed elsewhere', async () => {
+        leaving('.plain', 'passes');
+
+        expect(await nestedInteractiveFindings(part('.plain'))).toEqual(['nested-interactive, left incomplete (1): .plain']);
+        await expectAsync(expectNoNestedInteractive(part('.words'), 'the words'))
+          .withContext('an element axe judged nowhere still throws')
+          .toBeRejectedWithError(/^nested-interactive: axe never judged the element itself/);
+      });
+
+      it('reports a node left incomplete inside a control that passed, and none outside it', async () => {
+        leaving('.plain [role="progressbar"]', 'nowhere');
+
+        expect(await nestedInteractiveFindings(part('.plain')))
+          .withContext('the control it stands in')
+          .toEqual(['nested-interactive, left incomplete (1): .plain [role="progressbar"]']);
+        expect(await nestedInteractiveFindings(part('.focusable')))
+          .withContext('another control')
+          .toEqual(FOCUSABLE);
+      });
+    });
   });
 
   describe('an unnamed switch', () => {
@@ -637,6 +673,7 @@ describe('the axe harness', () => {
 
   describe('motion', () => {
     it('scores the colours a transition is heading for, not the ones it is passing through', async () => {
+      needsMotion();
       TestBed.configureTestingModule({ imports: [MovingFixtureComponent] });
       const fixture = TestBed.createComponent(MovingFixtureComponent);
       fixture.detectChanges();
@@ -656,6 +693,7 @@ describe('the axe harness', () => {
     });
 
     it('leaves an animation with no end running rather than throwing on it', async () => {
+      needsMotion();
       TestBed.configureTestingModule({ imports: [SpinnerFixtureComponent] });
       const fixture = TestBed.createComponent(SpinnerFixtureComponent);
       fixture.detectChanges();

@@ -54,6 +54,9 @@ import {
   terminate,
   collection,
   addDoc,
+  disableNetwork,
+  enableNetwork,
+  onSnapshot,
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
@@ -67,17 +70,20 @@ import { AuthService } from './core/services/auth.service';
 import { FirestoreService, QueryOptions } from './core/services/firestore.service';
 import { HouseholdService } from './core/services/household.service';
 import { PAGE_RELOAD } from './core/services/page-reload';
+import { REFRESH_BOUND_MS } from './core/services/stale-reads.service';
 import { budgetPeriodWindow, dayKey } from './core/utils/transaction-date.utils';
 import {
   MockAuthService,
   createMockUser,
   consoleLines,
   keepTheThemeWhereFound,
+  pressAndReadTheHold,
   provideNoMotion,
   quietConsole,
   setDocumentAsOwner,
   stringField
 } from './core/services/testing';
+import { inView } from './shared/utils/focus-when-rendered';
 import { DEFAULT_USER_PREFERENCES } from './models';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from './core/services/testing/provider-keys';
@@ -314,32 +320,35 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     mode: TapMode;
     /** How many of the named reads opened a listener on the SDK. */
     sdkOpens: number;
-    /** Fails every named read that stands open with `unavailable`, closing its SDK listener, and says how many. */
-    failOpen: () => number;
+    /**
+     * Fails every named read that stands open, closing its SDK listener, and
+     * says how many: with `unavailable` unless the case names another code.
+     */
+    failOpen: (code?: string) => number;
     /** Opens the SDK's own listener under every named read that `wait` left silent, and says how many. */
     answerWaiting: () => number;
   }
 
   /**
    * Stands between FirestoreService and the SDK for the collection reads
-   * `named` picks, on the service the page will use. A read not named, and a
-   * named one opened in `sdk` mode, is `subscribeToCollection` itself on the
-   * emulator. A failure is delivered inside the Angular zone, where
+   * `named` picks, on the service the page will use, whichever of
+   * `subscribeToCollection` and `subscribeToCollectionAnswers` opens them. A
+   * read not named, and a named one opened in `sdk` mode, is that read itself
+   * on the emulator. A failure is delivered inside the Angular zone, where
    * AngularFire runs a listener's callbacks, with the code a dropped
    * connection ends a listener with.
    */
   function tapReads(named: (path: string, options?: QueryOptions) => boolean, mode: TapMode): Tap {
     const reads = TestBed.inject(FirestoreService);
     const zone = TestBed.inject(NgZone);
-    const sdk = reads.subscribeToCollection.bind(reads);
-    const open = new Set<() => void>();
+    const open = new Set<(code?: string) => void>();
     const waiting = new Set<() => void>();
     const tap: Tap = {
       mode,
       sdkOpens: 0,
-      failOpen: () => {
+      failOpen: (code?: string) => {
         const failing = [...open];
-        for (const fail of failing) fail();
+        for (const fail of failing) fail(code);
         return failing.length;
       },
       answerWaiting: () => {
@@ -348,39 +357,44 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         return answering.length;
       }
     };
-    spyOn(reads, 'subscribeToCollection').and.callFake(<T>(path: string, options?: QueryOptions): Observable<T[]> => {
-      if (!named(path, options)) return sdk<T>(path, options);
-      return new Observable<T[]>(subscriber => {
-        let listener = Subscription.EMPTY;
-        const listen = (): void => {
-          waiting.delete(listen);
-          tap.sdkOpens++;
-          listener = sdk<T>(path, options).subscribe({
-            next: rows => subscriber.next(rows),
-            error: (error: unknown) => subscriber.error(error),
-            complete: () => subscriber.complete()
-          });
-        };
-        const fail = (): void => {
-          open.delete(fail);
-          waiting.delete(listen);
-          listener.unsubscribe();
-          zone.run(() => subscriber.error(Object.assign(new Error('The case stopped this read'), { code: 'unavailable' })));
-        };
-        if (tap.mode === 'refuse') {
-          fail();
-          return undefined;
-        }
-        open.add(fail);
-        if (tap.mode === 'sdk') listen();
-        else waiting.add(listen);
-        return () => {
-          open.delete(fail);
-          waiting.delete(listen);
-          listener.unsubscribe();
-        };
-      });
-    });
+    const tapped = <A>(sdk: (path: string, options?: QueryOptions) => Observable<A>) =>
+      (path: string, options?: QueryOptions): Observable<A> => {
+        if (!named(path, options)) return sdk(path, options);
+        return new Observable<A>(subscriber => {
+          let listener = Subscription.EMPTY;
+          const listen = (): void => {
+            waiting.delete(listen);
+            tap.sdkOpens++;
+            listener = sdk(path, options).subscribe({
+              next: answer => subscriber.next(answer),
+              error: (error: unknown) => subscriber.error(error),
+              complete: () => subscriber.complete()
+            });
+          };
+          const fail = (code = 'unavailable'): void => {
+            open.delete(fail);
+            waiting.delete(listen);
+            listener.unsubscribe();
+            zone.run(() => subscriber.error(Object.assign(new Error('The case stopped this read'), { code })));
+          };
+          if (tap.mode === 'refuse') {
+            fail();
+            return undefined;
+          }
+          open.add(fail);
+          if (tap.mode === 'sdk') listen();
+          else waiting.add(listen);
+          return () => {
+            open.delete(fail);
+            waiting.delete(listen);
+            listener.unsubscribe();
+          };
+        });
+      };
+    const rows = tapped(reads.subscribeToCollection.bind(reads));
+    const answers = tapped(reads.subscribeToCollectionAnswers.bind(reads));
+    spyOn(reads, 'subscribeToCollection').and.callFake(rows as never);
+    spyOn(reads, 'subscribeToCollectionAnswers').and.callFake(answers as never);
     return tap;
   }
 
@@ -405,29 +419,6 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     await new Promise(resolve => setTimeout(resolve, 200));
     harness?.detectChanges();
     return holds();
-  }
-
-  /**
-   * Presses `retry` with focus on it, as a reader at the keyboard does, and
-   * reads where focus stands while the read it reopened is still out: the
-   * application is ticked, since the harness's own render runs no hook a
-   * hold waits on, until focus has left the document's body or two seconds
-   * have passed, and once more after a pause, so a hold that moves on before
-   * the read answers is seen.
-   */
-  async function pressAndReadTheHold(retry: HTMLButtonElement | null): Promise<Element | null> {
-    retry?.focus();
-    expect(document.activeElement).withContext('focus on the Retry before the press').toBe(retry);
-    retry?.click();
-    const held = (): boolean => {
-      TestBed.tick();
-      return document.activeElement !== document.body && document.activeElement !== retry;
-    };
-    await waitFor('focus stood somewhere once the Retry left', held, 2000).catch(() => undefined);
-    await new Promise(resolve => setTimeout(resolve, 200));
-    harness?.detectChanges();
-    TestBed.tick();
-    return document.activeElement;
   }
 
   /** Waits, ticking the application, until focus stands on what `landing` finds, and answers whether it did. */
@@ -668,6 +659,75 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK once refreshed').toBe(opensBefore * 2);
       expect(staleLine(page)).withContext('the stale line once the read answered again').toEqual({ shown: false, words: '', button: null });
       expect(page.textContent).withContext('the first budget, still shown').toContain(BUDGET);
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "keeps the stale line through a Refresh that hears only the device's own copy, hides it under the offline line, says the refresh failed at the bound, and clears it when the server answers",
+    async () => {
+      const { firestore, uid } = await bringOnline('stale-cache');
+      await seed(firestore, uid);
+      const warn = quietConsole('warn', ['[Budgets]']);
+      const budgets = tapReads(path => path === `users/${uid}/budgets`, 'sdk');
+      let kept = 0;
+      const keepCached = onSnapshot(collection(firestore, `users/${uid}/budgets`), () => kept++);
+      const offlineWords = (): string =>
+        document.querySelector('.main-container > app-offline-line p.offline-line[role="status"] span')?.textContent?.trim() ?? '';
+
+      try {
+        const page = await open('/budgets', 'app-budgets app-budget-overview');
+        await waitFor("the budgets in the device's own copy, held there by a listener of the case's", () => kept > 0);
+        const opensBefore = budgets.sdkOpens;
+        expect(budgets.failOpen()).withContext('budgets listeners the case stopped').toBe(opensBefore);
+        await waitFor('the stale line', () => staleLine(page).shown);
+        expect(consoleLines(warn, '[Budgets] The budgets read stopped').length).withContext('warnings of the stop').toBe(opensBefore);
+
+        await disableNetwork(firestore);
+        const pressedAt = Date.now();
+        staleLine(page).button?.click();
+        await waitFor('the listeners the Refresh opened', () => budgets.sdkOpens === opensBefore * 2);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        harness?.detectChanges();
+
+        expect(page.textContent).withContext("the budget, given again from the device's own copy").toContain(BUDGET);
+        expect(staleLine(page).shown).withContext('the stale line over rows the server has not answered for').toBeTrue();
+        expect(staleLine(page).words).withContext("the line's words while the refresh is out").toBe('shell.stale');
+        expect(staleLine(page).button?.getAttribute('aria-busy')).withContext('the Refresh, busy until the server answers').toBe('true');
+        expect(offlineWords()).withContext('the offline line, the window being online').toBe('');
+
+        window.dispatchEvent(new Event('offline'));
+        await waitFor("the shell's offline line", () => offlineWords() === 'shell.offline');
+        expect(staleLine(page)).withContext('the stale line beside the offline line').toEqual({ shown: false, words: '', button: null });
+
+        window.dispatchEvent(new Event('online'));
+        await waitFor('the offline line gone', () => offlineWords() === '');
+        await waitFor('the stale line back with the connection, its mark standing', () => staleLine(page).shown);
+
+        await waitFor(
+          'the refresh said to have failed, the server never having answered',
+          () => staleLine(page).words === 'shell.staleStill',
+          REFRESH_BOUND_MS + 5000
+        );
+        expect(Date.now() - pressedAt).withContext('milliseconds from the press to the failed sentence').toBeGreaterThanOrEqual(REFRESH_BOUND_MS);
+        expect(staleLine(page).button?.getAttribute('aria-busy')).withContext('the Refresh once the bound ran out').toBeNull();
+        expect(page.textContent).withContext('the budget, still shown').toContain(BUDGET);
+
+        await enableNetwork(firestore);
+        staleLine(page).button?.click();
+        await waitFor('the stale line gone once the server answered', () => !staleLine(page).shown);
+
+        expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK by the two presses').toBe(opensBefore * 3);
+        expect(page.textContent).withContext('the budget, shown to the end').toContain(BUDGET);
+        expect(page.querySelector('app-budgets app-load-failed')).withContext('a failed state over rows that are shown').toBeNull();
+        expect(consoleLines(warn, '[Budgets] The budgets read stopped').length)
+          .withContext('warnings by the end, none for a refresh that failed')
+          .toBe(opensBefore);
+      } finally {
+        window.dispatchEvent(new Event('online'));
+        keepCached();
+        await enableNetwork(firestore).catch(() => undefined);
+      }
     },
     CASE_TIMEOUT
   );
@@ -925,27 +985,65 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   );
 
   it(
-    "hands focus from the member view's email field to the notice's Retry when a stand-in stops the memberships listener of a running client",
+    "hands focus from the member view's email field to the notice's Retry when a stand-in refuses the memberships listener of a running client whose account is still signed in",
     async () => {
       /**
        * The rules never refuse an owner their own index and the emulator ends
-       * no one listener of a healthy client, so the failure is `tapReads`'s
-       * over a listener that had answered from the emulator.
+       * no one listener of a healthy client, so the refusal is `tapReads`'s
+       * over a listener that had answered from the emulator. A refusal is
+       * not held under the stale mark, so it reaches the page's own notice.
        */
       const { uid } = await bringOnline('household-focus-retry');
       await TestBed.inject(HouseholdService).create(HOUSEHOLD);
-      quietConsole('warn', ['[HouseholdService]']);
       const memberships = tapReads(path => path === `users/${uid}/households`, 'sdk');
       const page = await focusInMemberView();
       expect(memberships.sdkOpens).withContext('memberships listeners the page opened on the SDK').toBeGreaterThan(0);
 
-      expect(memberships.failOpen()).withContext('memberships listeners the case stopped').toBeGreaterThan(0);
-      await waitFor('the notice once the listener stopped', () => !!page.querySelector('.household-unavailable'));
+      expect(memberships.failOpen('permission-denied')).withContext('memberships listeners the case refused').toBeGreaterThan(0);
+      await waitFor('the notice once the listener was refused', () => !!page.querySelector('.household-unavailable'));
 
       const button = expectMembershipsUnavailable(page, 'common.retry');
       expect(await focusRestsOn('common.retry')).withContext(`focus on Retry, and it is on ${focused()}`).toBeTrue();
       expect(document.activeElement).withContext("the focused button, the notice's own").toBe(button);
       expect(TestBed.inject(FirestoreService).clientGone()).withContext('clientGone on a client that runs').toBeFalse();
+      expect(staleLine(page).shown).withContext('the stale line beside the notice').toBeFalse();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "keeps the household on show and focus in its email field when a stand-in stops the memberships listener after it answered, says so in the shell's stale line with no notice of the page's own, and a Refresh clears the line",
+    async () => {
+      const { uid } = await bringOnline('household-held');
+      await TestBed.inject(HouseholdService).create(HOUSEHOLD);
+      const warn = quietConsole('warn', ['[HouseholdService]']);
+      const memberships = tapReads(path => path === `users/${uid}/households`, 'sdk');
+      const page = await focusInMemberView();
+      const field = document.activeElement;
+      const opensBefore = memberships.sdkOpens;
+      expect(opensBefore).withContext('memberships listeners the page opened on the SDK').toBeGreaterThan(0);
+      expect(staleLine(page).shown).withContext('the stale line while the listener runs').toBeFalse();
+
+      expect(memberships.failOpen()).withContext('memberships listeners the case stopped').toBe(opensBefore);
+      await waitFor('the stale line', () => staleLine(page).shown);
+
+      expect(staleLine(page).words).withContext("the line's words").toBe('shell.stale');
+      expect(page.querySelector('.household-unavailable')).withContext("the page's own notice").toBeNull();
+      expect(page.querySelector('.household-lost')).withContext('the lost-access notice').toBeNull();
+      expect(page.querySelector('.household-offline')).withContext('the offline notice').toBeNull();
+      expect(page.querySelector('.member-view .invite-form input')).withContext('the member view, still on show').toBe(field);
+      expect(document.activeElement).withContext('focus, where the reader had it').toBe(field);
+      expect(page.textContent).withContext("the household's name, kept").toContain(HOUSEHOLD);
+      expect(consoleLines(warn, '[HouseholdService] The memberships read stopped').length)
+        .withContext('warnings of the stop, one for each listener stopped')
+        .toBe(opensBefore);
+
+      staleLine(page).button?.click();
+      await waitFor('the stale line gone once the reopened read answered', () => !staleLine(page).shown);
+
+      expect(memberships.sdkOpens).withContext('memberships listeners opened on the SDK once refreshed').toBe(opensBefore * 2);
+      expect(page.querySelector('.member-view .invite-form input')).withContext('the member view, the same one').toBe(field);
+      expect(page.querySelector('.household-unavailable')).withContext("the page's own notice, to the end").toBeNull();
     },
     CASE_TIMEOUT
   );
@@ -994,7 +1092,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(heading).withContext("the page's heading").not.toBeNull();
 
       budgets.mode = 'wait';
-      const held = await pressAndReadTheHold(retry);
+      const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
 
       expect(budgets.sdkOpens).withContext('budgets listeners opened on the SDK while the read is held').toBe(0);
       expect(retry?.isConnected).withContext('the Retry, gone with the failed state').toBeFalse();
@@ -1007,6 +1105,87 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         .withContext(`focus on the first budget's menu button, and it is on ${focused()}`)
         .toBeTrue();
       expect(page.textContent).withContext('the budget the emulator answered with').toContain(BUDGET);
+      expect(reload).withContext('reloads').not.toHaveBeenCalled();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "leaves a reader who left the budgets page's heading and came back to it on it once the emulator answers the read their Retry reopened",
+    async () => {
+      const { firestore, uid } = await bringOnline('budgets-hold-left');
+      await seed(firestore, uid);
+      quietConsole('warn', ['[Budgets]']);
+      const budgets = tapReads(path => path === `users/${uid}/budgets`, 'refuse');
+      const elsewhere = document.body.appendChild(document.createElement('button'));
+      try {
+        const page = await open('/budgets', 'app-budgets app-load-failed');
+        const retry = expectFailedState(page, 'app-budgets .tab-content', 'budget.loadFailed', 'common.retry');
+        const heading = page.querySelector<HTMLElement>('app-budgets h1.page-title');
+
+        budgets.mode = 'wait';
+        const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
+        expect(held).withContext(`focus while the read is out, and it is on ${focused()}`).toBe(heading);
+        elsewhere.focus();
+        heading?.focus();
+        expect(document.activeElement).withContext('focus, brought back to the heading by the reader').toBe(heading);
+
+        expect(budgets.answerWaiting()).withContext('held budgets reads the case let through to the emulator').toBeGreaterThan(0);
+        await waitFor('the seeded budget, drawn', () => !!page.querySelector('app-budgets .budget-grid .menu-btn'));
+
+        expect(await focusLandsOn(() => heading))
+          .withContext(`focus still on the heading once the budget is drawn, and it is on ${focused()}`)
+          .toBeTrue();
+        expect(page.textContent).withContext('the budget the emulator answered with').toContain(BUDGET);
+      } finally {
+        elsewhere.remove();
+      }
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "focuses the analysis's table toggle where it stands, below the shell's scroll container, and leaves the page where the reader was once the emulator answers the period's read their Retry reopened",
+    async () => {
+      const { firestore, uid } = await bringOnline('period-far');
+      await seed(firestore, uid);
+      quietConsole('warn', ['[Transactions]']);
+      const recent = Date.now() - 200 * DAY_MS;
+      const period = tapReads(
+        (path, options) =>
+          path === `users/${uid}/transactions` &&
+          (options?.where ?? []).length === 2 &&
+          (options?.where ?? []).every(bound => bound.value instanceof Timestamp && bound.value.toMillis() > recent),
+        'refuse'
+      );
+      const page = await open('/reports', 'app-reports .reports-tabs app-load-failed');
+      const shell = page.querySelector<HTMLElement>('.main-container');
+      expect(shell).withContext("the shell's scroll container, around the page").not.toBeNull();
+      const retry = page.querySelector<HTMLButtonElement>('app-reports .mat-mdc-tab-body-active button.load-failed-retry');
+      expect(wordsOf(retry)).withContext("the failed state's button").toBe('common.retry');
+      const heading = page.querySelector('app-reports h1.page-title');
+      const toggle = (): HTMLElement | null =>
+        page.querySelector<HTMLElement>('app-reports .mat-mdc-tab-body-active app-chart-data-table button');
+
+      period.mode = 'wait';
+      const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
+      expect(held).withContext(`focus while the read is out, and it is on ${focused()}`).toBe(heading);
+      page.querySelector('app-reports app-loading-spinner')?.scrollIntoView({ block: 'end' });
+      const before = shell!.scrollTop;
+
+      expect(period.answerWaiting()).withContext('held reads of the period the case let through to the emulator').toBeGreaterThan(0);
+      await waitFor("the analysis's table toggle, drawn", () => toggle() !== null);
+
+      expect(await focusLandsOn(toggle))
+        .withContext(`focus on the analysis's table toggle, and it is on ${focused()}`)
+        .toBeTrue();
+      expect(toggle()!.getBoundingClientRect().top)
+        .withContext("the toggle's top edge, below the shell's bottom edge, px")
+        .toBeGreaterThanOrEqual(shell!.getBoundingClientRect().bottom);
+      expect(inView(toggle()!)).withContext('the toggle, in view').toBeFalse();
+      expect(shell!.scrollTop)
+        .withContext("the shell's scroll, never taken down to the toggle: at most where the reader was reading, less what the tabs replacing the spinner took off the page's height, px")
+        .toBeLessThanOrEqual(before);
       expect(reload).withContext('reloads').not.toHaveBeenCalled();
     },
     CASE_TIMEOUT
@@ -1026,7 +1205,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(heading).withContext("the page's heading").not.toBeNull();
 
       memberships.mode = 'wait';
-      const held = await pressAndReadTheHold(retry);
+      const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
 
       expect(memberships.sdkOpens).withContext('memberships listeners opened on the SDK while the read is held').toBe(0);
       expect(retry?.isConnected).withContext('the Retry, gone with the notice').toBeFalse();
@@ -1071,7 +1250,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(heading).withContext("the page's heading").not.toBeNull();
 
       failing = false;
-      const held = await pressAndReadTheHold(retry);
+      const held = await pressAndReadTheHold(retry, () => harness?.detectChanges());
 
       expect(heldPages).withContext('pages the Retry asked for, held by the stand-in').toBeGreaterThan(0);
       expect(retry?.isConnected).withContext('the Retry, gone with the failed row').toBeFalse();
@@ -1094,6 +1273,126 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     },
     CASE_TIMEOUT
   );
+
+  /** Adds the recurring rule the forecast and the rules tab draw, due in three days. */
+  async function addRule(firestore: Firestore, uid: string): Promise<void> {
+    const due = Timestamp.fromDate(new Date(Date.now() + 3 * DAY_MS));
+    const stamp = Timestamp.now();
+    await addDoc(collection(firestore, `users/${uid}/recurring`), {
+      userId: uid,
+      name: RULE,
+      type: 'expense',
+      amount: 30,
+      currency: 'USD',
+      categoryId: 'food',
+      description: RULE,
+      frequency: { type: 'monthly', interval: 1 },
+      startDate: due,
+      nextOccurrence: due,
+      isActive: true,
+      createdAt: stamp,
+      updatedAt: stamp
+    });
+  }
+
+  /**
+   * The four reads whose Retry was held to its hand-off in a host built for
+   * its spec alone, each here in the page the app mounts it in (#710): the
+   * collection the case refuses and then holds, the page and what marks its
+   * failed state, the heading or header focus is held on, and where it lands
+   * once the emulator answers.
+   */
+  const HELD_IN_THEIR_PAGES: readonly {
+    name: string;
+    collection: string;
+    quiet: string;
+    url: string;
+    host: string;
+    sentence: string;
+    held: string;
+    landing: string;
+    shows: string;
+  }[] = [
+    {
+      name: 'the goals tab',
+      collection: 'goals',
+      quiet: '[Goals]',
+      url: '/budgets?tab=goals',
+      host: 'app-goals',
+      sentence: 'goal.loadFailed',
+      held: 'app-budgets h1.page-title',
+      landing: 'app-goals .goals-grid button',
+      shows: GOAL
+    },
+    {
+      name: 'the recurring tab',
+      collection: 'recurring',
+      quiet: '[Recurring]',
+      url: '/budgets?tab=recurring',
+      host: 'app-recurring-transactions',
+      sentence: 'settings.recurringLoadFailed',
+      held: 'app-budgets h1.page-title',
+      landing: 'app-recurring-transactions .recurring-grid .action-btn',
+      shows: RULE
+    },
+    {
+      name: 'the forecast',
+      collection: 'recurring',
+      quiet: '[Recurring]',
+      url: '/reports?tab=forecast',
+      host: 'app-forecast',
+      sentence: 'reports.forecastLoadFailed',
+      held: 'app-reports h1.page-title',
+      landing: 'app-forecast .horizon-toggle .mat-button-toggle-checked button',
+      shows: 'reports.forecastProjectedNet'
+    },
+    {
+      name: "Settings' category manager",
+      collection: 'categories',
+      quiet: '[Categories]',
+      url: '/settings?panel=categories',
+      host: 'app-category-manager',
+      sentence: 'settings.categoriesLoadFailed',
+      held: 'mat-expansion-panel.categories-panel mat-expansion-panel-header',
+      landing: 'app-category-manager .categories-list button[aria-haspopup="menu"]',
+      shows: 'categoryNames.food'
+    }
+  ];
+
+  for (const read of HELD_IN_THEIR_PAGES) {
+    it(
+      `keeps focus on ${read.held} while the read ${read.name}'s Retry reopened is out, in the page the app mounts it in, and hands it to ${read.landing} once the emulator answers`,
+      async () => {
+        const { firestore, uid } = await bringOnline(`held-${read.collection}-${read.host.replace(/\W+/g, '-')}`);
+        await seed(firestore, uid);
+        await addRule(firestore, uid);
+        quietConsole('warn', [read.quiet]);
+        const tap = tapReads(path => path === `users/${uid}/${read.collection}`, 'refuse');
+
+        const page = await open(read.url, `${read.host} app-load-failed`);
+        const retry = expectFailedState(page, read.host, read.sentence, 'common.retry');
+        const held = page.querySelector(read.held);
+        expect(held).withContext(`what focus is held on, ${read.held}`).not.toBeNull();
+
+        tap.mode = 'wait';
+        const stood = await pressAndReadTheHold(retry, () => harness?.detectChanges());
+
+        expect(tap.sdkOpens).withContext('listeners opened on the SDK while the read is held').toBe(0);
+        expect(retry?.isConnected).withContext('the Retry, gone with the failed state').toBeFalse();
+        expect(stood).withContext(`focus while the read is out, and it is on ${focused()}`).toBe(held);
+
+        expect(tap.answerWaiting()).withContext('held reads the case let through to the emulator').toBeGreaterThan(0);
+        await waitFor(`${read.landing}, drawn`, () => !!page.querySelector(read.landing));
+
+        expect(await focusLandsOn(() => page.querySelector(read.landing)))
+          .withContext(`focus on ${read.landing}, and it is on ${focused()}`)
+          .toBeTrue();
+        expect(page.textContent).withContext('what the emulator answered with').toContain(read.shows);
+        expect(reload).withContext('reloads').not.toHaveBeenCalled();
+      },
+      CASE_TIMEOUT
+    );
+  }
 
   it(
     "carries the rules' own permission-denied on a memberships index to the household page as the notice and a Retry, never the set-up form, for an account the auth double says is signed in",

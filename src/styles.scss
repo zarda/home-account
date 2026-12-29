@@ -324,11 +324,21 @@ button.mdc-button {
   --text-disabled: #d1d5db;
 }
 
+.mat-mdc-card .mat-mdc-card-avatar ~ .mat-mdc-card-header-text .mat-mdc-card-title {
+  line-height: var(--mat-card-title-text-line-height, var(--mat-sys-title-large-line-height));
+}
+
 .high-contrast .mdc-linear-progress {
   outline-color: var(--border-primary);
 }
 
+@property --high-contrast-card-edge {
+  syntax: '*';
+  inherits: false;
+}
+
 .high-contrast .mat-mdc-card:not(.mat-mdc-card-outlined)::after {
+  --high-contrast-card-edge: inherit;
   border-color: var(--high-contrast-card-edge, var(--border-primary));
   border-radius: inherit;
 }
@@ -375,6 +385,12 @@ button.mdc-button {
 
 .mat-mdc-icon-button {
   --mat-icon-button-focus-state-layer-opacity: 0;
+}
+
+@media (hover: none) {
+  .mat-mdc-tab:hover:not(.cdk-keyboard-focused):not(.cdk-program-focused) .mdc-tab__ripple::before {
+    opacity: 0;
+  }
 }
 
 @media (forced-colors: none) {
@@ -502,9 +518,12 @@ mat-dialog-actions.mat-mdc-dialog-actions {
 
 .cdk-overlay-pane.mat-mdc-dialog-panel {
   max-height: 90vh;
-  max-height: min(
-    90vh,
-    calc(var(--visual-height, 100dvh) - var(--safe-top) - var(--safe-bottom) - 24px)
+  max-height: max(
+    min(120px, calc(var(--visual-height, 100dvh) - var(--safe-top))),
+    min(
+      90vh,
+      calc(var(--visual-height, calc(100dvh - var(--safe-bottom))) - var(--safe-top) - 24px)
+    )
   );
 }
 
@@ -562,6 +581,14 @@ body.bottom-nav-shown .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
   pointer-events: none;
 }
 
+.mat-mdc-snack-bar-container.notice-clear-of-actions {
+  pointer-events: auto;
+}
+
+.cdk-overlay-pane:has(> .mat-mdc-snack-bar-container.notice-clear-of-actions) {
+  pointer-events: none;
+}
+
 body.action-notice-shown .main-container.with-bottom-nav {
   padding-bottom: calc(var(--action-notice-height, 48px) + 8px);
 }
@@ -581,7 +608,9 @@ body.action-notice-shown .main-container.with-bottom-nav {
   border-radius: 4px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
+@media (hover: hover) {
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
 }
 

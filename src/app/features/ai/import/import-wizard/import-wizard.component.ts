@@ -69,6 +69,7 @@ import {
   sumByCurrency,
   wholeImportFailureKey,
 } from '../../../../core/utils/import-review.utils';
+import { swallowed } from '../../../../core/utils/swallowed.utils';
 
 /** What a door puts in its navigation's state when it hands a review over. */
 interface HandOffState {
@@ -1403,9 +1404,11 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * a first-file rule would let one stray photo relabel a 200-row CSV. Ties
    * keep the first kind processed. The size covers every file imported, not
    * just the first; the camera flow reports what the capture handed over.
+   * The count of images is the capture's, or the upload's own when it is two
+   * or more files and every one of them is an image; a mixed batch has none.
    */
   private batchDescriptor(): {
-    source: ImportSource; fileType: ImportFileType; fileName: string; fileSize: number;
+    source: ImportSource; fileType: ImportFileType; fileName: string; fileSize: number; imageCount?: number;
   } {
     const fromCamera = this.fromCamera && this.cameraImportResult;
     const fileName = fromCamera
@@ -1420,9 +1423,14 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       null as { source: ImportSource; fileType: ImportFileType; rows: number } | null
     );
 
+    const selected = this.selectedFiles();
+    const imageCount = fromCamera
+      ? this.cameraImportResult!.imageCount
+      : selected.length > 1 && selected.every(f => looksLikeImageFile(f)) ? selected.length : undefined;
+
     return dominant
-      ? { source: dominant.source, fileType: dominant.fileType, fileName, fileSize }
-      : { source: 'csv', fileType: 'generic_csv', fileName, fileSize };
+      ? { source: dominant.source, fileType: dominant.fileType, fileName, fileSize, imageCount }
+      : { source: 'csv', fileType: 'generic_csv', fileName, fileSize, imageCount };
   }
 
   /**
@@ -1464,14 +1472,16 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         batch.source,
         batch.fileType,
         this.sourceImageFiles(),
-        provenance
+        provenance,
+        batch.imageCount
       );
       this.reachRecord();
 
       if (this.processedBatches.some(b => b.fileType === 'receipt_image')) {
         try {
           this.analytics.trackReceiptConfirm(buildReceiptConfirmPayload(door, diagnostics, result));
-        } catch {
+        } catch (error) {
+          swallowed(error, 'the import has landed, and a throw from its analytics event must not report it as failed');
         }
       }
 
@@ -1589,7 +1599,8 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     const { importResult: _consumed, ...rest } = (history.state ?? {}) as Record<string, unknown>;
     try {
       history.replaceState(rest, '');
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a browser that refuses the history write leaves the handoff in place, and the import goes on');
     }
   }
 

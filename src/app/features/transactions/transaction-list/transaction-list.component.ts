@@ -20,7 +20,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { MatTableModule } from '@angular/material/table';
-import { MatSortModule, Sort } from '@angular/material/sort';
+import { MatSort, MatSortModule, Sort } from '@angular/material/sort';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
@@ -51,6 +51,7 @@ import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { sentenceLead } from '../../../core/utils/import-review.utils';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -63,7 +64,14 @@ import { BulkShareKind, RowSharingService, ShareOutcome } from '../../../core/se
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
-import { FocusContext, focusWhenRendered, pageHeadingOf } from '../../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+  holdsFocus,
+  pageHeadingOf,
+} from '../../../shared/utils/focus-when-rendered';
 import { ShareTarget, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
 import { isUntitled, quotedTransactionName, transactionDisplayName } from '../../../core/utils/transaction-display.utils';
 import { openReceiptViewer } from '../receipt-viewer/receipt-viewer-dialog.component';
@@ -80,10 +88,22 @@ import { dialogSize } from '../../../core/config/dialog.config';
 const PREFETCH_MARGIN_PX = 600;
 /**
  * Auto-fill cap per trigger: bounds how much history one search that matches
- * almost nothing can scan.
+ * almost nothing can scan, once it lists a row. A page waits for its render
+ * only where a row is there to anchor on (runAnchored), and the check each
+ * page schedules lands inside the loop then. With no row listed the tenth
+ * page's check lands after the loop and starts it again, so a search that
+ * lists nothing reads on to the end of the account, where the empty state
+ * can say so.
  */
 const MAX_AUTO_FETCHES = 10;
 const HIGHLIGHT_MS = 2000;
+/**
+ * How long after a scroll to a row began the list still asks for it again when an anchor's write
+ * ends it: longer than a glide and the page fetch that glide sets off, on a slow connection too.
+ */
+const LANDING_HOLD_MS = 10000;
+/** What the reader does to the paging root that takes the list off a row it was scrolling to. */
+const LANDING_ENDS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 const TABLE_COLUMNS = ['date', 'category', 'description', 'amount', 'actions'];
 
 /** Counts the lists made, so each one's failed-load sentence has an id of its own. */
@@ -220,6 +240,12 @@ export class TransactionListComponent {
   private readonly deletedRow = signal<({ readonly id: string } & RowPlace) | null>(null);
 
   /**
+   * The row focus was last handed on past, with the place it left from, for
+   * an Undo over it that comes too late to bring it back (deleteTooLate).
+   */
+  private lastLeft: ({ readonly id: string } & RowPlace) | null = null;
+
+  /**
    * The window's resetSeq as the list's own Retry, shown in place of every
    * row, was pressed, until the load it started has landed or failed; null
    * otherwise. That Retry leaves as the load starts and takes focus with it.
@@ -245,6 +271,16 @@ export class TransactionListComponent {
    * row's button says the sentence in its own words and needs no description.
    */
   protected readonly initialErrorId = `transaction-list-error-${++made}`;
+
+  /**
+   * The failed row's sentence as it stands before the one that says to open
+   * the app again, with the stop the catalog puts between two sentences
+   * (sentenceLead): the alert on a gone client in the native app holds both.
+   */
+  protected readonly loadErrorBeforeReopen = computed(() => {
+    const t = (key: string, params?: Record<string, string | number>): string => this.translationService.t(key, params);
+    return sentenceLead(t, t('transactions.loadMoreError'), t('common.reopenApp'));
+  });
 
   /** The account's live households, which the row menus offer to share into. */
   readonly shareTargets = toSignal(this.rowSharing.targets(), { initialValue: [] });
@@ -380,12 +416,41 @@ export class TransactionListComponent {
   private fetchCheckScheduled = false;
 
   /**
+   * The row a scroll is out to and the root it scrolls, from scrollToTarget until the reader moves
+   * that root themselves, another row is named, or LANDING_HOLD_MS has gone by. No event gives a
+   * glide's end where it is cut short, so the list does not try to know it: an anchor's write inside
+   * the hold asks for the scroll again (resumeLanding), which moves nothing once the row stands in
+   * the middle.
+   */
+  private landing: { id: string; root: HTMLElement; until: number } | null = null;
+
+  private readonly letGoOfLanding = (): void => {
+    const landing = this.landing;
+    if (!landing) return;
+    this.landing = null;
+    for (const type of LANDING_ENDS) landing.root.removeEventListener(type, this.letGoOfLanding);
+  };
+
+  /**
    * Sort state: 'date' delegates to the server-ordered window (pass-through);
    * amount/description sort the loaded rows client-side and are enabled only
    * when the window holds the complete result set.
    */
-  private sortActive = signal<string>('date');
+  protected sortActive = signal<string>('date');
+  private sorter = viewChild(MatSort);
   private clientSortDirection = signal<'asc' | 'desc'>('desc');
+
+  /**
+   * The direction the table's headers are told: the page's for the date
+   * order, the list's own for a column it sorts itself. The table is built
+   * again whenever the list empties, fails its first load or crosses 768px,
+   * and a table told a fixed "date, descending" then read that over rows in
+   * another order, with a first Date press that asked for the order already
+   * shown.
+   */
+  protected sortDirection = computed<'asc' | 'desc'>(() =>
+    this.sortActive() === 'date' ? this.dateSortDirection() : this.clientSortDirection()
+  );
 
   sortedTransactions = computed(() => {
     const transactions = this.transactions();
@@ -409,6 +474,7 @@ export class TransactionListComponent {
 
   constructor() {
     afterNextRender(() => this.setupEdgeObserver());
+    this.destroyRef.onDestroy(this.letGoOfLanding);
 
     const sharedAt = this.rowSharing.revision();
     effect(() => {
@@ -445,8 +511,8 @@ export class TransactionListComponent {
       if (failed === null && this.sortedTransactions().length === 0 && !this.showEmptyState()) return;
       untracked(() => {
         this.retriedAt.set(null);
-        const held = this.heldOn;
-        this.heldOn = null;
+        const held = this.hold;
+        this.hold = null;
         this.focusAfterRetry(held);
       });
     });
@@ -483,12 +549,28 @@ export class TransactionListComponent {
       const atRetry = failed === 'initial' || (failed !== null && rows.length === 0);
       untracked(() => {
         if (!atRetry) this.deletedRow.set(null);
+        this.lastLeft = deleted;
         this.focusAfterDelete(deleted, rows);
       });
     });
   }
 
+  /**
+   * A column's third press clears its sort, and the rows go back to date
+   * order, newest first. The table is told so as well, so that the Date
+   * header says descending again: left to itself it kept the cleared column
+   * as its active one and every header read none over rows in date order.
+   * Telling it raises this handler again with the date sort, which asks the
+   * page for that order. The Date header itself never clears
+   * (`disableClear`): its first press from descending would have said none
+   * over rows still newest first.
+   */
   onSortChange(sort: Sort): void {
+    const sorter = this.sorter();
+    if (!sort.direction && sorter) {
+      sorter.sort({ id: 'date', start: 'desc', disableClear: true });
+      return;
+    }
     if (!sort.direction || sort.active === 'date') {
       this.sortActive.set('date');
       this.dateSortChange.emit((sort.direction || 'desc') as WindowSortDirection);
@@ -524,12 +606,13 @@ export class TransactionListComponent {
   }
 
   /**
-   * What focus was stood on as the list's own Retry was pressed, for the
-   * landing after the load to move it on from: null when that Retry was not
-   * pressed, or the list is drawn outside a page, and again once that
-   * landing is queued.
+   * The hold the list's own Retry made (holdFocusWhenRendered), for the
+   * landing after the load to end: it knows whether focus on the heading is
+   * still the hold's or the reader's own, and where the press was made. Null
+   * when that Retry was not pressed, or the list is drawn outside a page,
+   * and again once that landing is queued.
    */
-  private heldOn: HTMLElement | null = null;
+  private hold: FocusHold | null = null;
 
   /**
    * The list's own Retry leaves as its load starts and takes focus with it,
@@ -542,8 +625,9 @@ export class TransactionListComponent {
    * row beside it instead (focusBesideEdge).
    */
   private holdFocusOnPageHeading(): void {
-    this.heldOn = pageHeadingOf(this.host.nativeElement);
-    if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+    const heading = pageHeadingOf(this.host.nativeElement);
+    this.hold?.release();
+    this.hold = heading && holdFocusWhenRendered(this.focus, heading);
   }
 
   /** Whether focus is on the button of the edge row above or below the rows. */
@@ -583,21 +667,23 @@ export class TransactionListComponent {
 
   /**
    * Once the load the list's own Retry started has landed, focus, held on
-   * the page's heading meanwhile (`from`) or dropped as that Retry left, goes
+   * the page's heading meanwhile (`held`) or dropped as that Retry left, goes
    * to the first row's menu button, or its checkbox
    * while rows are being chosen; with no row, to the empty state's button;
    * and to the Retry again if the load failed again. A load still filling
    * past a search, tag or amount is waited for (retriedAt) until its first
    * row or its empty state shows; a page that fails during that fill hands
    * focus to that page's Retry. Focus the reader has put anywhere else stays
-   * there.
+   * there, the heading included where they went to it themselves or came
+   * back to it. A landing out of view is focused where it stands while the
+   * place the Retry was pressed from is still in view.
    */
-  private focusAfterRetry(from: Element | null = null): void {
+  private focusAfterRetry(held: FocusHold | null = null): void {
     const first = this.sortedTransactions()[0]?.id;
     focusWhenRendered(
       this.focus,
       [...this.landingsOf(first), 'app-empty-state button', '.initial-error .load-failed-landing', '.edge-row .load-failed-landing'],
-      { onlyIfDropped: true, from }
+      { onlyIfDropped: true, held }
     );
   }
 
@@ -1045,6 +1131,23 @@ export class TransactionListComponent {
   }
 
   /**
+   * The page's word that row `id`'s Undo came too late: the row was deleted
+   * under it and stays gone. Focus the Undo notice held as it was pressed
+   * drops when the notice has played its way out, so it is handed on as a
+   * row leaving hands it (focusAfterDelete), from the place the row was last
+   * listed at. Focus the reader has put anywhere else stays there, and so
+   * does all of it while another row's delete, confirmed since, waits to
+   * hand focus on.
+   */
+  deleteTooLate(id: string): void {
+    const left = this.lastLeft;
+    if (this.deletedRow() || left?.id !== id) return;
+    const leaving = this.host.nativeElement.ownerDocument.activeElement
+      ?.closest('.mat-mdc-snack-bar-container[mat-exit]');
+    this.focusAfterDelete(left, this.sortedTransactions(), leaving ?? null);
+  }
+
+  /**
    * The page's word that row `id` was just added and its form has closed.
    * A row is not focusable, so focus goes to its menu button, in either
    * view; with the row hidden by the filters it never renders, and focus
@@ -1121,12 +1224,12 @@ export class TransactionListComponent {
    * or below the rows, of a page that failed, is one only once no row is
    * left. A spinner's edge row holds no button, so it is never a landing.
    */
-  private focusAfterDelete({ index, after, before }: RowPlace, rows: readonly Transaction[]): void {
+  private focusAfterDelete({ index, after, before }: RowPlace, rows: readonly Transaction[], from: Element | null = null): void {
     const rowIds = [after, before, rows[index]?.id, rows[Math.min(index, rows.length) - 1]?.id];
     focusWhenRendered(
       this.focus,
       [...rowIds.flatMap(id => this.menuButtonsOf(id)), 'app-empty-state button', '.edge-row .load-failed-landing'],
-      { onlyIfDropped: true }
+      { onlyIfDropped: true, from }
     );
   }
 
@@ -1143,8 +1246,7 @@ export class TransactionListComponent {
    * page's heading stays there when the first load fails.
    */
   private focusRetryInPlaceOfRows(): void {
-    const host = this.host.nativeElement;
-    if (!host.contains(host.ownerDocument.activeElement)) return;
+    if (!holdsFocus(this.host.nativeElement)) return;
     focusWhenRendered(this.focus, '.initial-error .load-failed-landing', { onlyIfDropped: true });
   }
 
@@ -1289,6 +1391,26 @@ export class TransactionListComponent {
    * head-trim (negative) and append/tail-trim (zero) uniformly, with no
    * fixed-row-height assumption. Trims always happen far outside the viewport
    * (see TRIM_THRESHOLD math), so the anchor row itself is never removed.
+   *
+   * The drift is measured in the list's own content, the row's place on
+   * screen plus how far the box is scrolled, at both ends. A page takes time
+   * to arrive and the box can scroll meanwhile, by the reader's wheel or by
+   * the smooth scroll to a row View named (scrollToTarget): measured on
+   * screen alone, that scroll was read as drift and taken back, which pulled
+   * the list away from the row it was on its way to and ended the smooth
+   * scroll where it stood (#678). An appended page that trims nothing moves
+   * no row, so it writes no scroll position at all.
+   *
+   * Where the box stood is read once the page is in and before it renders,
+   * and the drift is added to that. A page that trims more above the anchor
+   * than it adds makes the content shorter, and near the bottom the browser
+   * pulls the box up at layout to fit: read after the render, that pull was
+   * taken for the reader's own scroll and the trim was made up for twice. A
+   * drift under one pixel writes nothing.
+   *
+   * A write of the scroll position ends a smooth scroll that is under way,
+   * so one made while the list is still on its way to a row asks for that
+   * scroll again (resumeLanding).
    */
   private async runAnchored(fetch: () => Promise<number>): Promise<number> {
     const containerTop = this.scrollParent
@@ -1302,7 +1424,7 @@ export class TransactionListComponent {
       const rect = row.getBoundingClientRect();
       if (rect.bottom > containerTop) {
         anchorId = row.dataset['txId'] ?? null;
-        anchorTop = rect.top;
+        anchorTop = rect.top + this.scrollEl.scrollTop;
         break;
       }
     }
@@ -1311,6 +1433,7 @@ export class TransactionListComponent {
     if (this.destroyRef.destroyed) return added;
     if (added === 0 || !anchorId) return added;
     const stableAnchorId = anchorId;
+    const scrolledTo = this.scrollEl.scrollTop;
 
     await new Promise<void>(resolve => {
       afterNextRender(
@@ -1319,8 +1442,11 @@ export class TransactionListComponent {
             `[data-tx-id="${CSS.escape(stableAnchorId)}"]`
           );
           if (el) {
-            const delta = el.getBoundingClientRect().top - anchorTop;
-            if (delta !== 0) this.scrollEl.scrollTop += delta;
+            const delta = el.getBoundingClientRect().top + this.scrollEl.scrollTop - anchorTop;
+            if (Math.abs(delta) >= 1) {
+              this.scrollEl.scrollTop = scrolledTo + delta;
+              this.resumeLanding();
+            }
           }
           resolve();
         },
@@ -1339,6 +1465,7 @@ export class TransactionListComponent {
         );
         if (el) {
           el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          this.holdLanding(id);
           this.highlightedId.set(id);
           setTimeout(() => {
             if (this.highlightedId() === id) this.highlightedId.set(null);
@@ -1348,5 +1475,35 @@ export class TransactionListComponent {
       },
       { injector: this.injector }
     );
+  }
+
+  /**
+   * Takes up the row a scroll has just been started to, in the place of any before it, and listens
+   * on the paging root for the reader moving it themselves: a wheel, a touch, a press (the scrollbar's
+   * included) or a key.
+   */
+  private holdLanding(id: string): void {
+    this.letGoOfLanding();
+    const root = this.scrollEl;
+    this.landing = { id, root, until: performance.now() + LANDING_HOLD_MS };
+    for (const type of LANDING_ENDS) root.addEventListener(type, this.letGoOfLanding, { passive: true });
+  }
+
+  /**
+   * Asks again for the scroll to the row the list is on its way to, after an anchor's write has
+   * ended it short. The row gone from the window, or the hold run out, lets the landing go.
+   */
+  private resumeLanding(): void {
+    const landing = this.landing;
+    if (!landing) return;
+    const row =
+      performance.now() <= landing.until
+        ? this.host.nativeElement.querySelector<HTMLElement>(`[data-tx-id="${CSS.escape(landing.id)}"]`)
+        : null;
+    if (!row) {
+      this.letGoOfLanding();
+      return;
+    }
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 }

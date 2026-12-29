@@ -113,9 +113,14 @@
     text-align: left;
     font: inherit;
 
-    &:hover,
     &:focus-visible {
       background: var(--surface-muted);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--surface-muted);
+      }
     }
   }
 

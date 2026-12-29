@@ -343,8 +343,9 @@ describe('dashboard card arrangement (emulator smoke test)', () => {
       }));
 
       const subscribeSpy = spyOn(TestBed.inject(FirestoreService), 'subscribeToCollection').and.callThrough();
+      const heldSpy = spyOn(TestBed.inject(FirestoreService), 'subscribeToCollectionAnswers').and.callThrough();
       const listenersOn = (path: string, limit?: number): number =>
-        subscribeSpy.calls.allArgs()
+        [...subscribeSpy.calls.allArgs(), ...heldSpy.calls.allArgs()]
           .filter(([p, options]) => p === path && (limit === undefined || options?.limit === limit))
           .length;
 

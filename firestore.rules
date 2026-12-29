@@ -417,6 +417,13 @@ service cloud.firestore {
     // but a filter record stores exactly what the question named — which may
     // be one date or none at all (#250). A bound that is present must still
     // be a day key either way.
+    //
+    // The category id is optional and may be empty, which names no category
+    // and filters nothing. One that is present is held to 64 characters, the
+    // length planCategoryAt holds a plan's category ids to
+    // (SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH, src/app/models/search-answer.model.ts;
+    // the client stores no record whose id is longer). The scope is frozen on
+    // update, so a record stored before the bound stays refreshable.
     function answerScopeValid(s, requireBounds) {
       return s is map
         && s.keys().hasOnly(['type', 'categoryId', 'startDate', 'endDate',
@@ -426,7 +433,8 @@ service cloud.firestore {
         && (!('startDate' in s) || isDayKey(s.startDate))
         && (!('endDate' in s) || isDayKey(s.endDate))
         && (!('type' in s) || s.type in ['income', 'expense'])
-        && (!('categoryId' in s) || s.categoryId is string)
+        && (!('categoryId' in s)
+            || (s.categoryId is string && s.categoryId.size() <= 64))
         && (!('minAmount' in s) || s.minAmount is number)
         && (!('maxAmount' in s) || s.maxAmount is number)
         && (!('currency' in s) || s.currency is string)
@@ -597,6 +605,10 @@ service cloud.firestore {
         // flagged one.
         && (!('typesFlagged' in d) || (d.typesFlagged is int && d.typesFlagged >= 0))
         && (!('typesFlipped' in d) || (d.typesFlipped is int && d.typesFlipped >= 0))
+        // How many images a record of several was made from, so its heading
+        // can word the count in the reader's language. A whole count of two
+        // or more; one image is named by its file alone and keeps none.
+        && (!('imageCount' in d) || (d.imageCount is int && d.imageCount >= 2))
         // Ids of the transactions a completed import created — a list;
         // ids by contract, elements unvalidated (rules cannot iterate
         // a list).

@@ -1,11 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { MatCard } from '@angular/material/card';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
+import { Chart, Interaction } from 'chart.js';
 import { provideAppCharts } from '../../../core/config/chart.config';
 
 import { ForecastComponent } from './forecast.component';
+import { ChartDataTableComponent } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -137,6 +140,7 @@ describe('ForecastComponent', () => {
     for (const [currency, amount, figure] of [
       ['USD', 4584.01, '-$4,584.01'],
       ['JPY', 4584.4, '-¥4,584'],
+      ['KWD', 4584.0105, '-KWD\u00a04,584.011'],
     ] as const) {
       it(`prints the figure its table prints, behind the series' name, in ${currency}`, () => {
         mockCurrency.formatCurrency.and.callFake((value: number, code: string) =>
@@ -523,7 +527,182 @@ describe('ForecastComponent, through its own template', () => {
       horizonButtons()[1].click();
       fixture.detectChanges();
 
-      expect(streams.length).withContext('reads opened, the 60 days asked for again').toBe(3);
+      expect(streams.length).withContext('reads opened: two, the one that reopens the 30 days, and the 60 days asked for again').toBe(4);
+    });
+
+    describe("after a new horizon's read is refused (#675)", () => {
+      const asked = (): number[] =>
+        (TestBed.inject(RecurringService).getNextOccurrences as jasmine.Spy).calls.allArgs().map(([days]) => days as number);
+
+      /** The 30 days drawn, then 60 pressed and its read refused. */
+      function refuseTheChange(): void {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        stop(streams[1], false);
+      }
+
+      it('opens the read of the horizon drawn again, once, so the figures kept follow a later change to the rules', () => {
+        refuseTheChange();
+
+        expect(asked()).withContext('the horizons read').toEqual([30, 60, 30]);
+        expect(streams[2].observed).withContext('the reopened read, listened to').toBeTrue();
+        expect(spinner()).withContext('the spinner').toBeNull();
+
+        streams[2].next([occurrenceFor({ amount: 100 }), occurrenceFor({ amount: 25 })]);
+        fixture.detectChanges();
+
+        expect(component.projectedNet()).withContext('the projected net, with the rule added since').toBe(-125);
+        expect(component.horizon()).toBe(30);
+      });
+
+      it('opens nothing more when the reopened read is refused too, and keeps the figures', () => {
+        refuseTheChange();
+        const labels = [...(component.chartData().labels as string[])];
+
+        stop(streams[2], false);
+
+        expect(asked()).withContext('the horizons read, no fourth').toEqual([30, 60, 30]);
+        expect(component.chartData().labels as string[]).toEqual(labels);
+        expect(el().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        expect(spinner()).withContext('the spinner').toBeNull();
+        expect(component.horizon()).toBe(30);
+      });
+
+      it('says so, with a Retry, when the reopened read fails before it answers', () => {
+        refuseTheChange();
+
+        stop(streams[2], true);
+
+        expect(asked()).toEqual([30, 60, 30]);
+        expect(el().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+        expect(component.horizon()).withContext('the horizon its Retry will read').toBe(30);
+      });
+
+      it('brings the table back open, with its rows, when the chart left for the failed state and a Retry drew it again', () => {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        const tableToggle = () => el().querySelector<HTMLButtonElement>('app-chart-data-table button');
+        const bodyRows = () => el().querySelectorAll('app-chart-data-table table tbody tr').length;
+        tableToggle()!.click();
+        fixture.detectChanges();
+        const rows = bodyRows();
+        expect(rows).withContext('rows, opened by the reader').toBeGreaterThan(0);
+
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        stop(streams[1], false);
+        stop(streams[2], true);
+
+        expect(el().querySelector('app-load-failed')).withContext('the failed state').not.toBeNull();
+        expect(tableToggle()).withContext('the table, gone with its chart').toBeNull();
+
+        el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+        fixture.detectChanges();
+        streams[3].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+
+        expect(component.horizon()).toBe(30);
+        expect(tableToggle()!.textContent?.trim()).withContext('the words of the toggle that came back').toBe('common.hideTable');
+        expect(bodyRows()).withContext('rows, with no second press').toBe(rows);
+      });
+
+      it('lets go of the reopened read when another horizon is pressed while it is out', () => {
+        refuseTheChange();
+
+        horizonButtons()[2].click();
+        fixture.detectChanges();
+
+        expect(asked()).toEqual([30, 60, 30, 90]);
+        expect(streams[2].observed).withContext('the reopened read, still listened to').toBeFalse();
+      });
+
+      it('unsubscribes from the reopened read when the tab goes', () => {
+        refuseTheChange();
+
+        fixture.destroy();
+
+        expect(streams[2].observed).toBeFalse();
+      });
+
+      it("opens the read of the horizon drawn again, once, when the Retry of a failed horizon change is refused", () => {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        stop(streams[1], true);
+        expect(el().querySelector('app-load-failed')).withContext('the failed state, after the change').not.toBeNull();
+
+        el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+        fixture.detectChanges();
+        stop(streams[2], false);
+
+        expect(component.horizon()).withContext('the horizon, once the Retry is refused').toBe(30);
+        expect(el().querySelector('app-load-failed')).withContext('the failed state').toBeNull();
+        expect(asked()).withContext('the horizons read').toEqual([30, 60, 60, 30]);
+        expect(streams[3].observed).withContext('the reopened read, listened to').toBeTrue();
+
+        streams[3].next([occurrenceFor({ amount: 100 }), occurrenceFor({ amount: 25 })]);
+        fixture.detectChanges();
+        expect(component.projectedNet()).withContext('the projected net, with the rule added since').toBe(-125);
+      });
+
+      it('opens nothing more when that reopened read is refused too', () => {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+        stop(streams[1], true);
+        el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+        fixture.detectChanges();
+        stop(streams[2], false);
+
+        stop(streams[3], false);
+
+        expect(asked()).withContext('the horizons read, no fifth').toEqual([30, 60, 60, 30]);
+      });
+
+      it('opens nothing again when the first read, or its Retry, is refused: there are no figures to keep live', () => {
+        fixture.detectChanges();
+        stop(streams[0], true);
+        el().querySelector<HTMLElement>('.load-failed-landing')?.click();
+        fixture.detectChanges();
+
+        stop(streams[1], false);
+
+        expect(asked()).withContext('the horizons read').toEqual([30, 30]);
+      });
+
+      it('reopens once when the refusal arrives as the read is subscribed to', () => {
+        fixture.detectChanges();
+        streams[0].next([occurrenceFor({ amount: 100 })]);
+        fixture.detectChanges();
+        const recurringSpy = TestBed.inject(RecurringService) as unknown as { getNextOccurrences: jasmine.Spy; lastStopFailed: boolean };
+        const live = new Subject<RecurringOccurrence[]>();
+        recurringSpy.lastStopFailed = false;
+        recurringSpy.getNextOccurrences.and.returnValues(EMPTY, live.asObservable());
+
+        horizonButtons()[1].click();
+        fixture.detectChanges();
+
+        expect(asked()).toEqual([30, 60, 30]);
+        expect(live.observed).withContext('the reopened read, listened to').toBeTrue();
+        fixture.destroy();
+        expect(live.observed).withContext('and let go with the tab').toBeFalse();
+      });
+    });
+
+    it('opens nothing again when the first read is refused, there being no figures to keep live', () => {
+      fixture.detectChanges();
+
+      stop(streams[0], false);
+
+      expect(streams.length).toBe(1);
     });
 
     it("keeps the toggle on the horizon chosen, over its failed state, when the new horizon's read fails", () => {
@@ -670,6 +849,42 @@ describe('ForecastComponent, through its own template', () => {
     expect(accessibleName(canvas)).toBe('reports.forecast');
   });
 
+  describe('a point with no value, under a pointer', () => {
+    it("is left out of the tooltip by Chart.js itself: a past day's tooltip holds the actuals alone and a future day's the projection alone, so the empty label is a line nobody is shown", () => {
+      const end = new Date();
+      component.dateRange = { start: new Date(end.getFullYear(), end.getMonth(), end.getDate() - 5), end };
+      el().style.cssText = 'display: block; inline-size: 800px;';
+      document.body.appendChild(el());
+      try {
+        render();
+        const chart = Chart.getChart(el().querySelector('.chart-container canvas') as HTMLCanvasElement) as Chart<'line'>;
+        chart.resize();
+        chart.update('none');
+        const [actual, projected] = chart.data.datasets.map(dataset => dataset.data as (number | null)[]);
+        const past = actual.findIndex((value, at) => value !== null && projected[at] === null);
+        const future = projected.findIndex((value, at) => value !== null && actual[at] === null);
+        const label = component.chartOptions()!.plugins!.tooltip!.callbacks!.label as (context: unknown) => string;
+        const under = (index: number): number[] => {
+          const x = chart.scales['x'].getPixelForValue(index);
+          const y = (chart.chartArea.top + chart.chartArea.bottom) / 2;
+          return Interaction.modes.index(chart, { x, y, native: null, type: 'mousemove' }, { intersect: false, axis: 'x' }, true)
+            .filter(item => item.index === index)
+            .map(item => item.datasetIndex);
+        };
+
+        expect(past).withContext('a day with actuals and no projection').toBeGreaterThanOrEqual(0);
+        expect(future).withContext('a day with a projection and no actuals').toBeGreaterThanOrEqual(0);
+        expect(under(past)).withContext('series a pointer over the past day reads').toEqual([0]);
+        expect(under(future)).withContext('series a pointer over the future day reads').toEqual([1]);
+        expect(label({ dataset: chart.data.datasets[1], parsed: { y: null } }))
+          .withContext('the label a point with no value would be given, were it ever asked for')
+          .toBe('');
+      } finally {
+        el().remove();
+      }
+    });
+  });
+
   describe('its points as a table', () => {
     const toggle = () => el().querySelector('app-chart-data-table button') as HTMLButtonElement;
     const table = () => el().querySelector('app-chart-data-table table') as HTMLTableElement | null;
@@ -703,6 +918,54 @@ describe('ForecastComponent, through its own template', () => {
       expect(toggle().textContent?.trim()).withContext('the words, open').toBe('common.hideTable');
       expect(toggle().hasAttribute('aria-expanded')).withContext('no second statement of the state').toBeFalse();
       expect(toggle().getAttribute('aria-controls')).withContext('the region it opened').toBeTruthy();
+    });
+
+    it('builds its rows only while the table is open: no point is formatted before it opens, or after it closes', () => {
+      const end = new Date();
+      component.dateRange = { start: new Date(end.getFullYear(), end.getMonth(), end.getDate() - 5), end };
+      render();
+      const formatter = TestBed.inject(CurrencyService) as jasmine.SpyObj<CurrencyService>;
+      const child = fixture.debugElement.query(By.directive(ChartDataTableComponent)).componentInstance as ChartDataTableComponent;
+      const points = (component.chartData().labels as string[]).length;
+
+      expect(points).toBeGreaterThan(10);
+      expect(child.rows()).withContext('closed, at first').toEqual([]);
+      expect(formatter.formatCurrency.calls.count()).withContext("closed: the summary's figure, and no point's").toBeLessThan(points);
+
+      open();
+      expect(child.rows().length).withContext('open').toBe(points);
+      expect(cellsOf().length).toBe(points);
+
+      toggle().click();
+      fixture.detectChanges();
+      formatter.formatCurrency.calls.reset();
+      component.currency = 'EUR';
+      fixture.detectChanges();
+
+      expect(child.rows()).withContext('closed again').toEqual([]);
+      expect(formatter.formatCurrency.calls.count()).withContext('closed again, after a change that redraws every figure').toBeLessThan(points);
+
+      open();
+      expect(cellsOf().flat().filter(cell => cell).every(cell => cell!.startsWith('EUR '))).withContext('opened again, in the new currency').toBeTrue();
+    });
+
+    it("grounds the table's sticky column heads in the card's own colour, whatever the scheme", () => {
+      document.body.appendChild(el());
+      try {
+        render();
+        open();
+        const card = el().querySelector('mat-card') as HTMLElement;
+        const heads = Array.from(table()!.querySelectorAll<HTMLElement>('thead th'));
+
+        expect(heads.length).toBe(3);
+        expect(getComputedStyle(card).backgroundColor).withContext('the card paints a ground').not.toBe('rgba(0, 0, 0, 0)');
+        for (const head of heads) {
+          expect(getComputedStyle(head).position).toBe('sticky');
+          expect(getComputedStyle(head).backgroundColor).toBe(getComputedStyle(card).backgroundColor);
+        }
+      } finally {
+        el().remove();
+      }
     });
 
     it("captions the table with the Forecast's words and heads its columns with the date and the two series", () => {

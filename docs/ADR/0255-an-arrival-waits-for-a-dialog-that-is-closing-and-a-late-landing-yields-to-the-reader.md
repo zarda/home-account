@@ -193,6 +193,17 @@ camera's and the form's hand-offs to `/import/file`, and Smart Search's
   hand-off.** The rule waits only when every open dialog is closing. With
   one staying, the arrival moves nothing, as under any open dialog, and
   focus ends where Material returns it.
+  *2026-12-29: accepted, since no move starts so (#678).* The openers
+  were read again: 57 calls in 27 files open a dialog, and ten of them
+  open one over a dialog that stays open: from the transaction form its
+  receipt-limit notice, its currency code, its two confirms and its
+  receipt viewer; the receipt manager the limit notice hands on to, over
+  the form; the manager's two confirms and its viewer; and Smart Search's
+  confirm. The five components those ten open hold no router and no
+  link. The dialogs that do move the page, the transaction form, the
+  camera and Smart Search, are opened over no other: a shortcut opens
+  nothing while a dialog is open, and the form closes before the camera
+  it hands on to opens.
 - **The arrival spec's dialogs are a stub.** Its `MatDialog` answers
   `openDialogs`, `getState`, `afterAllClosed` and `afterOpened` by hand.
   The real order, focus returned to the opener and then all closed, is

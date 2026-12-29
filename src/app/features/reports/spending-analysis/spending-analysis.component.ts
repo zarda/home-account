@@ -7,7 +7,7 @@ import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
 
 import { CATEGORY_FALLBACK_COLOR, Transaction, Category } from '../../../models';
-import { ChartDataTableComponent, ChartTableRow } from '../../../shared/components/chart-data-table/chart-data-table.component';
+import { ChartDataTableComponent, ChartTableRow, NO_CHART_ROWS } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatCardComponent } from '../../../shared/components/stat-card/stat-card.component';
 import { CategoryChipComponent } from '../../../shared/components/category-chip/category-chip.component';
@@ -23,6 +23,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { groupExpensesByCategory } from '../../../core/utils/transaction-aggregation.utils';
 import { categoryNameOrUnknown } from '../../../core/utils/category-display.utils';
 import { dayKey, monthKey } from '../../../core/utils/transaction-date.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 interface MonthlyData {
   month: string;
@@ -31,9 +32,6 @@ interface MonthlyData {
   expense: number;
   balance: number;
 }
-
-/** Numbers each instance's chart's card heading, which names its canvas, so two on one page name their own. */
-let nextChartTitleId = 0;
 
 @Component({
   selector: 'app-spending-analysis',
@@ -95,7 +93,7 @@ export class SpendingAnalysisComponent {
   chartType = 'line' as const;
 
   /** The id of the chart's card heading, which names its canvas (`role="img"`, `aria-labelledby`). */
-  readonly chartTitleId = `spending-analysis-chart-title-${nextChartTitleId++}`;
+  readonly chartTitleId = uniqueElementId('spending-analysis-chart-title');
 
   /**
    * The base currency's symbol for the chart's currency axis, or its code
@@ -424,6 +422,18 @@ export class SpendingAnalysisComponent {
       return { header: point.month, cells };
     });
   });
+
+  /** Whether the table under the chart is open. The table writes it. */
+  readonly tableOpen = signal(false);
+
+  /**
+   * What the table is handed: its rows while it is open and none while it is
+   * closed, so `tableRows` is not computed, and no figure formatted, for a
+   * table nobody is reading.
+   */
+  readonly shownTableRows = computed((): readonly ChartTableRow[] =>
+    this.tableOpen() ? this.tableRows() : NO_CHART_ROWS
+  );
 
   /** Ordinary least-squares slope over arbitrary (x, y) points. */
   private leastSquaresSlope(points: { x: number; y: number }[]): number {

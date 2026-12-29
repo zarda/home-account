@@ -13,10 +13,11 @@ import { TranslationService } from '../../../core/services/translation.service';
 import {
   FONT_SCALES,
   UNDO_WINDOW_SECONDS,
-  effectiveUndoWindowMs,
   undoWindowLabel,
 } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
+import { UndoWindowService } from '../../../core/services/undo-window.service';
 
 /**
  * Font scale, high contrast, and reduced motion — the three preferences
@@ -52,6 +53,7 @@ export class AccessibilitySettingsComponent {
   private translation = inject(TranslationService);
   private analytics = inject(AnalyticsService);
   private keyboardShortcuts = inject(KeyboardShortcutService);
+  private undoWindow = inject(UndoWindowService);
 
   readonly fontScales = FONT_SCALES;
 
@@ -65,10 +67,15 @@ export class AccessibilitySettingsComponent {
 
   readonly undoWindowOptions = UNDO_WINDOW_SECONDS;
 
-  /** The account's time to undo a delete, in seconds: one never chosen, or off the list, reads as the default. */
-  readonly undoWindowSeconds = computed(() =>
-    effectiveUndoWindowMs(this.authService.currentUser()?.preferences) / 1000
-  );
+  /**
+   * The time to undo a delete, in seconds, as UndoWindowService gives it to
+   * the next delete: the length picked while its save is out, and the
+   * account's otherwise, where one never chosen, or off the list, reads as
+   * the default. Read from the service and not from the profile, so a panel
+   * opened again while a save is out shows the length a delete is given, and
+   * choosing the length the profile still holds there is a pick.
+   */
+  readonly undoWindowSeconds = computed(() => this.undoWindow.windowMs() / 1000);
 
   async onFontScaleChange(scale: number): Promise<void> {
     this.accessibility.setFontScale(scale);
@@ -111,18 +118,25 @@ export class AccessibilitySettingsComponent {
   }
 
   /**
-   * Nothing acts on the length until the account has saved it, since
-   * PendingDeleteService reads it off the account as each delete is asked
-   * for. A save that fails puts the select back to the length the account
-   * holds and reports no change, so the select never claims a length the
-   * account did not take.
+   * The length picked is the next delete's window from the pick, before the
+   * account has answered: UndoWindowService holds it over the account's
+   * until the save answers, so a delete made while the save is out, offline
+   * for one, waits as long as the select says (ADR 0307). The profile is not
+   * moved. A save that fails drops the pick there, which puts the select
+   * back to the length the service then answers, the account's or a newer
+   * pick's still out, and reports no change, so neither the select nor a
+   * delete goes on with a length the account did not take.
    *
-   * As with the single-key switch, `[value]` cannot set it back on its own:
-   * the pick moved the select without moving the bound length, so change
-   * detection finds it equal to the value it last wrote and skips the select.
+   * As with the single-key switch, `[value]` cannot always set it back on
+   * its own: a refusal that arrives before the page has drawn the pick
+   * leaves the bound length where it began, so change detection finds it
+   * equal to the value it last wrote and skips the select.
    */
   async onUndoWindowChange(event: MatSelectChange): Promise<void> {
-    if (!(await this.persist({ undoWindowSeconds: event.value }, 'settings.undoWindow'))) {
+    const answered = this.undoWindow.hold(event.value);
+    const saved = await this.persist({ undoWindowSeconds: event.value }, 'settings.undoWindow');
+    answered();
+    if (!saved) {
       event.source.value = this.undoWindowSeconds();
       return;
     }
@@ -136,7 +150,7 @@ export class AccessibilitySettingsComponent {
       return true;
     } catch {
       this.notifications.error(
-        this.translation.t('settings.saveFailed', { setting: this.translation.t(labelKey) })
+        saveFailedNotice(labelKey, (key, params) => this.translation.t(key, params))
       );
       return false;
     }

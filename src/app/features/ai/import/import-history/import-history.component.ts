@@ -48,7 +48,12 @@ import { readFailed } from '../../../../core/utils/firebase-error.utils';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { LLM_PROVIDER_NAMES } from '../../../../core/config/llm-providers';
-import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+} from '../../../../shared/utils/focus-when-rendered';
 
 /**
  * A failed receipt attempt's error line, a sentence per failure class.
@@ -306,19 +311,30 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
    * there.
    */
   private holdFocusOnHeading(): void {
-    focusWhenRendered(this.focus, PAGE_HEADING, { onlyIfDropped: true, preventScroll: true });
+    this.hold = holdFocusWhenRendered(this.focus, PAGE_HEADING, this.hold);
   }
+
+  /**
+   * The hold the last Retry made, for the landing of its read to end
+   * (focusAfterRetry): it knows whether focus on the heading is still the
+   * hold's or the reader's own, and where the press was made.
+   */
+  private hold: FocusHold | null = null;
 
   /**
    * Once the read a Retry opened has landed, focus, held on the page's
    * heading meanwhile, goes to the first card's first button; with no record, to
    * the empty state's Start import; and to the Retry again if the read
-   * failed again. Focus the reader has put anywhere else stays there.
+   * failed again. Focus the reader has put anywhere else stays there. Focus on the heading
+   * moves on only while it is the hold's: a reader who went to the heading
+   * themselves, or left it and came back, stays. A landing out of view is
+   * focused where it stands, the page left with the reader, while the place
+   * the Retry was pressed from is still in view.
    */
   private focusAfterRetry(): void {
     focusWhenRendered(this.focus, ['.history-list button', 'app-empty-state button', '.load-failed-landing'], {
       onlyIfDropped: true,
-      from: this.focus.host.querySelector(PAGE_HEADING),
+      held: this.hold,
     });
   }
 
@@ -445,6 +461,21 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
    */
   labelCount(item: ImportHistory): number {
     return item.successCount ?? 0;
+  }
+
+  /**
+   * What a record is called, on its heading and in its buttons' names. One
+   * made from several images since the count was kept reads the count and
+   * its first image's name in the catalog's words, in the reader's language.
+   * Every other record reads the name it was stored under, which for a
+   * record of several images stored before then is an English sentence the
+   * writer composed: no count can be read back out of it with certainty, so
+   * it is left as stored.
+   */
+  recordName(item: ImportHistory): string {
+    return item.imageCount !== undefined && item.imageCount > 1
+      ? this.t('import.imagesRecordName', { count: item.imageCount, name: item.fileName })
+      : item.fileName;
   }
 
   /**

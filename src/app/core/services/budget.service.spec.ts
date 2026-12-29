@@ -5,11 +5,12 @@ import { of, firstValueFrom } from 'rxjs';
 import { BudgetService, isSpentCurrent } from './budget.service';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
-import { TransactionService } from './transaction.service';
+import { SaveLandedError, TransactionService } from './transaction.service';
 import { CurrencyService } from './currency.service';
 import { Budget, BudgetPeriod, Transaction } from '../../models';
 import { dayKey } from '../utils/transaction-date.utils';
-import { expectHeldThroughALateStop } from './testing/held-read';
+import { answeredByServer } from './testing/failing-listener';
+import { expectHeldUntilTheServerAnswers } from './testing/held-read';
 
 describe('BudgetService', () => {
   let service: BudgetService;
@@ -72,7 +73,7 @@ describe('BudgetService', () => {
 
   beforeEach(() => {
     mockFirestoreService = jasmine.createSpyObj('FirestoreService', [
-      'subscribeToCollection',
+      'subscribeToCollectionAnswers',
       'subscribeToDocument',
       'addDocument',
       'updateDocument',
@@ -98,7 +99,7 @@ describe('BudgetService', () => {
       'getExpensesInRangeOnce'
     ]);
 
-    mockFirestoreService.subscribeToCollection.and.returnValue(of(mockBudgets));
+    mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of(mockBudgets)));
     mockFirestoreService.getTimestamp.and.returnValue(Timestamp.now());
     mockFirestoreService.dateToTimestamp.and.callFake((date: Date) => Timestamp.fromDate(date));
 
@@ -196,7 +197,7 @@ describe('BudgetService', () => {
     it('should call firestore with correct path', () => {
       service.getBudgets().subscribe();
 
-      expect(mockFirestoreService.subscribeToCollection).toHaveBeenCalledWith(
+      expect(mockFirestoreService.subscribeToCollectionAnswers).toHaveBeenCalledWith(
         'users/user123/budgets',
         { orderBy: [{ field: 'name', direction: 'asc' }] }
       );
@@ -305,6 +306,55 @@ describe('BudgetService', () => {
     });
   });
 
+  describe('a save whose write landed while its recalculation failed', () => {
+    const failure = new Error('expenses could not be read');
+    const NEW = { categoryId: 'cat1', name: 'New Budget', amount: 300, currency: 'USD', period: 'monthly' } as const;
+
+    it('says a created budget landed, by its id, with the failure as the cause', async () => {
+      mockFirestoreService.addDocument.and.resolveTo('new-budget-id');
+      spyOn(service, 'recalculateBudgetSpent').and.rejectWith(failure);
+
+      const rejection: unknown = await service.createBudget(NEW).then(() => null, error => error);
+
+      expect(rejection).toBeInstanceOf(SaveLandedError);
+      expect((rejection as SaveLandedError).id).toBe('new-budget-id');
+      expect((rejection as SaveLandedError).cause).toBe(failure);
+      expect(service.isLoading()).toBeFalse();
+    });
+
+    it('rejects with the plain error when the write of a new budget is refused', async () => {
+      const refused = new Error('Missing or insufficient permissions.');
+      mockFirestoreService.addDocument.and.rejectWith(refused);
+      const recalculate = spyOn(service, 'recalculateBudgetSpent').and.resolveTo();
+
+      await expectAsync(service.createBudget(NEW)).toBeRejectedWith(refused);
+
+      expect(recalculate).not.toHaveBeenCalled();
+    });
+
+    it('says an edited budget landed, with the failure as the cause', async () => {
+      mockFirestoreService.updateDocument.and.resolveTo();
+      spyOn(service, 'recalculateBudgetSpent').and.rejectWith(failure);
+
+      const rejection: unknown = await service.updateBudget('budget1', { currency: 'EUR' }).then(() => null, error => error);
+
+      expect(rejection).toBeInstanceOf(SaveLandedError);
+      expect((rejection as SaveLandedError).id).toBe('budget1');
+      expect((rejection as SaveLandedError).cause).toBe(failure);
+      expect(service.isLoading()).toBeFalse();
+    });
+
+    it('rejects with the plain error when the write of an edit is refused', async () => {
+      const refused = new Error('Missing or insufficient permissions.');
+      mockFirestoreService.updateDocument.and.rejectWith(refused);
+      const recalculate = spyOn(service, 'recalculateBudgetSpent').and.resolveTo();
+
+      await expectAsync(service.updateBudget('budget1', { currency: 'EUR' })).toBeRejectedWith(refused);
+
+      expect(recalculate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('deleteBudget', () => {
     it('should call firestore deleteDocument with correct path', async () => {
       mockFirestoreService.deleteDocument.and.returnValue(Promise.resolve());
@@ -364,7 +414,7 @@ describe('BudgetService', () => {
         }
       ];
 
-      mockFirestoreService.subscribeToCollection.and.returnValue(of(budgetsWithAlerts));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of(budgetsWithAlerts)));
 
       service.checkBudgetAlerts().subscribe(alerts => {
         expect(alerts.length).toBe(2);
@@ -386,7 +436,7 @@ describe('BudgetService', () => {
         }
       ];
 
-      mockFirestoreService.subscribeToCollection.and.returnValue(of(budgetsWithAlerts));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of(budgetsWithAlerts)));
 
       service.checkBudgetAlerts().subscribe(alerts => {
         expect(alerts.length).toBe(2);
@@ -396,7 +446,7 @@ describe('BudgetService', () => {
     });
 
     it('should not include inactive budgets in alerts', (done) => {
-      mockFirestoreService.subscribeToCollection.and.returnValue(of(mockBudgets));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of(mockBudgets)));
 
       service.checkBudgetAlerts().subscribe(alerts => {
         const inactiveAlert = alerts.find(a => a.budgetId === 'budget3');
@@ -632,7 +682,7 @@ describe('BudgetService', () => {
     it('shows 0 and recalculates when spent belongs to a previous period', async () => {
       jasmine.clock().mockDate(new Date(2026, 7, 1, 9, 0));
       const stale: Budget = { ...mockBudgets[0], spent: 450, spentPeriod: '2026-07-01' };
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([stale]));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([stale])));
       mockFirestoreService.getDocument.and.returnValue(Promise.resolve(stale));
 
       const emitted = await firstValueFrom(service.getBudgets());
@@ -650,7 +700,7 @@ describe('BudgetService', () => {
     it('passes spent through untouched inside the stamped period', async () => {
       jasmine.clock().mockDate(new Date(2026, 6, 31, 23, 0));
       const fresh: Budget = { ...mockBudgets[0], spent: 450, spentPeriod: '2026-07-01' };
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([fresh]));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([fresh])));
 
       const emitted = await firstValueFrom(service.getBudgets());
       await flush();
@@ -663,7 +713,7 @@ describe('BudgetService', () => {
     it('treats a document without a stamp as stale', async () => {
       jasmine.clock().mockDate(new Date(2026, 7, 1, 9, 0));
       const legacy: Budget = { ...mockBudgets[0], spent: 450, spentPeriod: undefined };
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([legacy]));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([legacy])));
       mockFirestoreService.getDocument.and.returnValue(Promise.resolve(legacy));
 
       const emitted = await firstValueFrom(service.getBudgets());
@@ -679,7 +729,7 @@ describe('BudgetService', () => {
     it('queues one recalculation for rapid consecutive emissions', async () => {
       jasmine.clock().mockDate(new Date(2026, 7, 1, 9, 0));
       const stale: Budget = { ...mockBudgets[0], spent: 450, spentPeriod: '2026-07-01' };
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([stale], [stale]));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([stale], [stale])));
       mockFirestoreService.getDocument.and.returnValue(Promise.resolve(stale));
 
       const sub = service.getBudgets().subscribe();
@@ -941,7 +991,7 @@ describe('BudgetService', () => {
      */
     function serviceKeepsSpent(budget: Budget, now: Date): boolean {
       jasmine.clock().mockDate(now);
-      mockFirestoreService.subscribeToCollection.and.returnValue(of([budget]));
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([budget])));
       let seen: Budget[] | undefined;
       service.getBudgets().subscribe(value => (seen ??= value)).unsubscribe();
       expect(seen).withContext('the stream emitted synchronously').toBeDefined();
@@ -990,8 +1040,8 @@ describe('BudgetService', () => {
 
   describe('a read held through a late stop', () => {
     it('keeps the budgets, marks them stale and takes newer ones from a refresh', () => {
-      const told = expectHeldThroughALateStop<Budget, Budget[]>({
-        listener: mockFirestoreService.subscribeToCollection,
+      const told = expectHeldUntilTheServerAnswers<Budget, Budget[]>({
+        listener: mockFirestoreService.subscribeToCollectionAnswers,
         read: () => service.getBudgets(),
         first: [mockBudgets[0]],
         newer: [mockBudgets[0], { ...mockBudgets[0], id: 'budget9', name: 'Travel Budget' }],

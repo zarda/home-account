@@ -44,8 +44,10 @@
   padding: 16px;
   transition: all 0.2s;
 
-  &:hover {
-    @apply shadow-md;
+  @media (hover: hover) {
+    &:hover {
+      @apply shadow-md;
+    }
   }
 }
 
@@ -82,8 +84,10 @@
   width: 2.5rem;
   height: 2.5rem;
 
-  &:hover {
-    color: var(--text-secondary);
+  @media (hover: hover) {
+    &:hover {
+      color: var(--text-secondary);
+    }
   }
 }
 

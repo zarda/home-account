@@ -63,8 +63,10 @@
   display: flex;
   align-items: center;
 
-  &:hover {
-    background: var(--surface-muted);
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface-muted);
+    }
   }
 }
 
@@ -211,9 +213,11 @@
   }
 }
 
-.quick-btn:hover {
-  background: var(--surface-muted);
-  border-color: var(--border-strong);
+@media (hover: hover) {
+  .quick-btn:hover {
+    background: var(--surface-muted);
+    border-color: var(--border-strong);
+  }
 }
 
 .quick-btn.active {
@@ -236,8 +240,10 @@
   transition: all 0.15s ease;
 }
 
-.filter-toggle:hover {
-  background: var(--surface-muted);
+@media (hover: hover) {
+  .filter-toggle:hover {
+    background: var(--surface-muted);
+  }
 }
 
 .filter-toggle.has-filters {
@@ -349,8 +355,10 @@
   cursor: pointer;
 }
 
-.clear-btn:hover {
-  background: var(--color-error-light);
+@media (hover: hover) {
+  .clear-btn:hover {
+    background: var(--color-error-light);
+  }
 }
 
 .clear-btn mat-icon {

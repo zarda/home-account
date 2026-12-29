@@ -107,7 +107,13 @@ cleared, and:
   page first, a search committed meanwhile, an insight chip, filters
   handed over from another page, means the reader has changed the filters
   since: the id is let go, and no form opens later under filters the
-  reader chose;
+  reader chose. *Amended by
+  [0310](0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md):
+  a set the panel sends before it has taken the cleared one, a search or
+  an amount its own timer commits, leaves the landing parked for the
+  cleared set. A parked id lands on no set that holds a filter, and the
+  pass the cleared set starts opens no form if a filter is set when its
+  reads are over, a search the reader committed meanwhile.*;
 - **never clears twice.** The second pass is told the filters were
   cleared. A row still not listed is scrolled to and opened with no second
   clear and no second notice;
@@ -254,18 +260,31 @@ by a search or a date range.
 - **A row past the window's edge on a tied day, with no filter set, is
   still not jumped to.** The second jump stands inside the branch a set
   filter opens.
+  *Closed by
+  [0310](0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md):
+  the jump is made with a filter set or with none.*
 - **A typo-only search match on a row the window lacks takes the jump
   path.** Alone, the row answers the search; the typo pass is read over
   the whole window, so after the jump the row can be unlisted with nothing
   cleared.
+  *Closed by
+  [0310](0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md):
+  the landing looks again after its jump, and clears then.*
 - **A *View* pressed inside the save's own refresh can decide on a stale
   window.** The landing's refresh and the save's can cross.
+  *Closed by
+  [0310](0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md):
+  the landing waits for the window to settle before it looks, and after
+  each read of its own.*
 - **The transaction form still has no unsaved-change check and does not
   close on Escape.** That is why an open one is left alone and not closed.
 - **`jumpTo` and `refresh` never lower `isInitialLoading`.** Only the
   window's `reset` does, and only for the newest read, so a jump or a
   refresh that overtakes the first read can leave the first-load state
   up. Older than this work, and met while reading the landing.
+  *Closed by
+  [0310](0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md):
+  the newest of the three reads lowers it.*
 - **The notice said *Filters cleared…* for the month the panel opens
   on**, which no reader set. Not listed when this record was written;
   #678 lists it.

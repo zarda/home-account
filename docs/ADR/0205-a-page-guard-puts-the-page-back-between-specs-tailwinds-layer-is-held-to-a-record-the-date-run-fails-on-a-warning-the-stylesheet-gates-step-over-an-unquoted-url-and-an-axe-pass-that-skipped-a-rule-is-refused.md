@@ -905,6 +905,11 @@ lays nothing out inline, and reads the off-screen host's `display` as
   *Narrowed by
   [0232](0232-a-japanese-heading-or-label-leaves-no-character-alone-on-a-line.md):
   `<html lang>` is read and put back, quietly, as a scroll is.*
+  *Narrowed by
+  [0318](0318-the-page-guard-puts-back-and-names-six-more-things-a-spec-leaves-and-fails-no-run-for-them.md):
+  nodes in body, an open overlay, focus, `dir`, the title and the
+  theme-color meta are read, put back and named, failing no run; a timer,
+  storage and a class on body are still unread.*
 - **A scroll left behind is put back, never failed**, and the files that
   leave one are not fixed.
 - **The spec named is the one a change landed in.** A class or a scale that
@@ -913,12 +918,18 @@ lays nothing out inline, and reads the off-screen host's `display` as
   started last before it landed.
 - **ThemeService's system-preference listener is never taken off**;
   AccessibilityService's is.
+  *Closed by
+  [0312](0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  it is taken off as the service's injector goes.*
 - **Under forced reduced motion the unit run is not green.**
   `painted-contrast.spec.ts`'s *computedAs reads a raw colour as the browser
   computes it, once motion settles* fails under such a launcher, and when
   the guard was written about eighteen to twenty-three layout and colour
   specs did too; the whole suite has never run under it. A machine with
   Reduce Motion on may fail the unit run.
+  *Closed by
+  [0319](0319-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md):
+  the whole suite runs under it, green, in a local lane.*
 - **A seed replays only the same command's order.**
 
 ### The stylesheet gate
@@ -926,15 +937,25 @@ lays nothing out inline, and reads the off-screen host's `display` as
 - **It holds Tailwind's layer, not the shipped stylesheet**: `styles.scss`'s
   rules and Material's are not read. A word Tailwind reads in a shape the
   gate's search does not take for standing alone fails with no file named.
+  *Narrowed by
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  `styles.scss`'s own rules are held to a second record; Material's
+  are not read.*
 - **Its file lister is the fast-glob tailwindcss installs**, not a declared
   dependency, so a Tailwind release without it breaks the listing; the token
   reader is pinned to Tailwind 3.4's printed forms.
+  *Closed by
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  the files are listed with node's own glob.*
 - **The incidental utilities ship**: `.blur`, `.filter`, `.static` and the
   rest the record holds cost bytes no template asks for.
 - **Two other gates print nothing through a symlink.** `check-comments.mjs`
   and `check-colors.mjs` compare their module's URL with the path node was
   given without resolving links: run through a link, they print nothing and
   exit 0. `check-stylesheet.mjs` and `quiet-run.mjs` resolve both.
+  *Closed by
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  both resolve links now.*
 
 ### The date run
 
@@ -959,6 +980,9 @@ lays nothing out inline, and reads the off-screen host's `display` as
 - **The opacity gate blanks the address in the statement it reports**, where
   the five others now show it, and it has no quoted-url or upper-case `URL(`
   case of its own.
+  *Closed by
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  it shows the address, and has both cases; `font-size:check` too.*
 - **Each copy is a copy.** A sixth gate that reads stylesheets takes the
   rule itself.
 
@@ -972,6 +996,10 @@ lays nothing out inline, and reads the off-screen host's `display` as
   in the snapshot timeline's strip, the dropzone bubble's gradient stops, the
   transaction form's actions row (`minHeight`, `borderTopStyle`) and three
   font sizes in the goal card, Goals and the recurring list.
+  *Narrowed by
+  [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  the thirteen are folded onto `expectPainted` and `expectToken`; the
+  reads made before any settle remain.*
 - **Three reads stay inline by choice**: `theme-aliases.spec.ts`'s probe
   inside the menu panel, and the transaction form's scan button and the
   recurring list's glyph hovered under the state layer, which
@@ -995,6 +1023,10 @@ lays nothing out inline, and reads the off-screen host's `display` as
   `/login`'s pass reads its own, and `icon-labels:check` holds the next.*
 - **The walkthrough sweeps no `/lock`, `/ai`, `/search-history` or
   `/import/history`.**
+  *Narrowed by
+  [0312](0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  `/lock` is read by axe in `app-lock.smoke.spec.ts` and in its component
+  spec; the walkthrough still opens none.*
 - **The palette's 60vh cap is dead**; whether it goes or is made to hold is a
   look decision. The shortcuts walk branches on what it measures, so the
   branch where the section fits unscrolled has not run in Karma's window, and

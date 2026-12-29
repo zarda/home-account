@@ -30,12 +30,15 @@
  * flag the cure; asserting the outcome catches every mechanism that kills a
  * ban, including ones not invented yet.
  *
- * Eight further rules ride the same mechanism through no-restricted-syntax.
- * The first four share one options array precisely because a second block
- * setting the same key would replace it; the three template rules (the pipe
- * ban, the sort-header rule and the track-by-name ban) govern templates and
- * share the template block's array, and the last governs specs, which the app
- * block ignores, so each has a block of its own:
+ * Eleven further rules ride the same mechanism through no-restricted-syntax.
+ * The first seven share one list precisely because a second block setting the
+ * same key would replace it, and the three blocks that exempt some files from
+ * one of them (the analytics transport, FitTextDirective, the testing helpers)
+ * each restate the list less what they exempt; the four template rules (the
+ * pipe ban, the sort-header rule, the track-by-name ban and the Enter-keydown
+ * hand-off) govern templates and share the template block's array, and the
+ * last governs specs, which the app block ignores, so each has a block of its
+ * own:
  *
  *   - firstValueFrom over a TransactionService or FirestoreService listener
  *     (docs/one-shot-reads.md, #427) — a warm cache's first emission is a
@@ -62,31 +65,55 @@
  *     chain (the transaction form's `transaction?.type || 'expense'` seed) and
  *     `??` (test data's default) are not reading an answer off a model or a
  *     file, and the self-test proves both stay legal.
- *   - A `.focus()` inside an `afterNextRender` hook anywhere but in
- *     focusWhenRendered (shared/utils/focus-when-rendered.ts). Chrome and
- *     WebKit press a focused button on every repeat of a held Enter, and on
- *     the keyup that ends a held Space, so a hook that focuses a control
- *     hands the rest of the hold to it; the helper cancels those repeats
- *     until the key is let go (dropHeldRepeats). The selector reads a focus
- *     call anywhere in the hook's arguments, a phase object such as
+ *   - A focus moved inside a render hook anywhere but in focusWhenRendered
+ *     (shared/utils/focus-when-rendered.ts). Chrome and WebKit press a focused
+ *     button on every repeat of a held Enter, and on the keyup that ends a
+ *     held Space, so a hook that focuses a control hands the rest of the hold
+ *     to it; the helper cancels those repeats until the key is let go
+ *     (dropHeldRepeats). A render hook is `afterNextRender`,
+ *     `afterEveryRender` or `afterRenderEffect`, the three this Angular
+ *     exports, called by its bare name or off a namespace. The selector reads
+ *     anywhere in the hook's arguments, a phase object such as
  *     `{ earlyRead: … }` included, and spares the one function declared with
  *     the helper's name, so the helper's own `target.focus()` needs no
- *     exemption block. It is matched on the member name `focus`, whatever it
- *     is called on, so a signal or method named focus that a hook reads is
- *     refused too. It sits in the app block's array beside the three above
- *     and is restated in the analytics transport's block, so both rows below
- *     list it; a spec, which writes such a hook to run ahead of a landing,
- *     resolves none of it. Each passing fixture in the self-test holds a raw
- *     call beside the shape it spares, so its pass is the rule in force
- *     sparing that shape and not a rule that never ran.
+ *     exemption block. What it refuses there is a member named `focus` or
+ *     `focusVia`, plain or computed (`el['focus']`), used as a function:
+ *     called, an optional call included; with `.call`, `.apply` or `.bind`
+ *     taken off it; or handed on as an argument (`afterNextRender(el.focus)`).
+ *     A signal or method named focus that a hook calls is refused too. A
+ *     member only read through passes, because components hold their focus
+ *     context in a field named `focus` and a hook reads `this.focus.injector`
+ *     off it; so does that context handed to focusWhenRendered. It sits in
+ *     the app's list and in every block that restates it, so all four rows
+ *     below list it; a spec, which writes such a hook to run ahead of a
+ *     landing, resolves none of it. Each passing fixture in the self-test
+ *     holds a raw call beside the shape it spares, so its pass is the rule in
+ *     force sparing that shape and not a rule that never ran.
  *   - A `width`, `maxWidth` or `minWidth` in the object a `.open(...)` call is
  *     given (#567). Every dialog takes its width from a named size, `...dialogSize(name)`
  *     (core/config/dialog.config.ts), whose variables hold the phone's full width, so a
  *     literal at a call site brings back a dialog that is edge to edge on a phone beside
  *     one with a gutter. Only a property written in the literal passed to the call is
  *     read: a config held in a constant or spread in is not, which is why no constant
- *     holds one. It sits in the app block's array and is restated in the analytics
- *     transport's block, so both rows below list it.
+ *     holds one. It sits in the app's list and in every block that restates it, so all
+ *     four rows below list it.
+ *   - A font size written from TypeScript (#671): an assignment to a member
+ *     named `fontSize`, plain or computed, a `setProperty('font-size', …)`,
+ *     and a `setStyle(el, 'font-size', …)` or `setStyle(el, 'fontSize', …)`.
+ *     font-size:check holds every size in a stylesheet and a template to rem
+ *     and em and reads no TypeScript, so a size set from code is one it never
+ *     sees. FitTextDirective is the one writer in the app's own code (ADR
+ *     0241) and has a block that restates the list without the three; the
+ *     helpers under core/services/testing, which only specs run and one of
+ *     which sizes a probe to read a token, have another. Both exemptions are
+ *     rows below, asserted in both directions, and the self-test proves each
+ *     exempt file is still under the rest of the list.
+ *   - A call of `swallowed` that does not say why (#621). The helper
+ *     (core/utils/swallowed.utils.ts) is what a `catch` that drops a failure
+ *     calls, and the selector refuses the call unless it has two arguments and
+ *     the second is a string literal of at least three words. It sits in the
+ *     app's list, in every block that restates it, and in the spec block, so
+ *     every row of .ts files below lists it.
  *   - The built-in `date`, `number` and `currency` pipes in a template (ADR
  *     0058). All three are at zero sites, so nothing in the app would notice
  *     the ban dying — which is the exact condition under which the analytics
@@ -113,6 +140,13 @@
  *     itself, an id, `$index`, a member of a preview (`preview.url`) and a
  *     longer member that merely starts with `name` or `preview` alone, which
  *     the self-test's fixtures prove.
+ *   - A focus moved in a template's Enter `keydown` binding with the Enter
+ *     left as it was (ADR 0201): `(keydown.enter)="next.focus()"`. A button
+ *     presses itself on the keypress that follows Enter's keydown to whatever
+ *     holds focus by then, so the landing is pressed by the press that moved
+ *     focus to it. A binding that also calls `preventDefault()` passes. No
+ *     template writes the shape today, so the self-test's fixtures are what
+ *     prove it fires.
  *   - A spec listening for a rejection nobody caught on window (#500,
  *     docs/testing.md): the `unhandledrejection` and `rejectionhandled` event
  *     names as any string literal, and the `onunhandledrejection` /
@@ -124,6 +158,15 @@
  *     spec resolves to, and the same row's unexpected direction keeps the
  *     exemption's old job — the app's firstValueFrom and dynamic-analytics
  *     selectors never reach a spec.
+ *
+ * `no-empty` is pinned by its option (#621). The first block sets it for every
+ * .ts file with `allowEmptyCatch` off, which is what makes an empty `catch`
+ * fail; a later block that set the key again with the option on would bring
+ * the thirty-four silent catches back without a line of lint output. The run
+ * resolves the rule for app code, a spec and a testing helper
+ * (NO_EMPTY_FILES) and fails unless it is at error and the option is not on,
+ * and the self-test proves an empty `catch` fails in each and one that calls
+ * the helper passes.
  *
  * One more rule is pinned by its severity alone: the template block's
  * `@angular-eslint/template/prefer-control-flow`, which templateRecommended
@@ -176,17 +219,41 @@
  *     `type`: a destructured `type || 'expense'`, a ternary, or a member called
  *     something else. The selector reads the one shape the five sites it
  *     replaced all had.
- *   - A focus call a render hook makes indirectly, which is the rule as
- *     written: through a method (Upcoming Bills' `afterNextRender(() =>
- *     this.focusRule(id))`, which focuses a `tabindex="-1"` row a held key
- *     cannot press, kept outside the helper by decision, and the self-test
- *     proves it passes), a function held in a variable or passed by
- *     reference, a computed `el['focus']()`, a `.focus.call(el)`, or a
- *     method of another name, such as the CDK's FocusMonitor.focusVia. Nor a
- *     hook registered some other way: `afterNextRender` imported under
- *     another name or called off a namespace, `afterEveryRender`, or
- *     `afterRenderEffect`. And any function declaration named
- *     focusWhenRendered is spared, whatever file it stands in.
+ *   - A focus a render hook reaches indirectly: through a method (Upcoming
+ *     Bills' `afterNextRender(() => this.focusRule(id))`, which focuses a
+ *     `tabindex="-1"` row a held key cannot press, kept outside the helper by
+ *     decision, and the self-test proves it passes), through a function held
+ *     in a variable and passed by its name (`const land = () => el.focus();
+ *     afterNextRender(land)`, which the self-test proves passes too), through
+ *     a member taken off first (`const { focus } = el`), or by a method of
+ *     another name (the CDK's `setActiveItem`, `focusInitialElement`). Nor a
+ *     hook imported under another name. Any function declaration named
+ *     focusWhenRendered is spared, whatever file it stands in, and a focus
+ *     context handed to a function other than the helper inside a hook is
+ *     refused though it moves nothing.
+ *   - A font size set from TypeScript some other way: the `font` shorthand
+ *     (`style.font`, and a canvas context's `font`), `cssText`,
+ *     `setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, a
+ *     `setStyle` whose property name is not a string literal, a
+ *     custom property a stylesheet then reads as a size, and a Chart.js option
+ *     object (`font: { size: 12 }`), which is no style and sizes canvas text in
+ *     px all the same.
+ *   - What a swallowed failure's reason says. Three words pass; whether they
+ *     are true of the site is a reviewer's question. Nor a `catch` that drops
+ *     a failure without being empty: one holding only a `return`, or a
+ *     statement with no effect.
+ *   - A promise's failure dropped by a callback: `.catch(() => {})` and
+ *     `.catch(() => undefined)` are arrow functions, not `catch` blocks, and
+ *     `no-empty` does not read a function's body.
+ *   - Code outside `ng lint`'s patterns. The lane lints `src/**`; functions/
+ *     and scripts/ are separate programs it does not read, and the population
+ *     rows prove nothing about them.
+ *   - A hand-off inside an Enter `keydown` anywhere but in the binding's own
+ *     expression: a handler method that moves focus without cancelling the
+ *     Enter (`(keydown.enter)="commit($event)"`), a `host` listener, a
+ *     `@HostListener`, an `addEventListener('keydown', …)` that tests the key.
+ *     Whether a handler cancels the Enter is a fact about its body and the
+ *     methods it calls, in another file from the binding.
  *   - What a bound sort-header description says. The selector asks for a
  *     binding, not for the catalog key: `[sortActionDescription]="'Sort'"` is a
  *     binding and passes.
@@ -282,7 +349,7 @@ const LISTENER_METHOD_ALTERNATION =
   'getTransactions|getTransactionById|getTransactionsInRange|getTransactionsWithReceipts|' +
   'getRecentTransactions|getExpensesInRange|getPeriodTotals|getPeriodCategoryTotals|' +
   'getTransactionDatesForMonth|getByDateRange|' +
-  'subscribeToCollection|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|listener|watch';
+  'subscribeToCollection|subscribeToCollectionAnswers|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|listener|watch';
 
 /** The services whose Observable methods are listeners the ban must name. */
 const LISTENER_SOURCES = [
@@ -357,28 +424,78 @@ const LOOSE_TYPE_DEFAULT_SELECTOR =
   "[left.type='TSAsExpression'][left.expression.property.value='type'])";
 
 /**
- * A focus call inside an `afterNextRender` hook outside focusWhenRendered. A
- * plain string, not imported, so a drift from eslint.config.js shows up as a
- * resolved-selector mismatch below. It rides the app block's array with the
- * listener pair, the dynamic analytics import and the loose type default, and
- * is restated in the analytics transport's exemption block.
+ * A focus moved inside a render hook outside focusWhenRendered. A plain
+ * string, not imported, so a drift from eslint.config.js shows up as a
+ * resolved-selector mismatch below. It rides the app's list and every block
+ * that restates it.
  */
 const RENDER_HOOK_FOCUS_SELECTOR =
-  "CallExpression[callee.name='afterNextRender']" +
+  "CallExpression:matches([callee.name=/^(afterNextRender|afterEveryRender|afterRenderEffect)$/], " +
+  "[callee.property.name=/^(afterNextRender|afterEveryRender|afterRenderEffect)$/])" +
   ":not(FunctionDeclaration[id.name='focusWhenRendered'] *) " +
-  "CallExpression[callee.property.name='focus']";
+  "MemberExpression:matches([property.name=/^(focus|focusVia)$/], [property.value=/^(focus|focusVia)$/])" +
+  ":matches(CallExpression > .callee, MemberExpression[property.name=/^(call|apply|bind)$/] > .object, " +
+  "CallExpression:not([callee.name='focusWhenRendered']) > .arguments)";
 
 /**
  * A width, max width or min width in the object a `.open(...)` call is given.
  * A plain string, not imported, so a drift from eslint.config.js shows up as a
- * resolved-selector mismatch below. It rides the app block's array with the
- * listener pair, the dynamic analytics import, the loose type default and the
- * render-hook focus, and is restated in the analytics transport's exemption
- * block.
+ * resolved-selector mismatch below. It rides the app's list and every block
+ * that restates it.
  */
 const DIALOG_OPEN_SIZE_SELECTOR =
   "CallExpression[callee.property.name='open'] > ObjectExpression.arguments > " +
   "Property:matches([key.name=/^(width|maxWidth|minWidth)$/], [key.value=/^(width|maxWidth|minWidth)$/])";
+
+/**
+ * A font size written from TypeScript: an assignment to a member named
+ * `fontSize`, a `setProperty('font-size', …)`, and a `setStyle` of either
+ * spelling. Plain strings, not imported,
+ * so a drift from eslint.config.js shows up as a resolved-selector mismatch
+ * below. The three ride the app's list and the analytics transport's block,
+ * and are left out of FitTextDirective's and the testing helpers'.
+ */
+const FONT_SIZE_ASSIGNMENT_SELECTOR =
+  'AssignmentExpression > MemberExpression.left' +
+  ":matches([property.name='fontSize'], [property.value=/^(fontSize|font-size)$/])";
+const FONT_SIZE_SET_PROPERTY_SELECTOR =
+  "CallExpression[callee.property.name='setProperty'][arguments.0.value='font-size']";
+const FONT_SIZE_SET_STYLE_SELECTOR =
+  "CallExpression:matches([callee.property.name='setStyle'], [callee.name='setStyle'])" +
+  "[arguments.1.value=/^(fontSize|font-size)$/]";
+
+/**
+ * A call of `swallowed` without a reason of at least three words as a string
+ * literal. A plain string, not imported. It rides the app's list, every block
+ * that restates it, and the spec block.
+ */
+const SWALLOWED_REASON_SELECTOR =
+  "CallExpression[callee.name='swallowed']" +
+  ":not([arguments.length=2][arguments.1.type='Literal'][arguments.1.value=/\\S\\s+\\S+\\s+\\S/])";
+
+/**
+ * A focus moved in a template's Enter `keydown` binding that does not cancel
+ * the Enter. A plain string, not imported. It rides the template block's
+ * array.
+ */
+const ENTER_KEYDOWN_FOCUS_SELECTOR =
+  'BoundEvent[name="keydown.enter"]:has(:matches(Call, SafeCall)[receiver.name="focus"])' +
+  ':not(:has(:matches(Call, SafeCall)[receiver.name="preventDefault"]))';
+
+/** The rule that refuses an empty block, an empty `catch` among them. */
+const NO_EMPTY_RULE_KEY = 'no-empty';
+
+/**
+ * Files `no-empty` must resolve for at error with `allowEmptyCatch` off: app
+ * code, a spec and a testing helper, one from each block that could set the
+ * key again.
+ */
+const NO_EMPTY_FILES = [
+  'src/app/core/services/reminder.service.ts',
+  'src/app/core/services/reminder.service.spec.ts',
+  'src/app/core/services/testing/icon-box.ts',
+  'src/app/shared/directives/fit-text.directive.ts',
+];
 
 /**
  * The spec-only half: listening for a rejection nobody caught on window. Kept
@@ -407,10 +524,11 @@ const CONTROL_FLOW_FILES = [
 
 const SYNTAX_POPULATIONS = [
   {
-    label: 'app code under the firstValueFrom-listener, dynamic-analytics, loose-type-default, render-hook-focus and dialog-open-size bans',
+    label: 'app code under every selector of the app\'s list',
     files: [
       'src/app/core/services/insight-snapshot.service.ts',
       'src/app/features/transactions/transactions.component.ts',
+      'src/app/shared/directives/fit-text.registry.ts',
     ],
     expectedSelectors: [
       DIRECT_LISTENER_SELECTOR,
@@ -419,10 +537,14 @@ const SYNTAX_POPULATIONS = [
       LOOSE_TYPE_DEFAULT_SELECTOR,
       RENDER_HOOK_FOCUS_SELECTOR,
       DIALOG_OPEN_SIZE_SELECTOR,
+      FONT_SIZE_ASSIGNMENT_SELECTOR,
+      FONT_SIZE_SET_PROPERTY_SELECTOR,
+      FONT_SIZE_SET_STYLE_SELECTOR,
+      SWALLOWED_REASON_SELECTOR,
     ],
   },
   {
-    label: 'the analytics transport — the listener, loose-type-default, render-hook-focus and dialog-open-size bans only',
+    label: 'the analytics transport — the app\'s list less the dynamic analytics import',
     files: ['src/app/core/services/analytics-transport.ts'],
     expectedSelectors: [
       DIRECT_LISTENER_SELECTOR,
@@ -430,10 +552,43 @@ const SYNTAX_POPULATIONS = [
       LOOSE_TYPE_DEFAULT_SELECTOR,
       RENDER_HOOK_FOCUS_SELECTOR,
       DIALOG_OPEN_SIZE_SELECTOR,
+      FONT_SIZE_ASSIGNMENT_SELECTOR,
+      FONT_SIZE_SET_PROPERTY_SELECTOR,
+      FONT_SIZE_SET_STYLE_SELECTOR,
+      SWALLOWED_REASON_SELECTOR,
     ],
   },
   {
-    label: 'templates under the built-in date/number/currency pipe, the sort-header description and the track-by-name bans',
+    label: 'FitTextDirective — the app\'s list less the font-size three',
+    files: ['src/app/shared/directives/fit-text.directive.ts'],
+    expectedSelectors: [
+      DIRECT_LISTENER_SELECTOR,
+      PIPED_LISTENER_SELECTOR,
+      DYNAMIC_ANALYTICS_IMPORT_SELECTOR,
+      LOOSE_TYPE_DEFAULT_SELECTOR,
+      RENDER_HOOK_FOCUS_SELECTOR,
+      DIALOG_OPEN_SIZE_SELECTOR,
+      SWALLOWED_REASON_SELECTOR,
+    ],
+  },
+  {
+    label: 'the testing helpers — the app\'s list less the font-size three',
+    files: [
+      'src/app/core/services/testing/icon-box.ts',
+      'src/app/core/services/testing/key-press.ts',
+    ],
+    expectedSelectors: [
+      DIRECT_LISTENER_SELECTOR,
+      PIPED_LISTENER_SELECTOR,
+      DYNAMIC_ANALYTICS_IMPORT_SELECTOR,
+      LOOSE_TYPE_DEFAULT_SELECTOR,
+      RENDER_HOOK_FOCUS_SELECTOR,
+      DIALOG_OPEN_SIZE_SELECTOR,
+      SWALLOWED_REASON_SELECTOR,
+    ],
+  },
+  {
+    label: 'templates under the built-in date/number/currency pipe, the sort-header description, the track-by-name and the Enter-keydown hand-off bans',
     files: [
       'src/app/features/reports/monthly-comparison/monthly-comparison.component.html',
       'src/app/shared/components/transaction-row/transaction-row.component.html',
@@ -444,16 +599,22 @@ const SYNTAX_POPULATIONS = [
       TEMPLATE_CURRENCY_SELECTOR,
       TEMPLATE_SORT_HEADER_SELECTOR,
       TEMPLATE_TRACK_BY_NAME_SELECTOR,
+      ENTER_KEYDOWN_FOCUS_SELECTOR,
     ],
   },
   {
-    label: 'specs under the uncaught-rejection-listener ban only',
+    label: 'specs under the uncaught-rejection-listener and swallowed-reason bans only',
     files: [
       'src/app/core/services/insight-snapshot.service.spec.ts',
       'src/app/core/services/widget-snapshot.service.spec.ts',
       'src/app/app.smoke.spec.ts',
+      'src/app/shared/directives/fit-text.directive.spec.ts',
     ],
-    expectedSelectors: [REJECTION_EVENT_LITERAL_SELECTOR, REJECTION_EVENT_HANDLER_SELECTOR],
+    expectedSelectors: [
+      REJECTION_EVENT_LITERAL_SELECTOR,
+      REJECTION_EVENT_HANDLER_SELECTOR,
+      SWALLOWED_REASON_SELECTOR,
+    ],
   },
 ];
 
@@ -577,6 +738,17 @@ export function ruleSeverity(entry) {
   return typeof rawSeverity === 'number' ? rawSeverity : (severityMap[rawSeverity] ?? 0);
 }
 
+/**
+ * Whether a resolved `no-empty` entry lets an empty `catch` through: true only
+ * when its options turn `allowEmptyCatch` on. An entry with no options, the
+ * rule's default, does not. Returns null when the rule is absent.
+ */
+export function allowsEmptyCatch(entry) {
+  if (!entry) return null;
+  const [, options] = Array.isArray(entry) ? entry : [entry];
+  return options?.allowEmptyCatch === true;
+}
+
 /** The alternation names out of a selector built like DIRECT_LISTENER_SELECTOR. */
 export function selectorNames(selector) {
   const match = selector.match(/\/\^\(([^)]+)\)\$\//);
@@ -674,6 +846,31 @@ async function run() {
     }
   }
 
+  for (const file of NO_EMPTY_FILES) {
+    fileCount += 1;
+
+    if (!existsSync(file)) {
+      fail(`${file} (the empty-catch ban) — representative file is gone; update NO_EMPTY_FILES in this script`);
+      continue;
+    }
+
+    const config = await eslint.calculateConfigForFile(file);
+    const entry = config.rules?.[NO_EMPTY_RULE_KEY];
+    const severity = ruleSeverity(entry);
+    if (severity !== 2) {
+      fail(
+        `${file} (the empty-catch ban) — ${NO_EMPTY_RULE_KEY} resolves at ` +
+          `${severity === null ? 'nothing' : `severity ${severity}`}, not error`
+      );
+    }
+    if (allowsEmptyCatch(entry)) {
+      fail(
+        `${file} (the empty-catch ban) — ${NO_EMPTY_RULE_KEY} resolves with allowEmptyCatch on: ` +
+          'a catch that drops a failure could be written empty again, with no reason given'
+      );
+    }
+  }
+
   const named = new Set(selectorNames(DIRECT_LISTENER_SELECTOR));
   const census = [];
   for (const source of LISTENER_SOURCES) {
@@ -710,7 +907,8 @@ async function run() {
   }
 
   console.log(
-    'Every import ban resolves for exactly the files it governs, and the control-flow ban at error for templates.'
+    'Every import ban resolves for exactly the files it governs, the control-flow ban at error for templates, ' +
+      'and the empty-catch ban with its option off.'
   );
 }
 
@@ -1182,6 +1380,87 @@ async function selfTest() {
         ...rawLanding,
       ], [12]],
   ];
+  const hookImport =
+    "import { Injector, afterEveryRender, afterNextRender, afterRenderEffect } from '@angular/core';";
+  const inHook = (...body) => [
+    hookImport,
+    'export function land(el: HTMLElement, injector: Injector): void {',
+    ...body.map(line => `  ${line}`),
+    '}',
+  ];
+  focusCases.push(
+    ['a computed el[\'focus\']() inside afterNextRender is refused once', focusAppPath,
+      inHook("afterNextRender(() => el['focus'](), { injector });"), [3]],
+    ['a .focus.call(el) inside afterNextRender is refused once', focusAppPath,
+      inHook('afterNextRender(() => el.focus.call(el), { injector });'), [3]],
+    ['a .focus.apply(el) inside afterNextRender is refused once', focusAppPath,
+      inHook('afterNextRender(() => el.focus.apply(el), { injector });'), [3]],
+    ['a .focus.bind(el) handed to a promise inside afterNextRender is refused once', focusAppPath,
+      inHook('afterNextRender(() => void Promise.resolve().then(el.focus.bind(el)), { injector });'), [3]],
+    ['a .focus handed to afterNextRender as a reference is refused once', focusAppPath,
+      inHook('afterNextRender(el.focus, { injector });'), [3]],
+    ['a .focus handed on as a reference inside afterNextRender is refused once', focusAppPath,
+      inHook('afterNextRender(() => void Promise.resolve().then(el.focus), { injector });'), [3]],
+    ['a focusVia inside afterNextRender is refused once', focusAppPath,
+      [
+        hookImport,
+        'declare const monitor: { focusVia(el: HTMLElement, origin: string): void };',
+        'export function land(el: HTMLElement, injector: Injector): void {',
+        "  afterNextRender(() => monitor.focusVia(el, 'program'), { injector });",
+        '}',
+      ], [4]],
+    ['a .focus() inside afterEveryRender is refused once', focusAppPath,
+      inHook('afterEveryRender(() => el.focus(), { injector });'), [3]],
+    ['a .focus() inside afterRenderEffect is refused once', focusAppPath,
+      inHook('afterRenderEffect(() => el.focus(), { injector });'), [3]],
+    ['a .focus() in a phase of afterRenderEffect is refused once', focusAppPath,
+      inHook('afterRenderEffect({ write: () => el.focus() }, { injector });'), [3]],
+    ['a .focus() inside a render hook called off a namespace is refused once', focusAppPath,
+      [
+        "import * as core from '@angular/core';",
+        'export function land(el: HTMLElement, injector: core.Injector): void {',
+        '  core.afterNextRender(() => el.focus(), { injector });',
+        '}',
+      ], [3]],
+    ['a focus context read through and handed to focusWhenRendered inside a hook passes, and a raw focus beside it is refused once',
+      focusAppPath,
+      [
+        hookImport,
+        'declare function focusWhenRendered(context: object, target: string): void;',
+        'export class ContextFixture {',
+        '  private readonly focus = { injector: null as unknown as Injector, host: document.body };',
+        '  arm(): void {',
+        '    afterNextRender(',
+        '      () => {',
+        "        this.focus.host.querySelector<HTMLInputElement>('input')?.select();",
+        "        focusWhenRendered(this.focus, 'input');",
+        '      },',
+        '      { injector: this.focus.injector }',
+        '    );',
+        '    afterNextRender(() => this.focus.host.focus(), { injector: this.focus.injector });',
+        '  }',
+        '}',
+      ], [13]],
+    ['a focus context handed to another function inside a hook is refused once', focusAppPath,
+      [
+        hookImport,
+        'declare function other(context: object): void;',
+        'export class HandedFixture {',
+        '  private readonly focus = { injector: null as unknown as Injector };',
+        '  arm(): void {',
+        '    afterNextRender(() => other(this.focus), { injector: this.focus.injector });',
+        '  }',
+        '}',
+      ], [6]],
+    ['a focus through a function held in a variable passes, and a raw one beside it is refused once', focusAppPath,
+      inHook(
+        'const landLater = (): void => el.focus();',
+        'afterNextRender(landLater, { injector });',
+        'afterNextRender(() => el.focus(), { injector });'
+      ), [5]],
+    ['a .focus() outside any render hook passes, and a raw one in a hook beside it is refused once', focusAppPath,
+      inHook('el.focus();', 'afterNextRender(() => el.focus(), { injector });'), [4]]
+  );
   for (const [shape, filePath, lines, expected] of focusCases) {
     const linted = await fixtureEslint.lintText(`${lines.join('\n')}\n`, { filePath });
     check(shape, syntaxLines(linted), expected);
@@ -1221,6 +1500,148 @@ async function selfTest() {
   for (const [shape, filePath, lines, expected] of dialogSizeCases) {
     const linted = await fixtureEslint.lintText(`${lines.join('\n')}\n`, { filePath });
     check(shape, syntaxLines(linted), expected);
+  }
+
+  const fontSizeAppPath = 'src/app/features/about/font-size-fixture.component.ts';
+  const fitTextPath = 'src/app/shared/directives/fit-text.directive.ts';
+  const testingHelperPath = 'src/app/core/services/testing/font-size-fixture.ts';
+  const looseTypeLine = "export const type = (t: { type: string }): string => t.type || 'expense';";
+  const fontSizeCases = [
+    ['a style.fontSize assignment in app code is refused once', fontSizeAppPath,
+      ["export const f = (el: HTMLElement): void => { el.style.fontSize = '12px'; };"], [1]],
+    ['a computed style[\'fontSize\'] assignment in app code is refused once', fontSizeAppPath,
+      ["export const f = (el: HTMLElement): void => { el.style['fontSize'] = '12px'; };"], [1]],
+    ['a computed style[\'font-size\'] assignment in app code is refused once', fontSizeAppPath,
+      ["export const f = (style: Record<string, string>): void => { style['font-size'] = '12px'; };"], [1]],
+    ['a fontSize assignment on a style held in a variable is refused once', fontSizeAppPath,
+      ['export const f = (el: HTMLElement): void => {', '  const style = el.style;', "  style.fontSize = '0.75rem';", '};'], [3]],
+    ['a setProperty of font-size in app code is refused once', fontSizeAppPath,
+      ["export const f = (el: HTMLElement): void => el.style.setProperty('font-size', '12px');"], [1]],
+    ['a style.fontSize assignment in the analytics transport is refused once',
+      'src/app/core/services/analytics-transport.ts',
+      ["export const f = (el: HTMLElement): void => { el.style.fontSize = '12px'; };"], [1]],
+    ['a removeProperty of font-size passes', fontSizeAppPath,
+      ["export const f = (el: HTMLElement): void => { el.style.removeProperty('font-size'); };"], []],
+    ['a read of a computed fontSize passes', fontSizeAppPath,
+      ['export const f = (el: HTMLElement): number => parseFloat(getComputedStyle(el).fontSize);'], []],
+    ['a Chart.js font option and a fontSize key in an object pass', fontSizeAppPath,
+      ['export const options = { plugins: { legend: { labels: { font: { size: 12 } } } }, fontSize: 12 };'], []],
+    ['a renderer\'s setStyle of font-size in app code is refused once', fontSizeAppPath,
+      ["export const f = (r: { setStyle(el: unknown, name: string, value: string): void }, el: HTMLElement): void => r.setStyle(el, 'font-size', '12px');"], [1]],
+    ['a setStyle of fontSize, called bare, is refused once', fontSizeAppPath,
+      ['declare function setStyle(el: unknown, name: string, value: string): void;', "export const f = (el: HTMLElement): void => setStyle(el, 'fontSize', '12px');"], [2]],
+    ['a setStyle of another property passes', fontSizeAppPath,
+      ["export const f = (r: { setStyle(el: unknown, name: string, value: string): void }, el: HTMLElement): void => r.setStyle(el, 'line-height', '1.2');"], []],
+    ['a removeStyle of font-size passes', fontSizeAppPath,
+      ["export const f = (r: { removeStyle(el: unknown, name: string): void }, el: HTMLElement): void => r.removeStyle(el, 'font-size');"], []],
+    ['a setProperty of another property passes', fontSizeAppPath,
+      ["export const f = (el: HTMLElement): void => el.style.setProperty('line-height', '1.2');"], []],
+    ['FitTextDirective may write a font size all three ways, and a loose type default beside them is refused once', fitTextPath,
+      [
+        "export const f = (el: HTMLElement): void => { el.style.fontSize = '12px'; };",
+        "export const g = (el: HTMLElement): void => el.style.setProperty('font-size', '12px');",
+        "export const h = (r: { setStyle(el: unknown, name: string, value: string): void }, el: HTMLElement): void => r.setStyle(el, 'font-size', '12px');",
+        looseTypeLine,
+      ], [4]],
+    ['a testing helper may size a probe, and a loose type default beside it is refused once', testingHelperPath,
+      ["export const f = (el: HTMLElement): void => { el.style.fontSize = 'var(--text-sm)'; };", looseTypeLine], [2]],
+    ['a style.fontSize assignment in a spec passes', 'src/app/features/about/font-size-fixture.component.spec.ts',
+      ["export const f = (el: HTMLElement): void => { el.style.fontSize = '12px'; };"], []],
+  ];
+  for (const [shape, filePath, lines, expected] of fontSizeCases) {
+    const linted = await fixtureEslint.lintText(`${lines.join('\n')}\n`, { filePath });
+    check(shape, syntaxLines(linted), expected);
+  }
+
+  const swallowedAppPath = 'src/app/core/services/swallowed-fixture.service.ts';
+  const swallowedSpecPath = 'src/app/core/services/swallowed-fixture.service.spec.ts';
+  const caught = call => [
+    'declare function swallowed(error: unknown, reason?: string, more?: string): void;',
+    'declare function risky(): void;',
+    "const WHY = 'a reason held in a constant';",
+    'export function run(): string {',
+    '  try {',
+    '    risky();',
+    '  } catch (error) {',
+    `    ${call}`,
+    '  }',
+    '  return WHY;',
+    '}',
+  ];
+  const swallowedCases = [
+    ['a swallowed call with a reason of a few words passes', swallowedAppPath,
+      caught("swallowed(error, 'a refused write costs one repeat next visit');"), []],
+    ['a swallowed call with no reason is refused once', swallowedAppPath, caught('swallowed(error);'), [8]],
+    ['a swallowed call with an empty reason is refused once', swallowedAppPath, caught("swallowed(error, '');"), [8]],
+    ['a swallowed call with a one-word reason is refused once', swallowedAppPath,
+      caught("swallowed(error, 'ignored');"), [8]],
+    ['a swallowed call with a two-word reason is refused once', swallowedAppPath,
+      caught("swallowed(error, 'best effort');"), [8]],
+    ['a swallowed call with a reason of spaces is refused once', swallowedAppPath,
+      caught("swallowed(error, '      ');"), [8]],
+    ['a swallowed call with a template literal reason is refused once', swallowedAppPath,
+      caught('swallowed(error, `a refused write costs one repeat`);'), [8]],
+    ['a swallowed call with its reason in a constant is refused once', swallowedAppPath,
+      caught('swallowed(error, WHY);'), [8]],
+    ['a swallowed call with a third argument is refused once', swallowedAppPath,
+      caught("swallowed(error, 'a refused write costs one repeat', 'more');"), [8]],
+    ['a swallowed call with a one-word reason in a spec is refused once', swallowedSpecPath,
+      caught("swallowed(error, 'ignored');"), [8]],
+    ['a swallowed call with a reason of a few words in a spec passes', swallowedSpecPath,
+      caught("swallowed(error, 'the probe may already be gone');"), []],
+    ['a swallowed call with a one-word reason in the analytics transport is refused once',
+      'src/app/core/services/analytics-transport.ts', caught("swallowed(error, 'ignored');"), [8]],
+    ['a swallowed call with a one-word reason in FitTextDirective is refused once', fitTextPath,
+      caught("swallowed(error, 'ignored');"), [8]],
+    ['a swallowed call with a one-word reason in a testing helper is refused once', testingHelperPath,
+      caught("swallowed(error, 'ignored');"), [8]],
+  ];
+  for (const [shape, filePath, lines, expected] of swallowedCases) {
+    const linted = await fixtureEslint.lintText(`${lines.join('\n')}\n`, { filePath });
+    check(shape, syntaxLines(linted), expected);
+  }
+
+  const emptyLines = lintResults =>
+    lintResults.flatMap(result => result.messages).filter(m => m.ruleId === NO_EMPTY_RULE_KEY).map(m => m.line);
+  const emptyCatch = ['declare function risky(): void;', 'try {', '  risky();', '} catch {', '}'];
+  const noEmptyCases = [
+    ['an empty catch in app code fails no-empty once', swallowedAppPath, emptyCatch, [4]],
+    ['an empty catch in a spec fails no-empty once', swallowedSpecPath, emptyCatch, [4]],
+    ['an empty catch in a testing helper fails no-empty once', testingHelperPath, emptyCatch, [4]],
+    ['an empty catch in FitTextDirective fails no-empty once', fitTextPath, emptyCatch, [4]],
+    ['an empty catch that binds its error fails no-empty once', swallowedAppPath,
+      ['declare function risky(): void;', 'try {', '  risky();', '} catch (error) {', '}'], [4]],
+    ['a catch that calls swallowed passes no-empty', swallowedAppPath,
+      caught("swallowed(error, 'a refused write costs one repeat next visit');"), []],
+    ['a promise catch given an empty arrow is not no-empty’s business', swallowedAppPath,
+      ['declare function risky(): Promise<void>;', 'void risky().catch(() => {});'], []],
+  ];
+  for (const [shape, filePath, lines, expected] of noEmptyCases) {
+    const linted = await fixtureEslint.lintText(`${lines.join('\n')}\n`, { filePath });
+    check(shape, emptyLines(linted), expected);
+  }
+
+  check('a no-empty entry with the option on allows an empty catch', allowsEmptyCatch(['error', { allowEmptyCatch: true }]), true);
+  check('a no-empty entry with the option off does not', allowsEmptyCatch([2, { allowEmptyCatch: false }]), false);
+  check('a no-empty entry with no options does not', allowsEmptyCatch('error'), false);
+  check('a missing no-empty rule resolves to null', allowsEmptyCatch(undefined), null);
+
+  const enterCases = [
+    ['a focus moved in an Enter keydown binding', '<input (keydown.enter)="next.focus()" /><button #next>n</button>', 1],
+    ['a focus moved through an optional call in an Enter keydown binding',
+      '<input (keydown.enter)="next?.focus()" /><button #next>n</button>', 1],
+    ['a focus moved after another statement in an Enter keydown binding',
+      '<input (keydown.enter)="commit(); next.focus()" /><button #next>n</button>', 1],
+    ['a focus moved in an Enter keydown binding that cancels the Enter',
+      '<input (keydown.enter)="$event.preventDefault(); next.focus()" /><button #next>n</button>', 0],
+    ['an Enter keydown binding that calls a handler', '<input (keydown.enter)="commit($event)" />', 0],
+    ['a focus moved in an Enter keyup binding', '<input (keyup.enter)="next.focus()" /><button #next>n</button>', 0],
+    ['a focus moved in an Escape keydown binding', '<input (keydown.escape)="next.focus()" /><button #next>n</button>', 0],
+    ['a focus moved in a click binding', '<button (click)="next.focus()">a</button><button #next>n</button>', 0],
+  ];
+  for (const [shape, source, expected] of enterCases) {
+    const linted = await fixtureEslint.lintText(source + '\n', { filePath: templatePath });
+    check(`${shape} ${expected === 0 ? 'passes' : 'fails'} the rule${expected === 0 ? '' : ' once'}`, countSyntaxMessages(linted), expected);
   }
 
   const importCases = [

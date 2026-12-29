@@ -87,6 +87,12 @@ loading:
 | Import history | `import.loadingHistory` | *Loading history…* |
 | Household | `household.loading` | *Loading your household…* |
 
+The transaction list's spinner stands on the window's `isInitialLoading`,
+up from the page's opening. The newest read of the window lowers it as it
+ends, landed or failed, whether that is the first reset or a jump or a
+refresh that overtook it, so the spinner is not left over rows a jump drew
+or over its error ([ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+
 Every value writes its ellipsis as the one character `…`; `npm run
 i18n:check` fails a catalog value that holds three dots
 ([i18n.md](i18n.md#how-a-string-gets-checked-260)). No spinner stands in a live
@@ -268,9 +274,9 @@ subscription and runs the load again with `retried` set. *Retry* leaves
 the page as the read opens, and every page gives focus a place meanwhile
 ([below](#where-focus-stands-while-a-retried-read-is-out)). Once the read
 lands the page hands focus on with `focusWhenRendered`, `onlyIfDropped`
-and `from:` that heading: to the first loaded control, else the empty
-state's button, else `.load-failed-landing` when the read failed again:
-*Retry*, or what stands in its place once the client has shut down.
+and `held:` the hold that press made: to the first loaded control, else the
+empty state's button, else `.load-failed-landing` when the read failed
+again: *Retry*, or what stands in its place once the client has shut down.
 
 ```ts
 retry(): void {
@@ -280,14 +286,16 @@ retry(): void {
   this.loadBudgets(true);
 }
 
+private hold: FocusHold | null = null;
+
 private holdFocusOnHeading(): void {
-  focusWhenRendered(this.focus, PAGE_HEADING, { onlyIfDropped: true, preventScroll: true });
+  this.hold = holdFocusWhenRendered(this.focus, PAGE_HEADING, this.hold);
 }
 
 private focusAfterRetry(): void {
   focusWhenRendered(this.focus, ['.budget-grid .menu-btn', 'app-empty-state button', '.load-failed-landing'], {
     onlyIfDropped: true,
-    from: this.focus.host.querySelector(PAGE_HEADING),
+    held: this.hold,
   });
 }
 ```
@@ -296,28 +304,47 @@ The hold is asked for before the read is opened. A read that answers as it
 is subscribed to queues both landings for one render, and they run in the
 order they were queued.
 
+`holdFocusWhenRendered` (`shared/utils/focus-when-rendered.ts`) is the one
+hold every surface makes. It stands focus on the heading without a scroll,
+only where the press held it, and answers a `FocusHold` that knows three
+things the landing asks as its render settles
+([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)):
+
+| The hold | Answers | So the landing |
+|---|---|---|
+| `standing()` | the heading, while the focus on it is the hold's own: null where the hold never landed, once focus has left the heading, and once released | moves focus on from the heading only while the hold put it there. A reader who went to the heading by a key or a pointer, pressed a pointer on it where the hold had put focus, or left it and came back, stays. A screen reader's cursor taken to it moves no focus and fires nothing, so it is not seen |
+| `pressInView()` | whether the control *Retry* was pressed from, or, once it has left the page, the spot it stood on: its box at the press, moved by what everything around it has scrolled since the press's render, is still in view. What is left standing around a control that has gone can be the page's own container, some of which is in view wherever the reader is, so it is not what is asked about | focuses a landing that is out of view with `preventScroll` while the press is in view, and as any other, with the browser's scroll, once the reader has scrolled away from the press or the landing is in view |
+| `release()` | nothing | ends the hold as it runs, whether or not focus moved |
+
+*In view* is `inView(element)`: the element's box meets the window and
+every ancestor that clips it, each less its `scroll-padding-top`, so a
+landing under the phone header's band counts as out of view. The dashboard's
+cards and its summary ask for `scrollTo`, which stands the hold itself with
+the browser's scroll, as a card's heading always was.
+
 **A surface with no heading of its own** (Goals, Recurring, Forecast, the
 transaction list) reads the heading of the page it is drawn in with
-`pageHeadingOf(host)` at the press, keeps it in a field, passes it as
-`from:` on the landing of that read and clears it there, so no later
+`pageHeadingOf(host)` at the press, holds focus on it, passes the hold as
+`held:` on the landing of that read and clears it there, so no later
 landing moves focus from the heading. The category manager does the same
 with the header of the Settings panel it sits in
 ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)):
 
 ```ts
-private heldOn: HTMLElement | null = null;
+private hold: FocusHold | null = null;
 
 private holdFocusOnPageHeading(): void {
-  this.heldOn = pageHeadingOf(this.focus.host);
-  if (this.heldOn) focusWhenRendered(this.focus, this.heldOn, { onlyIfDropped: true, preventScroll: true });
+  const heading = pageHeadingOf(this.focus.host);
+  this.hold?.release();
+  this.hold = heading && holdFocusWhenRendered(this.focus, heading);
 }
 
 private focusAfterRetry(): void {
-  const from = this.heldOn;
-  this.heldOn = null;
+  const held = this.hold;
+  this.hold = null;
   focusWhenRendered(this.focus, ['.goals-grid button', 'app-empty-state button', '.load-failed-landing'], {
     onlyIfDropped: true,
-    from,
+    held,
   });
 }
 ```
@@ -334,14 +361,26 @@ the tab shown, then for that tab's own label in the strip, then for
 
 ```ts
 private focusAfterRetry(): void {
+  this.landingOwed = null;
+  const held = this.hold;
+  this.hold = null;
   const control = ':is(button, a[href], input, select, textarea, [tabindex="0"]):not([disabled])';
   focusWhenRendered(
     this.focus,
     [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-landing'],
-    { onlyIfDropped: true, from: this.focus.host.querySelector(PAGE_HEADING) }
+    { onlyIfDropped: true, held }
   );
 }
 ```
+
+**A retried read that is replaced before it answers** keeps its landing.
+A period change on Reports opens a read no *Retry* asked for and lets the
+retried one go, with the button gone and focus, perhaps, still on the
+heading. Reports keeps `landingOwed` from the press until a landing is
+queued, and the read that answers in the other's place runs it, drawn or
+failed. A reader who pressed the period control themselves holds focus
+there, and `onlyIfDropped` leaves it. Once a landing has run nothing is
+owed, and a later period change moves no focus.
 
 On the Analysis tab the body's first control is the *Show as table* button
 under Spending Analysis's trend, so focus lands there once the read lands;
@@ -386,12 +425,33 @@ the table there too
 | the category manager | the header of the Settings panel it sits in, a tab stop of its own; the page's heading where it is drawn in no panel | the first row's menu button, the empty state's *Add category*, or *Retry* |
 
 Every row moves focus only when the press held it, and makes the second
-move `from:` where focus stood, or `onlyIfDropped` would leave it there.
-Focus the reader puts elsewhere meanwhile stays. Focus the reader puts on
-that same heading while the read is out is moved on with it, since it cannot
-be told from focus *Retry* left there. The category manager's panel header
-is the exception, being a tab stop a reader can come back to: it is let go
-the first time focus leaves it, and a reader who returns to it stays.
+move with `held:` the hold, or `onlyIfDropped` would leave it there.
+Focus the reader puts elsewhere meanwhile stays. So does focus the reader
+puts on that same heading: the hold lets go the first time focus leaves the
+heading or a pointer is pressed on it, and it never stood where the reader
+held focus elsewhere at the press, so a reader who went to the heading by a
+key or a pointer, or came back to it, is not moved on. A press that left
+focus on the document, as a tap does in a browser that focuses no tapped
+button, is one the hold does stand for. A screen reader's cursor taken to
+the heading cannot be seen and is moved on with the hold's own focus. The
+category manager's panel header, a tab stop, is held the same way as the
+headings that are none.
+
+A landing that stands out of view does not take the page from a reader who
+is still looking at where they pressed. Three landings stood a screen away
+from their *Retry*: the dashboard's period selector above its cards, the
+Monthly tab's label above the comparison, and Reports' *Show as table*
+below the fold. Each is focused where it stands. A reader who has scrolled
+away from the press, and a landing in view, get the browser's own scroll
+as before.
+
+The household's *Retry* has one more landing. A connection that answers
+that the household is not loaded on this device draws a notice, and the
+button that held focus has gone: focus lands on the notice, a region named
+by its title with `tabindex="-1"`, and the swap goes on waiting for the
+household's own view, which takes focus when it comes. Only the swap that
+*Retry* armed lands there: a switch that ends on the same notice keeps
+focus on the switcher.
 
 A landing no *Retry* armed takes no `from:`, and a reader who stands on the
 page's heading stays there: a horizon change on Forecast whose read fails, a
@@ -427,10 +487,22 @@ it adds nothing:
 |---|---|---|
 | The client is running | *Retry* (`common.retry`, or the page's `actionLabel`); emits `retry` | the page's own |
 | Gone, on the web | *Reload page* (`common.reloadPage`), over any `actionLabel`; reloads through `PAGE_RELOAD` and emits nothing | the page's own |
-| Gone, in the native app | none: there is no page to reload | the page's own, then, on a line of its own inside the alert, `common.reopenApp`, *Close the app and open it again.* |
+| Gone, in the native app | none: there is no page to reload | the page's own, given the catalog's stop where it carries none, then, on a line of its own inside the alert, `common.reopenApp`, *Close the app and open it again.* |
 
 A state with `showAction` false is the sentence alone either way. A client
 that goes while the state is up swaps the button in place.
+
+**The two sentences are joined as `joinSentences` joins them.** Several
+pages' sentences carry no stop of their own, *Couldn't load transactions*
+among them, so the alert was read out as one run of words. `sentenceLead`
+(`core/utils/import-review.utils.ts`) answers the first sentence as
+`joinSentences` leaves it, with `common.sentenceSeparator` after it and no
+second stop where it ends with one, and the second sentence keeps its own
+element and its own line. `app-load-failed`, the transaction list's three
+failed rows and the household's notice draw it that way, in all three
+languages. The transactions page's totals are no alert, and say *Totals
+unavailable* and the reopen sentence as two parts with a dot between them
+that a screen reader is not given ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **`.load-failed-landing`** is where a page's focus hand-off ends. It is on
 the button while there is one. In the native app on a gone client it is on
@@ -548,33 +620,60 @@ three card rows, and what its recap and the widget do meanwhile, are in
 
 A live read that fails **after** it answered keeps its rows, and the shell
 says so once
-([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
+([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)),
+until the server answers a reopened read
+([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **The hold.** A service wraps its live read in
 `StaleReadsService.hold(owner, read, open)`
-(`core/services/stale-reads.service.ts`):
+(`core/services/stale-reads.service.ts`). `open` answers a read of
+`HeldAnswer<T>`, each value with `fromServer`, whether the server gave it
+or the device's own copy did, and optionally `repeated`, for an answer
+whose rows are the ones before it and only their source changed. The
+subscriber is handed the values alone, and nothing for a repeat. The
+service imports nothing of Firestore:
 
 | The read | What `hold` does |
 |---|---|
 | stops before its first answer, any way | nothing: the error or completion passes through, and the page's failed state works as above |
+| answers, from the server or from the cache | hands the value on; from then on the read is held |
 | fails after an answer (`readFailed`) | warns once (`[<owner>] The <read> read stopped; the page keeps what it last showed:`), marks the read, ends nothing; the subscriber hears neither an error nor a completion |
+| answers from the server while marked | clears the mark, also when the answer is a repeat |
+| answers from the cache while marked | hands the value on and leaves the mark |
 | is refused, or ends `aborted`, after an answer | passes it on as an error; no mark |
 | is unsubscribed | closes whichever listener is open and clears its mark |
 
 `refresh()` opens every marked read again on the same subscription. A mark
-clears on its read's own first answer; a read that fails again keeps its
-mark and raises `refreshFailed`. A refresh that is not answered within
-`REFRESH_BOUND_MS`, 15 seconds, gives up: the listeners it opened are
-closed, the marks stay and `refreshFailed` rises, so the next press can
-try again.
+clears on its read's own first answer **from the server**; a read that
+fails again keeps its mark and raises `refreshFailed`. A refresh the
+server has not answered within `REFRESH_BOUND_MS`, 15 seconds, gives up,
+whatever the cache gave meanwhile: the listeners it opened are closed, the
+marks stay and `refreshFailed` rises, so the next press can try again. A
+server that looks reachable and never answers ends a refresh there, as
+failed.
+
+Nothing but a failure raises a mark. Offline every answer is the device's
+own copy, and that alone marks nothing.
+
+**The read that can say.** The held collection reads open
+`FirestoreService.subscribeToCollectionAnswers`, which listens with
+metadata changes. `fromServer` is the snapshot's `fromCache` turned round.
+A snapshot after the first in which no document was added, changed or
+removed is answered `repeated`, with the rows already given, so the move
+from the cache to the server, and a pending write's confirmation, clear a
+mark and re-run nothing on the page.
 
 Held: budgets, goals, categories, the recurring rules (and the occurrences
 and upcoming window piped from them), saved answers, saved searches,
-import history, insight snapshots, and `TransactionService`'s
+import history, insight snapshots, `TransactionService`'s
 `getTransactions` (so `getByDateRange`), `getTransactionsInRange`,
 `getPeriodCategoryTotals`, `getExpensesInRange`, `getRecentTransactions`
-and `getTransactionDatesForMonth`. Not held: the household's reads,
-feedback, the security log and row sharing.
+and `getTransactionDatesForMonth`, and the household's four: the
+memberships, the own member document, the household and its members
+([household.md](household.md#when-a-household-read-stops)). Not held:
+`getPeriodTotals`, `getTransactionsWithReceipts`, `getBudgetsByCategory`,
+`getRecentImportHistory`, the household's invite reads, feedback, the
+security log and row sharing.
 
 **The line.** `app-stale-line` (`shared/layout/stale-line`) stands straight
 after `app-offline-line` and before the routed page, in the page's column:
@@ -608,8 +707,9 @@ service that opens a new live read wraps it in `hold`, with the owner and
 the read's words its warning should carry.
 
 What the mark cannot see: a server that cannot be reached raises no error
-in the SDK, so only a real stop is marked; and a reopened listener's first
-snapshot, which clears the mark, may come from the cache.
+in the SDK, so only a real stop is marked. Once a read is marked, a server
+still out of reach keeps it marked: the reopened listener's answer from the
+cache is shown and clears nothing.
 
 ## Offline
 
@@ -690,6 +790,84 @@ was told would land did not. A save that lands while the waiting form is
 still open closes it and says what was saved, and nothing of waiting
 ([ADR 0222](ADR/0222-a-save-or-a-delete-that-lands-says-so-and-one-that-fails-says-that.md)).
 
+**A save that landed is never said to have failed.** The step after a
+transaction's write recalculates its category's budgets, and the step after
+a budget's write recalculates its spent amount. When only that step fails
+the services reject with `SaveLandedError`, and the form closes as after
+any save, since on an add a second press of Save would write a second row.
+Its notice says what was saved and then what was not brought up to date:
+*Its budgets could not be updated.* (`transactions.budgetsNotUpdated`) or
+*Its spent amount could not be updated.* (`budget.spentNotUpdated`), on
+screen a sentence longer. An edit whose budget step failed and whose split
+then went through says nothing of budgets when the split read them all
+again: the row is an expense and the edit left its category alone. An edit
+that moved the row out of a category still says so, since no split reads
+the old category's budgets. The category it is moved out of is the one
+the stored row holds, the form's opening one and then whatever each update
+that landed left: a save can land its update and fail its split, and the
+next save from the same form is read against that. On an edit, a split that fails after the update
+landed says *Couldn't split this purchase* and leaves the form open on the
+saved edit, whatever the reason
+([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+
+**A save that fails says which.** The transaction form says *Couldn't save
+the transaction.* (`transactions.saveFailed`) where it has no nearer
+sentence, the split's, the goal link's and the attachment's coming first,
+and the budget form *Couldn't save budget {name}.* (`budget.saveFailed`);
+a budget's delete says *Couldn't delete budget {name}.*
+(`budget.deleteFailed`). The receipt images dialog says *Couldn't load your
+receipt images.*, *Couldn't remove the receipt image.* and *Couldn't remove
+the {count} receipt images.* (`receiptImages.loadFailed`, `removeFailed`,
+`removeAllFailed`), the second also for a stored image removed in the
+transaction form, and the AI page's two memory clears say *Couldn't clear
+the remembered categories.* and *Couldn't clear the remembered tags.* Each
+was *Error* before ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md); [i18n.md](i18n.md) lists the keys).
+
+### A setting that saves as it is picked
+
+A control in Settings saves each pick as it is made and closes nothing, so
+what a refusal leaves is the control itself:
+
+- **The notice names the setting**, *Couldn't save “Date Format” to your
+  account.* (`settings.saveFailed`, built by `saveFailedNotice`).
+- **A control whose value only the account holds goes back** to what the
+  profile holds as the refusal arrives: the app lock's switch and timeout,
+  the base currency, the date format, the five provider selects, the
+  insights detail and the time to undo a delete. A look this device already
+  shows stays as picked: the theme, the language, the text size, high
+  contrast and reduced motion ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
+- **Only the newest pick puts a control back.** Two picks on one control
+  are two saves out at once, answering in any order. Each of the first ten
+  controls above counts its picks (`NewestPick`,
+  `core/utils/newest-pick.utils.ts`); an older pick that is refused raises
+  its notice and leaves the control to the newer save, which shows already
+  if it lands and puts the control back itself if it is refused. Before, the
+  older refusal put the control back and nothing moved it when the newer
+  save landed.
+- **A provider select writes its own field**,
+  `preferences.llmProviderPreferences.<feature>`, through
+  `AuthService.updatePreferenceFields`, so a pick on one select carries no
+  other select's pick to the account with it.
+- **A language is saved once its own catalog has arrived, unless a later
+  pick followed it**; a catalog that failed saves nothing, and a pick the
+  account's sync overtook is saved all the same ([i18n.md](i18n.md)).
+- **A new time to undo a delete applies from the pick**:
+  `UndoWindowService` holds it over the account's until the save answers,
+  for `PendingDeleteService` and for the select itself, which is bound to
+  the held length so that a panel opened again while the save is out shows
+  what a delete is given; a refusal drops it. The profile is not moved
+  before its write, so every other put-back above still reads the stored
+  value.
+
+The unit specs of the three panels that take a ticket (profile, security
+and AI) hold the orders two saves can answer in,
+under *two picks on one select, both saves out at once* and *picks made one
+after the other, their saves out at once*.
+`profile-settings.component.smoke.spec.ts` has the emulator's own rules
+refuse a date format, on a profile the rules no longer accept an update to,
+and reads the select and its example back at the account's and the server
+unchanged ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
+
 ## Nothing to act on
 
 An action whose subject is known to count 0 is disabled, stays reachable,
@@ -746,7 +924,17 @@ the queue card's lines that are drawn, and **Sync Now** the page's offline
 line as well while the device is offline. A button that can be pressed
 carries no description
 ([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md);
-[receipt-import.md](receipt-import.md)).
+[receipt-import.md](receipt-import.md)). `ai-settings-page.queue.spec.ts`
+reads both buttons over the real queue, on the browser's IndexedDB, as one
+entry is queued, handed over, marked failed and left offline; the nine
+standings of `ai-settings-page.component.spec.ts` set the counts on a
+stand-in ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+
+The queue's notices are not page states: they are raised by root services,
+on whatever page is open. A drained receipt's, a failed one's and a
+half-landed one's come from `OfflineQueueProcessorService`, and a sync's,
+after **Sync Now** or a reconnect, from `QueueSyncNoticeService`
+([receipt-import.md](receipt-import.md#offline-capture-and-the-queue)).
 
 ## How to add a page
 
@@ -811,16 +999,18 @@ carries no description
 | File | Holds |
 |---|---|
 | `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, the heading each surface stands focus on while its retried read is out (`holdsFocusOnItsHeading`, for every surface, Reports, its comparison, Forecast and the dashboard's five), *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
-| `src/app/core/services/testing/failing-listener.ts` | `failingListener()`, the stand-in a spec hands to `subscribeToCollection`: it emits rows as it opens if given any, `emit` delivers a later snapshot and `fail` an error inside the Angular zone ([testing.md](testing.md#a-read-that-fails-at-its-listener)) |
+| `src/app/core/services/testing/failing-listener.ts` | `failingListener()`, the stand-in a spec hands to `subscribeToCollection` (`stream`) or `subscribeToCollectionAnswers` (`answers`): it emits rows as it opens if given any, `emit` delivers a later snapshot as the server's, `tell` one from the cache or a repeat, and `fail` an error inside the Angular zone ([testing.md](testing.md#a-read-that-fails-at-its-listener)) |
 | `src/app/shared/components/load-failed/load-failed.component.spec.ts` | the component: alert, description, output, labels, layout; *once the client has shut down*, the reload, the device's sentence, the landing, and focus handed from the button to the sentence on a device |
 | `transaction-list.component.spec.ts`, `transactions.component.spec.ts`, `household.component.spec.ts`, `insights-tab.component.spec.ts` | their own failed rows: the button that reloads, and focus when the client goes under it; the list's under *an edge row's Retry*, focus while a page is out |
 | `src/app/core/services/client-gone.service.spec.ts` | the flag, true for good, and the reload on the web and on a device |
-| `src/app/core/services/stale-reads.service.spec.ts` | the hold: what passes through, what is marked, the refresh, its bound |
-| the nine services' specs, *a read held through a late stop*, over `core/services/testing/held-read.ts` | each held read kept open through a late failure, warned of once, marked, and cleared by a refresh's answer |
-| `src/app/shared/layout/stale-line/stale-line.component.spec.ts`, `main-layout.component.spec.ts` (*the stale line*) | the line's words, button, busy cue, bound, silence offline, reload, focus and layout, and its place in the shell |
+| `src/app/core/services/stale-reads.service.spec.ts` | the hold: what passes through, what is marked, the refresh, its bound; *an answer says where it came from*: a cached value delivered and marking nothing, the mark kept over it and cleared by the server's, a repeat delivering nothing, and the bound over a server that never answers |
+| the nine services' specs, *a read held through a late stop*, over `core/services/testing/held-read.ts` | each held read kept open through a late failure, warned of once, marked, given again from the cache with the mark standing, and cleared by the server's answer |
+| `src/app/core/services/household.service.spec.ts`, *listeners* | each of the household's four reads held through a late failure with the view and the other listeners kept, a *Refresh* reopening it (the mark outlasting the cache's answer for all but the members read), and the mark dropped with its listener, on a move, a disconnect and an account change; no mark over four reads the cache alone answered; the held reads opened again by a create, a join, a leave and a dissolve that landed; the own-member listener aborted on a gone client reading `unavailable` |
+| `src/app/shared/layout/stale-line/stale-line.component.spec.ts`, `main-layout.component.spec.ts` (*the stale line*) | the line's words, button, busy cue, bound, a refresh answered by the cache alone, silence offline, reload, focus and layout, and its place in the shell |
+| `src/app/shell-lines.forced-colors.spec.ts` (`npm run test:forced-colors`, local) | in forced colours the stale line and the offline line each stand on the page's colour with a solid edge on four sides, and *Refresh* is outlined |
 | the four services' specs, *a listener that stops* | `lastStopFailed` read inside the subscriber's own `complete` |
 | `src/app/core/services/firestore.service.spec.ts`, *clientGone* | both signs of a shutdown, a read ended at once on a client known gone, and `getPage` and `countDocuments` refusing there without setting the flag |
-| `src/app/failed-reads.smoke.spec.ts` | on the emulators, twelve cases: on a terminated client Budgets, Goals, the dashboard and `/transactions` show their failed state with *Reload page* and no *Retry*; a budgets listener failed after it answered keeps its rows under the shell's line and a *Refresh* brings a budget added since; Forecast and Monthly's comparison over a failed first read, then *Retry*; a read the rules refuse leaves the budgets page on its empty state; `/household`'s memberships read failed, on a client that shut down, on one that shut down under a household already drawn, and refused by the rules for an account the auth double says is signed in, each showing the notice under the general subtitle |
+| `src/app/failed-reads.smoke.spec.ts` | on the emulators, twenty-two cases, among them: on a terminated client Budgets, Goals, the dashboard and `/transactions` show their failed state with *Reload page* and no *Retry*; a budgets listener failed after it answered keeps its rows under the shell's line and a *Refresh* brings a budget added since; with the client's network off a *Refresh* answered by the cache alone keeps the line, which is empty beside the offline line, reads the failed sentence at the bound and leaves when the server answers; a memberships listener stopped after it answered keeps the household and the reader's focus under the line; Forecast and Monthly's comparison over a failed first read, then *Retry*; a read the rules refuse leaves the budgets page on its empty state; `/household`'s memberships read failed, on a client that shut down, on one that shut down under a household already drawn, and refused by the rules for an account the auth double says is signed in, each showing the notice under the general subtitle |
 | `src/app/page-states.smoke.spec.ts` | on the emulators, a new account: none yet on `/transactions` before a row and after its delete is past Undo; `/data`'s actions and Reports' *Export* held at zero and offered above it; a budget saved with the network disabled waits, closes with its notice and is stored once the network returns; offline, the shell's line holds `shell.offline` on `/budgets` and `shell.offlineNoSave` on `/household` |
 | `src/app/shared/components/empty-state/empty-state-titles.spec.ts` | sentence-case titles in en, a title in ja and tc, a terminal mark on every sentence in three languages |
 | `src/app/shared/layout/offline-line/offline-line.component.spec.ts`, `main-layout.component.spec.ts`, `app.smoke.spec.ts` | the offline line, its words by route, its place in the shell, and both lines' empty regions on every route the walk opens |

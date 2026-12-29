@@ -150,8 +150,11 @@ width to take; no case lays either page's header out.
 A Material card with a `mat-card-avatar` has its title's line height set to
 `normal` by Material's own rule
 (`.mat-mdc-card-avatar ~ .mat-mdc-card-header-text .mat-mdc-card-title`).
-`/ai` sets it back to the card title token; import history's avatar cards
-still read `normal`.
+`src/styles.scss` sets it back to the card title token for every card, by
+the same selector under `.mat-mdc-card`, one class heavier than Material's,
+so a title beside an avatar is as tall as a title without one on `/ai`, in
+import history and on any page that adds an avatar later
+([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 
 **Enforced by** the import wizard's and `/ai`'s specs, which hold the title
 to the page header's `h1` in size, weight and colour, the back button ahead
@@ -213,7 +216,12 @@ screen. While a keyboard covers part of the window, `VisualViewportService`
 writes `--visual-top` and `--visual-height` on the root, the wrapper that
 centres a dialog is laid in that box with its top below `--safe-top`, and
 the pane's height cap reads `--visual-height`. With no keyboard up neither
-property is set and a dialog is where it was. The rules and their specs
+property is set and a dialog is where it was. The cap takes the bottom
+inset off only while no height is written, since a keyboard covers the
+home indicator's strip, and it has a floor: 120px, or the visible box
+under the status bar where that is shorter, so a box too short for the
+cap's 24px gives those up before the pane comes to nothing
+([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). The rules and their specs
 are in
 [ui-overflow.md](ui-overflow.md#g5--screen-sized-boxes-use-dvh-and-inset-by---safe-)
 ([ADR 0263](ADR/0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md)).
@@ -464,7 +472,7 @@ can stand in a row under 420px includes the shared rule, `narrow`, from
 
 Inside the query, in this order of giving up width:
 
-1. each segment pads 8px a side (`narrow($padding: 8px)`) and 6px top and
+1. each segment pads 8px a side (`toggle-row.narrow`) and 6px top and
    bottom, sizes by its words (`flex: 1 1 auto`) and keeps a 40px floor; its
    button is at least Material's toggle height (`--mat-button-toggle-height`,
    40px at the app's density) and grows with wrapped words;
@@ -736,6 +744,20 @@ rule follows the shell's own mark and not Material's handset class, which
 Material sets only on a portrait phone: the shell shows the bar under 600px
 in either orientation. Off the phone, where no bar shows, the pane takes
 taps as it did.
+
+**Over an open dialog a notice stands clear of the dialog's action row.**
+A dialog at its panel's cap ends in its action row near the window's foot,
+and on a phone the lift above the bar put a notice on a form's *Cancel* and
+submit. `NotificationService.standClearOfActions` looks at each notice
+raised while a dialog is open: where its own place would overlap the
+topmost open dialog's `mat-dialog-actions`, or end less than 8px above it,
+the notice's bottom margin is written so that it ends 8px above the row, it
+carries `notice-clear-of-actions`, by which its pane lets a press through
+to the row, and it follows the row as the dialog or the notice changes
+size. A dialog already closing lifts nothing, and the notice goes back to
+its place as the dialog closes. **Enforced by**
+`notification.service.spec.ts`, *NotificationService: a notice raised over
+an open dialog's action row*.
 
 **Enforced by** `main-layout.component.spec.ts`, *MainLayoutComponent, its
 real bottom nav under a notice on a phone*: a tap on each of the bar's tabs

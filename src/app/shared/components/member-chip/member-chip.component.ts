@@ -35,6 +35,13 @@ export class MemberChipComponent {
   member = input.required<HouseholdMemberIdentity>();
 
   /**
+   * The member's place among those of the list who gave no name
+   * (`namelessOrdinals`), where the list tells them apart; with none the
+   * word for a nameless member stands alone.
+   */
+  listNumber = input<number | undefined>(undefined);
+
+  /**
    * Resets whenever the picture's address changes, so a failure never
    * outlives the picture that failed.
    */
@@ -52,7 +59,8 @@ export class MemberChipComponent {
   private readonly given = computed(() => givenName(this.member().displayName));
 
   /** What the chip says: the name, or the word for a member who gave none. */
-  protected readonly name = computed(() => memberDisplayName(this.member().displayName, key => this.translation.t(key)));
+  protected readonly name = computed(() =>
+    memberDisplayName(this.member().displayName, (key, params) => this.translation.t(key, params), 'start', this.listNumber()));
 
   /**
    * By code point, so a name that opens with a character outside the Basic

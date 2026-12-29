@@ -71,7 +71,8 @@
         <app-chart-data-table
           [caption]="'reports.incomeVsExpensesTrend' | translate"
           [columns]="tableColumns()"
-          [rows]="tableRows()"
+          [rows]="shownTableRows()"
+          [(open)]="tableOpen"
         />
       </mat-card-content>
     </mat-card>

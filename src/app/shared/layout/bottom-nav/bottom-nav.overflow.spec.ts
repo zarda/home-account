@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { BottomNavComponent } from './bottom-nav.component';
 import { QuickAddService } from '../../../core/services/quick-add.service';
@@ -175,9 +175,12 @@ describe('overflow guard: the bottom nav', () => {
      * The narrowest bar that keeps the decision: Add 48 by 48, each link as
      * wide as its words at the smallest size they are fitted to or its
      * 48px pill, whichever is wider, plus the bar's 8px and the links' 2px a
-     * side. The words are measured in the pinned face on one line, so the
-     * width follows the face the runner lays them in. A 320px window is the
-     * floor: a bar narrower than the words need is held at the words' width.
+     * side. Each label's words are measured on one line in that label's own
+     * face, weight and letter spacing, so the current page's label, which is
+     * drawn bold, is measured bold and the width follows the face the runner
+     * lays them in. Nothing floors it: where the words need less than a
+     * 320px window, the bar is laid out narrower than any window, at the
+     * edge the fit was written for (#645).
      */
     function derivedBarWidth(): number {
       const probe = document.createElement('span');
@@ -185,11 +188,13 @@ describe('overflow guard: the bottom nav', () => {
       host.appendChild(probe);
       let links = 0;
       for (const label of labels()) {
+        const drawn = getComputedStyle(label);
+        Object.assign(probe.style, { fontFamily: drawn.fontFamily, fontWeight: drawn.fontWeight, letterSpacing: drawn.letterSpacing });
         probe.textContent = label.textContent;
         links += Math.max(PILL_PX, probe.getBoundingClientRect().width) + LINK_PADDING_PX;
       }
       probe.remove();
-      return Math.max(WINDOW_FLOOR_PX, Math.ceil(BAR_PADDING_PX + ADD_PX + links));
+      return Math.ceil(BAR_PADDING_PX + ADD_PX + links);
     }
 
     function sizes(): number[] {
@@ -207,31 +212,43 @@ describe('overflow guard: the bottom nav', () => {
     }
 
     for (const locale of LOCALES) {
-      it(`holds ${locale} at text size 1.3 in the narrowest bar: Add round, every label whole on one line at 12px or more, and a second fit changing nothing`, async () => {
+      it(`holds ${locale} at text size 1.3 in the narrowest bar, with each of the four pages current and its label bold: Add round, every label whole on one line at 12px or more, and a second fit changing nothing`, async () => {
         await setUpPinned(locale, 1.3);
-        const width = derivedBarWidth();
-        expect(width).withContext('the derived width is a phone window under 380px').toBeLessThan(380);
-        setBarWidth(width);
-        fixture.detectChanges();
-        registry.flush();
 
-        expectAddRound(`${locale} at ${width}px`);
-        expect(bar().scrollWidth).withContext('the bar scrolls sideways').toBeLessThanOrEqual(bar().clientWidth);
-        const itemRects = items().map((item) => item.getBoundingClientRect());
-        labels().forEach((label, i) => {
-          const name = `${locale} "${label.textContent}" at ${width}px`;
-          expect(textLines(label)).withContext(`${name}: lines`).toBe(1);
-          expect(parseFloat(getComputedStyle(label).fontSize)).withContext(`${name}: size`).toBeGreaterThanOrEqual(12);
-          const rect = label.getBoundingClientRect();
-          expect(rect.left).withContext(`${name}: left in its link`).toBeGreaterThanOrEqual(itemRects[i].left - 0.5);
-          expect(rect.right).withContext(`${name}: right in its link`).toBeLessThanOrEqual(itemRects[i].right + 0.5);
-        });
+        for (const route of ['/dashboard', '/transactions', '/budgets', '/reports']) {
+          setBarWidth(390);
+          await TestBed.inject(Router).navigateByUrl(route);
+          fixture.detectChanges();
+          registry.flush();
+          const weights = labels().map(label => getComputedStyle(label).fontWeight);
+          expect(weights.filter(weight => weight === '700').length)
+            .withContext(`${route}: the labels drawn bold, of ${weights.join(' ')}`)
+            .toBe(1);
 
-        const settled = sizes();
-        for (const label of labels()) label.replaceChildren(document.createTextNode(label.textContent ?? ''));
-        await Promise.resolve();
-        registry.flush();
-        expect(sizes()).withContext('sizes after a second fit').toEqual(settled);
+          const width = derivedBarWidth();
+          expect(width).withContext(`${route}: the derived width is a phone window under 380px`).toBeLessThan(380);
+          setBarWidth(width);
+          fixture.detectChanges();
+          registry.flush();
+
+          expectAddRound(`${locale} on ${route} at ${width}px`);
+          expect(bar().scrollWidth).withContext(`${route}: the bar scrolls sideways`).toBeLessThanOrEqual(bar().clientWidth);
+          const itemRects = items().map((item) => item.getBoundingClientRect());
+          labels().forEach((label, i) => {
+            const name = `${locale} "${label.textContent}" on ${route} at ${width}px`;
+            expect(textLines(label)).withContext(`${name}: lines`).toBe(1);
+            expect(parseFloat(getComputedStyle(label).fontSize)).withContext(`${name}: size`).toBeGreaterThanOrEqual(12);
+            const rect = label.getBoundingClientRect();
+            expect(rect.left).withContext(`${name}: left in its link`).toBeGreaterThanOrEqual(itemRects[i].left - 0.5);
+            expect(rect.right).withContext(`${name}: right in its link`).toBeLessThanOrEqual(itemRects[i].right + 0.5);
+          });
+
+          const settled = sizes();
+          for (const label of labels()) label.replaceChildren(document.createTextNode(label.textContent ?? ''));
+          await Promise.resolve();
+          registry.flush();
+          expect(sizes()).withContext(`${route}: sizes after a second fit`).toEqual(settled);
+        }
       });
     }
 

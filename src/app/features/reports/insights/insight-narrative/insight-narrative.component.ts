@@ -25,6 +25,7 @@ import {
 import { containsPotentialXSS, holdHeadingsUnder, markdownToHtml } from '../../../../core/utils/markdown.utils';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
 import { TranslatePipe } from '../../../../shared/pipes/translate.pipe';
+import { swallowed } from '../../../../core/utils/swallowed.utils';
 
 /**
  * An optional written description of the detected patterns.
@@ -249,7 +250,8 @@ export class InsightNarrativeComponent {
   private writeCache(key: string, value: string): void {
     try {
       sessionStorage.setItem(key, value);
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a full quota or a disabled store only means the narrative regenerates next time');
     }
   }
 
@@ -264,7 +266,8 @@ export class InsightNarrativeComponent {
     }
     try {
       sessionStorage.removeItem(this.cacheKey(facts));
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a store that refuses the removal has nothing cached to clear');
     }
     this.isUnchanged.set(false);
     void this.generate(facts);

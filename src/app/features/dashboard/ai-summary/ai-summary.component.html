@@ -32,7 +32,7 @@
         />
       }
 
-      @if (isLoading()) {
+      @if (writing()) {
         <app-loading-spinner size="sm" [message]="'ai.generating' | translate" />
       } @else if (!hasEnoughData()) {
         <app-empty-state size="sm" icon="insights" [title]="'ai.noInsights' | translate" />

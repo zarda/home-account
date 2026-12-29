@@ -18,6 +18,13 @@
  * Karma serves no catalog, so each one the page asks for is answered with a
  * catalog of one entry naming its language.
  *
+ * Two more cases stand on the same account (#708, #710). One has the
+ * emulator's own rules refuse a save: the profile is given, past the rules, a
+ * `photoURL` that is no string, which `userOptionalsValid` holds every later
+ * update to, so the pick's write comes back `permission-denied` from the
+ * server and the control goes back. The other fails the Japanese catalog's
+ * request under the page and reads that no profile write was sent.
+ *
  * Runs only under the emulators: `npm run smoke`.
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -48,7 +55,13 @@ import { NotificationService } from '../../../core/services/notification.service
 import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { ThemeService } from '../../../core/services/theme.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { getDocumentAsOwner, keepTheThemeWhereFound, provideNoMotion } from '../../../core/services/testing';
+import {
+  getDocumentAsOwner,
+  integerField,
+  keepTheThemeWhereFound,
+  patchFieldsAsOwner,
+  provideNoMotion,
+} from '../../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../../core/services/testing/provider-keys';
 import { DEFAULT_USER_PREFERENCES } from '../../../models';
@@ -61,6 +74,7 @@ describe('Theme, Language and Reduce motion against their services (emulator smo
   keepTheThemeWhereFound();
 
   const RATES_CACHE_KEY = 'home-account.exchangeRates';
+  const CONFIG = { apiKey: 'demo-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' };
 
   let running: FirebaseApp | undefined;
   let gone: FirebaseApp | undefined;
@@ -84,6 +98,65 @@ describe('Theme, Language and Reduce motion against their services (emulator smo
       if (Date.now() > deadline) throw new Error(`Timed out waiting for: ${label}`);
       await new Promise(resolve => setTimeout(resolve, 25));
     }
+  }
+
+  /**
+   * A client of the case's own, signed in, its profile stored through the
+   * rules with a light, English, moving look; the TestBed over it with the
+   * real AuthService and the three services that draw the page; and the
+   * notices the page raised. Answers once the profile has loaded.
+   */
+  async function signedInOverTheEmulators(name: string): Promise<{
+    uid: string;
+    notifications: jasmine.SpyObj<NotificationService>;
+    tracked: jasmine.Spy;
+    account: AuthService;
+  }> {
+    running = initializeApp(CONFIG, `${name}-${Date.now()}`);
+    const auth = getAuth(running);
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    const firestore = getFirestore(running);
+    connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
+    const storage = getStorage(running);
+    connectStorageEmulator(storage, '127.0.0.1', 9199);
+    const uid = (await signInAnonymously(auth)).user.uid;
+    const now = Timestamp.now();
+    await setDoc(doc(firestore, `users/${uid}`), {
+      email: '',
+      displayName: 'Settings Smoke',
+      createdAt: now,
+      lastLoginAt: now,
+      preferences: {
+        ...DEFAULT_USER_PREFERENCES,
+        onboardingCompleted: true,
+        theme: 'light',
+        language: 'en',
+        reducedMotion: false,
+        highContrast: false,
+      },
+    });
+
+    const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'info', 'error']);
+    const analytics = jasmine.createSpyObj<AnalyticsService>('AnalyticsService', ['trackSettingsChange']);
+    TestBed.configureTestingModule({
+      imports: [ProfileSettingsComponent],
+      providers: [
+        provideRouter([]),
+        provideNoMotion(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Auth, useValue: auth },
+        { provide: Firestore, useValue: firestore },
+        { provide: Storage, useValue: storage },
+        { provide: NotificationService, useValue: notifications },
+        { provide: AnalyticsService, useValue: analytics },
+        { provide: PAGE_RELOAD, useValue: () => undefined },
+      ],
+    });
+    const account = TestBed.inject(AuthService);
+    await settled("the account's profile, loaded from the emulator", () => !account.isLoading());
+    expect(account.profileDegraded()).withContext('a profile made up because its read failed').toBeFalse();
+    return { uid, notifications, tracked: analytics.trackSettingsChange, account };
   }
 
   beforeAll(() => {
@@ -119,58 +192,14 @@ describe('Theme, Language and Reduce motion against their services (emulator smo
   it(
     "shows in each control what its service holds once a save that lands puts the account's look back, after three picks a stand-in on the profile write sent to a client that has shut down",
     async () => {
-      const config = { apiKey: 'demo-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' };
-      running = initializeApp(config, `settings-controls-smoke-${Date.now()}`);
-      const auth = getAuth(running);
-      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-      const firestore = getFirestore(running);
-      connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
-      const storage = getStorage(running);
-      connectStorageEmulator(storage, '127.0.0.1', 9199);
-      const uid = (await signInAnonymously(auth)).user.uid;
-      const now = Timestamp.now();
-      await setDoc(doc(firestore, `users/${uid}`), {
-        email: '',
-        displayName: 'Settings Smoke',
-        createdAt: now,
-        lastLoginAt: now,
-        preferences: {
-          ...DEFAULT_USER_PREFERENCES,
-          onboardingCompleted: true,
-          theme: 'light',
-          language: 'en',
-          reducedMotion: false,
-          highContrast: false,
-        },
-      });
-
-      gone = initializeApp(config, `settings-controls-smoke-gone-${Date.now()}`);
+      const { uid, notifications, account } = await signedInOverTheEmulators('settings-controls-smoke');
+      gone = initializeApp(CONFIG, `settings-controls-smoke-gone-${Date.now()}`);
       const shutDown = getFirestore(gone);
       connectFirestoreEmulator(shutDown, '127.0.0.1', 8080);
       await terminate(shutDown);
-
-      const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'info', 'error']);
-      TestBed.configureTestingModule({
-        imports: [ProfileSettingsComponent],
-        providers: [
-          provideRouter([]),
-          provideNoMotion(),
-          provideHttpClient(),
-          provideHttpClientTesting(),
-          { provide: Auth, useValue: auth },
-          { provide: Firestore, useValue: firestore },
-          { provide: Storage, useValue: storage },
-          { provide: NotificationService, useValue: notifications },
-          { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackSettingsChange']) },
-          { provide: PAGE_RELOAD, useValue: () => undefined },
-        ],
-      });
-      const account = TestBed.inject(AuthService);
       const theme = TestBed.inject(ThemeService);
       const translation = TestBed.inject(TranslationService);
       const accessibility = TestBed.inject(AccessibilityService);
-      await settled("the account's profile, loaded from the emulator", () => !account.isLoading());
-      expect(account.profileDegraded()).withContext('a profile made up because its read failed').toBeFalse();
 
       let refusing = false;
       const seam = account as unknown as {
@@ -276,6 +305,114 @@ describe('Theme, Language and Reduce motion against their services (emulator smo
               highContrast: { booleanValue: true },
             }),
           },
+        }));
+    },
+    60000
+  );
+
+  it(
+    "puts Date Format and its example back to the account's when the emulator's rules refuse the save, names it in one notice, and leaves the account as it was",
+    async () => {
+      const { uid, notifications, account } = await signedInOverTheEmulators('settings-rules-refusal-smoke');
+      const seam = account as unknown as {
+        writeUserFields: (uid: string, fields: Record<string, unknown>) => Promise<void>;
+      };
+      const ownWrite = seam.writeUserFields.bind(account);
+      const refusals: unknown[] = [];
+      spyOn(seam, 'writeUserFields').and.callFake((id, fields) =>
+        ownWrite(id, fields).catch((error: { code?: string }) => {
+          refusals.push([fields, error.code]);
+          throw error;
+        })
+      );
+      fixture = TestBed.createComponent(ProfileSettingsComponent);
+      const view = fixture;
+      const page = view.nativeElement as HTMLElement;
+      const dateFormat = (): MatSelect =>
+        view.debugElement
+          .queryAll(By.directive(MatSelect))
+          .find(select => (select.componentInstance as MatSelect).options.some(option => option.value === 'YYYY-MM-DD'))!
+          .componentInstance as MatSelect;
+      const example = (): string =>
+        dateFormat()._elementRef.nativeElement.closest('mat-form-field')!.querySelector('mat-hint')!.textContent!.trim();
+      await settled('the page, drawn', () => !!page.querySelector('.theme-toggle') && dateFormat().options.length > 0);
+      const stored = dateFormat().value;
+      const exampleStored = example();
+      expect(stored).withContext("the account's date format as the page opens").toBe(DEFAULT_USER_PREFERENCES.dateFormat);
+
+      await patchFieldsAsOwner(`users/${uid}`, { photoURL: integerField(5) });
+      dateFormat().options.find(option => option.value === 'YYYY-MM-DD')!._selectViaInteraction();
+      view.detectChanges();
+      expect(dateFormat().value).withContext('the select, moved by the pick').toBe('YYYY-MM-DD');
+
+      await settled('the notice of the refused save', () => notifications.error.calls.any());
+      await view.whenStable();
+      view.detectChanges();
+
+      expect(notifications.error.calls.allArgs())
+        .withContext('the error notices, the key here as the catalogs served hold no sentence')
+        .toEqual([['settings.saveFailed']]);
+      expect(refusals)
+        .withContext("the profile writes refused, each with the server's own code")
+        .toEqual([[{ 'preferences.dateFormat': 'YYYY-MM-DD' }, 'permission-denied']]);
+      expect(dateFormat().value).withContext("the select, back at the account's").toBe(stored);
+      expect(example()).withContext('the example under it').toBe(exampleStored);
+      const server = await getDocumentAsOwner(`users/${uid}`);
+      expect(server?.['preferences'])
+        .withContext('the account on the server, which the rules kept as it was')
+        .toEqual(jasmine.objectContaining({
+          mapValue: { fields: jasmine.objectContaining({ dateFormat: { stringValue: stored } }) },
+        }));
+    },
+    60000
+  );
+
+  it(
+    "saves no language whose catalog request fails under the page: the page falls back to English, the select goes back, and the account's language is not written",
+    async () => {
+      const { uid, notifications, tracked, account } = await signedInOverTheEmulators('settings-failed-catalog-smoke');
+      const translation = TestBed.inject(TranslationService);
+      const http = TestBed.inject(HttpTestingController);
+      const seam = account as unknown as {
+        writeUserFields: (uid: string, fields: Record<string, unknown>) => Promise<void>;
+      };
+      const writes = spyOn(seam, 'writeUserFields').and.callThrough();
+      spyOn(console, 'error');
+      fixture = TestBed.createComponent(ProfileSettingsComponent);
+      const view = fixture;
+      const page = view.nativeElement as HTMLElement;
+      const languageSelect = (): MatSelect =>
+        view.debugElement
+          .queryAll(By.directive(MatSelect))
+          .find(select => (select.componentInstance as MatSelect).options.some(option => option.value === 'tc'))!
+          .componentInstance as MatSelect;
+      void translation.setLocale('en');
+      await settled('the page, drawn in English', () => !!page.querySelector('.theme-toggle') && translation.currentLocale() === 'en' && translation.isLoaded());
+
+      languageSelect().options.find(option => option.value === 'ja')!._selectViaInteraction();
+      view.detectChanges();
+      expect(languageSelect().value).withContext('the select, moved by the pick').toBe('ja');
+      const asked = http.match(request => request.url === '/assets/i18n/ja.json');
+      expect(asked.length).withContext('requests for the Japanese catalog').toBe(1);
+      asked[0].error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' });
+
+      await settled('the page, back in English', () => translation.requestedLocale() === 'en' && languageSelect().value === 'en');
+      await new Promise(resolve => setTimeout(resolve, 300));
+      await view.whenStable();
+      view.detectChanges();
+
+      expect(translation.currentLocale()).withContext('the language on the page').toBe('en');
+      expect(document.documentElement.lang).withContext('<html lang>').toBe('en');
+      expect(languageSelect().value).withContext('the select').toBe('en');
+      expect(languageSelect().triggerValue).withContext("the select's words").toBe('English');
+      expect(writes.calls.allArgs().map(([, fields]) => fields)).withContext('profile writes sent').toEqual([]);
+      expect(tracked).withContext('changes of setting reported').not.toHaveBeenCalled();
+      expect(notifications.error).withContext('a failed save, which none was').not.toHaveBeenCalled();
+      const server = await getDocumentAsOwner(`users/${uid}`);
+      expect(server?.['preferences'])
+        .withContext('the account on the server')
+        .toEqual(jasmine.objectContaining({
+          mapValue: { fields: jasmine.objectContaining({ language: { stringValue: 'en' } }) },
         }));
     },
     60000

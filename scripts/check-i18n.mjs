@@ -97,6 +97,26 @@
  * and again by ADR 0186, and came back in the dropzone's alert, before ADR
  * 0145's rule made it this check.
  *
+ * And one more code check, also without a number: a list a reader sees must
+ * not be joined in code with a literal comma. ja and tc set listed names
+ * apart with 、, so `names.join(', ')` reads as en on every locale; the join
+ * is joinList (core/utils/list-join.utils.ts), which reads the reader's own
+ * separator from common.listSeparator (#579). The app's own TypeScript under
+ * src/app is read, specs and core/services/testing/ left out, lexed with
+ * lexTs (a comment never counts, nor does a join written inside a string),
+ * and one shape fails: a string, or a template literal with no substitution,
+ * that is a separator and the whole argument of `.join()`. A separator is
+ * `,` followed by a space, or 、 with or without one, the two commas the
+ * comma-join check fails in markup; a `,` with no space after it is a CSV
+ * row, a key or a fingerprint, never a list set in front of a reader, and is
+ * what lets `cells.join(',')` through. A join no reader of the interface
+ * reads (a CSS selector list, a line of a prompt) sits in MACHINE_LIST_JOINS,
+ * by file and line text with a count and a reason, set against the hits by
+ * fallbackFindings as the fallback tables are: a join no row names fails, and
+ * so does a row whose count no longer matches. joinList itself needs no
+ * exemption: it holds no literal separator. ADR 0228 recorded the class as a
+ * known gap.
+ *
  * And one check of markup and code, also without a number: a translated
  * slot is not filled with a raw description. A description can be blank, and
  * a sentence that quotes one then has nothing where the item goes: the
@@ -153,6 +173,12 @@
  *   - Inline `template:` strings in `.ts` files are scanned too. ADR 0058's
  *     own "Things that only became apparent" records that its HTML sweep
  *     missed insight-transaction-list.component.ts for exactly this reason.
+ *     An inline template is the literal a `template:` property holds at the
+ *     top level of the object handed to `@Component(`, found on lexed code.
+ *     Any `template:` in the file was read as one before, so a table row or
+ *     a dialog's data with a field of that name had its text read as markup,
+ *     and core/services/testing/busy-control.ts named its field `markup` to
+ *     stay out of the way.
  *
  * What the text-node scan deliberately cannot see:
  *   - A single English word. `Save` alone is indistinguishable from a
@@ -196,7 +222,29 @@
  *     that ends the element before the value begins.
  *   - A sentence assembled in code: `t('a.b') + ', ' + name`, or a template
  *     literal. Only template interpolations are read (the sentence-join
- *     check reads code, for a stop and not a comma).
+ *     check reads code for a stop, and the list-join check for a comma that
+ *     is the argument of `.join()`, not one between two parts of a `+`).
+ *
+ * What the list-join check deliberately cannot see:
+ *   - A separator that reaches the join by another road: a constant
+ *     (`const SEPARATOR = ', '`, then `.join(SEPARATOR)`), a conditional, or
+ *     a helper of another name that joins for its caller.
+ *   - A list assembled without `.join()`: a `reduce`, a loop that appends
+ *     `', '`, or `a + ', ' + b`.
+ *   - A comma with no space, `.join(',')`: en shows that missing space
+ *     itself, so it is not the class a locale alone would hide. The full-width
+ *     `，`, a slash, a dash and a middle dot pass too, as they do in markup.
+ *   - A join in markup, `{{ names().join(', ') }}`: only code is read, and
+ *     the comma-join check wants a translated fragment before its comma.
+ *   - A join in a helper under core/services/testing/ or in a spec, which
+ *     words a failure for whoever runs the suite.
+ *   - Whether an allowed row is still what its reason says: a row is matched
+ *     on its file and its line's text, so a selector list that became a list
+ *     of names on the same line would keep its row.
+ *   - An inline template outside `@Component(`'s own object: metadata built
+ *     elsewhere and handed over (`@Component(METADATA)`), a `template:` set
+ *     by a spread, or a decorator imported under another name. No file in
+ *     this tree writes one.
  *
  * What the sentence-join check deliberately cannot see:
  *   - A stop in markup: `{{ 'a' | translate }}. {{ 'b' | translate }}` in a
@@ -644,26 +692,56 @@ export function findCommaJoins(source) {
   return joins;
 }
 
+/** Where a component's metadata opens: the decorator, its call and the object's brace. */
+const COMPONENT_METADATA = /@Component\s*\(\s*\{/g;
+/** A `template` property's name and colon, sticky, read where a property may begin. */
+const TEMPLATE_PROPERTY = /template\s*:\s*/y;
+
 /**
- * `source` with everything outside an inline `template:` literal blanked, so
+ * `source` with everything outside a component's inline template blanked, so
  * the markup scanners can read a `.ts` file exactly as they read a `.html`
- * one and report the real line. Escapes are skipped; a `${}` substitution
- * holding a backtick is not handled and does not appear in this tree.
+ * one and report the real line. An inline template is the literal a
+ * `template:` property holds at the top level of the object handed to
+ * `@Component(`, and nothing else: a `template:` property of any other
+ * object (a table row, a dialog's data, a provider's value nested inside the
+ * metadata) is that object's own field and is not markup the app renders.
+ * The file is lexed with lexTs, so a decorator named in a comment or written
+ * inside a string opens nothing, and a brace or a quote inside a literal of
+ * the metadata does not move the depth.
  */
 export function inlineTemplatesOnly(source) {
   const out = source.split('').map(ch => (ch === '\n' ? '\n' : ' '));
-  const opener = /template:\s*(['"`])/g;
+  const { masked, strings } = lexTs(source);
+  const endOf = new Map(strings.map(([from, to]) => [from, to]));
+  const inLiteral = index => strings.some(([from, to]) => index >= from && index < to);
+  COMPONENT_METADATA.lastIndex = 0;
   let match;
-  while ((match = opener.exec(source)) !== null) {
-    const quote = match[1];
-    const start = match.index + match[0].length;
-    let i = start;
-    for (; i < source.length; i += 1) {
-      if (source[i] === '\\') { i += 1; continue; }
-      if (source[i] === quote) break;
+  while ((match = COMPONENT_METADATA.exec(masked)) !== null) {
+    if (inLiteral(match.index)) continue;
+    let depth = 1;
+    let i = match.index + match[0].length;
+    while (i < masked.length && depth > 0) {
+      const c = masked[i];
+      if ((c === "'" || c === '"' || c === '`') && endOf.has(i + 1)) {
+        i = endOf.get(i + 1) + 1;
+        continue;
+      }
+      if (c === '{' || c === '[' || c === '(') depth += 1;
+      else if (c === '}' || c === ']' || c === ')') depth -= 1;
+      else if (depth === 1 && c === 't' && !/[\w$.]/.test(masked[i - 1])) {
+        TEMPLATE_PROPERTY.lastIndex = i;
+        const property = TEMPLATE_PROPERTY.exec(masked);
+        const from = property === null ? -1 : i + property[0].length + 1;
+        if (endOf.has(from)) {
+          const to = endOf.get(from);
+          for (let k = from; k < to; k += 1) out[k] = source[k];
+          i = to + 1;
+          continue;
+        }
+      }
+      i += 1;
     }
-    for (let k = start; k < i && k < source.length; k += 1) out[k] = source[k];
-    opener.lastIndex = i + 1;
+    COMPONENT_METADATA.lastIndex = i;
   }
   return out.join('');
 }
@@ -1142,6 +1220,114 @@ export function findSentenceStopJoins(source) {
       return { line, text: lines[line - 1].trim() };
     });
 }
+
+/**
+ * Literal text that is a list separator and nothing else: a comma with the
+ * space every Latin-script locale writes after it, or the ideographic comma
+ * ja and tc write, with or without spaces round it. They are the two commas
+ * the comma-join check fails in markup. A comma with no space after it joins
+ * no list a reader reads: it is a CSV row, a key or a fingerprint, and en
+ * itself would show the missing space. Read after LIST_ESCAPES, so `',\n'`
+ * and `'\u3001'` are what they print.
+ */
+const LIST_SEPARATOR = /^(?:,\s+|\s*、\s*)$/;
+/** The escapes a separator literal may spell its space or its ideographic comma with. */
+const LIST_ESCAPES = [[/\\[nrt]/g, ' '], [/\\u(?:3001|\{3001\})/gi, '、']];
+
+/**
+ * Every place `source` (TypeScript) joins a list with a literal comma, as
+ * `{ line, text }` with `text` the trimmed line: a string, or a template
+ * literal with no substitution, that is a list separator and the whole
+ * argument of `.join()`. ja and tc set listed names apart with 、, so a `, `
+ * written into the code reads as en on every locale (#579); a list a reader
+ * sees is joined by joinList (core/utils/list-join.utils.ts), which reads
+ * the reader's own separator from common.listSeparator. joinList needs no
+ * exemption: it holds no literal separator. `kind` is `'ts'` or `'html'`, as
+ * fallbackFindings hands it over, and markup answers nothing: a join inside
+ * an interpolation is the comma-join check's neighbour, not this one's.
+ */
+export function findListJoins(source, kind = 'ts') {
+  if (kind !== 'ts') return [];
+  const { masked, strings, templates } = lexTs(source);
+  const substituted = new Set(templates.filter(runs => runs.length > 1).map(runs => runs[0][0]));
+  const isSeparator = ([start, end]) =>
+    LIST_SEPARATOR.test(LIST_ESCAPES.reduce((text, [escape, as]) => text.replace(escape, as), source.slice(start, end)));
+  const lines = source.split('\n');
+  return strings
+    .filter(([start]) => !substituted.has(start))
+    .filter(isSeparator)
+    .filter(
+      ([start, end]) =>
+        JOIN_BEFORE.test(masked.slice(Math.max(0, start - 201), start - 1)) && JOIN_AFTER.test(masked.slice(end + 1, end + 201))
+    )
+    .map(([start]) => start)
+    .sort((a, b) => a - b)
+    .map(offset => {
+      const line = lineOf(source, offset);
+      return { line, text: lines[line - 1].trim() };
+    });
+}
+
+/**
+ * Whether a file is read for a list joined in code: the app's own
+ * TypeScript. A spec is not (walk() leaves specs out before this is asked,
+ * and the answer is the same here), nor is a helper under
+ * core/services/testing/, whose joins build a failure message for the person
+ * running the suite.
+ */
+export function readForListJoins(file) {
+  return file.endsWith('.ts') && !file.endsWith('.spec.ts') && !file.startsWith(FALLBACK_SKIP);
+}
+
+/**
+ * A list joined in code with a literal comma that no reader of the interface
+ * reads, by the file and the trimmed text of its line, and how many joins the
+ * file's lines of that text hold. Matched on text, never line number, for the
+ * PROPER_NOUNS reason, and set against the hits by fallbackFindings as the
+ * fallback tables are: a join no row names is an offence, and a count that
+ * moves either way fails, so a row outlives its join by no commit. Not a
+ * freeze (ADR 0151): nothing here waits to be fixed. Two kinds stand in it,
+ * a CSS selector list, whose comma is the selector grammar's own, and a line
+ * of a prompt, which a model reads in English whatever the reader's language.
+ */
+export const MACHINE_LIST_JOINS = [
+  {
+    file: 'src/app/core/services/rag-context.service.ts',
+    text: ".map(m => `- ${m.description} → ${[...m.tags].join(', ')}`);",
+    count: 1,
+    reason: "a merchant's usual tags in the tagging context handed to the model; the model reads it",
+  },
+  {
+    file: 'src/app/features/reports/insights/insight-narrative/insight-narrative.component.ts',
+    text: "`Period: ${facts.window.months.join(', ')}`,",
+    count: 1,
+    reason: "the window's month keys in the narrative prompt's facts; the model reads it",
+  },
+  {
+    file: 'src/app/features/reports/insights/insight-narrative/insight-narrative.component.ts',
+    text: "+ ` ${trend.series.join(', ')}`);",
+    count: 1,
+    reason: "a category's monthly figures in the narrative prompt's facts; the model reads it",
+  },
+  {
+    file: 'src/app/features/transactions/transaction-list/transaction-list.component.ts',
+    text: "...(from === 'drawer' ? { restoreFocus: this.menuButtonsOf(transaction.id).join(', ') } : {}),",
+    count: 1,
+    reason: "a CSS selector list naming the row's menu buttons, which the dialog hands focus back to; no reader sees it",
+  },
+  {
+    file: 'src/app/shared/layout/header/header.component.ts',
+    text: "].join(', ');",
+    count: 1,
+    reason: 'KEEPS_ITS_KEYS, a CSS selector list matched against the pressed element; no reader sees it',
+  },
+  {
+    file: 'src/app/shared/utils/next-tab-stop.ts',
+    text: ".join(', ');",
+    count: 1,
+    reason: 'TAB_STOP, a CSS selector list handed to querySelectorAll; no reader sees it',
+  },
+];
 
 /**
  * The widget's string tables (scan 6), by `.lproj` language, and the web
@@ -1691,6 +1877,8 @@ function run() {
   const allowedHits = rows => rows.reduce((sum, row) => sum + row.count, 0);
   const descriptionRows = [...GUARDED_DESCRIPTIONS, ...RAW_DESCRIPTIONS_FROZEN];
   const rawDescriptions = fallbackFindings(fallbackFiles, descriptionRows, findRawDescriptionSlots);
+  const listJoinFiles = fallbackFiles.filter(({ file }) => readForListJoins(file));
+  const listJoins = fallbackFindings(listJoinFiles, MACHINE_LIST_JOINS, findListJoins);
 
   const nativeTables = readNativeTables(NATIVE_DIR);
   const tableFindings = nativeTableFindings(nativeTables, catalogs);
@@ -1734,6 +1922,10 @@ function run() {
   );
   console.log(`Checked ${templatesScanned} templates for a translated fragment joined to a value by a comma.`);
   console.log(`Checked ${codeFilesScanned} TypeScript files for two sentences joined in code with a literal stop.`);
+  console.log(
+    `Checked ${listJoinFiles.length} TypeScript files for a list joined in code with a literal comma ` +
+      `(${MACHINE_LIST_JOINS.length} rows allow ${allowedHits(MACHINE_LIST_JOINS)} joins no reader sees).`
+  );
   console.log(
     `Checked ${fallbackFiles.length} files for an English "Unknown", "Other" or "User" fallback ` +
       `(${fallbackRows.length} rows allow ${allowedHits(fallbackRows)} hits: ` +
@@ -1892,6 +2084,34 @@ function run() {
         'same commit that changed the slot.'
     );
   }
+  if (listJoins.offences.length > 0) {
+    failed = true;
+    console.error(
+      `\n${listJoins.offences.length} list(s) joined in code with a literal comma — ` +
+        'ja and tc set listed names apart with 、:\n'
+    );
+    const site = hit => `${hit.file}:${hit.line}`;
+    for (const hit of listJoins.offences.sort((a, b) => site(a).localeCompare(site(b), 'en', { numeric: true }))) {
+      console.error(`  ${site(hit)}  ${hit.text.slice(0, 120)}`);
+    }
+    console.error(
+      '\nJoin a list a reader sees with joinList (core/utils/list-join.utils.ts), which reads the\n' +
+        'reader\'s own separator from common.listSeparator: ", " in en, 、 in ja and tc. A join no\n' +
+        'reader of the interface reads (a CSS selector list, a line of a prompt) goes in\n' +
+        'MACHINE_LIST_JOINS in this script instead, with a reason (see docs/i18n.md).'
+    );
+  }
+  if (listJoins.drift.length > 0) {
+    failed = true;
+    console.error(`\n${listJoins.drift.length} list-join row(s) no longer match the code:\n`);
+    for (const { file, text, count, hits } of listJoins.drift) {
+      console.error(`  ${file}  ${text}  (the row allows ${count} joins, the file holds ${hits})`);
+    }
+    console.error(
+      "\nEdit the row's count to match, or drop the row from scripts/check-i18n.mjs in the\n" +
+        'same commit that changed the join.'
+    );
+  }
   if (tableFindings.length > 0) {
     failed = true;
     console.error(
@@ -1944,6 +2164,7 @@ function run() {
       'three dots, no template hard-codes an aria-label, ' +
       'alt text or English sentence or joins a translated fragment to a value by a comma, ' +
       'no code joins two sentences with a literal stop, ' +
+      'no code joins a list a reader sees with a literal comma, ' +
       'no translated slot is filled with a raw description where it can be blank, ' +
       'no code falls back to an English word a reader would see, and the widget names its words ' +
       'from wired string tables equal to the catalogs.'
@@ -2546,6 +2767,100 @@ function selfTest() {
         rows.findIndex(other => other.file === row.file && other.text === row.text) !== i
     ),
     []
+  );
+
+  const listJoins = source => findListJoins(source).map(join => join.line);
+
+  check('a list joined in a component with a comma and a space', listJoins("label = computed(() => this.names().join(', '));"), [1]);
+  check('a list joined with the ideographic comma', listJoins("return names.join('、');"), [1]);
+  check('a list joined with a double-quoted comma', listJoins('return names.join(", ");'), [1]);
+  check('a list joined with a template literal that is the comma alone', listJoins('return names.join(`, `);'), [1]);
+  check('a list joined with a comma and an escaped line break', listJoins("return names.join(',\\n');"), [1]);
+  check('a list joined with an escaped ideographic comma', listJoins("return names.join('\\u3001');"), [1]);
+  check('a join whose call starts on the line before', listJoins("const all = [\n  'a',\n  'b',\n]\n  .join(', ');"), [5]);
+  check(
+    'a list join reports its line and the trimmed text of that line',
+    findListJoins("const a = 1;\n    return names.join(', ');\n"),
+    [{ line: 2, text: "return names.join(', ');" }]
+  );
+
+  check('a join with nothing between', listJoins("return parts.join('');"), []);
+  check('a join with a space', listJoins("return words.join(' ');"), []);
+  check('a join with a line break', listJoins("return lines.join('\\n');"), []);
+  check('a join with a hyphen', listJoins("return parts.join('-');"), []);
+  check('a join with a comma and no space, a cell or a key', listJoins("return cells.join(',');"), []);
+  check('a join with a slash', listJoins("return names.join(' / ');"), []);
+  check('a join with the full-width comma', listJoins("return names.join('，');"), []);
+  check('a join with no argument', listJoins('return parts.join();'), []);
+  check('a join through a constant', listJoins("const SEPARATOR = ', ';\nreturn names.join(SEPARATOR);"), []);
+  check('a join through the catalog', listJoins("return names.join(t('common.listSeparator'));"), []);
+  check('a comma literal that is not a join argument', listJoins("return a + ', ' + b;"), []);
+  check('a comma with words is not a separator alone', listJoins("return names.join(', and ');"), []);
+  check('a list join in a doc comment', listJoins("/**\n * Once written names.join(', '), now joinList.\n */"), []);
+  check('a list join in a line comment', listJoins("// return names.join(', ');"), []);
+  check('a list join written inside a string', listJoins("const advice = \"write joinList, not names.join(', ')\";"), []);
+  check('a list join inside a template literal\'s text', listJoins("const advice = `not names.join(', ') but joinList`;"), []);
+  check('markup is not read for a list join', findListJoins("{{ names.join(', ') }}", 'html'), []);
+
+  check(
+    'the app\'s own code is read for a list join, and a spec, a testing helper and a template are not',
+    [
+      'src/app/features/x/x.component.ts',
+      'src/app/core/utils/x.utils.ts',
+      'src/app/features/x/x.component.spec.ts',
+      'src/app/features/x/x.smoke.spec.ts',
+      'src/app/core/services/testing/x.ts',
+      'src/app/features/x/x.component.html',
+    ].filter(readForListJoins),
+    ['src/app/features/x/x.component.ts', 'src/app/core/utils/x.utils.ts']
+  );
+
+  const JOIN_LINE = "const selector = parts.join(', ');";
+  const joinFindings = (source, rows) => {
+    const { offences, drift } = fallbackFindings([{ file: 'src/app/x.ts', source }], rows, findListJoins);
+    return { offences: offences.map(o => `${o.file}:${o.line}`), drift: drift.map(d => d.hits) };
+  };
+  check('a list join with no row is an offence', joinFindings(JOIN_LINE, []), { offences: ['src/app/x.ts:1'], drift: [] });
+  check('a list join its row allows', joinFindings(JOIN_LINE, [fixtureRow(JOIN_LINE, 1)]), { offences: [], drift: [] });
+  check('a list-join row that matches nothing is stale', joinFindings('const selector = joinList(t, parts);', [fixtureRow(JOIN_LINE, 1)]), { offences: [], drift: [0] });
+  check('a second copy of an allowed list join is reported', joinFindings(`${JOIN_LINE}\n${JOIN_LINE}`, [fixtureRow(JOIN_LINE, 1)]), { offences: [], drift: [2] });
+  check(
+    'every list-join row names its file, its line, a count and why, once',
+    MACHINE_LIST_JOINS.filter(
+      (row, i, rows) =>
+        !/^src\/app\/.+\.ts$/.test(row.file) ||
+        !readForListJoins(row.file) ||
+        !row.text ||
+        !(Number.isInteger(row.count) && row.count > 0) ||
+        !(typeof row.reason === 'string' && row.reason.length > 10) ||
+        rows.findIndex(other => other.file === row.file && other.text === row.text) !== i
+    ),
+    []
+  );
+
+  const inline = source => inlineTemplatesOnly(source).trim();
+  check('a component\'s inline template is read', inline("@Component({ selector: 'app-x', template: `<p>Save it</p>` })\nexport class X {}"), '<p>Save it</p>');
+  check('a component\'s single-quoted template is read', inline("@Component({\n  template: '<p>Save it</p>',\n})"), '<p>Save it</p>');
+  check(
+    'a template after other metadata that holds braces and strings',
+    inline("@Component({\n  host: { '[class.on]': 'on()', role: 'group' },\n  imports: [A, B],\n  styles: [`:host { display: block }`],\n  template: `<b>Save it</b>`,\n})"),
+    '<b>Save it</b>'
+  );
+  check('a template property of an object outside a decorator is not read', inline("export const ROW = { template: '<p>Save your changes</p>', control: 'Send' };"), '');
+  check('a template property of a call that is no decorator is not read', inline("register({ template: `<p>Save your changes</p>` });"), '');
+  check(
+    'a template property nested inside a component\'s metadata is not read',
+    inline("@Component({ providers: [{ provide: X, useValue: { template: '<p>Save it</p>' } }], template: `<i>ok</i>` })"),
+    '<i>ok</i>'
+  );
+  check('a template property after the decorator closes is not read', inline("@Component({ selector: 'app-x' })\nexport class X { row = { template: '<p>Save it</p>' }; }"), '');
+  check('a decorator named in a doc comment is not read', inline("/**\n * @Component({ template: `<p>Save it</p>` })\n */"), '');
+  check('a decorator written inside a string is not read', inline("const sample = \"@Component({ template: '<p>Save it</p>' })\";"), '');
+  check('a templateUrl is not an inline template', inline("@Component({ templateUrl: './x.component.html' })"), '');
+  check(
+    'an inline template keeps its line',
+    findVisibleEnglish(inlineTemplatesOnly("const ROW = { template: '<p>Save your changes</p>' };\n@Component({\n  template: `<p>Save your changes</p>`,\n})")).map(node => node.line),
+    [3]
   );
 
   const failed = cases.filter(c => !c.ok);

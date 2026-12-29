@@ -209,7 +209,7 @@ describe('RecentTransactionsComponent', () => {
     const WORDS = {
       en: "Couldn't load recent transactions",
       ja: '最近の取引を読み込めませんでした',
-      tc: '無法載入最近的交易',
+      tc: '無法載入最近交易',
     } as const;
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
@@ -332,12 +332,7 @@ describe('RecentTransactionsComponent', () => {
       const title = fixture.nativeElement.querySelector('.card-title') as HTMLElement;
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
-          expect(ratio(paintedColor(title), paintedBackground(title)))
-            .withContext(`${theme} title on the card`)
-            .toBeGreaterThanOrEqual(4.5);
-          expect(getComputedStyle(title).color)
-            .withContext(`${theme} title`)
-            .toBe(tokenValue('--text-primary'));
+          expectPainted(title, '--text-primary', `${theme} title on the card`);
         });
       }
     });

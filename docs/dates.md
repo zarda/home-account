@@ -365,7 +365,8 @@ consecutive periods cannot overlap or leave a gap.
 
 ### The audit greps
 
-`npm run dates:check` (`scripts/check-dates.mjs`) runs all five of them in CI.
+`npm run dates:check` (`scripts/check-dates.mjs`) runs all five of them in CI,
+and a sixth that is not arithmetic, [below](#a-date-printed-past-the-date-writers).
 Run them by hand too when touching anything date-shaped; the grep is still the
 faster way to read the surrounding code.
 
@@ -409,13 +410,64 @@ behind a file name.
 
 Anything else is the #174 shape and should go through `parseDateInput`.
 
+### A date printed past the date writers
+
+A date in figures is written by `DateFormatService`, which reads the
+account's *Date format*, and a worded one by `LocaleFormatService` or the
+`localeDate` pipe ([locale-formatting.md](locale-formatting.md),
+[ADR 0229](ADR/0229-a-numeric-date-follows-the-date-format-wherever-it-stands.md)).
+`dates:check` reads two ways round them:
+
+```
+grep -rn "toLocaleDateString(" src/app --include='*.ts'
+grep -rEn "localeDate\s*:\s*['\"]short['\"]" src/app --include='*.html' --include='*.ts'
+```
+
+The first is read in production TypeScript, comments blanked. The second is
+read in every template, a `.html` file or an inline one: `'short'` is the
+pipe's one style that is all figures (year, month and day, each numeric),
+and no template passes it since the duplicate warning's date moved to
+`formatDate`.
+
+This one is a ratchet, like the clone table above, because the calls that
+stand cannot be told from the defect by their text: whether a call prints
+figures or words sits in its options, which may be on another line. Eight
+calls stood when the check landed, in six files, and each words a month or a
+year in the app's locale. `check-dates.mjs` holds them in `PRINTED_DATES`
+with a count: a call in a file with no row fails, a file holding more than
+its row fails, and a row left higher than its file fails as stale, so the
+counts only go down. `node scripts/check-dates.mjs --print-baseline` prints
+the map for the current tree
+([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
+
+| File | Count | What it prints |
+|---|---|---|
+| `insights-tab.component.ts` | 1 | the Patterns window's month names, a short month and a year |
+| `snapshot-compare.component.ts` | 1 | a compared snapshot's month, a long month and a year |
+| `snapshot-timeline.component.ts` | 1 | a timeline snapshot's month, a short month and a year |
+| `monthly-comparison.component.ts` | 1 | a chart month's label, a short month and a year |
+| `spending-analysis.component.ts` | 2 | the trend chart's month label and its day label |
+| `period-selector.component.ts` | 2 | the selector's own label, a year alone or a short month and a year |
+
+Two files are exempt by name, in `DATE_WRITERS`, because they are where a
+date is meant to be written: `core/services/date-format.service.ts`, whose
+`formatRelativeDate` words an older day's month with `toLocaleDateString`,
+and `core/services/locale-format.service.ts`. A helper beside either is
+feature code like any other.
+
 ## Known gaps
 
 - **The greps run; the judgement still does not.** `dates:check` enforces the
-  five shapes above, so a new instance of any of them fails CI rather than
-  shipping green — what it cannot see is a sixth shape nobody has written a
-  grep for, the same arithmetic split across two lines, or a day step hidden
-  behind a `DAY_MS` constant. `eslint.config.js` still has no date rule. Two
+  five shapes of arithmetic above and counts the dates printed past the date
+  writers, so a new instance of any of them fails CI rather than shipping
+  green — what it cannot see is a shape nobody has written a grep for, the
+  same arithmetic split across two lines, a day step hidden behind a
+  `DAY_MS` constant, or a date printed by another road: `toLocaleString`
+  with date options, `new Intl.DateTimeFormat`, date-fns `format`, Angular's
+  `date` pipe, `LocaleFormatService.formatDate(x, 'short')` called in code,
+  or a `'short'` handed to the pipe through a variable. The printed-date
+  count does not know figures from words: a recorded call whose options turn
+  numeric keeps its row. `eslint.config.js` still has no date rule. Two
   sweeps' worth of stragglers (#248, #266, #267) is what reviewer-only greps
   cost; see ADR 0032. `dates:check` came with ADR 0145 (#435), which narrowed
   this gap to what the greps cannot see.

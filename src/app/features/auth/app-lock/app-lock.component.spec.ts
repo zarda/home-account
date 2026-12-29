@@ -14,7 +14,15 @@ import {
 } from '../../../core/services/biometric-auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { provideAppRouting } from '../../../core/services/app-title.strategy';
-import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import {
+  AUDIT_SCHEMES,
+  createTranslationStub,
+  expectPageHeadingsInOrder,
+  provideNoMotion,
+  runAxe,
+  summarizeViolations,
+  withTheme,
+} from '../../../core/services/testing';
 
 describe('AppLockComponent', () => {
   let component: AppLockComponent;
@@ -208,6 +216,81 @@ describe('AppLockComponent', () => {
       expect(appLock.unlockWithBiometrics).withContext('the prompt, offered on its own').toHaveBeenCalledTimes(1);
       expect(document.activeElement).withContext('focus once the screen has rendered').toBe(field);
     });
+  });
+
+  describe('the screen\'s edges on a device with a notch and a home indicator (real styles, #621)', () => {
+    const screen = (): HTMLElement => (fixture.nativeElement as HTMLElement).querySelector('.app-lock') as HTMLElement;
+    const padding = (side: 'Top' | 'Right' | 'Bottom' | 'Left'): number =>
+      parseFloat(getComputedStyle(screen())[`padding${side}` as 'paddingTop']);
+
+    it('pads each edge by the larger of its 24px gutter and that edge\'s inset, never their sum', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.setProperty('--safe-top', '59px');
+      host.style.setProperty('--safe-bottom', '34px');
+      host.style.setProperty('--safe-left', '8px');
+      host.style.setProperty('--safe-right', '0px');
+
+      expect(padding('Top')).withContext('under a 59px notch').toBeCloseTo(59, 0);
+      expect(padding('Bottom')).withContext('over a 34px home indicator').toBeCloseTo(34, 0);
+      expect(padding('Left')).withContext('an 8px inset, inside the gutter').toBeCloseTo(24, 0);
+      expect(padding('Right')).withContext('no inset').toBeCloseTo(24, 0);
+    });
+
+    it('keeps its card clear of the insets: the card\'s top stands below the notch', () => {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.setProperty('--safe-top', '400px');
+      host.style.setProperty('--safe-bottom', '0px');
+      host.style.setProperty('--safe-left', '0px');
+      host.style.setProperty('--safe-right', '0px');
+
+      const card = host.querySelector('.lock-card') as HTMLElement;
+      expect(card.getBoundingClientRect().top - screen().getBoundingClientRect().top)
+        .withContext('the card\'s top, px below the screen\'s, under a 400px inset')
+        .toBeGreaterThanOrEqual(400);
+    });
+  });
+
+  describe('axe over the screen, which no walkthrough reaches (real template, #621)', () => {
+    const EIGHT_AXE_PASSES_TIMEOUT_MS = 40_000;
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('finds nothing as it opens, with Face ID offered, after a wrong PIN and during the wait, in both schemes', async () => {
+      const states: readonly (readonly [state: string, drawn: string, enter: () => Promise<void> | void])[] = [
+        ['as it opens', 'input[name="pin"]', () => undefined],
+        ['with Face ID offered', 'button.biometric-button', async () => {
+          method.set('biometric');
+          fixture.detectChanges();
+          await flushBiometricPrompt();
+        }],
+        ['after a wrong PIN', '.lock-error', async () => {
+          appLock.unlockWithPin.and.resolveTo(false);
+          component.pin.set('000000');
+          await component.submit();
+        }],
+        ['during the wait', '.lock-blocked', () => {
+          appLock.blockedForMs.and.returnValue(8_000);
+          component.blockedSeconds.set(8);
+        }],
+      ];
+
+      for (const [state, drawn, enter] of states) {
+        await enter();
+        fixture.detectChanges();
+        expect(host().querySelector(drawn)).withContext(`the lock screen ${state} draws ${drawn}`).not.toBeNull();
+        for (const scheme of AUDIT_SCHEMES) {
+          await withTheme(scheme, async () => {
+            const results = await runAxe(host());
+            expect(results.passes.map(rule => rule.id))
+              .withContext(`the rules axe scored on the lock screen ${state} in the ${scheme} scheme hold its buttons' names`)
+              .toContain('button-name');
+            expect(summarizeViolations(results))
+              .withContext(`axe-core (wcag2a, wcag2aa) violations on the lock screen ${state} in the ${scheme} scheme`)
+              .toEqual([]);
+          });
+        }
+      }
+      await expectPageHeadingsInOrder(host(), 'the lock screen');
+    }, EIGHT_AXE_PASSES_TIMEOUT_MS);
   });
 
   it('blocks submission while throttled', () => {

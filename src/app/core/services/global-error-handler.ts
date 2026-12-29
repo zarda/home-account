@@ -1,6 +1,7 @@
 import { ErrorHandler, Injectable, Injector, inject } from '@angular/core';
 import { NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
+import { swallowed } from '../utils/swallowed.utils';
 
 /**
  * Minimum gap between error snackbars. One broken subscription can reject on
@@ -53,7 +54,8 @@ export class GlobalErrorHandler implements ErrorHandler {
       const translation = this.injector.get(TranslationService);
       notifications.error(translation.t('common.error'));
       this.lastNotifiedAt = now;
-    } catch {
+    } catch (notifyFailure) {
+      swallowed(notifyFailure, 'bootstrap has not reached the snackbar yet, and the console entry above holds the error');
     }
   }
 }

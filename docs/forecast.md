@@ -49,11 +49,20 @@ The words alone say whether it is open; the button carries no
   after today, the projection before it.
 - **A long table scrolls inside its region.** The table stands in a box at
   most `20rem` tall that scrolls both ways; once it overflows, the box is a
-  scroll region named by the caption and a tab stop the arrow keys scroll,
-  so 200 rows never lengthen the page.
+  scroll region and a tab stop the arrow keys scroll, so 200 rows never
+  lengthen the page. The region has a name of its own, *Cash-flow Forecast,
+  scrollable table* (`common.tableScrollArea`), apart from the table's
+  caption, and the column heads stay at the top of the box while the rows
+  scroll under them
+  ([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 - **It follows the chart.** The rows are built from the same series and
   labels the chart reads (`tableRows` beside `chartData`), so a horizon
   change from 30 to 90 days, or a new period, rebuilds both.
+- **Its rows are built only while it is open.** The table writes its state
+  to the component's `tableOpen`, and the component hands it `tableRows`
+  while that is true and one empty list while it is not
+  (`shownTableRows`), so a closed table formats none of up to 200 points
+  on each change of the chart.
 - **A tooltip prints the cell's figure.** A point's tooltip line is its
   series' name and the amount through `CurrencyService.formatCurrency`,
   the call the table's cell makes, so the two agree on the symbol, the
@@ -62,6 +71,15 @@ The words alone say whether it is open; the button carries no
   symbol and a grouped number
   ([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md);
   [locale-formatting.md](locale-formatting.md)).
+- **A point with no value has no tooltip line to print.** The chart reads
+  its points by index (`interaction: { mode: 'index', intersect: false }`),
+  and Chart.js leaves an element it skipped out of what a pointer makes
+  active. Each series holds such points, the actuals after today and the
+  projection before it, so a past day's tooltip is the actuals' line alone
+  and a future day's the projection's. The empty label the callback would
+  return for one is never asked for; it stays as the answer should a point
+  ever be made active by hand
+  ([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 
 `forecast.component.spec.ts`, *its points as a table*, holds the disclosure
 under the chart and closed, the caption and the column heads, one row per
@@ -69,7 +87,12 @@ point against the chart's labels and series with the empty cells, and the
 rows rebuilt on a horizon change; *names its canvas an image by the
 Forecast's own words, the card having no heading* holds the name.
 `chart-data-table.component.spec.ts` holds the 200-row table as a named tab
-stop.
+stop, its region's own name in three languages and its heads at the top of
+the scrolled box. *builds its rows only while the table is open* holds
+that no point is formatted for a closed table, *grounds the table's sticky
+column heads in the card's own colour* the heads' ground, and *a point with
+no value, under a pointer* what Chart.js makes active on a past and on a
+future day.
 
 ## The seam rules
 
@@ -203,7 +226,16 @@ failed state in place of the whole tab
   was.
 - **A horizon change that is refused,** or aborted, before it answers
   draws no failed state, so the toggle goes back to the horizon that is
-  drawn.
+  drawn. The read of that horizon is then opened again, once, so the figures
+  kept follow a later change to the rules: the old listener was closed as
+  the new horizon was pressed. A refusal of the reopened read opens nothing
+  more, so a refusal that repeats, as under an account signing out, cannot
+  loop; a failure of it draws the failed state with its *Retry*, focus
+  going to the *Retry* as after a horizon change that failed. The refused
+  *Retry* of a horizon change that failed is reopened the same way: its
+  refusal lowers the failed state over the old horizon's figures, which
+  are as unlistened to. What decides is that some read has answered since
+  the tab opened, not which press opened the refused one ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **While a retried read is out,** focus stands on the heading of the page
   the forecast is drawn in, Reports' `h1.page-title`, found by
   `pageHeadingOf` at the press and taken without a scroll: the forecast
@@ -238,10 +270,13 @@ button the reader was on.
 
 ## Known gaps
 
-- After a refused horizon change the tab holds no live read: the old
-  horizon's listener was closed and the new one ended. It keeps its last
-  figures, which follow no later change to the rules until a horizon is
-  pressed.
+- After a horizon change is refused, or the *Retry* of a failed one is,
+  and the read reopened for the horizon drawn is refused too, the tab holds
+  no live read. It keeps its last figures, which follow no later change to
+  the rules until a horizon is pressed. The reopen is bounded at one.
+- A refused first read, or the refused *Retry* of a first read that failed,
+  opens nothing again: no read has answered, so there are no figures to
+  keep live.
 - Amounts are taken as scheduled; variable-amount rules (a fluctuating
   utility bill) project at their configured amount.
 - Only *declared* rules project. A detected-but-unconverted subscription

@@ -5,10 +5,6 @@
   padding-bottom: 32px;
 }
 
-.ai-settings-page ::ng-deep .mat-mdc-card-avatar ~ .mat-mdc-card-header-text .mat-mdc-card-title {
-  line-height: var(--mat-card-title-text-line-height, var(--mat-sys-title-large-line-height));
-}
-
 .status-card {
   margin-bottom: 24px;
 
@@ -224,11 +220,13 @@
       border-color: var(--mat-sys-outline) !important;
     }
 
-    .mdc-text-field--outlined:not(.mdc-text-field--disabled):not(.mdc-text-field--focused):hover {
-      .mdc-notched-outline__leading,
-      .mdc-notched-outline__notch,
-      .mdc-notched-outline__trailing {
-        border-color: var(--mat-sys-on-surface) !important;
+    @media (hover: hover) {
+      .mdc-text-field--outlined:not(.mdc-text-field--disabled):not(.mdc-text-field--focused):hover {
+        .mdc-notched-outline__leading,
+        .mdc-notched-outline__notch,
+        .mdc-notched-outline__trailing {
+          border-color: var(--mat-sys-on-surface) !important;
+        }
       }
     }
 

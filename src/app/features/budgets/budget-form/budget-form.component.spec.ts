@@ -8,11 +8,13 @@ import { Timestamp } from '@angular/fire/firestore';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { BudgetFormComponent, BudgetFormDialogData } from './budget-form.component';
 import { BudgetService } from '../../../core/services/budget.service';
+import { SaveLandedError } from '../../../core/services/transaction.service';
+import { AnalyticsService } from '../../../core/services/analytics.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -27,7 +29,6 @@ import {
   accessibleDescription,
   accessibleName,
   catalogTranslator,
-  channels,
   chooseOption,
   contentWidthPx,
   eachOptionState,
@@ -53,6 +54,12 @@ import {
   expectStacked,
   readDialogActions,
   stackedLook,
+  amountRow,
+  fieldOfControl,
+  expectBusyArcSeen,
+  cascadedStackLook,
+  inPhoneWindow,
+  actionRow,
 } from '../../../core/services/testing';
 
 /**
@@ -466,7 +473,7 @@ describe('BudgetFormComponent', () => {
       await component.onSubmit();
 
       const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error.calls.allArgs()).toEqual([['budget.saveFailed']]);
       expect(console.error).toHaveBeenCalled();
       expect(mockDialogRef.close).not.toHaveBeenCalled();
       expect(component.isSubmitting()).toBeFalse();
@@ -662,8 +669,90 @@ describe('BudgetFormComponent', () => {
 
       await component.onSubmit();
 
-      expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+      expect(notifications.error).toHaveBeenCalledOnceWith(echoTranslation('budget.saveFailed', { name: 'Groceries' }));
       expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    for (const [locale, words] of [
+      ['en', "Couldn't save budget Groceries."],
+      ['ja', '予算「Groceries」を保存できませんでした。'],
+      ['tc', '無法儲存預算「Groceries」。'],
+    ] as const) {
+      it(`names the budget whose save failed from the catalog, in ${locale}`, async () => {
+        await open({ mode: 'edit', budget: createMockBudget() }, locale);
+        mockBudgetService.updateBudget.and.rejectWith(new Error('permission-denied'));
+        spyOn(console, 'error');
+
+        await component.onSubmit();
+
+        expect(notifications.error.calls.allArgs()).toEqual([[words]]);
+        expect(mockDialogRef.close).not.toHaveBeenCalled();
+      });
+    }
+
+    it('names the budget by the name that was submitted when the field is edited while the save is out', async () => {
+      await open({ mode: 'add' });
+      let refuse: (reason: Error) => void = () => undefined;
+      mockBudgetService.createBudget.and.returnValue(new Promise<string>((_, reject) => (refuse = reject)));
+      spyOn(console, 'error');
+
+      const submitted = component.onSubmit();
+      component.form.patchValue({ name: 'Rent' });
+      refuse(new Error('permission-denied'));
+      await submitted;
+
+      expect(notifications.error.calls.allArgs()).toEqual([[echoTranslation('budget.saveFailed', { name: 'Groceries' })]]);
+    });
+
+    describe('a write that landed while the recalculation of its spent amount failed', () => {
+      const landed = (id: string): SaveLandedError => new SaveLandedError(id, { cause: new Error('expenses could not be read') });
+      const LONGER = { durationMs: NOTIFICATION_DURATION_MS.success + NOTICE_MS_PER_EXTRA_SENTENCE };
+
+      beforeEach(() => spyOn(console, 'warn'));
+
+      it('closes on a new budget as created, says its spent amount was not updated, and counts the budget created', async () => {
+        await open({ mode: 'add' });
+        mockBudgetService.createBudget.and.rejectWith(landed('b-new'));
+        const tracked = spyOn(TestBed.inject(AnalyticsService), 'trackBudgetCreate');
+
+        await component.onSubmit();
+
+        expect(notifications.success.calls.allArgs())
+          .withContext('the one notice: what was saved, then what was not brought up to date, on screen a sentence longer')
+          .toEqual([[`${echoTranslation('budget.created', { name: 'Groceries' })}. budget.spentNotUpdated`, LONGER]]);
+        expect(notifications.error).withContext('error notices').not.toHaveBeenCalled();
+        expect(mockDialogRef.close).toHaveBeenCalledOnceWith(true);
+        expect(mockBudgetService.createBudget).withContext('writes, with no form left to create it twice from').toHaveBeenCalledTimes(1);
+        expect(tracked).toHaveBeenCalledTimes(1);
+        expect(component.isSubmitting()).toBeFalse();
+      });
+
+      it('closes on an edited budget as saved, and says its spent amount was not updated', async () => {
+        await open({ mode: 'edit', budget: createMockBudget() });
+        mockBudgetService.updateBudget.and.rejectWith(landed('budget1'));
+
+        await component.onSubmit();
+
+        expect(notifications.success.calls.allArgs())
+          .toEqual([[`${echoTranslation('budget.saved', { name: 'Groceries' })}. budget.spentNotUpdated`, LONGER]]);
+        expect(notifications.error).withContext('error notices').not.toHaveBeenCalled();
+        expect(mockDialogRef.close).toHaveBeenCalledOnceWith(true);
+      });
+
+      for (const [locale, words] of [
+        ['en', 'Budget Groceries created. Its spent amount could not be updated.'],
+        ['ja', '予算「Groceries」を作成しました。「使用済み」の金額は更新できませんでした。'],
+        ['tc', '已建立預算「Groceries」。「已花費」金額未能更新。'],
+      ] as const) {
+        it(`says both sentences in ${locale}`, async () => {
+          await open({ mode: 'add' }, locale);
+          mockBudgetService.createBudget.and.rejectWith(landed('b-new'));
+
+          await component.onSubmit();
+
+          expect(notifications.success.calls.mostRecent().args[0]).toBe(words);
+        });
+      }
     });
 
     it('Cancel raises no success', async () => {
@@ -1024,20 +1113,7 @@ describe('BudgetFormComponent', () => {
       const save = (fixture.nativeElement as HTMLElement)
         .querySelector('mat-dialog-actions button[type="submit"]') as HTMLButtonElement;
 
-      for (const scheme of AUDIT_SCHEMES) {
-        withScheme(TestBed.inject(ThemeService), scheme, () => {
-          fixture.detectChanges();
-          expect(save.disabled).withContext(`${scheme} disabled`).toBeFalse();
-          const fill = paintedBackground(save);
-          const arcs = Array.from(save.querySelectorAll('mat-spinner circle'));
-          expect(arcs.length).withContext(`${scheme} arcs`).toBeGreaterThan(0);
-          for (const arc of arcs) {
-            expect(ratio(channels(getComputedStyle(arc).stroke).rgb, fill))
-              .withContext(`${scheme} arc on the button's fill`)
-              .toBeGreaterThanOrEqual(3);
-          }
-        });
-      }
+      expectBusyArcSeen(TestBed.inject(ThemeService), save, () => fixture.detectChanges(), 'the budget form submit');
     });
   });
 
@@ -1045,27 +1121,17 @@ describe('BudgetFormComponent', () => {
     const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
     const WAITING = 'Saving… waiting for a connection';
     const NOTICE = "Your budget will be saved when you're back online.";
-    /** The dialog's actions row in a 320 px window: Material pads it 24 px a side and lets it wrap. */
+    /** The window whose dialog stacks its actions: the phone rule pads the row 16 px a side. */
     const PHONE_320_PX = 320;
     let isOnline: WritableSignal<boolean>;
     let announcer: jasmine.SpyObj<AnnouncerService>;
     let notifications: jasmine.SpyObj<NotificationService>;
     let land: (id: string) => void;
-    let dialogRules: HTMLStyleElement;
 
     const el = () => fixture.nativeElement as HTMLElement;
     const buttons = () => Array.from(el().querySelectorAll('mat-dialog-actions button')) as HTMLButtonElement[];
     const cancel = () => buttons()[0];
     const save = () => buttons()[1];
-
-    beforeEach(() => {
-      dialogRules = document.createElement('style');
-      dialogRules.textContent =
-        'mat-dialog-actions.mat-mdc-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; box-sizing: border-box; padding: 16px 24px; }';
-      document.body.appendChild(dialogRules);
-    });
-
-    afterEach(() => dialogRules.remove());
 
     /** The add form, filled, its write held unanswered as Firestore holds one offline. */
     async function open(online: boolean, locale: SupportedLocale = 'en'): Promise<void> {
@@ -1205,27 +1271,53 @@ describe('BudgetFormComponent', () => {
     });
 
     for (const locale of LOCALES) {
-      it(`keeps the waiting words whole inside the actions row of a ${PHONE_320_PX} px dialog, in ${locale}`, async () => {
-        await open(false, locale);
-        const host = el();
-        host.style.display = 'block';
-        host.style.width = `${PHONE_320_PX}px`;
-        pinFace(host);
-        press(save());
+      it(`keeps the waiting words whole inside the stacked actions of a ${PHONE_320_PX} px dialog Material lays out, read in a ${PHONE_320_PX} px window, in ${locale}`, async () => {
+        await setupTestBed({ mode: 'add' });
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+        TestBed.overrideProvider(PwaService, { useValue: { isOnline: signal(false) } });
+        TestBed.overrideProvider(AnnouncerService, { useValue: jasmine.createSpyObj<AnnouncerService>('AnnouncerService', ['announce']) });
+        mockBudgetService.createBudget.and.returnValue(new Promise<string>(() => undefined));
+        const words = catalogTranslator(locale, { strict: true })('common.savingWaiting');
 
-        const row = (host.querySelector('mat-dialog-actions') as HTMLElement).getBoundingClientRect();
-        const label = save().querySelector('.mdc-button__label') as HTMLElement;
-        expect(label.textContent?.trim()).toBe(catalogTranslator(locale, { strict: true })('common.savingWaiting'));
-        for (const button of [cancel(), save()]) {
-          const box = button.getBoundingClientRect();
-          expect(box.left).withContext(`${button.textContent?.trim()}: left, px`).toBeGreaterThanOrEqual(row.left + 24 - 0.5);
-          expect(box.right).withContext(`${button.textContent?.trim()}: right, px`).toBeLessThanOrEqual(row.right - 24 + 0.5);
-          const words = (button.querySelector('.mdc-button__label') as HTMLElement).getBoundingClientRect();
-          expect(words.left).withContext(`${button.textContent?.trim()}: words' left, px`).toBeGreaterThanOrEqual(box.left);
-          expect(words.right).withContext(`${button.textContent?.trim()}: words' right, px`).toBeLessThanOrEqual(box.right);
-          expect(words.top).withContext(`${button.textContent?.trim()}: words' top, px`).toBeGreaterThanOrEqual(box.top);
-          expect(words.bottom).withContext(`${button.textContent?.trim()}: words' bottom, px`).toBeLessThanOrEqual(box.bottom);
-        }
+        await readDialogActions(
+          BudgetFormComponent,
+          { width: `${PHONE_320_PX}px`, data: { mode: 'add' } },
+          container => {
+            pinFace(container);
+            inPhoneWindow(container, ({ container: copy, look }) => {
+              const name = `waiting at ${PHONE_320_PX} px, ${locale}`;
+              expectStacked(look, name);
+              expect(look.buttons.map(button => button.text)).withContext(`${name}: the words on the two buttons`).toEqual([
+                catalogTranslator(locale, { strict: true })('common.close'),
+                words,
+              ]);
+              const row = actionRow(copy).getBoundingClientRect();
+              for (const button of Array.from(copy.querySelectorAll<HTMLElement>('mat-dialog-actions button'))) {
+                const at = `${name}: ${button.textContent?.trim()}`;
+                const box = button.getBoundingClientRect();
+                expect(box.left).withContext(`${at}: left, px`).toBeGreaterThanOrEqual(row.left + 16 - 0.5);
+                expect(box.right).withContext(`${at}: right, px`).toBeLessThanOrEqual(row.right - 16 + 0.5);
+                const label = button.querySelector('.mdc-button__label') as HTMLElement;
+                const range = copy.ownerDocument.createRange();
+                range.selectNodeContents(label);
+                const drawn = range.getBoundingClientRect();
+                expect(drawn.left).withContext(`${at}: words' left, px`).toBeGreaterThanOrEqual(box.left - 0.5);
+                expect(drawn.right).withContext(`${at}: words' right, px`).toBeLessThanOrEqual(box.right + 0.5);
+                expect(drawn.top).withContext(`${at}: words' top, px`).toBeGreaterThanOrEqual(box.top - 0.5);
+                expect(drawn.bottom).withContext(`${at}: words' bottom, px`).toBeLessThanOrEqual(box.bottom + 0.5);
+              }
+            });
+          },
+          instance => {
+            instance.form.patchValue({ name: 'Groceries', categoryId: 'cat1', amount: 100 });
+            TestBed.tick();
+            const submit = document.querySelector<HTMLButtonElement>('mat-dialog-container mat-dialog-actions button[type="submit"]');
+            expect(submit?.disabled).withContext('the submit, with the form filled').toBeFalse();
+            submit?.click();
+            TestBed.tick();
+            expect(submit?.getAttribute('aria-busy')).withContext('the submit, waiting').toBe('true');
+          }
+        );
       });
     }
   });
@@ -1435,8 +1527,6 @@ describe('BudgetFormComponent', () => {
     const LOCALES: readonly SupportedLocale[] = ['en', 'ja', 'tc'];
 
     const el = () => fixture.nativeElement as HTMLElement;
-    const fieldOf = (control: string) =>
-      el().querySelector(`[formcontrolname="${control}"]`)?.closest<HTMLElement>('mat-form-field') ?? null;
     const rootFontPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 
     afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
@@ -1452,45 +1542,10 @@ describe('BudgetFormComponent', () => {
       settleAnimations(document);
     }
 
-    function expectLabelWhole(control: string, key: string, locale: SupportedLocale, context: string): void {
-      const label = fieldOf(control)?.querySelector<HTMLElement>('.mdc-floating-label') ?? null;
-      expect(label).withContext(`${context}: the ${control} label`).not.toBeNull();
-      if (!label) return;
-      expect(label.textContent?.trim())
-        .withContext(`${context}: the ${control} label's words`)
-        .toBe(catalogTranslator(locale, { strict: true })(key));
-      expect(label.clientWidth).withContext(`${context}: the ${control} label's box, px`).toBeGreaterThan(0);
-      expect(label.scrollWidth)
-        .withContext(`${context}: the ${control} label's words, px, against its box`)
-        .toBeLessThanOrEqual(label.clientWidth);
-    }
-
-    function expectBothLabelsWhole(locale: SupportedLocale, context: string): void {
-      expectLabelWhole('amount', 'budget.budgetAmount', locale, context);
-      expectLabelWhole('currency', 'settings.currency', locale, context);
-    }
-
-    function expectStacked(locale: SupportedLocale, context: string): void {
-      const amount = fieldOf('amount')?.getBoundingClientRect();
-      const currency = fieldOf('currency')?.getBoundingClientRect();
-      const row = fieldOf('amount')?.parentElement?.getBoundingClientRect();
-      expect(amount && currency && row).withContext(`${context}: the row and its two fields`).toBeTruthy();
-      if (!amount || !currency || !row) return;
-      expect(currency.top)
-        .withContext(`${context}: the currency's top, px, against the amount's bottom`)
-        .toBeGreaterThanOrEqual(amount.bottom - 0.5);
-      expect(amount.width).withContext(`${context}: the amount's width, px, against the row's`).toBeCloseTo(row.width, 1);
-      expectBothLabelsWhole(locale, context);
-    }
-
-    function expectSideBySide(locale: SupportedLocale, context: string): void {
-      const amount = fieldOf('amount')?.getBoundingClientRect();
-      const currency = fieldOf('currency')?.getBoundingClientRect();
-      expect(amount && currency).withContext(`${context}: the two fields`).toBeTruthy();
-      if (!amount || !currency) return;
-      expect(Math.abs(currency.top - amount.top)).withContext(`${context}: the currency's top, px, from the amount's`).toBeLessThanOrEqual(0.5);
-      expectBothLabelsWhole(locale, context);
-    }
+    const { expectStacked, expectSideBySide } = amountRow(
+      { field: fieldOfControl(el, 'amount'), key: 'budget.budgetAmount' },
+      { field: fieldOfControl(el, 'currency'), key: 'settings.currency' }
+    );
 
     for (const locale of LOCALES) {
       for (const widthPx of [PHONE_320_SCROLLED_PX, PHONE_320_PX]) {
@@ -1523,6 +1578,7 @@ describe('BudgetFormComponent', () => {
       expectSharedRow(actionRowLook(container), 'the budget form');
       expect(actionRowLook(container).buttons[0].kind).withContext('its way out').toBe('stroked');
       expectStacked(stackedLook(container), 'the budget form');
+      expectStacked(cascadedStackLook(container), 'the budget form, in a 320px window through the cascade');
     });
   });
 });

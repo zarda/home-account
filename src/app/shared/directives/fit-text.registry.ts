@@ -7,6 +7,11 @@ import { Injectable, NgZone, OnDestroy, inject } from '@angular/core';
  */
 export interface FitTextTarget {
   readonly host: HTMLElement;
+  /**
+   * The name of the group this target is sized with, or '' for none. Targets
+   * registered under one parent that name the same group read at one size.
+   */
+  readonly group?: string;
   /** Drop any font-size this registry set. Must be a no-op when none was. */
   clearOverride(): void;
   /** How many times wider the content is than its box; 1 means it fits. */
@@ -72,6 +77,12 @@ export class FitTextRegistry implements OnDestroy {
     this.markDirty(target);
   }
 
+  /**
+   * Forgets a target. The lines that stay in its group are queued for the
+   * next pass: a group reads at the size its longest line needs, so when that
+   * line is the one destroyed the others would otherwise keep a size nothing
+   * left in the box asks for.
+   */
   unregister(target: FitTextTarget): void {
     this.dirty.delete(target);
     const parent = this.parents.get(target);
@@ -80,6 +91,11 @@ export class FitTextRegistry implements OnDestroy {
     const siblings = this.byParent.get(parent);
     if (!siblings) return;
     siblings.delete(target);
+    if (target.group) {
+      for (const mate of siblings) {
+        if (mate.group === target.group) this.markDirty(mate);
+      }
+    }
     if (siblings.size === 0) {
       this.byParent.delete(parent);
       this.lastWidth.delete(parent);
@@ -139,9 +155,45 @@ export class FitTextRegistry implements OnDestroy {
     this.dirty.clear();
     this.rootFontSize ||= getComputedStyle(document.documentElement).fontSize;
 
+    const groups = this.groupsOf(batch);
+    for (const mates of groups.values()) {
+      for (const mate of mates) {
+        if (!batch.includes(mate)) batch.push(mate);
+      }
+    }
+
     for (const target of batch) target.clearOverride();
-    const ratios = batch.map((target) => target.overflowRatio());
-    batch.forEach((target, i) => target.apply(ratios[i]));
+    const ratios = new Map(batch.map((target) => [target, target.overflowRatio()]));
+    for (const mates of groups.values()) {
+      const worst = Math.max(...mates.map((mate) => ratios.get(mate) ?? 1));
+      for (const mate of mates) ratios.set(mate, worst);
+    }
+    for (const target of batch) target.apply(ratios.get(target) ?? 1);
+  }
+
+  /**
+   * The groups the targets of a batch belong to, each with every target of
+   * it, queued or not: those registered under the same parent that name the
+   * same group. A side's figure in two currencies is two lines in one box,
+   * and fitted each on its own the long line read smaller than the short
+   * one, 12.4px over 14.5px in one card. A group is measured whole whenever
+   * one of its lines is, and every line is given the ratio of the one that
+   * overflows most, so they shrink, and at the floor wrap, together. Lines
+   * of one group share a stylesheet size; were they to differ, each would
+   * scale from its own by the one ratio.
+   */
+  private groupsOf(batch: readonly FitTextTarget[]): Map<string, FitTextTarget[]> {
+    const groups = new Map<string, FitTextTarget[]>();
+    const seen = new Map<Element, number>();
+    for (const target of batch) {
+      const parent = this.parents.get(target);
+      if (!target.group || !parent) continue;
+      if (!seen.has(parent)) seen.set(parent, seen.size);
+      const key = `${seen.get(parent)}:${target.group}`;
+      if (groups.has(key)) continue;
+      groups.set(key, [...(this.byParent.get(parent) ?? [])].filter((mate) => mate.group === target.group));
+    }
+    return groups;
   }
 
   /**

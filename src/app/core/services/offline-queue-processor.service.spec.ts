@@ -4,7 +4,7 @@ import { OfflineQueueProcessorService } from './offline-queue-processor.service'
 import { MAX_RETRY_COUNT, OfflineQueueService, QueuedImage, queueRowTxId } from './offline-queue.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
-import { INVALID_AMOUNT_ERROR, RECEIPT_ATTACH_FAILED, TransactionService } from './transaction.service';
+import { INVALID_AMOUNT_ERROR, RECEIPT_ATTACH_FAILED, SaveLandedError, TransactionService } from './transaction.service';
 import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { ProcessedTransaction, ProcessingResult } from './ai-types';
@@ -397,6 +397,21 @@ describe('OfflineQueueProcessorService', () => {
       );
     });
 
+    it('counts a row whose write landed while its budget step failed as landed, and marks the image completed', async () => {
+      ai.processReceipt.and.resolveTo(processingResult([extracted()]));
+      transactions.addTransaction.and.callFake((_dto, options) =>
+        Promise.reject(new SaveLandedError(options?.id ?? 'no-id', { cause: new Error('budget recompute failed') })),
+      );
+      spyOn(console, 'warn');
+
+      dispatchImage('img_landed');
+      await waitFor(() => queue.updateImageStatus.calls.any());
+
+      expect(transactions.addTransaction).withContext('writes: the row is not written a second time').toHaveBeenCalledTimes(1);
+      expect(queue.updateImageStatus.calls.mostRecent().args.slice(0, 2)).toEqual(['img_landed', 'completed']);
+      expect(notifications.error).withContext('error notices').not.toHaveBeenCalled();
+    });
+
     it('fails a partial batch on a transient failure so the queue can retry the rows that did not land', async () => {
       ai.processReceipt.and.resolveTo(
         processingResult([extracted(), extracted({ description: 'Kiosk' })]),
@@ -409,11 +424,12 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_6');
       await waitFor(() => queue.updateImageStatus.calls.any());
 
-      expect(queue.updateImageStatus).toHaveBeenCalledWith('img_6', 'failed', 'Firestore down');
+      expect(queue.updateImageStatus).toHaveBeenCalledWith('img_6', 'failed', 'Firestore down', 1);
       expect(notifications.success).not.toHaveBeenCalled();
       expect(notifications.error).toHaveBeenCalledOnceWith(
-        'import.queuedReceiptNotImported', { durationMs: NOTIFICATION_DURATION_MS.error },
+        'import.queuedReceiptPartlyImported', { durationMs: NOTIFICATION_DURATION_MS.error },
       );
+      expect(translation.t).toHaveBeenCalledWith('import.queuedReceiptPartlyImported', { count: 1 });
     });
 
     it('attaches the photo when the reader placed the row on no image at all', async () => {
@@ -1265,6 +1281,214 @@ describe('OfflineQueueProcessorService', () => {
       }
     }
 
+    describe('after some of its rows landed', () => {
+      /** A read of `rows` rows of which the ledger takes the first `landing` and refuses the rest with a network error. */
+      function landSome(rows: number, landing: number): void {
+        ai.processReceipt.and.resolveTo(
+          processingResult(Array.from({ length: rows }, (_, index) => extracted({ description: `Row ${index}` }))),
+        );
+        let call = 0;
+        transactions.addTransaction.and.callFake(() =>
+          ++call <= landing ? Promise.resolve('new-id') : Promise.reject(new Error('Firestore down')),
+        );
+      }
+
+      it('says how many landed and that the receipt stays for another try, in the singular for one', async () => {
+        landSome(2, 1);
+
+        dispatchImage('img_70');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          '1 transaction from a queued receipt was imported, but the receipt couldn\'t be finished. It stays in the queue for another try.',
+          TWO_SENTENCES,
+        ]]);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([['img_70', 'failed', 'Firestore down', 1]]);
+        expect(notifications.success).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+      });
+
+      it('says several in the plural', async () => {
+        landSome(3, 2);
+
+        dispatchImage('img_71');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          '2 transactions from a queued receipt were imported, but the receipt couldn\'t be finished. It stays in the queue for another try.',
+          TWO_SENTENCES,
+        ]]);
+      });
+
+      it('counts a row an earlier try wrote among those that landed', async () => {
+        landSome(3, 0);
+        transactions.hasTransaction.and.returnValues(Promise.resolve(true), Promise.resolve(true), Promise.resolve(false));
+
+        dispatchImage('img_72');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^2 transactions from a queued receipt were imported/);
+      });
+
+      it('says what to do with the rest on the failure that spends the last try, and not to scan it again, which would write the landed rows twice', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1 }));
+        landSome(3, 2);
+
+        dispatchImage('img_73');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          `2 transactions from a queued receipt were imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check them against the receipt and add what is missing.`,
+          TWO_SENTENCES,
+        ]]);
+      });
+
+      it('writes the count with the failed mark, so a later try that reads nothing still knows of the rows', async () => {
+        landSome(3, 2);
+
+        dispatchImage('img_75');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
+          ['img_75', 'failed', 'Firestore down', 2],
+        ]);
+      });
+
+      it('on a last try whose read throws, after an earlier try landed two rows, says to check them and not to scan again', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1, landed: 2 }));
+        ai.processReceipt.and.rejectWith(new Error('The reader is down'));
+
+        dispatchImage('img_76');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          `2 transactions from a queued receipt were imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check them against the receipt and add what is missing.`,
+          TWO_SENTENCES,
+        ]]);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
+          ['img_76', 'failed', 'The reader is down', 2],
+        ]);
+      });
+
+      it('on a last try whose read finds nothing, after an earlier try landed two rows, says to check them and not to scan again', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1, landed: 2 }));
+        ai.processReceipt.and.resolveTo(processingResult([]));
+
+        dispatchImage('img_77');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          `2 transactions from a queued receipt were imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check them against the receipt and add what is missing.`,
+          TWO_SENTENCES,
+        ]]);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
+          ['img_77', 'failed', 'No transaction could be read from this receipt', 2],
+        ]);
+      });
+
+      it('on a middle try whose read throws, after an earlier try landed a row, still says the row is in', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: 1, landed: 1 }));
+        ai.processReceipt.and.rejectWith(new Error('The reader is down'));
+
+        dispatchImage('img_78');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^1 transaction from a queued receipt was imported/);
+      });
+
+      it('keeps the larger count when a later try finds fewer of the rows than an earlier one recorded', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ landed: 3 }));
+        landSome(2, 1);
+
+        dispatchImage('img_79');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^3 transactions from a queued receipt were imported/);
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
+          ['img_79', 'failed', 'Firestore down', 3],
+        ]);
+      });
+
+      it('says the singular on the last try', async () => {
+        queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1 }));
+        landSome(2, 1);
+
+        dispatchImage('img_74');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.mostRecent().args[0]).toBe(
+          `1 transaction from a queued receipt was imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check it against the receipt and add what is missing.`,
+        );
+      });
+
+      for (const [locale, staying, givenUp] of [
+        [
+          'ja',
+          'キューの領収書は取引を2件取り込みましたが、最後まで完了できませんでした。もう一度試せるよう、キューに残ります。',
+          'キューの領収書は取引を2件取り込みましたが、3回試しても最後まで完了できませんでした。領収書と見比べて、足りない取引を追加してください。',
+        ],
+        [
+          'tc',
+          '佇列中的收據已匯入 2 筆交易，但未能完成。它會留在佇列中，等待再試一次。',
+          '佇列中的收據已匯入 2 筆交易，但試了 3 次仍未能完成。請對照收據，補上缺少的交易。',
+        ],
+      ] as const) {
+        it(`says both sentences in ${locale}, each up for its second sentence`, async () => {
+          translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+          landSome(3, 2);
+
+          dispatchImage('img_75');
+          await waitFor(() => notifications.error.calls.count() === 1);
+          queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: MAX_RETRY_COUNT - 1 }));
+          landSome(3, 2);
+          dispatchImage('img_76');
+          await waitFor(() => notifications.error.calls.count() === 2);
+
+          expect(notifications.error.calls.allArgs()).toEqual([[staying, TWO_SENTENCES], [givenUp, TWO_SENTENCES]]);
+        });
+      }
+
+      it('says the same when every row landed and the completed mark then throws', async () => {
+        ai.processReceipt.and.resolveTo(processingResult([extracted(), extracted({ description: 'Kiosk' })]));
+        queue.updateImageStatus.and.callFake(async (_id: string, status: string) => {
+          if (status === 'completed') throw new Error('IDB down');
+          return true;
+        });
+
+        dispatchImage('img_77');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[
+          '2 transactions from a queued receipt were imported, but the receipt couldn\'t be finished. It stays in the queue for another try.',
+          TWO_SENTENCES,
+        ]]);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('keeps the plain sentence when no row landed', async () => {
+        landSome(2, 0);
+
+        dispatchImage('img_78');
+        await waitFor(() => notifications.error.calls.any());
+
+        expect(notifications.error.calls.allArgs()).toEqual([[NOT_IMPORTED, TWO_SENTENCES]]);
+      });
+
+      it('says nothing of the rows that landed to another account, once the owner has gone', async () => {
+        landSome(2, 1);
+        queue.updateImageStatus.and.callFake(async () => {
+          userId.set('user-b');
+          return true;
+        });
+
+        dispatchImage('img_79');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await settle();
+
+        expect(notifications.error).not.toHaveBeenCalled();
+      });
+    });
+
     it('leaves a receipt that lands beside one that fails to raise its own notice', async () => {
       queue.peekQueuedImage.and.callFake(async (id: string) => queuedImage({ id, fileName: `${id}.jpg` }));
       ai.processReceipt.and.callFake(async (file: File) =>
@@ -1385,10 +1609,11 @@ describe('OfflineQueueProcessorService', () => {
         ['the owner signed out', null],
       ] as const;
 
-      function expectHandedBack(): void {
-        expect(queue.updateImageStatus.calls.allArgs())
+      /** `landed` is how many rows the try had seen in the ledger when it handed back, written with the hand-back. */
+      function expectHandedBack(landed = 0): void {
+        expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
           .withContext('pending, which spends no try, and never failed or completed')
-          .toEqual([['img_1', 'pending']]);
+          .toEqual([landed > 0 ? ['img_1', 'pending', undefined, landed] : ['img_1', 'pending']]);
         expect(attempts.handle.succeeded).withContext('no record of a read filed under the next account').not.toHaveBeenCalled();
         expect(attempts.handle.failed).not.toHaveBeenCalled();
         expect(notifications.success).not.toHaveBeenCalled();
@@ -1421,7 +1646,7 @@ describe('OfflineQueueProcessorService', () => {
           expect(transactions.hasTransaction)
             .withContext('the next account\'s ledger, asked nothing')
             .toHaveBeenCalledTimes(1);
-          expectHandedBack();
+          expectHandedBack(1);
         });
       }
 
@@ -1470,7 +1695,7 @@ describe('OfflineQueueProcessorService', () => {
         await new Promise((r) => setTimeout(r, 25));
 
         expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
-        expectHandedBack();
+        expectHandedBack(1);
       });
 
       it('raises no notice when the account changes while the completed mark is written', async () => {
@@ -1529,6 +1754,116 @@ describe('OfflineQueueProcessorService', () => {
           .toEqual([['img_1', 'failed', 'AI unavailable']]);
         expect(notifications.error).toHaveBeenCalledTimes(1);
       });
+    });
+  });
+
+  describe('a hand-back that throws', () => {
+    const settle = () => new Promise((r) => setTimeout(r, 25));
+    let logged: jasmine.Spy;
+
+    beforeEach(() => {
+      logged = spyOn(console, 'error');
+    });
+
+    /**
+     * How many lines the drain itself logged. Any other line on
+     * `console.error` fails the case: it is where zone.js sends a rejection
+     * nobody caught, which the drain, never awaited, would leave.
+     */
+    function ownLines(): number {
+      const lines = logged.calls.allArgs().map((args) => String(args[0]));
+      expect(lines.filter((line) => !line.startsWith('[OfflineQueueProcessor]'))).toEqual([]);
+      return lines.length;
+    }
+
+    function refuse(status: string): void {
+      queue.updateImageStatus.and.callFake(async (_id: string, written: string) => {
+        if (written === status) throw new Error('IDB down');
+        return true;
+      });
+    }
+
+    it('spends no try and says nothing when the providers are not up and the write back to pending throws', async () => {
+      ai.cloudProvidersReady.and.resolveTo(false);
+      refuse('pending');
+
+      dispatchImage('img_60');
+      await waitFor(() => queue.updateImageStatus.calls.any());
+      await settle();
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
+        .withContext('the hand-back alone, and never the failed mark that spends a try')
+        .toEqual([['img_60', 'pending']]);
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(attempts.service.begin).not.toHaveBeenCalled();
+      expect(ownLines()).toEqual(1);
+    });
+
+    it('spends no try, files no failure and says nothing when the owner is back by the time the write back throws', async () => {
+      let land!: () => void;
+      const held = new Promise<void>((resolve) => { land = resolve; });
+      ai.processReceipt.and.returnValue(held.then(() => processingResult([extracted()])));
+      queue.updateImageStatus.and.callFake(async () => {
+        userId.set('user-a');
+        throw new Error('IDB down');
+      });
+
+      dispatchImage('img_61');
+      await waitFor(() => ai.processReceipt.calls.any());
+      userId.set(null);
+      land();
+      await waitFor(() => queue.updateImageStatus.calls.any());
+      await settle();
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([['img_61', 'pending']]);
+      expect(attempts.handle.failed).not.toHaveBeenCalled();
+      expect(transactions.addTransaction).not.toHaveBeenCalled();
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(ownLines()).toEqual(1);
+    });
+
+    it('leaves no unhandled rejection when the owner left during a read that throws and the write back throws too', async () => {
+      let land!: () => void;
+      const held = new Promise<void>((resolve) => { land = resolve; });
+      ai.processReceipt.and.returnValue(held.then(() => { throw new Error('AI unavailable'); }));
+      refuse('pending');
+
+      dispatchImage('img_62');
+      await waitFor(() => ai.processReceipt.calls.any());
+      userId.set(null);
+      land();
+      await waitFor(() => queue.updateImageStatus.calls.any());
+      await settle();
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([['img_62', 'pending']]);
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(ownLines()).toEqual(1);
+    });
+
+    it('leaves no unhandled rejection and says nothing when the failed mark itself throws', async () => {
+      ai.processReceipt.and.rejectWith(new Error('AI unavailable'));
+      refuse('failed');
+
+      dispatchImage('img_63');
+      await waitFor(() => queue.updateImageStatus.calls.any());
+      await settle();
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
+        .toEqual([['img_63', 'failed', 'AI unavailable']]);
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(ownLines()).toEqual(1);
+    });
+  });
+
+  describe('an error that carries no message', () => {
+    it('gives the failed mark a named reason, so the queue charges the try', async () => {
+      ai.processReceipt.and.rejectWith(new Error(''));
+
+      dispatchImage('img_64');
+      await waitFor(() => queue.updateImageStatus.calls.any());
+
+      expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[])
+        .toEqual([['img_64', 'failed', 'Unknown error']]);
     });
   });
 });

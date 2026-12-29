@@ -27,6 +27,7 @@ import { OfflineLineComponent } from '../offline-line/offline-line.component';
 import { StaleLineComponent } from '../stale-line/stale-line.component';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
+import { swallowed } from '../../../core/utils/swallowed.utils';
 
 /** localStorage key for the user's docked-sidebar collapse preference. */
 const SIDEBAR_COLLAPSED_KEY = 'homeaccount.sidebar-collapsed';
@@ -221,7 +222,8 @@ export class MainLayoutComponent {
   private persistCollapsePreference(collapsed: boolean): void {
     try {
       localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(collapsed));
-    } catch {
+    } catch (error) {
+      swallowed(error, 'with storage unavailable the collapse preference lasts for the session only');
     }
   }
 }

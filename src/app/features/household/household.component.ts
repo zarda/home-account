@@ -29,13 +29,21 @@ import { HouseholdLedgerService } from '../../core/services/household-ledger.ser
 import { HouseholdPlansService } from '../../core/services/household-plans.service';
 import type { LedgerShareService } from '../../core/services/ledger-share.service';
 import { PwaService } from '../../core/services/pwa.service';
+import { TranslationService } from '../../core/services/translation.service';
+import { sentenceLead } from '../../core/utils/import-review.utils';
 import { focusDropped } from '../../core/utils/focus.utils';
 import { addDays, startOfDay } from '../../core/utils/transaction-date.utils';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../shared/components/loading-spinner/loading-spinner.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
-import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+  holdsFocus,
+} from '../../shared/utils/focus-when-rendered';
 import { HouseholdMembersComponent } from './household-members/household-members.component';
 import { HouseholdOverviewComponent } from './household-overview/household-overview.component';
 import { HouseholdPlansComponent } from './household-plans/household-plans.component';
@@ -66,6 +74,14 @@ const SWAP_LANDINGS: Partial<Record<HouseholdView, string>> = {
   setup: '#household-invites-title',
   unavailable: '.household-unavailable .load-failed-landing'
 };
+
+/**
+ * Where a Retry's focus lands when the connection it reopened answers that
+ * the household is not loaded on this device. It is no entry of
+ * SWAP_LANDINGS: a switch that ends there keeps focus on the switcher, and
+ * only the swap a Retry armed, whose button left the page, lands here.
+ */
+const NOT_LOADED_LANDING = '.household-not-loaded app-empty-state';
 
 /**
  * The heading focus stands on while the connection a Retry reopened is out.
@@ -187,6 +203,18 @@ export class HouseholdComponent implements OnInit {
    * wrong to an account that has none.
    */
   readonly membershipsFailed = this.householdService.membershipsFailed;
+  private readonly translation = inject(TranslationService);
+
+  /**
+   * The failed notice's sentence as it stands before the one that says to
+   * open the app again, with the stop the catalog puts between two sentences
+   * (sentenceLead): the alert on a gone client in the native app holds both.
+   */
+  protected readonly unavailableBeforeReopen = computed(() => {
+    const t = (key: string, params?: Record<string, string | number>): string => this.translation.t(key, params);
+    const said = t(this.membershipsFailed() ? 'household.membershipsUnavailable' : 'household.unavailable');
+    return sentenceLead(t, said, t('common.reopenApp'));
+  });
   readonly isOnline = inject(PwaService).isOnline;
 
   /** The viewer chose, in the switcher, to start or join another household. */
@@ -381,26 +409,27 @@ export class HouseholdComponent implements OnInit {
    * land() hands it on to whatever replaces the notice. The hold is asked for
    * before the reconnect: a connection that answers at once queues both
    * landings for one render, and they run in the order they were queued.
-   * Focus the reader holds anywhere else stays there. The heading is kept
-   * with the swap this press waits for (heldOn), so only that swap's landing
-   * moves focus on from it.
+   * Focus the reader holds anywhere else stays there. The hold is kept with
+   * the swap this press waits for (heldOn), so only that swap's landing
+   * moves focus on from the heading.
    */
   retry(): void {
-    const heading = this.focus.host.querySelector<HTMLElement>(PAGE_HEADING);
-    focusWhenRendered(this.focus, PAGE_HEADING, { onlyIfDropped: true, preventScroll: true });
+    const hold = holdFocusWhenRendered(this.focus, PAGE_HEADING, this.heldOn?.hold ?? null);
     this.householdService.disconnect();
     this.householdService.connect();
     this.pageFocus.afterSwapTo('member', 'none', 'unavailable');
-    this.heldOn = heading ? { heading, swap: this.pageFocus.awaited() } : null;
+    this.heldOn = { hold, swap: this.pageFocus.awaited() };
   }
 
   /**
-   * The page's heading a Retry stood focus on, and the swap that press waits
-   * for: null when no Retry is out. A swap armed by anything else, a loss, a
-   * leave, a create, is another swap, and its landing moves no focus from
-   * the heading, where a reader may stand by arrival.
+   * The hold a Retry made on the page's heading (holdFocusWhenRendered), and
+   * the swap that press waits for: null when no Retry is out. A swap armed
+   * by anything else, a loss, a leave, a create, is another swap, and its
+   * landing moves no focus from the heading, where a reader may stand by
+   * arrival. The hold itself tells focus it put on the heading from focus
+   * the reader put there.
    */
-  private heldOn: { heading: HTMLElement; swap: HouseholdSwap | null } | null = null;
+  private heldOn: { hold: FocusHold; swap: HouseholdSwap | null } | null = null;
 
   /**
    * Acts on each address once. A household the account is a live member of
@@ -501,7 +530,11 @@ export class HouseholdComponent implements OnInit {
    *   focus from the switcher as well as from the document.
    * - An action lands on a view of a status it named, and moves focus from
    *   the document; a retry's moves it from the page's heading as well,
-   *   where that retry stood it meanwhile (heldOn). One that took a
+   *   where that retry stood it meanwhile (heldOn). A retry that ends on
+   *   the notice that the household is not loaded on this device lands on
+   *   that notice, its button having left the page, and the swap goes on
+   *   waiting for the household's own view; no other swap lands there. One
+   *   that took a
    *   household away (a leave, a dissolve, a loss) names the setup, and
    *   lands on another household's member view too when that comes in
    *   instead; but only once focus has gone with the view it was taken in,
@@ -510,6 +543,12 @@ export class HouseholdComponent implements OnInit {
    *   view may already be the next household's when it is asked for.
    */
   private land(swap: HouseholdSwap, view: HouseholdView, selected: string | null): void {
+    if (view === 'notLoaded' && this.heldOn?.swap === swap) {
+      const { hold } = this.heldOn;
+      this.heldOn = null;
+      focusWhenRendered(this.focus, NOT_LOADED_LANDING, { onlyIfDropped: true, held: hold });
+      return;
+    }
     const landing = SWAP_LANDINGS[view];
     if (!landing) return;
     if (swap.kind === 'switch') {
@@ -519,12 +558,15 @@ export class HouseholdComponent implements OnInit {
       focusWhenRendered(this.focus, landing, { onlyIfDropped: true, from: swap.origin });
       return;
     }
-    const held = this.heldOn?.swap === swap ? this.heldOn.heading : null;
-    if (this.heldOn?.swap !== swap) this.heldOn = null;
+    const held = this.heldOn?.swap === swap ? this.heldOn.hold : null;
+    if (this.heldOn?.swap !== swap) {
+      this.heldOn?.hold.release();
+      this.heldOn = null;
+    }
     if (swap.statuses.includes(VIEW_STATUS[view])) {
       this.pageFocus.clear();
       this.heldOn = null;
-      focusWhenRendered(this.focus, landing, { onlyIfDropped: true, from: held });
+      focusWhenRendered(this.focus, landing, { onlyIfDropped: true, held });
       return;
     }
     if (view === 'member' && swap.statuses.includes('none') && focusDropped()) {
@@ -540,9 +582,7 @@ export class HouseholdComponent implements OnInit {
    * one button stays, and focus with it.
    */
   private focusSentenceInPlaceOfRetry(): void {
-    const { host } = this.focus;
-    const active = host.ownerDocument.activeElement;
-    if (!active || active !== host.querySelector('.household-retry')) return;
+    if (!holdsFocus(this.focus.host.querySelector('.household-retry'))) return;
     focusWhenRendered(this.focus, '.household-unavailable .load-failed-landing', { onlyIfDropped: true });
   }
 
@@ -561,8 +601,7 @@ export class HouseholdComponent implements OnInit {
     this.lastView = view;
     const landing = SWAP_LANDINGS.unavailable;
     if (view !== 'unavailable' || (left !== 'member' && left !== 'setup') || !landing) return;
-    const { host } = this.focus;
-    if (!host.contains(host.ownerDocument.activeElement)) return;
+    if (!holdsFocus(this.focus.host)) return;
     focusWhenRendered(this.focus, landing, { onlyIfDropped: true });
   }
 

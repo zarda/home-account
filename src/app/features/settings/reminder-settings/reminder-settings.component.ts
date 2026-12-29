@@ -6,6 +6,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { ReminderService } from '../../../core/services/reminder.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 
 /**
  * Bill and budget reminders — the opt-in for the local notifications
@@ -62,7 +63,7 @@ export class ReminderSettingsComponent {
       return true;
     } catch {
       this.notifications.error(
-        this.translation.t('settings.saveFailed', { setting: this.translation.t('settings.reminderNotificationsEnable') })
+        saveFailedNotice('settings.reminderNotificationsEnable', (key, params) => this.translation.t(key, params))
       );
       this.revert(event);
       return false;

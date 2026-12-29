@@ -181,6 +181,9 @@ failed-deletion notice was not driven.
   two ways.
 - **No gate reads a list joined in code.** A `.join(', ')` in a component
   passes every check; `i18n:check`'s comma-join scan reads templates only.
+  *Closed by
+  [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
+  `i18n:check` fails a literal comma handed to `.join()`.*
 - **A step with no label reads as its raw id.** Only a step listed in the
   hand-written `ExcusedStep` union and missing from its key record is a
   compile error; a new cascade step in neither that union nor

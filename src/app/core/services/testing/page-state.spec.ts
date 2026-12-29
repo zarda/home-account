@@ -1,12 +1,18 @@
+import { TestBed, getTestBed } from '@angular/core/testing';
+
 import { keepThePageWhereFound } from './page-scroll';
 import {
   PageChange,
+  keepsItsModule,
   leftBehindFailure,
+  leftBehindNotice,
   pageChanges,
   pageSnapshot,
   putPageBack,
+  putWholePageBack,
   seedReporter,
   settlePage,
+  stampHostScheme,
 } from './page-state';
 
 describe('page state', () => {
@@ -196,6 +202,21 @@ describe('page state', () => {
     });
   });
 
+  it("stamps the host scheme's theme class on a page that carries neither", () => {
+    for (const [dark, name] of [[true, 'dark-theme'], [false, 'light-theme']] as const) {
+      const page = document.implementation.createHTMLDocument('a page of its own');
+      expect(stampHostScheme(page, dark)).withContext(`the class stamped, host dark ${dark}`).toBe(name);
+      expect(pageSnapshot(page).classes).withContext(`the page's app classes, host dark ${dark}`).toEqual([name]);
+    }
+  });
+
+  it('leaves a page the theme class it already carries, whatever the host scheme', () => {
+    const page = document.implementation.createHTMLDocument('a page of its own');
+    page.documentElement.classList.add('light-theme');
+    expect(stampHostScheme(page, true)).withContext('the class the page keeps').toBe('light-theme');
+    expect(pageSnapshot(page).classes).toEqual(['light-theme']);
+  });
+
   it('fails through fail(), never expect', () => {
     const scrolled: PageChange = { kind: 'scroll', text: 'scrolled to (0, 120) from (0, 0)' };
     const darkOn: PageChange = { kind: 'class', text: 'dark-theme put on <html>' };
@@ -232,6 +253,268 @@ describe('page state', () => {
       'a case that scaled: --app-font-scale 1.3, was unset'
     );
     expect(message).withContext('a scroll is put back quietly').not.toContain('scrolled');
+  });
+
+  describe('what a spec leaves beside <html>\'s classes: put back and named, and no failure', () => {
+    /** A page of its own, so a case leaves the run's page as it found it. */
+    const aPage = (): Document => document.implementation.createHTMLDocument('a page of its own');
+
+    it('names each node left on <body>, and takes it off', () => {
+      const doc = aPage();
+      const stays = doc.body.appendChild(doc.createElement('main'));
+      const before = pageSnapshot(doc);
+      const host = doc.body.appendChild(doc.createElement('div'));
+      host.id = 'host';
+      host.className = 'probe wide tall';
+      doc.body.appendChild(doc.createTextNode('  loose words  '));
+      doc.body.appendChild(doc.createElement('app-row'));
+      doc.body.appendChild(doc.createElement('span'));
+
+      expect(pageChanges(before, pageSnapshot(doc))).toEqual([
+        { kind: 'nodes', text: '4 nodes left on <body>: <div#host.probe.wide>, text "loose words", <app-row> and 1 more' },
+      ]);
+
+      putWholePageBack(before, doc);
+
+      expect(Array.from(doc.body.childNodes)).withContext('<body> once put back').toEqual([stays]);
+      expect(pageChanges(before, pageSnapshot(doc))).toEqual([]);
+    });
+
+    it('leaves a node the snapshot lacks where it is when only the classes, the scale, the language and the scroll are put back', () => {
+      const doc = aPage();
+      const before = pageSnapshot(doc);
+      const host = doc.body.appendChild(doc.createElement('div'));
+      doc.documentElement.dir = 'rtl';
+
+      putPageBack(before, doc);
+
+      expect([host.isConnected, doc.documentElement.dir]).withContext('the node and the direction a describe\'s own put-back leaves').toEqual([true, 'rtl']);
+    });
+
+    it('reads a node taken off <body> as no change', () => {
+      const doc = aPage();
+      const goes = doc.body.appendChild(doc.createElement('main'));
+      const before = pageSnapshot(doc);
+      goes.remove();
+
+      expect(pageChanges(before, pageSnapshot(doc))).toEqual([]);
+    });
+
+    it('names an overlay left open in a container that was there, and takes it off', () => {
+      const doc = aPage();
+      const container = doc.body.appendChild(doc.createElement('div'));
+      container.className = 'cdk-overlay-container';
+      const open = container.appendChild(doc.createElement('div'));
+      open.className = 'cdk-global-overlay-wrapper';
+      const before = pageSnapshot(doc);
+      const backdrop = container.appendChild(doc.createElement('div'));
+      backdrop.className = 'cdk-overlay-backdrop';
+      const wrapper = container.appendChild(doc.createElement('div'));
+      wrapper.className = 'cdk-global-overlay-wrapper';
+
+      expect(pageChanges(before, pageSnapshot(doc))).toEqual([
+        { kind: 'overlay', text: '2 overlay nodes left open: <div.cdk-overlay-backdrop>, <div.cdk-global-overlay-wrapper>' },
+      ]);
+
+      putWholePageBack(before, doc);
+
+      expect(Array.from(container.children)).withContext('the container once put back: the overlay open before, alone').toEqual([open]);
+    });
+
+    it('names focus left on a node, and takes it off', () => {
+      const button = document.body.appendChild(document.createElement('button'));
+      button.className = 'left-focused';
+      try {
+        const before = pageSnapshot();
+        button.focus({ preventScroll: true });
+        expect(document.activeElement).withContext('focus, on the button').toBe(button);
+
+        expect(pageChanges(before, pageSnapshot())).toEqual([{ kind: 'focus', text: 'focus left on <button.left-focused>' }]);
+
+        putWholePageBack(before);
+
+        expect(document.activeElement).withContext('focus once put back').toBe(document.body);
+        expect(pageChanges(before, pageSnapshot())).toEqual([]);
+      } finally {
+        button.remove();
+      }
+    });
+
+    it('reads focus gone back to <body> as no change', () => {
+      const button = document.body.appendChild(document.createElement('button'));
+      try {
+        button.focus({ preventScroll: true });
+        const before = pageSnapshot();
+        button.blur();
+
+        expect(pageChanges(before, pageSnapshot())).toEqual([]);
+      } finally {
+        button.remove();
+      }
+    });
+
+    it('names a direction left on <html>, and puts it back as found, unset included', () => {
+      const doc = aPage();
+      const unset = pageSnapshot(doc);
+      doc.documentElement.dir = 'rtl';
+      expect(pageChanges(unset, pageSnapshot(doc))).toEqual([{ kind: 'dir', text: '<html dir> rtl, was unset' }]);
+
+      putWholePageBack(unset, doc);
+      expect(doc.documentElement.hasAttribute('dir')).withContext('a direction the snapshot lacks is taken off').toBeFalse();
+
+      doc.documentElement.dir = 'ltr';
+      const set = pageSnapshot(doc);
+      doc.documentElement.dir = 'rtl';
+      putWholePageBack(set, doc);
+      expect(doc.documentElement.dir).withContext('a direction the snapshot holds is put back').toBe('ltr');
+    });
+
+    it('names a title left on the document, and puts it back', () => {
+      const doc = aPage();
+      const before = pageSnapshot(doc);
+      doc.title = 'Budgets · Home Account';
+
+      expect(pageChanges(before, pageSnapshot(doc))).toEqual([
+        { kind: 'title', text: 'title "Budgets · Home Account", was "a page of its own"' },
+      ]);
+
+      putWholePageBack(before, doc);
+
+      expect(doc.title).toBe('a page of its own');
+    });
+
+    it('names a theme-color meta rewritten, added or taken away, and puts each back', () => {
+      const doc = aPage();
+      const meta = doc.head.appendChild(doc.createElement('meta'));
+      meta.name = 'theme-color';
+      meta.content = '#ffffff';
+      const before = pageSnapshot(doc);
+
+      meta.content = '#101010';
+      expect(pageChanges(before, pageSnapshot(doc))).withContext('rewritten').toEqual([
+        { kind: 'theme-color', text: 'theme-color #101010, was #ffffff' },
+      ]);
+      putWholePageBack(before, doc);
+      expect(meta.content).withContext('the content once put back').toBe('#ffffff');
+
+      const second = doc.head.appendChild(doc.createElement('meta'));
+      second.name = 'theme-color';
+      second.content = '#202020';
+      expect(pageChanges(before, pageSnapshot(doc))).withContext('added').toEqual([
+        { kind: 'theme-color', text: 'theme-color #ffffff, #202020, was #ffffff' },
+      ]);
+      putWholePageBack(before, doc);
+      expect(second.isConnected).withContext('the meta the spec added, still in the page').toBeFalse();
+
+      meta.remove();
+      expect(pageChanges(before, pageSnapshot(doc))).withContext('taken away').toEqual([
+        { kind: 'theme-color', text: 'theme-color unset, was #ffffff' },
+      ]);
+      putWholePageBack(before, doc);
+      expect(meta.parentNode).withContext('the meta once put back').toBe(doc.head);
+      expect(pageChanges(before, pageSnapshot(doc))).toEqual([]);
+    });
+
+    it('leaves what a module kept between cases left, unnamed and where it is, and still puts a class back', () => {
+      const doc = aPage();
+      const started = pageSnapshot(doc);
+      const host = doc.body.appendChild(doc.createElement('div'));
+      const container = doc.body.appendChild(doc.createElement('div'));
+      container.className = 'cdk-overlay-container';
+      container.appendChild(doc.createElement('div'));
+      doc.documentElement.dir = 'rtl';
+      doc.title = 'Budgets';
+      const meta = doc.head.appendChild(doc.createElement('meta'));
+      meta.name = 'theme-color';
+      meta.content = '#101010';
+
+      expect(settlePage(started, 'a case that kept its module', doc, true))
+        .withContext('nothing the guard names for a kept module')
+        .toBeUndefined();
+      doc.documentElement.classList.add('dark-theme');
+      const leak = settlePage(started, 'a case that kept its module and went dark', doc, true);
+
+      expect(leak).toEqual({
+        spec: 'a case that kept its module and went dark',
+        changes: [{ kind: 'class', text: 'dark-theme put on <html>' }],
+      });
+      expect(doc.documentElement.classList.contains('dark-theme')).withContext('the class, put back').toBeFalse();
+      expect([host.isConnected, container.isConnected, container.children.length, doc.documentElement.dir, doc.title, meta.isConnected])
+        .withContext('the host, the container, its overlay, the direction, the title and the meta, all as the kept module left them')
+        .toEqual([true, true, 1, 'rtl', 'Budgets', true]);
+    });
+
+    it('settles a module torn down: each is named against the spec, and put back', () => {
+      const doc = aPage();
+      const started = pageSnapshot(doc);
+      doc.body.appendChild(doc.createElement('div'));
+      doc.documentElement.dir = 'rtl';
+      doc.title = 'Budgets';
+
+      const leak = settlePage(started, 'a case that left three things', doc);
+
+      expect(leak).toEqual({
+        spec: 'a case that left three things',
+        changes: [
+          { kind: 'nodes', text: '1 node left on <body>: <div>' },
+          { kind: 'dir', text: '<html dir> rtl, was unset' },
+          { kind: 'title', text: 'title "Budgets", was "a page of its own"' },
+        ],
+      });
+      expect(pageChanges(started, pageSnapshot(doc))).withContext('the page once settled').toEqual([]);
+    });
+
+    it('asks TestBed whether the running spec keeps its module', () => {
+      expect(typeof (getTestBed() as unknown as { shouldTearDownTestingModule?: unknown }).shouldTearDownTestingModule)
+        .withContext('the question TestBed\'s own hooks ask, still there to ask')
+        .toBe('function');
+      expect(keepsItsModule(getTestBed())).withContext('a module torn down after its spec, as every module is unless it says otherwise').toBeFalse();
+      TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+      try {
+        expect(keepsItsModule(getTestBed())).withContext('a module that says it is kept').toBeTrue();
+      } finally {
+        TestBed.resetTestingModule();
+      }
+      expect(keepsItsModule({})).withContext('a TestBed that no longer answers: read as torn down').toBeFalse();
+    });
+
+    it('prints the specs once, through the log it is given, and fails nothing', () => {
+      const scrolled: PageChange = { kind: 'scroll', text: 'scrolled to (0, 120) from (0, 0)' };
+      const relabelled: PageChange = { kind: 'lang', text: '<html lang> ja, was en' };
+      const darkOn: PageChange = { kind: 'class', text: 'dark-theme put on <html>' };
+      const node: PageChange = { kind: 'nodes', text: '1 node left on <body>: <div>' };
+      const overlay: PageChange = { kind: 'overlay', text: '1 overlay node left open: <div>' };
+      const focus: PageChange = { kind: 'focus', text: 'focus left on <button>' };
+      const dir: PageChange = { kind: 'dir', text: '<html dir> rtl, was unset' };
+      const title: PageChange = { kind: 'title', text: 'title "Budgets", was ""' };
+      const colour: PageChange = { kind: 'theme-color', text: 'theme-color #101010, was unset' };
+      const log = jasmine.createSpy('log');
+      const failed = jasmine.createSpy('fail');
+      const expectCalls = spyOn(globalThis as unknown as { expect: typeof expect }, 'expect').and.callThrough();
+
+      leftBehindNotice([], log);
+      leftBehindNotice([{ spec: 'a case that scrolled', changes: [scrolled, relabelled] }], log);
+      leftBehindNotice([{ spec: 'a case that went dark', changes: [darkOn] }], log);
+      const linesWithNothingToName = log.calls.count();
+      const left = [
+        { spec: 'a case that scrolled', changes: [scrolled] },
+        { spec: 'a case that left a host', changes: [scrolled, node, focus] },
+        { spec: 'a case that left the rest', changes: [overlay, dir, title, colour, darkOn] },
+      ];
+      leftBehindNotice(left, log);
+      leftBehindFailure(left.slice(0, 2), failed);
+      const expectsInTheCheck = expectCalls.calls.count();
+
+      expect(expectsInTheCheck).withContext('expect() calls the notice made').toBe(0);
+      expect(linesWithNothingToName).withContext('lines for no change, for a scroll and a language, and for a class the failure names').toBe(0);
+      expect(failed).withContext('fail() calls for a node and focus left behind').not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(String(log.calls.mostRecent().args[0])).toBe(
+        '[page guard] 2 specs left the page changed beside what fails a run. Each was put back before the next spec; fix each at its cause:\n' +
+          '  a case that left a host: 1 node left on <body>: <div>; focus left on <button>\n' +
+          '  a case that left the rest: 1 overlay node left open: <div>; <html dir> rtl, was unset; title "Budgets", was ""; theme-color #101010, was unset'
+      );
+    });
   });
 
   describe('its seed reporter', () => {

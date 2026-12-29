@@ -81,7 +81,7 @@ describe('TransactionRowComponent', () => {
     expect(el.querySelector('.row-description')!.textContent).toContain('Weekly shop');
     expect(el.querySelector('.row-category')!.textContent).toContain('Groceries');
     const amount = el.querySelector('.amount')!;
-    expect(amount.textContent).toContain('-USD 42.00');
+    expect(amount.textContent).toContain('-\u2060USD 42.00');
     expect(amount.classList).toContain('expense');
   });
 
@@ -89,7 +89,7 @@ describe('TransactionRowComponent', () => {
     setTransaction({ type: 'income', amount: 100, currency: 'USD' });
 
     const amount = fixture.nativeElement.querySelector('.amount')!;
-    expect(amount.textContent).toContain('+USD 100.00');
+    expect(amount.textContent).toContain('+\u2060USD 100.00');
     expect(amount.classList).toContain('income');
   });
 
@@ -216,7 +216,7 @@ describe('TransactionRowComponent', () => {
     expect(button.getAttribute('aria-label')).toBe('transactions.rowLabel');
     expect(translate).toHaveBeenCalledWith('transactions.rowLabel', {
       description: 'Weekly shop',
-      amount: '-USD 42.00',
+      amount: '-\u2060USD 42.00',
       date: component.relativeDate(),
     });
   });
@@ -495,7 +495,7 @@ describe('TransactionRowComponent, read-only', () => {
     expect(head.getAttribute('aria-label')).withContext('its content is its reading').toBeNull();
     expect(head.getAttribute('aria-describedby')).toBeNull();
     expect(head.querySelector('.row-description')?.textContent).toContain('Weekly shop');
-    expect(head.querySelector('.row-amount .amount')?.textContent).toContain('-JPY 42.00');
+    expect(head.querySelector('.row-amount .amount')?.textContent).toContain('-\u2060JPY 42.00');
     expect(getComputedStyle(head).display).withContext('the head flex line kept').toBe('flex');
     expect(head.querySelector('.split-indicator')?.getAttribute('aria-label'))
       .withContext('the split badge still reads, as content now')
@@ -1289,6 +1289,71 @@ describe("TransactionRowComponent's category strip, which the keys reach where i
     expect(height)
       .withContext("the strip's height against its line's, px")
       .toBeCloseTo(parseFloat(getComputedStyle(strip()).lineHeight), 1);
+  });
+
+  describe('the maps link, a control of its own inside the strip', () => {
+    const linked: Partial<Transaction> = { location: { name: 'Aoyama Market', lat: 35.66, lng: 139.71 } };
+    const unlinked: Partial<Transaction> = { location: { name: 'Aoyama Market' } };
+    const link = () => host.querySelector<HTMLElement>('a.location-link')!;
+
+    /** The row's height and where its place stands in it, px from the row's top to the place's middle. */
+    function placed(): { row: number; place: number } {
+      const row = host.querySelector<HTMLElement>('.transaction-row')!.getBoundingClientRect();
+      const place = host.querySelector<HTMLElement>('.location-chip')!.getBoundingClientRect();
+      return { row: row.height, place: (place.top + place.bottom) / 2 - row.top };
+    }
+
+    for (const width of [PHONE_ROW_PX, 1200]) {
+      for (const scale of [1, 1.3] as const) {
+        it(`stands ${MIN_TARGET_PX}px tall or more in a ${width}px row at text size ${scale}, inside a strip that does not scroll up or down`, () => {
+          render(width, linked);
+          if (scale === 1.3) {
+            atExtraLarge(fixture);
+            TestBed.tick();
+          }
+
+          const box = link().getBoundingClientRect();
+          const around = strip().getBoundingClientRect();
+          expect(box.height).withContext("the link's height, px").toBeGreaterThanOrEqual(MIN_TARGET_PX);
+          expect([box.top >= around.top - 0.01, box.bottom <= around.bottom + 0.01])
+            .withContext("the link's top and bottom inside the strip, which clips")
+            .toEqual([true, true]);
+          expect(strip().scrollHeight).withContext("the strip's content, px, inside its height").toBeLessThanOrEqual(strip().clientHeight);
+        });
+      }
+
+      it(`leaves a ${width}px row as tall, and its place where it stood, as a row whose place links nowhere`, () => {
+        render(width, unlinked);
+        expect(host.querySelector('a.location-link')).withContext('a link on a place with no coordinates').toBeNull();
+        const plain = placed();
+
+        render(width, linked);
+        const withLink = placed();
+
+        expect(withLink.row).withContext("the row's height, px").toBeCloseTo(plain.row, 1);
+        expect(withLink.place).withContext("the place's middle, px from the row's top").toBeCloseTo(plain.place, 1);
+      });
+    }
+
+    it("draws the link's focus indicator inside its own box, the strip clipping all that stands past it", () => {
+      render(PHONE_ROW_PX, linked);
+      link().focus();
+      expect(document.activeElement).withContext('focus, on the link').toBe(link());
+
+      const style = getComputedStyle(link());
+      expect(style.outlineStyle).withContext("the focused link's outline").toBe('solid');
+      expect(parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset))
+        .withContext("how far past the link's box its outline reaches, px")
+        .toBeLessThanOrEqual(0);
+    });
+
+    it('leaves a strip that scrolls, with a link in it, the height ADR 0273 gave it', () => {
+      render(PHONE_ROW_PX, { ...withPlaceAndTags, location: { name: withPlaceAndTags.location!.name, lat: 37.79, lng: -122.39 } });
+      expect(strip().getAttribute('tabindex')).withContext("the strip's tabindex").toBe('0');
+
+      expect(getComputedStyle(strip()).marginTop).withContext("the scrolling strip's top margin").toBe('0px');
+      expect(link().getBoundingClientRect().height).withContext("the link's height, px").toBeGreaterThanOrEqual(MIN_TARGET_PX);
+    });
   });
 });
 

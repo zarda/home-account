@@ -174,7 +174,7 @@ export class TranslationService {
   private requestCount = 0;
 
   /** The newest request's whole run, its fallback included. */
-  private newestRequest: Promise<void> = Promise.resolve();
+  private newestRequest: Promise<boolean> = Promise.resolve(true);
 
   private readonly lastAskedFor = signal<SupportedLocale>(this.DEFAULT_LOCALE);
 
@@ -217,21 +217,31 @@ export class TranslationService {
    * is shown instead, and the language last asked for is put back to it, so a
    * later sync for the failed language asks again. With no such catalog,
    * nothing is applied.
+   *
+   * Answers whether this request's own catalog arrived, which is not whether
+   * the page ended in `locale`: a request overtaken by another, the account's
+   * sync among them, answers true once its catalog has come, with the page in
+   * the language of the newest. The caller that saves a picked language asks
+   * this, so a sync that overtook the pick does not read as a catalog that
+   * failed (ADR 0307).
    */
-  async setLocale(locale: SupportedLocale): Promise<void> {
+  async setLocale(locale: SupportedLocale): Promise<boolean> {
     const ticket = ++this.requestCount;
     this.newestFailed = false;
     this.lastAskedFor.set(locale);
-    let awaited = this.load(locale, ticket);
+    const own = this.load(locale, ticket);
+    let awaited: Promise<boolean> = own;
     this.newestRequest = awaited;
     await awaited;
     while (awaited !== this.newestRequest) {
       awaited = this.newestRequest;
       await awaited;
     }
+    return own;
   }
 
-  private async load(locale: SupportedLocale, ticket: number): Promise<void> {
+  /** Whether `locale`'s catalog arrived, shown or overtaken. */
+  private async load(locale: SupportedLocale, ticket: number): Promise<boolean> {
     try {
       const translations = await firstValueFrom(
         this.http.get<Record<string, unknown>>(`/assets/i18n/${locale}.json`)
@@ -239,19 +249,21 @@ export class TranslationService {
       if (ticket !== this.requestCount) {
         if (!this.isLoaded()) this.keptStale = { locale, translations };
         if (this.newestFailed) this.applyKeptStale();
-        return;
+        return true;
       }
       this.apply(locale, translations);
+      return true;
     } catch (error) {
       console.error(`Failed to load translations for ${locale}:`, error);
-      if (ticket !== this.requestCount) return;
+      if (ticket !== this.requestCount) return false;
       if (locale !== this.DEFAULT_LOCALE) {
         await this.setLocale(this.DEFAULT_LOCALE);
-        return;
+        return false;
       }
       this.newestFailed = true;
       this.lastAskedFor.set(this.currentLocale());
       this.applyKeptStale();
+      return false;
     }
   }
 

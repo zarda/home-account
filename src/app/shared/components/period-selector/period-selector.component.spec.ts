@@ -31,6 +31,10 @@ import {
   settleAnimations,
   underRule,
   withAppCascade,
+  endPast,
+  gapAfter,
+  summarizeViolations,
+  runAxe,
 } from '../../../core/services/testing';
 
 /** Two selectors on one page, as nothing stops a page from holding. */
@@ -449,17 +453,29 @@ describe('PeriodSelectorComponent', () => {
       expect(ratio(tick.rgb, paintedBackground(chosen)))
         .withContext(`${where}: the tick against the chosen segment's fill`)
         .toBeGreaterThanOrEqual(3);
+      const box = chosen.querySelector<HTMLElement>('.mat-button-toggle-checkbox-wrapper mat-pseudo-checkbox');
+      expect(box).withContext(`${where}: the box the tick is drawn in`).not.toBeNull();
+      if (!box) return;
+      const under = paintedBackground(box);
+      expect(ratio(tick.rgb, under))
+        .withContext(`${where}: the tick against what is painted under it, the box's own fill over its wrapper's, the button's and the segment's (${under.join(', ')})`)
+        .toBeGreaterThanOrEqual(3);
+      for (let each: HTMLElement | null = box; each && each !== chosen; each = each.parentElement) {
+        expect(getComputedStyle(each).opacity)
+          .withContext(`${where}: ${each.tagName.toLowerCase()}.${String(each.className).split(' ')[0]}, between the tick and the segment, at full strength`)
+          .toBe('1');
+      }
     }
 
     for (const palette of PALETTES) {
-      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill, at a desktop width, in ${palette.name}`, () => {
+      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill and on the surface under its box, at a desktop width, in ${palette.name}`, () => {
         withAppCascade(() => inPalette(palette.classes, () => {
           settleAnimations(document);
           expectTheTick(`desktop, ${palette.name}`);
         }));
       });
 
-      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill, at a phone width, in ${palette.name}`, async () => {
+      it(`holds Material's tick in the chosen segment and in no other, 3:1 on its fill and on the surface under its box, at a phone width, in ${palette.name}`, async () => {
         await atPhoneWidth(() => withAppCascade(() => inPalette(palette.classes, () => {
           settleAnimations(document);
           expectTheTick(`phone, ${palette.name}`);
@@ -667,6 +683,44 @@ describe('PeriodSelectorComponent', () => {
     }
   });
 
+  describe("the two pickers' inputs, which a reader never meets (real template)", () => {
+    it("holds the month and the year picker's inputs to the calendar button's box, out of sight and of the accessibility tree, taking no focus and no press, the selector clean under axe", async () => {
+      const host = fixture.nativeElement as HTMLElement;
+      const button = host.querySelector<HTMLButtonElement>('.picker-btn');
+      const anchor = button?.parentElement;
+      expect(button).withContext('the calendar button').not.toBeNull();
+      if (!button || !anchor) return;
+
+      const box = (el: Element) => {
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return [left, top, width, height];
+      };
+      const inputs = [...host.querySelectorAll<HTMLInputElement>('input.picker-origin')];
+      expect(inputs.map(input => input.parentElement === anchor))
+        .withContext("the month and the year inputs, each in the button's anchor")
+        .toEqual([true, true]);
+      expect(host.querySelectorAll('input').length).withContext("the selector's inputs, these two and no other").toBe(2);
+      for (const [index, input] of inputs.entries()) {
+        const which = `the ${['month', 'year'][index]} picker's input`;
+        box(input).forEach((value, side) =>
+          expect(value)
+            .withContext(`${which}: ${['left', 'top', 'width', 'height'][side]}, against the button's (${box(input)} against ${box(button)})`)
+            .toBeCloseTo(box(button)[side], 0)
+        );
+        expect(getComputedStyle(input).visibility).withContext(`${which}: out of sight and of the accessibility tree`).toBe('hidden');
+        input.focus();
+        expect(document.activeElement === input).withContext(`${which}: focus, which it does not take`).toBeFalse();
+      }
+
+      const [left, top, width, height] = box(button);
+      const pressed = document.elementFromPoint(left + width / 2, top + height / 2);
+      expect(pressed === button || button.contains(pressed))
+        .withContext(`a press at the button's centre, on the button, found on ${pressed?.tagName.toLowerCase()}`)
+        .toBeTrue();
+      expect(summarizeViolations(await runAxe(host))).withContext('axe, over the selector').toEqual([]);
+    });
+  });
+
   describe("the calendar button's row, which ends at what it draws last (real template)", () => {
     const partsOf = () => {
       const host = fixture.nativeElement as HTMLElement;
@@ -674,27 +728,32 @@ describe('PeriodSelectorComponent', () => {
       return { row, button: host.querySelector<HTMLElement>('.picker-btn')!, chip: host.querySelector<HTMLElement>('.period-chip') };
     };
 
-    it('ends at the calendar button with no custom period chosen', () => {
-      const { row, button, chip } = partsOf();
-      expect(chip).withContext('the chip, not drawn').toBeNull();
-      expect(row.getBoundingClientRect().right - button.getBoundingClientRect().right)
-        .withContext("the row's end past the calendar button's, px")
-        .toBeCloseTo(0, 0);
-    });
+    for (const dir of ['ltr', 'rtl'] as const) {
+      describe(`read ${dir}`, () => {
+        beforeEach(() => {
+          (fixture.nativeElement as HTMLElement).dir = dir;
+        });
 
-    it("stands a chosen month's chip one gap after the calendar button", () => {
-      component.onMonthSelected(new Date(2026, 2, 1), fakePicker);
-      fixture.detectChanges();
-      const { row, button, chip } = partsOf();
-      expect(chip).withContext('the chip').not.toBeNull();
-      if (!chip) return;
-      expect(chip.getBoundingClientRect().left - button.getBoundingClientRect().right)
-        .withContext("the chip's start past the calendar button's end, against the row's gap, px")
-        .toBeCloseTo(parseFloat(getComputedStyle(row).columnGap), 0);
-      expect(row.getBoundingClientRect().right - chip.getBoundingClientRect().right)
-        .withContext("the row's end past the chip's, px")
-        .toBeCloseTo(0, 0);
-    });
+        it('ends at the calendar button with no custom period chosen', () => {
+          const { row, button, chip } = partsOf();
+          expect(chip).withContext('the chip, not drawn').toBeNull();
+          expect(getComputedStyle(row).direction).withContext("the row's direction").toBe(dir);
+          expect(endPast(row, button)).withContext("the row's end past the calendar button's, px").toBeCloseTo(0, 0);
+        });
+
+        it("stands a chosen month's chip one gap after the calendar button", () => {
+          component.onMonthSelected(new Date(2026, 2, 1), fakePicker);
+          fixture.detectChanges();
+          const { row, button, chip } = partsOf();
+          expect(chip).withContext('the chip').not.toBeNull();
+          if (!chip) return;
+          expect(gapAfter(row, button, chip))
+            .withContext("the chip's start past the calendar button's end, against the row's gap, px")
+            .toBeCloseTo(parseFloat(getComputedStyle(row).columnGap), 0);
+          expect(endPast(row, chip)).withContext("the row's end past the chip's, px").toBeCloseTo(0, 0);
+        });
+      });
+    }
   });
 
   describe('picker bounds', () => {

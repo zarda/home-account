@@ -9,6 +9,16 @@ import { AggregateOperation } from './nl-search.model';
 export const SEARCH_ANSWER_SCHEMA_VERSION = 2;
 
 /**
+ * The longest category id a stored scope may carry: the length
+ * `answerScopeValid` in firestore.rules holds `scope.categoryId` to, and the
+ * two change together. A category's own id is a generated one of twenty
+ * characters or a default's short word; only a restored backup can bring a
+ * longer one, and a question scoped to it is answered and not stored
+ * (SearchAnswerHistoryService).
+ */
+export const SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH = 64;
+
+/**
  * What a stored record holds.
  *
  * A filter-shaped interpretation costs the same model call as an aggregate

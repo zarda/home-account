@@ -8,6 +8,7 @@ import {
   OnboardingResult,
 } from '../../shared/components/onboarding-dialog/onboarding-dialog.component';
 import { dialogSize } from '../config/dialog.config';
+import { swallowed } from '../utils/swallowed.utils';
 
 /**
  * Decides whether this launch is a first run, and runs the welcome once.
@@ -102,7 +103,8 @@ export class OnboardingService {
   private async persistCompletion(): Promise<void> {
     try {
       await this.auth.updateUserPreferences({ onboardingCompleted: true });
-    } catch {
+    } catch (error) {
+      swallowed(error, 'the flag stays absent, so the next launch offers the welcome again');
     }
   }
 }

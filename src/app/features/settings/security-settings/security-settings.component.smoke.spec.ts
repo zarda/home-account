@@ -30,7 +30,7 @@ import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { SecurityLogService } from '../../../core/services/security-log.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { createTranslationStub, getDocumentAsOwner, provideNoMotion } from '../../../core/services/testing';
+import { createTranslationStub, getDocumentAsOwner, provideNoMotion, saveFailedKeyed } from '../../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
 import { DEFAULT_USER_PREFERENCES } from '../../../models';
 import { SecuritySettingsComponent } from './security-settings.component';
@@ -116,7 +116,7 @@ describe('Security settings over a client that has shut down (emulator smoke tes
     expect(control.getAttribute('aria-checked')).withContext('the switch, back at the stored choice').toBe('true');
     expect(notifications.error.calls.allArgs())
       .withContext('the error notices')
-      .toEqual([['settings.saveFailed:{"setting":"appLock.enable"}']]);
+      .toEqual([[saveFailedKeyed('appLock.enable')]]);
     const stored = await getDocumentAsOwner(`users/${uid}`);
     expect(stored?.['preferences'])
       .withContext('the choice on the server, which the failed save left as it was')

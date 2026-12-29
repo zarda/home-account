@@ -463,11 +463,19 @@ Chinese.
   column where its container is wider than 500px and narrower than the table
   with the column. On a phone the column is never drawn, and the case is
   skipped in a window that narrow.
+  *Closed by
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  a second case keeps the 500px minimum, in a container the column alone
+  takes the table past.*
 - **After the comparison's *Retry*, focus stands on the page while the read
   is out**, as it does after the *Retry* of pages other than the dashboard.
   An edge row's *Retry* with no row listed does the same.
 - **No case changes the width during a sweep that then fails.** The case
   that changes it lands the sweep.
+  *Closed by
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  a case fails the sweep after the width changed, for both asks and both
+  placements.*
 - **An edge page retried on a client that has shut down is read from the
   code.** Focus should go back to the *Reload page*, or on a device the
   sentence, drawn in *Retry*'s place. No case under *an edge row's Retry*
@@ -476,6 +484,9 @@ Chinese.
   the real `retry()` clears the error and marks the edge as loading within
   the press, which the follow rests on, is read from
   `TransactionWindowService` and not from a case.
+  *Closed by
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  two cases read it on the real service, within the press.*
 - **The camera's cases stand a plain element round the component** for the
   dialog's container, not Material's own.
 - **Where VoiceOver's place goes after a double-tap on a photo's remove is

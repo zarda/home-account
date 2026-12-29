@@ -21,12 +21,9 @@ import {
   catalogTranslator,
   expectEdgeFirmInHighContrast,
   headingOutline,
-  paintedBackground,
-  paintedColor,
   provideNoMotion,
-  ratio,
-  tokenValue,
   withTheme,
+  expectPainted,
 } from '../../../core/services/testing';
 
 /** The week the stubbed service always claims to be recapping. */
@@ -579,12 +576,7 @@ describe('WeeklyRecapComponent', () => {
           for (const [label, selector, token] of lines) {
             const el = (fixture.nativeElement as HTMLElement).querySelector(selector) as HTMLElement;
             expect(el).withContext(label).toBeTruthy();
-            expect(ratio(paintedColor(el), paintedBackground(el)))
-              .withContext(`${theme} ${label} on what it sits on`)
-              .toBeGreaterThanOrEqual(4.5);
-            expect(getComputedStyle(el).color)
-              .withContext(`${theme} ${label}`)
-              .toBe(tokenValue(token));
+            expectPainted(el, token, `${theme} ${label} on what it sits on`);
           }
         });
       }

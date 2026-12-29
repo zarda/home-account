@@ -208,7 +208,7 @@ describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', ()
         { provide: AuthService, useValue: { userId: () => uid, currentUser: () => ({ preferences: { dateFormat: 'DD/MM/YYYY' } }) } },
         { provide: TranslationService, useValue: translation },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
-        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
+        { provide: MatDialog, useValue: { openDialogs: [], open: () => ({ afterClosed: () => of(true) }) } },
         { provide: Router, useValue: router }
       ]
     }).compileComponents();

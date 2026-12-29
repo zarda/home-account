@@ -14,7 +14,9 @@ import { withAppCascade } from './core/services/testing/app-cascade';
  * *Extra large*, where the root is 20.8px. The host below holds one bare,
  * one in an icon button at Material's 40px and one where a holder sets the
  * button to 48px, a drawn `svg` in an icon button (a date picker's toggle is
- * one), one in a menu item and one as a form field's suffix. Material sizes
+ * one), one in a menu item and one as a form field's suffix. A second menu
+ * item holds a long name, and a second field fills a 288px row, the row a
+ * 320px phone leaves a page with 16px of padding a side. Material sizes
  * the button's glyph and the menu item's box from tokens of their own, which
  * `html` sets to the same `1.5rem`. Every reading runs under the app's sheet
  * order, where a tie between styles.scss and a Material rule goes to
@@ -35,9 +37,17 @@ import { withAppCascade } from './core/services/testing/app-cascade';
       <button mat-icon-button class="trigger" [matMenuTriggerFor]="menu" aria-label="More"><mat-icon>more_vert</mat-icon></button>
       <mat-menu #menu="matMenu">
         <button mat-menu-item class="item"><mat-icon>settings</mat-icon><span>Settings</span></button>
+        <button mat-menu-item class="long-item"><mat-icon>group_remove</mat-icon><span>Stop sharing with the household</span></button>
       </mat-menu>
       <mat-form-field class="field" appearance="outline">
         <mat-label>Amount</mat-label>
+        <input matInput />
+        <mat-icon matSuffix>search</mat-icon>
+      </mat-form-field>
+    </div>
+    <div class="phone-row">
+      <mat-form-field class="phone-field" appearance="outline">
+        <mat-label>Search transactions</mat-label>
         <input matInput />
         <mat-icon matSuffix>search</mat-icon>
       </mat-form-field>
@@ -53,6 +63,12 @@ import { withAppCascade } from './core/services/testing/app-cascade';
       }
       .large {
         --mat-icon-button-state-layer-size: 48px;
+      }
+      .phone-row {
+        inline-size: 288px;
+      }
+      .phone-field {
+        inline-size: 100%;
       }
     `,
   ],
@@ -171,6 +187,71 @@ describe('a glyph no rule sizes', () => {
       const glyph = el('.field mat-icon');
       expectGlyphSquare(glyph, size, `a field's suffix glyph at ${name}`);
       expect(iconBox(glyph).width).withContext(`${name}: the suffix's whole width, px`).toBeCloseTo(size + 24, 1);
+    });
+  });
+  describe('on a 320px phone at Extra large, where a menu item and a field with a suffix are each 7.2px wider than at the default', () => {
+    const PHONE = 320;
+    const FACE = "Verdana, 'DejaVu Sans', sans-serif";
+    const atExtraLargeScale = (read: () => void): void => {
+      withAppCascade(() => {
+        document.documentElement.style.setProperty('--app-font-scale', '1.3');
+        expect(parseFloat(getComputedStyle(document.documentElement).fontSize)).withContext('the root at Extra large, px').toBeCloseTo(20.8, 1);
+        read();
+      });
+    };
+
+    it('holds a menu inside the window with 20px or more a side, its long item wrapped whole and its glyph inside the item', () => {
+      el('.trigger').click();
+      fixture.detectChanges();
+      atExtraLargeScale(() => {
+        const panel = inOverlay('.mat-mdc-menu-panel');
+        panel.style.fontFamily = FACE;
+        const item = inOverlay('.long-item');
+        const text = item.querySelector<HTMLElement>('.mat-mdc-menu-item-text')!;
+        const glyph = item.querySelector<HTMLElement>('mat-icon')!;
+        const box = item.getBoundingClientRect();
+
+        expect(panel.getBoundingClientRect().width)
+          .withContext("the panel, held by Material's 280px cap")
+          .toBeLessThanOrEqual(280);
+        expect(PHONE - panel.getBoundingClientRect().width).withContext('what a 320px window has left beside the panel, px').toBeGreaterThanOrEqual(40);
+        expect(glyph.getBoundingClientRect().width).withContext("the item's glyph, 31.2px").toBeCloseTo(31.2, 1);
+        expect(glyph.getBoundingClientRect().left).withContext("the glyph's start inside its item").toBeGreaterThanOrEqual(box.left);
+        expect(text.getBoundingClientRect().left)
+          .withContext("the item's words start past its glyph")
+          .toBeGreaterThanOrEqual(glyph.getBoundingClientRect().right);
+        expect(text.getBoundingClientRect().right).withContext("the item's words end inside it").toBeLessThanOrEqual(box.right + 0.5);
+        expect(text.scrollWidth).withContext('the words are cut nowhere across').toBeLessThanOrEqual(text.clientWidth + 1);
+        expect(item.scrollWidth).withContext('the item scrolls nowhere across').toBeLessThanOrEqual(item.clientWidth + 1);
+        expect(text.getBoundingClientRect().top).withContext("the words' top inside the item").toBeGreaterThanOrEqual(box.top);
+        expect(text.getBoundingClientRect().bottom).withContext("the words' foot inside the item").toBeLessThanOrEqual(box.bottom + 0.5);
+        expect(box.height).withContext('the item, tall enough for a 48px target').toBeGreaterThanOrEqual(48);
+      });
+    });
+
+    it('holds a field with a suffix to its 288px row, the suffix inside the field and the input still wider than the suffix takes', () => {
+      atExtraLargeScale(() => {
+        const row = el('.phone-row');
+        row.style.fontFamily = FACE;
+        const field = el('.phone-field');
+        const glyph = el('.phone-field mat-icon');
+        const input = el('.phone-field input');
+        const fieldBox = field.getBoundingClientRect();
+        const suffix = iconBox(glyph);
+
+        expect(row.getBoundingClientRect().width).withContext('the row a 320px phone leaves, 16px of padding a side').toBe(PHONE - 32);
+        expect(fieldBox.width).withContext('the field against its row').toBeLessThanOrEqual(row.getBoundingClientRect().width + 0.5);
+        expect(row.scrollWidth).withContext('the row scrolls nowhere across').toBeLessThanOrEqual(row.clientWidth);
+        expect(suffix.width).withContext("the suffix's whole width at Extra large, 31.2px and 12px a side").toBeCloseTo(55.2, 1);
+        expect(glyph.getBoundingClientRect().left).withContext('the suffix starts inside the field').toBeGreaterThanOrEqual(fieldBox.left);
+        expect(glyph.getBoundingClientRect().right).withContext('the suffix ends inside the field').toBeLessThanOrEqual(fieldBox.right + 0.5);
+        expect(input.getBoundingClientRect().right)
+          .withContext('the input ends before the suffix starts')
+          .toBeLessThanOrEqual(glyph.getBoundingClientRect().left + 0.5);
+        expect(input.getBoundingClientRect().width)
+          .withContext('the input keeps 200px or more of the row: 288px less 16px at the start and the 55.2px suffix leaves 216.8px')
+          .toBeGreaterThanOrEqual(200);
+      });
     });
   });
 });

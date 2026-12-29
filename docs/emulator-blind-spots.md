@@ -333,7 +333,7 @@ in the offline case, the persistent cache its client kept in IndexedDB.
 The next start is a second client signed in as the same account through an
 emulator token (in the offline case, a client of the same name, which
 opens that cache again), and a fresh injector over it, holding the services
-a delete's finish reaches. Seven cases stand there, the last three over
+a delete's finish reaches. Eight cases stand there, three of them over
 one client:
 
 - *makes, at the next start, a delete a killed page kept*: the row and its
@@ -358,14 +358,20 @@ one client:
   the kept record is written to the device by hand, and the start's budget
   step is made to fail once.
 
-In the last three the next start is a fresh injector that shares the first
-client, so no run finishes a landed record from a second client; and that a
-landed record sweeps no receipt slot is held by
+- *finishes a landed delete from a second client of the account, another
+  tab's on this device, which shares nothing of the page's but the record*:
+  the page's delete lands with its budget owed, and a second Firebase app
+  signed in as the same account, with a Firestore of its own, recalculates
+  the budget and forgets the record
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+
+In the three before it the next start is a fresh injector that shares the
+first client. That a landed record sweeps no receipt slot is held by
 `pending-delete-resume.spec.ts` alone
 ([ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)).
 
 All but the first call `PendingDeleteResume.finishKeptDeletes` directly, and
-`app.config.spec.ts` holds the arming. None of them shows a real tab
+`app.config.spec.ts` holds the arming and the initializer that calls it. None of them shows a real tab
 closed, or an app swiped away, inside the window, where the flush the
 transactions page makes when it is hidden races the close; nor the app's
 own multi-tab cache carrying a queued delete across a reload, since the
@@ -914,9 +920,13 @@ stops under the card as a flat fill and reads the words over each; and it
 holds the page's one `h1` with the page's heading run
 ([ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md)).
 
-**The walkthrough never visits `/lock`**, so no pass and no heading run
-reaches it; `app-lock.smoke.spec.ts` and
-`degraded-profile-lock.smoke.spec.ts` route through it and run no axe.
+**The walkthrough never visits `/lock`**: its account has no PIN, and one
+set there would lock every page opened after it. The pass and the heading
+run over `/lock` are `app-lock.smoke.spec.ts`'s own (*passes axe on the lock
+screen the guard opened, in both schemes, its headings in order*), on the
+screen `authGuard` sends a locked session to, in the PIN state
+([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md));
+`degraded-profile-lock.smoke.spec.ts` routes through it and runs no axe.
 **It opens `/import/history` and `/search-history` each in its empty state,
 and `/ai` with no provider set up**, since the page frame was held on every
 shell route
@@ -931,11 +941,11 @@ record's file name as an h2 under the page's h1*); and
 component and, through `echoTranslation`, reads Refresh's name as its key
 with the answer's question and date slotted in. No smoke spec opens `/ai`
 with a provider set up.
-No spec audits `/lock` at all: its component spec runs no pass, computes
-no name with `accessibleName`, reads no outline and makes no heading run.
-Nor does any journey read its outline; journey 85 in [e2e.md](e2e.md)
-passes through it on its title's words, *App Locked*, and not on the
-title's level.
+The lock screen's component spec runs the pass through four states, as it
+opens, with Face ID offered, after a wrong PIN and during the wait, in both
+schemes, and holds each button's name in the rules axe scored. No journey
+reads its outline; journey 85 in [e2e.md](e2e.md) passes through it on its
+title's words, *App Locked*, and not on the title's level.
 `/import/file` is visited with
 nothing picked: the wizard's upload step with photos picked, its review step
 and its step headers under the phone rule are swept by the wizard's own spec
@@ -1170,7 +1180,8 @@ write stream, so its client opens one write stream after another. The app
 itself never calls `enableNetwork` or `disableNetwork`. Smoke specs do, each
 only on clients it builds itself: `firestore.service.smoke.spec.ts`,
 `auth.service.smoke.spec.ts`, `household-plans.service.smoke.spec.ts`,
-`degraded-profile-lock.smoke.spec.ts`, and the offline clients of
+`degraded-profile-lock.smoke.spec.ts`, `failed-reads.smoke.spec.ts` (its
+cache-only *Refresh* case), and the offline clients of
 `goal-link.smoke.spec.ts` and `delete-undo.smoke.spec.ts` (*No connection,
 played on the emulators*, above).
 
@@ -1206,8 +1217,8 @@ nor against the tree it ran.
 reports itself as `Firestore (11.10.0)`, from the `firebase` 11.10.0 nested
 under `@angular/fire`), as the stack's URLs show: `fromVersion` and
 `PersistentWriteStream.onNext` are in its `dist/index.esm2017.js`. The
-top-level `node_modules/@firebase/firestore` (4.16.0, from `firebase`
-12.15.0) is not what runs, and its line numbers do not match these stacks.
+top-level `node_modules/@firebase/firestore` (4.17.2, from `firebase`
+12.19.0) is not what runs, and its line numbers do not match these stacks.
 
 ## A Firestore that shuts down under a page (#557)
 
@@ -1227,7 +1238,15 @@ emulator's owner, which the client no longer can:
   the global handler when its Firestore shuts down*) opens the real
   `/dashboard` route over a seeded account, focuses a row of Recent
   Transactions, terminates the client, and waits until a listener of its
-  own hears `aborted`. It then reads nothing announced, focus still on that
+  own hears `aborted`. Its second case (*keeps every card, its rows among
+  them, and raises no notice when the account is signed out under it*) runs
+  the same body with `signOut` on the SDK in place of the shutdown, the
+  page's own signals still on the account as they are after another tab's
+  sign-out and for as long as the iOS app stays on a page, and waits for
+  `permission-denied`
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+  Each watches the page for a notice, a shown stale line or a failed state
+  at any moment and finds none, and then reads nothing announced, focus still on that
   row, no call to the global error handler and none to `NgZone.onError`, no
   error-level console line beyond the SDK's own transport lines, no warning
   in the words a stopped read uses (*… read stopped; the page keeps what it
@@ -1241,8 +1260,8 @@ emulator's owner, which the client no longer can:
   yet, and logs nothing.
 
 What they leave to others: a refusal (`permission-denied`) under a live
-read, which `dashboard.component.spec.ts`'s *a live read that fails* holds
-over fakes
+read on any page but the dashboard, and every other code, which
+`dashboard.component.spec.ts`'s *a live read that fails* holds over fakes
 ([testing.md](testing.md#under-zonejs-window-never-hears-a-zoneawarepromise-rejection));
 and the deletion that sets the shutdown off in a browser, which the last
 step of journey 123 in [e2e.md](e2e.md) makes under `/dashboard`, reading no
@@ -1272,6 +1291,25 @@ answered*), and a browser re-drive of `/transactions` read every chip,
 dashboard's smoke case still seeds no household, so no household's name is
 among what it compares, and Recent Transactions' chip under a shutdown has
 not been read again in a browser.
+
+**The console's lines on a deletion grow with what the page did (#621).**
+Deleting the site's database under an open page makes the copy of
+Firestore the app runs (4.8.0 under `@angular/fire`; *Which SDK to read*,
+above) log *Received "versionchange" event with newVersion===null* once
+for each `versionchange` listener it holds. That copy adds one each time
+it readies its database for a transaction and takes none off, so the
+count follows how many transactions the page has run: one deletion logged
+70 pairs of lines where an earlier one, on a page that had done less,
+logged 59. Its `close()` also lets a transaction already queued open the
+database again
+([ADR 0207](ADR/0207-the-whole-app-is-walked-in-tiers-what-the-size-rule-allows-is-fixed-and-read-again-the-rest-is-drafted-to-file-and-the-device-runs-read-webkit-against-the-emulators.md)).
+No smoke case holds either. A case that deletes the database under a
+client of its own reads what the page keeps; a count of console lines
+that depends on what the client did before is nothing a case can pin.
+So a run's log, or a browser's console,
+that shows more of these lines than the last one is the page's history
+and no defect that grew. The nested copy leaves with `@angular/fire`'s
+upgrade, which #439 holds.
 
 ## What only a browser or a device shows (#557, #554)
 
@@ -1354,9 +1392,16 @@ the failure happens
   (`security-settings.component.smoke.spec.ts`). The real client refuses the
   write, and the choice on the server is read back unchanged. The translator
   and `NotificationService` are stood in for, so the notice is read as its key
-  and the setting's key. A save the server itself refuses, and the other
-  controls that go back, are in the component specs, over doubles
+  and the setting's key. The other controls that go back are in the
+  component specs, over doubles
   ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
+  A save the server itself refuses has one case since: the rules hold no
+  preference's value, so `profile-settings.component.smoke.spec.ts` patches
+  the profile past them into one they accept no update to, picks a date
+  format, and reads `permission-denied` come back and the select go back.
+  Two saves of one control out at once, the first refused, are staged over
+  doubles only
+  ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)).
 - **A categorizer's 72.** The emulators hold no provider. A stand-in gives
   the answer, and its row is then really stored
   (`import-wizard.smoke.spec.ts`).
@@ -1678,6 +1723,7 @@ close:
 | Another tab's Web Lock on a row whose delete waits; whether the iOS app's WebView offers Web Locks | a holder in the same page on the browser's real lock manager; the page's own lock read held and let go in the smoke; a start with no Web Locks in the spec; a real second tab in a driven journey (diagnostic-grade); the native WebView's Web Locks read by no run | `pending-delete-resume.spec.ts`, `delete-undo.smoke.spec.ts`, [e2e.md](e2e.md) journey 129, above |
 | A page closed inside the Undo window | the page's injector destroyed and its client deleted, the device's storage kept, and the next start a second client and a fresh injector over it; a real tab closed in the in-app browser (diagnostic-grade) and in Mobile Safari on the iPhone simulator; an app swiped away by no run | `delete-undo.smoke.spec.ts`, [e2e.md](e2e.md) journey 129 and D3, above |
 | A device with no connection | a second client over the cache an online one filled, on a port the browser refuses, its network off before its first read (`disableNetwork` alone lets a transaction through) | `goal-link.smoke.spec.ts`, `delete-undo.smoke.spec.ts`, above |
+| A server out of reach under a window that is online, and a listener that stops | the case's own client with its network off, so a reopened listener answers from the cache alone, over rows a listener of the case's keeps cached; the stop is a stand-in's `unavailable`, which the emulator cannot send; a server that accepts a connection and never answers, and the app's persistent cache, are not staged | `failed-reads.smoke.spec.ts`, `firestore.service.smoke.spec.ts`, [ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md) |
 | A preference saved with no connection | the single-key switch acting on the device before its save and put back after a failed one, with the write held open in the specs; no run saves offline | `accessibility-settings.component.spec.ts`, `keyboard-shortcut.service.spec.ts`, above |
 | The header's count while a delete waits; a refreshed page that fails beside it | the count read on the emulators through a filter change and a trimming scroll; the failing page over fakes | `delete-undo.smoke.spec.ts`, `transaction-window.service.spec.ts`, above |
 | The invite callable is outside the smoke run | its decisions over fakes in the functions tests; its writes reproduced by the smoke specs; the real callable in the emulator journeys | `npm --prefix functions test`, `household.service.smoke.spec.ts`, [e2e.md](e2e.md) journey 76, above |
@@ -1695,12 +1741,12 @@ close:
 | An accessibility defect nobody wrote a spec for | an axe-core pass over every route the walkthrough opens through `expectPage`, and over `/login` in the redirect case, in both schemes forced through `ThemeService`, at 756px with unserved i18n; above the frame's fold, plus fourteen nodes scrolled into view; then one heading run per page and per Reports tab, which also fails a page that opens below `h1`; every pass refusing a rule axe skipped | `app.smoke.spec.ts`, `core/services/testing/axe.ts`, above |
 | A row a dialog's own scroller clips in part, scored all the same | the palette's content area scrolled to its section's end before the pass in both schemes, the section's top held inside it | `shortcuts.smoke.spec.ts`, above |
 | A switch named by nothing but Material's hidden, empty label | `button-name` without its `explicit-label` check in every pass; seven Settings switches read by name against the words they show; the AI page's switch in its own spec | `core/services/testing/axe.ts`, `app.smoke.spec.ts`, `ai-settings-page.component.spec.ts`, above |
-| A heading on a page or state the walkthrough does not reach: `/lock`, `/import/history` and `/search-history` with records in them, `/ai` with a provider set up, the insights tab with a card or a narrative | the outline cases of each component spec; the import history's outline on the emulators, in its own smoke spec; journeys 124 and 128 in a browser; for `/lock`, nothing: no spec runs a pass, a heading run or `accessibleName` on it | the component specs, `import-history.component.smoke.spec.ts`, [e2e.md](e2e.md) journeys 124 and 128, above |
+| A heading on a page or state the walkthrough does not reach: `/lock`, `/import/history` and `/search-history` with records in them, `/ai` with a provider set up, the insights tab with a card or a narrative | the outline cases of each component spec; the import history's outline on the emulators, in its own smoke spec; journeys 124 and 128 in a browser; for `/lock`, a pass and a heading run in its own smoke spec and a pass through four states in its component spec | the component specs, `import-history.component.smoke.spec.ts`, `app-lock.smoke.spec.ts`, [e2e.md](e2e.md) journeys 124 and 128, above |
 | Words on `/login` over a decorative gradient | the lead line's colour against its token in both schemes in the smoke, beside a pass that scores the sign-in button's words alone; the words over each gradient stop in the unit spec | `app.smoke.spec.ts`, `login.component.spec.ts`, above |
 | A tightened rule meeting data that already exists | a live owner-scoped read before the rule ships, and the clause written inside the `touched()` guard so a legacy row stays editable; where the question spans every account, the operator's read in the console | above, [ADR 0146](ADR/0146-an-icon-that-carries-a-label-is-not-hidden-and-a-category-id-is-never-empty.md), [ADR 0291](ADR/0291-the-receipt-quota-trusts-nothing-an-account-can-write-or-withhold.md) |
 | A commit refused after the emulator's 2 s lock wait | the smoke lanes run through a ticker that keeps the emulator's lock waiters awake; a case that holds a goal with a refused commit fails with the ticker off | `scripts/emulator-ticker.mjs`, `household-plans.service.smoke.spec.ts`, above |
 | An SDK assertion from a CPU-starved run | nothing: re-run on an idle machine; the signature (`c050` hanging the suite, or `ca9` then `b815`) tells it apart | above |
-| A Firestore that shuts down under a page; a refusal under a live read; the IndexedDB deletion that sets the shutdown off | `terminate` on a client the case owns, under the dashboard and the goals read; the refusal over fakes; the deletion in a browser step | `dashboard-shutdown.smoke.spec.ts`, `goal.service.smoke.spec.ts`, `dashboard.component.spec.ts`, [e2e.md](e2e.md) journey 123, above |
+| A Firestore that shuts down under a page; a refusal under a live read; the IndexedDB deletion that sets the shutdown off | `terminate` on a client the case owns, under the dashboard and the goals read; a session ended on the SDK under the dashboard, every listener refused; the refusal on other pages over fakes; the deletion in a browser step | `dashboard-shutdown.smoke.spec.ts`, `goal.service.smoke.spec.ts`, `dashboard.component.spec.ts`, [e2e.md](e2e.md) journey 123, above |
 | A household's share chip through a Firestore shutdown | a unit case: a read that answered keeps its households through a shutdown or a refusal; no smoke case reads the chip under one; a browser re-drive of `/transactions` | `row-sharing.service.spec.ts`, above |
 | An unavailable count on `/data` | the note over a stand-in in the hub's spec; a request wrapper laid in the page in a driven journey (diagnostic-grade) | `data-hub.component.spec.ts`, [e2e.md](e2e.md) journey 128, above |
 | A failure only the page can make: a purge that fails, a refused provider answer, a list page that fails beside its count | the component and service specs over stand-ins; the purge and the refused answer in driven journeys (diagnostic-grade); the list page failed by a stand-in in one smoke case, which reads no count, and in no browser run | `household-members.component.spec.ts`, `note-translation.component.spec.ts`, `transaction-window.service.spec.ts`, `failed-reads.smoke.spec.ts`, [e2e.md](e2e.md) journeys 125 and 127, above |
@@ -1709,7 +1755,7 @@ close:
 | A real reconnect draining the offline queue | the `online` event dispatched by hand, with the switch off and on | `offline-queue-processor.service.smoke.spec.ts`, above |
 | A drained receipt's notice on screen | the words and the time asked for, with the reader's answer and the notification service stood in for; the snackbar's text in three languages in a driven journey (diagnostic-grade); two receipts drained together in no browser run | `offline-queue-processor.service.smoke.spec.ts`, [e2e.md](e2e.md) journey 225, above |
 | A drained receipt that fails | a stand-in reader that refuses, over the queue's real store: the notice's words on each of three tries, the counts, and one receipt landing beside one that fails; *Sync Now* and the card in the unit specs | `offline-queue-processor.service.smoke.spec.ts`, `ai-settings-page.component.spec.ts`, above |
-| A settings save the server refuses | the case's own client shut down under the switch, the choice read back from the server; a refusal over doubles | `analytics.service.smoke.spec.ts`, `security-settings.component.smoke.spec.ts`, the settings panels' component specs, above |
+| A settings save the server refuses | the case's own client shut down under the switch, the choice read back from the server; the rules' own refusal of a profile patched past them; overlapping saves over doubles | `analytics.service.smoke.spec.ts`, `security-settings.component.smoke.spec.ts`, `profile-settings.component.smoke.spec.ts`, the settings panels' component specs, above |
 | Focus when a control leaves by itself | `document.activeElement` in a headless browser, after a real shutdown or a memberships listener stopped by a stand-in; a device's landing in the unit specs; what is heard in no run | `failed-reads.smoke.spec.ts`, above |
 | A `?panel=` that changes under the open page | the router's own move and the test bed's Back; a pressed link and the browser's history in neither | `routes-arrival.smoke.spec.ts`, above |
 | What Vision reads from a photo | the text handed to the lane by every case and browser journey, one of them the euro refund slip's as a device returned it; the texts of four receipts and the cards made of them read in the native build on the simulator; a camera's photo, a phone and the on-device model in no run | `native-receipt.service.smoke.spec.ts`, `import-wizard.smoke.spec.ts`, `receipt-text-parser.spec.ts`, [e2e.md](e2e.md) D7 and D8, above |

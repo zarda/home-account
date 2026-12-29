@@ -737,6 +737,9 @@ drafted (*Known gaps*).
   A06, so each passes the rule on its own.
 - **A13 was among the fixes and was not confirmed.** Nothing reached into an
   inset at the sizes read.
+  *Closed by
+  [0312](0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  the lock screen pads each edge by the larger of 24px and its inset.*
 - **A66 and A81 were sized fix and are filed.** Once their code was read, A66's
   empty state could not tell an empty account from an emptied month without a
   second component or a read of its own (F15), and every way to give A81's
@@ -828,6 +831,10 @@ drafted (*Known gaps*).
   a real drag and the edit form of an existing split at 1.15. Journey 132
   reads the matrix again; a seed with a detected recurring group, a split and
   more months would reach three of them.
+  *Narrowed by
+  [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
+  the seed takes `--split` and `--more-months`; the walk was not made
+  again.*
 - **The tiers leave combinations unread.** ja and tc were read at 320 and
   1.3 only, the high-contrast palettes at 375 only, reduced motion on charts,
   tabs and dialogs only.
@@ -873,6 +880,8 @@ drafted (*Known gaps*).
   logged 59, and its `close()` lets a queued transaction open the database
   again. It is a note: whether it belongs in
   [emulator-blind-spots.md](../emulator-blind-spots.md) is the owner's call.
+  *2026-12-29: it is there, under* A Firestore that shuts down under a
+  page *(#621).*
 - **A case that reads the icon font.** A100's case asserts the glyph's name;
   one that reads the font's ligature table needs `src/assets/fonts` served in
   Karma.

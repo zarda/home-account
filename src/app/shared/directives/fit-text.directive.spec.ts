@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 
 import { FitTextDirective } from './fit-text.directive';
 import { FitTextRegistry, FitTextTarget } from './fit-text.registry';
@@ -396,5 +396,131 @@ describe('appFitText, before its registry has measured anything', () => {
     registry.flush();
 
     expectFittedAtLargerSize();
+  });
+});
+
+/**
+ * Two boxes of two lines each, as a summary card stacks a side's figure per
+ * currency: a long line that must shrink over a short one that fits. The
+ * first box's lines name one group and the second's name none. Verdana is
+ * pinned so the long line's width is one this machine and the runner agree
+ * on within a pixel.
+ */
+@Component({
+  standalone: true,
+  imports: [FitTextDirective],
+  template: `
+    <div class="box grouped">
+      @if (hasLong()) {
+        <span class="line long" appFitText="lines">{{ long() }}</span>
+      }
+      <span class="line short" appFitText="lines">+€12.00</span>
+    </div>
+    <div class="box apart">
+      <span class="line long" appFitText>+US$1,234,567.89</span>
+      <span class="line short" appFitText>+€12.00</span>
+    </div>
+    <div class="box other">
+      <span class="line long" appFitText="lines">+US$1,234,567.89</span>
+    </div>
+  `,
+  styles: [
+    `
+      .box {
+        display: flex;
+        flex-direction: column;
+        width: 140px;
+        font-family: Verdana, 'DejaVu Sans', sans-serif;
+      }
+      .other {
+        width: 400px;
+      }
+      .line {
+        white-space: nowrap;
+        font-size: 16px;
+      }
+    `,
+  ],
+})
+class FitTextGroupProbeComponent {
+  readonly long = signal('+US$1,234,567.89');
+  readonly hasLong = signal(true);
+}
+
+describe('appFitText, lines that name one group under one parent', () => {
+  let host: HTMLElement;
+  let fixture: ComponentFixture<FitTextGroupProbeComponent>;
+  let registry: FitTextRegistry;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [FitTextGroupProbeComponent] }).compileComponents();
+    fixture = TestBed.createComponent(FitTextGroupProbeComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    fixture.detectChanges();
+
+    registry = TestBed.inject(FitTextRegistry);
+    registry.flush();
+  });
+
+  afterEach(() => host.remove());
+
+  const line = (box: string, which: string) => host.querySelector(`.${box} .${which}`) as HTMLElement;
+  const px = (el: HTMLElement) => parseFloat(getComputedStyle(el).fontSize);
+  const settle = () => new Promise<void>(resolve => setTimeout(resolve, 150));
+
+  it('reads every line of the group at the size its longest line needs, inside the box', () => {
+    const long = line('grouped', 'long');
+    const short = line('grouped', 'short');
+
+    expect(px(long)).withContext('the long line, shrunk').toBeLessThan(16);
+    expect(px(long)).withContext('above the floor, so it is a size that was fitted').toBeGreaterThan(12);
+    expect(px(short)).withContext('the short line, at the long line\'s size').toBe(px(long));
+    expect(long.getBoundingClientRect().width).toBeLessThanOrEqual(140);
+    expect(short.style.whiteSpace).withContext('no wrap asked of a line that fits').toBe('');
+  });
+
+  it('leaves lines that name no group each at its own size, as before', () => {
+    expect(px(line('apart', 'long'))).toBeLessThan(16);
+    expect(px(line('apart', 'short'))).toBe(16);
+    expect(line('apart', 'short').style.fontSize).toBe('');
+  });
+
+  it('keeps a group to its own parent: a line of the same name in a roomy box keeps the stylesheet\'s size', () => {
+    expect(px(line('other', 'long'))).toBe(16);
+    expect(line('other', 'long').style.fontSize).toBe('');
+  });
+
+  it('gives every line its size back when the long one shortens, though only that line changed', async () => {
+    fixture.componentInstance.long.set('+US$1.00');
+    fixture.detectChanges();
+    await settle();
+
+    expect(px(line('grouped', 'long'))).toBe(16);
+    expect(px(line('grouped', 'short'))).withContext('the short line, measured again with the line that changed').toBe(16);
+    expect(line('grouped', 'short').style.fontSize).toBe('');
+  });
+
+  it('gives the lines that stay their size back when the group\'s longest line is destroyed', () => {
+    const short = line('grouped', 'short');
+    expect(px(short)).withContext('held down by the long line').toBeLessThan(16);
+
+    fixture.componentInstance.hasLong.set(false);
+    fixture.detectChanges();
+    registry.flush();
+
+    expect(line('grouped', 'long')).toBeNull();
+    expect(px(short)).toBe(16);
+    expect(short.style.fontSize).toBe('');
+  });
+
+  it('wraps every line of the group at the floor once its longest cannot fit there', async () => {
+    (host.querySelector('.grouped') as HTMLElement).style.width = '40px';
+    await settle();
+
+    for (const which of ['long', 'short']) {
+      expect(px(line('grouped', which))).withContext(which).toBe(12);
+      expect(line('grouped', which).style.whiteSpace).withContext(which).toBe('normal');
+    }
   });
 });

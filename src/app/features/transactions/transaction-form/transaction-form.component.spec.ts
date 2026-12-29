@@ -27,7 +27,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, Subject } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
 import { TransactionFormComponent } from './transaction-form.component';
-import { TransactionService, RECEIPT_IMAGE_LIMIT_ERROR, RECEIPT_ATTACH_FAILED, GOAL_LINK_INVALID, SPLIT_REFUSED } from '../../../core/services/transaction.service';
+import { TransactionService, RECEIPT_IMAGE_LIMIT_ERROR, RECEIPT_ATTACH_FAILED, GOAL_LINK_INVALID, SPLIT_REFUSED, SaveLandedError } from '../../../core/services/transaction.service';
 import { GoalService } from '../../../core/services/goal.service';
 import { ReceiptQuotaService } from '../../../core/services/receipt-quota.service';
 import { ReceiptToNoteService } from '../../../core/services/receipt-to-note.service';
@@ -114,6 +114,9 @@ import {
   withAppCascade,
   withTheme,
   provideNoMotion,
+  expectBusyArcSeen,
+  cascadedStackLook,
+  textLines,
 } from '../../../core/services/testing';
 import { compositeOver, type Rgb } from '../../../core/utils/color-contrast.utils';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -123,7 +126,7 @@ import { OpenFlagTooltipDirective } from '../../../shared/directives/open-flag-t
 
 const renderExpenseCategory = createCategory({ id: 'food', type: 'expense', name: 'food' });
 const renderIncomeCategory = createCategory({ id: 'salary', type: 'income', name: 'salary' });
-import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
+import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { quotedTransactionName } from '../../../core/utils/transaction-display.utils';
 
 function attemptStub() {
@@ -593,7 +596,7 @@ describe('TransactionFormComponent', () => {
       });
     });
 
-    it('reports a generic save failure instead of swallowing it', async () => {
+    it('names the save when it fails for a reason the form has no words for, instead of swallowing it', async () => {
       transactionService.addTransaction.and.rejectWith(new Error('permission-denied'));
       spyOn(console, 'error');
       const component = build().componentInstance;
@@ -601,7 +604,7 @@ describe('TransactionFormComponent', () => {
 
       await component.onSubmit();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error.calls.allArgs()).toEqual([['transactions.saveFailed']]);
       expect(console.error).toHaveBeenCalled();
       expect(dialogRef.close).not.toHaveBeenCalled();
       expect(component.isSubmitting()).toBeFalse();
@@ -1283,7 +1286,7 @@ describe('TransactionFormComponent', () => {
 
         expect(notifications.withAction).not.toHaveBeenCalled();
         expect(notifications.success).not.toHaveBeenCalled();
-        expect(notifications.error).toHaveBeenCalledOnceWith('common.error');
+        expect(notifications.error).toHaveBeenCalledOnceWith('transactions.saveFailed');
       });
 
       it('a refused share, which leaves the form open, raises no notice of a save', async () => {
@@ -1842,6 +1845,183 @@ describe('TransactionFormComponent', () => {
       });
     });
 
+    describe('a write that landed while its budget step failed', () => {
+      const parts = [{ categoryId: 'cat-home', amount: 5 }];
+      const budgetStep = new Error('budget recompute failed');
+      const landed = (id: string): SaveLandedError => new SaveLandedError(id, { cause: budgetStep });
+      const raised = (): FakeNotice => notifications.withAction.calls.mostRecent().returnValue as FakeNotice;
+      const LONGER = NOTIFICATION_DURATION_MS.success + NOTICE_MS_PER_EXTRA_SENTENCE;
+
+      beforeEach(() => {
+        translation.t.and.callFake(echoTranslation);
+        spyOn(console, 'warn');
+        spyOn(console, 'error');
+      });
+
+      function expectSaidSaved(key: 'transactions.added' | 'transactions.saved'): void {
+        const shown = `${echoTranslation(key, { description: 'Lunch' })}. transactions.budgetsNotUpdated`;
+        expect(notifications.withAction.calls.allArgs().map(([message, action, options]) => [message, action, options?.durationMs]))
+          .withContext('the one notice: what was saved, then what was not brought up to date, on screen a sentence longer')
+          .toEqual([[shown, 'common.view', LONGER]]);
+        expect(notifications.withAction.calls.mostRecent().args[2]?.announcement)
+          .withContext('what a screen reader hears')
+          .toBe(`${shown}. ${echoTranslation('transactions.savedActionOpens', { action: 'common.view' })}`);
+        expect(notifications.error).withContext('error notices').not.toHaveBeenCalled();
+        expect(dialogRef.close).toHaveBeenCalledOnceWith(true);
+      }
+
+      it('closes on an added expense as saved, says its budgets were not updated, and leaves no form to save it twice from', async () => {
+        transactionService.addTransaction.and.rejectWith(landed('landed-1'));
+        const component = build().componentInstance;
+        validForm(component);
+
+        await component.onSubmit();
+
+        expectSaidSaved('transactions.added');
+        expect(transactionService.addTransaction).toHaveBeenCalledTimes(1);
+        expect(analytics.trackTransactionAdd).withContext('the add, reported as any add is').toHaveBeenCalledTimes(1);
+        expect(component.isSubmitting()).toBeFalse();
+        raised().press();
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'landed-1' } });
+      });
+
+      it('closes on a split purchase added as saved, View going to its first row', async () => {
+        transactionService.addSplitTransaction.and.rejectWith(landed('first-1'));
+        const component = build().componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expectSaidSaved('transactions.added');
+        raised().press();
+        expect(router.navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: 'first-1' } });
+      });
+
+      it('closes on an edit as saved, and goes on to split the stored row', async () => {
+        transactionService.updateTransaction.and.rejectWith(landed('e1'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expect(transactionService.splitTransaction).toHaveBeenCalledOnceWith('e1', parts);
+        expectSaidSaved('transactions.saved');
+      });
+
+      it('says nothing of budgets when the split that followed recalculated the one category the edit owed', async () => {
+        transactionService.updateTransaction.and.rejectWith(landed('e1'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1', categoryId: 'food' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expect(transactionService.splitTransaction).toHaveBeenCalledOnceWith('e1', parts);
+        expect(notifications.withAction.calls.allArgs().map(([message, action, options]) => [message, action, options?.durationMs]))
+          .withContext('the one notice: what was saved, and no more')
+          .toEqual([[echoTranslation('transactions.saved', { description: 'Lunch' }), 'common.view', NOTIFICATION_DURATION_MS.success]]);
+        expect(dialogRef.close).toHaveBeenCalledOnceWith(true);
+      });
+
+      it('still says the budgets were not updated when the edit moved the row to another category, whose old budgets no split recalculates', async () => {
+        transactionService.updateTransaction.and.rejectWith(landed('e1'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1', categoryId: 'travel' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expectSaidSaved('transactions.saved');
+      });
+
+      it('still says so when an earlier save had moved the row and this one moves it back: the stored category, not the one the form opened on, is what the edit left', async () => {
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1', categoryId: 'food' }) }).componentInstance;
+        validForm(component);
+        component.form.patchValue({ categoryId: 'travel' });
+        component.splitParts.set(parts);
+        transactionService.splitTransaction.and.rejectWith(new Error('unavailable'));
+        await component.onSubmit();
+        expect(dialogRef.close).withContext('the form, left open for the split that failed').not.toHaveBeenCalled();
+        notifications.error.calls.reset();
+
+        component.form.patchValue({ categoryId: 'food' });
+        transactionService.updateTransaction.and.rejectWith(landed('e1'));
+        transactionService.splitTransaction.and.resolveTo([]);
+        await component.onSubmit();
+
+        expectSaidSaved('transactions.saved');
+      });
+
+      it('still says so when the edit made the row income, which a split recalculates no budget for', async () => {
+        transactionService.updateTransaction.and.rejectWith(landed('e1'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1', categoryId: 'food' }) }).componentInstance;
+        validForm(component);
+        component.form.patchValue({ type: 'income', categoryId: 'food' });
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expectSaidSaved('transactions.saved');
+      });
+
+      it('closes on an edit as saved when the split after it landed and only its budget step failed', async () => {
+        transactionService.splitTransaction.and.rejectWith(landed('e1'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expectSaidSaved('transactions.saved');
+      });
+
+      it('names the split, not the save, when the split fails for another reason after the edit landed', async () => {
+        transactionService.splitTransaction.and.rejectWith(new Error('unavailable'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expect(transactionService.updateTransaction).toHaveBeenCalledTimes(1);
+        expect(notifications.error.calls.allArgs()).withContext('error notices').toEqual([['transactions.splitFailed']]);
+        expect(console.error).toHaveBeenCalled();
+        expect(dialogRef.close).withContext('the form, left open for the split').not.toHaveBeenCalled();
+      });
+
+      it('still names the save when the write itself is refused', async () => {
+        transactionService.updateTransaction.and.rejectWith(new Error('permission-denied'));
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expect(notifications.error.calls.allArgs()).toEqual([['transactions.saveFailed']]);
+        expect(transactionService.splitTransaction).not.toHaveBeenCalled();
+        expect(dialogRef.close).not.toHaveBeenCalled();
+      });
+
+      for (const [locale, shown] of [
+        ['en', 'Added Lunch. Its budgets could not be updated.'],
+        ['ja', 'Lunchを追加しました。予算の金額は更新できませんでした。'],
+        ['tc', '已新增「Lunch」。預算金額未能更新。'],
+      ] as const) {
+        it(`says both sentences in ${locale}`, async () => {
+          translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+          transactionService.addTransaction.and.rejectWith(landed('landed-1'));
+          const component = build().componentInstance;
+          validForm(component);
+
+          await component.onSubmit();
+
+          expect(notifications.withAction.calls.mostRecent().args[0]).toBe(shown);
+        });
+      }
+    });
+
     describe('with split parts', () => {
       const parts = [{ categoryId: 'cat-home', amount: 5 }];
 
@@ -1928,7 +2108,7 @@ describe('TransactionFormComponent', () => {
         await component.onSubmit();
 
         expect(notifications.error).toHaveBeenCalledWith('transactions.splitFailed');
-        expect(notifications.error).not.toHaveBeenCalledWith('common.error');
+        expect(notifications.error.calls.count()).withContext('error notices').toBe(1);
       });
 
       it('refuses to submit while offline and writes nothing', async () => {
@@ -2023,6 +2203,18 @@ describe('TransactionFormComponent', () => {
         { url: 'https://storage.example.com/r0.jpg', slot: 0 },
       ]);
       expect(notifications.success).toHaveBeenCalledWith('receiptImages.removed');
+    });
+
+    it('says the image could not be removed when its removal fails, keeps it, and frees its slot', async () => {
+      transactionService.removeReceiptAt.and.rejectWith(new Error('permission-denied'));
+      const component = build({ mode: 'edit', transaction: multiImageTxn() }).componentInstance;
+
+      await component.removeStoredReceipt({ url: 'https://storage.example.com/r1.jpg', slot: 1 });
+
+      expect(notifications.error.calls.allArgs()).toEqual([['receiptImages.removeFailed']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(component.storedReceipts().length).withContext('the stored images').toBe(2);
+      expect(component.busyStoredSlot()).withContext('the slot held').toBeNull();
     });
 
     it('keeps the image when the confirmation is declined', async () => {
@@ -4201,20 +4393,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     component.isSubmitting.set(true);
     fixture.detectChanges();
 
-    for (const scheme of AUDIT_SCHEMES) {
-      withScheme(TestBed.inject(ThemeService), scheme, () => {
-        fixture.detectChanges();
-        expect(submit().disabled).withContext(`${scheme} disabled`).toBeFalse();
-        const fill = paintedBackground(submit());
-        const arcs = Array.from(submit().querySelectorAll('mat-spinner circle'));
-        expect(arcs.length).withContext(`${scheme} arcs`).toBeGreaterThan(0);
-        for (const arc of arcs) {
-          expect(ratio(channels(getComputedStyle(arc).stroke).rgb, fill))
-            .withContext(`${scheme} arc on the button's fill`)
-            .toBeGreaterThanOrEqual(3);
-        }
-      });
-    }
+    expectBusyArcSeen(TestBed.inject(ThemeService), submit(), () => fixture.detectChanges(), 'the transaction form submit');
   });
 
   describe('the scanning veil over a white receipt photo', () => {
@@ -4599,6 +4778,10 @@ describe('TransactionFormComponent, through its own template, its note lens and 
           pinFace(container);
           const look = stackedLook(container);
           expectStacked(look, `the transaction form, ${mode}`);
+          const cascaded = cascadedStackLook(container);
+          expect([cascaded.stacks, cascaded.flexDirection, cascaded.padding])
+            .withContext(`the transaction form, ${mode}, in a 320px window through the cascade: taken by the phone rule, a column, its padding`)
+            .toEqual([true, 'column', { top: 12, right: 16, bottom: 12, left: 16 }]);
           expect(look.buttons.map(button => button.kind)).withContext('Cancel above, the submit below').toEqual(['stroked', 'filled']);
           expectTouchTargets(look, `the transaction form stacked, ${mode}`);
         });
@@ -4681,7 +4864,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
 
       const lines = WAITING_AT_320[locale];
       it(`keeps the waiting words whole inside the stacked actions of a 320px dialog, on ${lines} in ${locale}: ${
-        lines === 'one line' ? "both buttons Material's 40px" : 'Close 40px, the submit grown past 40px to hold them'
+        lines === 'one line' ? "both buttons Material's 40px" : 'Close 40px, the submit as tall as its two lines and its padding'
       }`, async () => {
         TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
         online.set(false);
@@ -4701,6 +4884,17 @@ describe('TransactionFormComponent, through its own template, its note lens and 
               if (lines === 'one line') {
                 expect(submit.height).withContext(`${name}: ${submit.text}'s height`).toBeCloseTo(40, 0);
               } else {
+                const button = stacked.row.querySelectorAll<HTMLElement>('button')[1];
+                const label = button.querySelector('.mdc-button__label') as HTMLElement;
+                const drawn = getComputedStyle(button);
+                const line = parseFloat(getComputedStyle(label).lineHeight);
+                const held = label.getBoundingClientRect().height;
+                expect(textLines(label)).withContext(`${name}: the lines ${submit.text} takes`).toBe(2);
+                expect(held).withContext(`${name}: the label's height, two lines of ${line}px and under a third`).toBeGreaterThanOrEqual(2 * line);
+                expect(held).withContext(`${name}: the label's height, two lines of ${line}px and under a third`).toBeLessThan(3 * line);
+                expect(submit.height)
+                  .withContext(`${name}: ${submit.text}'s height, its two lines (${held}px) and its own padding, no more`)
+                  .toBeCloseTo(held + parseFloat(drawn.paddingTop) + parseFloat(drawn.paddingBottom) + parseFloat(drawn.borderTopWidth) + parseFloat(drawn.borderBottomWidth), 0);
                 expect(submit.height).withContext(`${name}: ${submit.text} grows to hold two lines`).toBeGreaterThan(40 + 0.5);
               }
               expectHeldWithin(stacked, name, words);

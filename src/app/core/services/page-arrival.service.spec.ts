@@ -19,6 +19,7 @@ import { provideAppRouting } from './app-title.strategy';
 import { PageArrivalService } from './page-arrival.service';
 import { type SupportedLocale, TranslationService } from './translation.service';
 import { catalogTranslator, createTranslationStub } from './testing';
+import { keepTheTitleWhereFound } from './testing/page-title';
 import { focusWhenRendered } from '../../shared/utils/focus-when-rendered';
 
 @Component({
@@ -124,6 +125,8 @@ function dialogRef(state: MatDialogState): DialogRefStub {
 }
 
 describe('PageArrivalService', () => {
+  keepTheTitleWhereFound();
+
   let harness: RouterTestingHarness;
   let announcer: jasmine.SpyObj<AnnouncerService>;
   let locale: ReturnType<typeof signal<string>>;

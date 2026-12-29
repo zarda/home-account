@@ -454,8 +454,10 @@
   border-radius: var(--radius-sm);
   transition: background-color 0.2s;
 
-  &:hover {
-    background: var(--surface-hover-active, var(--surface-hover));
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface-hover-active, var(--surface-hover));
+    }
   }
 
   mat-icon {

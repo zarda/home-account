@@ -340,6 +340,29 @@ function quotedUrlConfirm(): ConfirmDialogData {
   };
 }
 
+/** A name of one word no line of a phone's pane holds: a hundred characters and more with no space to break at. */
+const LONG_NAME = 'https://example.com/billing/invoices/2026-07-03/subscription-renewal-annual-plan-reference-A1B2C3D4E5F6';
+
+/**
+ * The other confirms whose sentence quotes a name the account wrote, by the
+ * key each caller reads and the params it fills, the name set to `LONG_NAME`:
+ * a category's, a recurring rule's, a budget's and a goal's Delete, an import
+ * row's Remove, an invitation's Accept, a member's Remove, a household's
+ * Dissolve and a contribution's Delete. Each gets the breaking rule through
+ * the same paragraph the transaction's Delete does (#671).
+ */
+const NAME_QUOTING_CONFIRMS: readonly (readonly [string, Record<string, string | number>])[] = [
+  ['settings.deleteCategoryConfirm', { name: LONG_NAME }],
+  ['settings.deleteRecurringMessage', { name: LONG_NAME }],
+  ['budget.deleteConfirmMessage', { name: LONG_NAME }],
+  ['goal.deleteMessage', { name: LONG_NAME }],
+  ['import.removeRowConfirm', { description: LONG_NAME }],
+  ['household.setup.acceptDisclosure', { from: 'Robin', name: LONG_NAME }],
+  ['household.members.removeMessage', { name: LONG_NAME }],
+  ['household.members.dissolveTypeConfirm', { text: 'DISSOLVE', name: LONG_NAME }],
+  ['household.plans.deleteContributionMessage', { amount: '$1,250.00', date: 'Mar 3, 2026', name: LONG_NAME }],
+];
+
 /** The box round the words of `el` as they are laid out, which a word that cannot break carries past `el`'s own box. */
 function wordsOf(el: HTMLElement): DOMRect {
   const range = document.createRange();
@@ -602,6 +625,34 @@ describe("ConfirmDialogComponent, opened through MatDialog under the app's optio
           .withContext('the tab stops, in order')
           .toEqual([cancel.textContent!.trim(), confirm.textContent!.trim()]);
         expect(document.activeElement).withContext('first focus, on the first button').toBe(cancel);
+      },
+      15000
+    );
+  }
+
+  for (const [key, params] of NAME_QUOTING_CONFIRMS) {
+    it(
+      `breaks the long name ${key} quotes, so the sentence ends inside its container on more than one line with nothing to show sideways, in a ${PHONE_PANE_WIDTHS[0]} by ${PHONE_PANE_HEIGHT} pane`,
+      async () => {
+        configure('en');
+        const t = catalogTranslator('en', { strict: true });
+        const sentence = t(key, params);
+        expect(sentence).withContext('the sentence, which quotes the name').toContain(LONG_NAME);
+        const { content, message } = await open(
+          { ...quotedUrlConfirm(), message: sentence },
+          { width: PHONE_PANE_WIDTHS[0], scale: 1 }
+        );
+        const room = content.getBoundingClientRect();
+
+        expect(message.textContent).withContext('the sentence, as the dialog draws it').toContain(LONG_NAME);
+        expect(content.scrollWidth)
+          .withContext(`the message's container: ${content.scrollWidth} wide inside, ${content.clientWidth} shown`)
+          .toBeLessThanOrEqual(content.clientWidth + 1);
+        expect(wordsOf(message).right).withContext("the words' right edge, inside their container's").toBeLessThanOrEqual(room.right + 0.5);
+        expect(wordsOf(message).left).withContext("the words' left edge, inside their container's").toBeGreaterThanOrEqual(room.left - 0.5);
+        expect(wordsOf(message).height)
+          .withContext('the sentence, on more than one line')
+          .toBeGreaterThan(1.5 * parseFloat(getComputedStyle(message).lineHeight));
       },
       15000
     );

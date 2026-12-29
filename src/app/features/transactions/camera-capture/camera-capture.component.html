@@ -94,35 +94,36 @@
         <div class="image-grid" cdkDropList (cdkDropListDropped)="onImageDrop($event)">
           @for (image of capturedImages(); track image.id; let i = $index) {
             <div class="image-item" cdkDrag [attr.data-photo]="i">
-              <div class="image-number">{{ i + 1 }}</div>
+              <div class="image-number" aria-hidden="true">{{ i + 1 }}</div>
               <img
                 [src]="image.previewUrl"
                 [alt]="'receiptImages.imageNumber' | translate: { index: i + 1, total: capturedImages().length }"
                 class="thumbnail"
               />
               <div class="image-actions">
-                <button
-                  mat-icon-button
-                  type="button"
-                  data-move="up"
-                  (click)="moveImageUp(i)"
-                  [disabled]="i === 0 || isProcessing()"
-                  [attr.aria-label]="'receiptImages.moveImageUp' | translate: { index: i + 1 }"
-                  [title]="'common.moveUp' | translate"
-                >
-                  <mat-icon>arrow_upward</mat-icon>
-                </button>
-                <button
-                  mat-icon-button
-                  type="button"
-                  data-move="down"
-                  (click)="moveImageDown(i)"
-                  [disabled]="i === imageCount() - 1 || isProcessing()"
-                  [attr.aria-label]="'receiptImages.moveImageDown' | translate: { index: i + 1 }"
-                  [title]="'common.moveDown' | translate"
-                >
-                  <mat-icon>arrow_downward</mat-icon>
-                </button>
+                @if (imageCount() > 1) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="move-menu-btn"
+                    [matMenuTriggerFor]="moveMenu"
+                    [disabled]="isProcessing()"
+                    [attr.aria-label]="'receiptImages.moveImageMenu' | translate: { index: i + 1 }"
+                  >
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+
+                  <mat-menu #moveMenu="matMenu">
+                    <button mat-menu-item type="button" [disabled]="i === 0" (click)="moveImageUp(i)">
+                      <mat-icon>arrow_upward</mat-icon>
+                      <span>{{ 'common.moveUp' | translate }}</span>
+                    </button>
+                    <button mat-menu-item type="button" [disabled]="i === imageCount() - 1" (click)="moveImageDown(i)">
+                      <mat-icon>arrow_downward</mat-icon>
+                      <span>{{ 'common.moveDown' | translate }}</span>
+                    </button>
+                  </mat-menu>
+                }
                 <button
                   mat-icon-button
                   color="warn"

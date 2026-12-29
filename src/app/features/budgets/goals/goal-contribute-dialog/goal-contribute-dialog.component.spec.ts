@@ -9,7 +9,7 @@ import { TranslationService } from '../../../../core/services/translation.servic
 import {
   type TranslationStub,
   accessibleName,
-  atExtraLarge,
+  atTextSize,
   catalogTranslator,
   createTranslationStub,
   brokenWords,
@@ -193,11 +193,11 @@ describe('GoalContributeDialogComponent, through its own template', () => {
     expect(dialogRef.close).toHaveBeenCalledWith();
   });
 
-  describe('its Add / Take back group, which drops its glyphs and tick only in a row under 15rem: the full group needs 236.5px at text size 1 and 282.5px at 1.3 in English, and 15rem is 240px and 312px', () => {
+  describe('its Add / Take back group, which drops its glyphs and tick only in a row under 15rem: the full group needs 236.5px at text size 1 and 282.5px at 1.3 in English, and 15rem is 240px, 276px at Large and 312px', () => {
     interface DirectionRow {
       where: string;
       width: number;
-      scale: 1 | 1.3;
+      scale: 1 | 1.15 | 1.3;
       layout: 'full' | 'narrow';
     }
 
@@ -208,6 +208,11 @@ describe('GoalContributeDialogComponent, through its own template', () => {
       { where: 'a 375px phone less 31.2px a side and an 8px scrollbar', width: 304.6, scale: 1.3, layout: 'narrow' },
       { where: 'a 320px phone less 24px a side', width: 272, scale: 1, layout: 'full' },
       { where: 'a 320px phone less 31.2px a side and an 8px scrollbar', width: 249.6, scale: 1.3, layout: 'narrow' },
+      { where: 'the 400px compact dialog at Large, less 27.6px a side', width: 344.8, scale: 1.15, layout: 'full' },
+      { where: 'a 375px phone at Large, less 27.6px a side', width: 319.8, scale: 1.15, layout: 'full' },
+      { where: 'a 375px phone at Large, less 27.6px a side and an 8px scrollbar', width: 311.8, scale: 1.15, layout: 'full' },
+      { where: 'a 320px phone at Large, less 27.6px a side', width: 264.8, scale: 1.15, layout: 'narrow' },
+      { where: 'a 320px phone at Large, less 27.6px a side and an 8px scrollbar', width: 256.8, scale: 1.15, layout: 'narrow' },
     ];
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
@@ -219,7 +224,7 @@ describe('GoalContributeDialogComponent, through its own template', () => {
           const row = group.parentElement as HTMLElement;
           pinToggleFace(el());
           row.style.width = `${width}px`;
-          if (scale === 1.3) atExtraLarge(fixture);
+          if (scale !== 1) atTextSize(fixture, scale);
           fixture.detectChanges();
 
           const segments = Array.from(group.querySelectorAll<HTMLElement>('mat-button-toggle'));

@@ -18,7 +18,7 @@
     [upcoming]="upcomingOccurrences()"
     [baseCurrency]="baseCurrency()"
     [categories]="categoriesMap()"
-    [budgetsNotRead]="budgetsNotRead()"
+    [budgetsNotRead]="recapBudgetsNotRead()"
     [billsNotRead]="recapBillsNotRead()"
   />
 
@@ -48,6 +48,13 @@
         [previousIncome]="previousPeriodData()?.income ?? null"
         [previousExpenses]="previousPeriodData()?.expense ?? null"
       />
+      @if (previousPeriodFailed()) {
+        <app-load-failed
+          class="previous-period-failed"
+          [message]="'dashboard.previousPeriodLoadFailed' | translate"
+          (retry)="retryPreviousPeriod()"
+        />
+      }
     }
 
     @if (arrangedCards().length > 0 || periodReadFailed()) {
@@ -67,6 +74,7 @@
                 [goals]="activeGoals()"
                 [goalsNotRead]="goalsNotRead()"
                 [budgetsNotRead]="budgetsNotRead()"
+                [budgetsFirstReadOut]="budgetsFirstReadOut()"
                 [canRetryLeftOut]="insightsCanRetry()"
                 (retryLeftOut)="retryInsights()"
               >

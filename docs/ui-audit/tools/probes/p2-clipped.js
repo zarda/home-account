@@ -6,7 +6,10 @@
  * span, a shadow or a picture, with its words inside, is not one. Text that
  * is inside an inner box that clips or scrolls is that box's, glyphs are not
  * text, and text for a screen reader alone (`.cdk-visually-hidden`, or a box
- * of 1px or less) is never read as cut. An ellipsis, a line clamp or a tab
+ * of 1px or less) is never read as cut, and neither are the words of a row's
+ * drawer of swipe actions (`.row-swipe-actions`), which stands past the
+ * row's clip by design until a swipe brings it in; the summary counts the
+ * drawers left out. An ellipsis, a line clamp or a tab
  * strip that pages is information, for the walk to judge whether the whole
  * text is reachable (its `title` and `aria-label` are read with it). Boxes of
  * 1px or less are skipped. A dialog still opening or closing is refused, and
@@ -57,6 +60,7 @@
     }
     return false;
   };
+  const leftOut = new Set();
   const cut = (el, onX, onY) => {
     const found = { x: false, y: false, text: [] };
     if (!onX && !onY) return found;
@@ -70,6 +74,8 @@
       if (!n.textContent.trim()) continue;
       const parent = n.parentElement;
       if (!parent || parent.closest('mat-icon, .material-icons, svg, .cdk-visually-hidden')) continue;
+      const drawer = parent.closest('.row-swipe-actions');
+      if (drawer && el.contains(drawer)) { leftOut.add(drawer); continue; }
       const pr = parent.getBoundingClientRect();
       if (pr.width <= 1 || pr.height <= 1) continue;
       if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
@@ -126,6 +132,6 @@
     }, deliberate ? 'info' : 'fail');
   }
 
-  add('(summary)', { boxes, clipped: hard, truncatedOnPurpose: soft, width: window.innerWidth }, hard ? 'fail' : 'pass');
+  add('(summary)', { boxes, clipped: hard, truncatedOnPurpose: soft, drawersLeftOut: leftOut.size, width: window.innerWidth }, hard ? 'fail' : 'pass');
   return rows;
 })()

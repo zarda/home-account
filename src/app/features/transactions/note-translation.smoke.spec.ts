@@ -31,7 +31,7 @@ import { BehaviorSubject } from 'rxjs';
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/services/auth.service';
 import { CurrencyService } from '../../core/services/currency.service';
-import { FakeMediaMatcher, MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion } from '../../core/services/testing';
+import { FakeMediaMatcher, MockAuthService, createMockUser, keepTheThemeWhereFound, provideNoMotion, waitOnPage } from '../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
 
@@ -70,17 +70,7 @@ describe('Note translation doors (emulator smoke test)', () => {
     return menuItems().find(item => (item.textContent ?? '').includes('transactions.viewNote'));
   }
 
-  async function waitFor(label: string, predicate: () => boolean, flush?: () => void, timeoutMs = 15000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      flush?.();
-      if (predicate()) return;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out waiting for: ${label}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
-  }
+  const waitFor = waitOnPage;
 
   /**
    * The transactions page, loaded and showing the seeded row, for a mock user whose id is the

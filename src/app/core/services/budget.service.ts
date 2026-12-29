@@ -4,7 +4,7 @@ import { Observable, map, of } from 'rxjs';
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { StaleReadsService } from './stale-reads.service';
-import { TransactionService } from './transaction.service';
+import { SaveLandedError, TransactionService } from './transaction.service';
 import { CurrencyService } from './currency.service';
 import { getBudgetAlertSeverity } from '../utils/budget-alert.utils';
 import { roundMoney } from '../utils/transaction-aggregation.utils';
@@ -127,7 +127,7 @@ export class BudgetService {
     if (!userId) return of([]);
 
     return this.staleReads.hold('Budgets', 'budgets', () =>
-      this.firestoreService.subscribeToCollection<Budget>(
+      this.firestoreService.subscribeToCollectionAnswers<Budget>(
         this.userBudgetsPath,
         { orderBy: [{ field: 'name', direction: 'asc' }] }
       )
@@ -206,6 +206,9 @@ export class BudgetService {
    * Nothing in the shipped app can deactivate a budget yet, so this cannot
    * fire today — it is here so wiring up archiving later does not have to
    * discover that restore silently reactivates everything.
+   *
+   * A budget stored whose `spent` could not be recalculated rejects with
+   * SaveLandedError; any other rejection came before the write.
    */
   async createBudget(
     data: CreateBudgetDTO,
@@ -249,7 +252,7 @@ export class BudgetService {
         );
       }
 
-      await this.recalculateBudgetSpent(id);
+      await this.spentAfterWrite(id);
 
       return id;
     } finally {
@@ -258,8 +261,24 @@ export class BudgetService {
   }
 
   /**
+   * The recalculation of `spent` after a budget's write has landed. A
+   * failure here is not a failed save: the budget is stored as asked, so the
+   * call rejects with SaveLandedError naming it, and a caller neither says
+   * it was not saved nor creates it again.
+   */
+  private async spentAfterWrite(id: string): Promise<void> {
+    try {
+      await this.recalculateBudgetSpent(id);
+    } catch (error) {
+      throw new SaveLandedError(id, { cause: error });
+    }
+  }
+
+  /**
    * Writes the fields given, and recalculates `spent` when they include one
    * it is derived from: the category, the period, a date or the currency.
+   * Fields written whose recalculation then failed reject with
+   * SaveLandedError; any other rejection came before the write.
    */
   async updateBudget(id: string, data: Partial<CreateBudgetDTO>): Promise<void> {
     this.isLoading.set(true);
@@ -290,7 +309,7 @@ export class BudgetService {
       if (data.categoryId !== undefined || data.period !== undefined ||
           data.startDate !== undefined || data.endDate !== undefined ||
           data.currency !== undefined) {
-        await this.recalculateBudgetSpent(id);
+        await this.spentAfterWrite(id);
       }
     } finally {
       this.isLoading.set(false);

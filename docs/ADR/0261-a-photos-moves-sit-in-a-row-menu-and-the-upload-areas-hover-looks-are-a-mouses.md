@@ -195,6 +195,9 @@ a mouse every look is what it was.
   sidebar
   ([0263](0263-in-the-ios-web-view-a-dialog-follows-the-visual-viewport-a-new-page-opens-at-its-top-and-the-drawers-first-focus-is-the-current-page.md));
   the sweep is its own issue.
+  *2026-12-29: carried out in
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md),
+  with a gate, `hover:check`, to hold it.*
 
 ## Consequences
 
@@ -270,11 +273,22 @@ shots show.
 - **The other 29 stylesheets' `:hover` rules are as they were.** D5 saw a
   tapped tab on Budgets keep a grey tint until the next tap, Material's
   own hover layer.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  every hover rule stands under the query, a gate holds it, and the
+  tapped tab's layer is taken off under `(hover: none)`.*
 - **The camera dialog's photo tiles keep their *Move up* and *Move down*
   arrow buttons.** They are 40px with their spans clear of each other
   (the audit's row A23), another component, and #586 does not name them.
+  *Closed by
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  a tile has one menu button holding the two moves, with the upload
+  area's focus rule.*
 - **The multi-image hint still names only dragging**, never the menu, in
   all three catalogs, as 0200 recorded of the arrows.
+  *Closed by
+  [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+  it names the menu and its two moves, and so does the camera's.*
 - **The held key was driven by a synthetic repeat**, in the spec. No real
   key was held in a browser.
 - **Not heard on a screen reader**, VoiceOver's reading of the button and

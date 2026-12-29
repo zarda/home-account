@@ -355,10 +355,20 @@ an `aborted`.
 - **The budgets fingerprint can cost one generation on a cold load.**
   When the period's rows arrive before the budgets, a summary is written,
   and written again once the budgets arrive.
+  *Closed by
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  the summary waits for the budgets' first read to end and asks once.*
 - **After a refused horizon change the Forecast holds no live read.** It
   keeps its last figures, and they follow no later change to the rules
   until a horizon is pressed.
+  *Closed by
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  the read of the horizon drawn is opened again, once.*
 - **The dashboard's *vs previous period* line still leaves quietly** if
   that read never answers.
+  *Narrowed by
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  a read that fails before it answers draws a line with a *Retry*. One
+  that never answers, or is refused, still leaves quietly.*
 - **Not driven on a device.** The widget's hold is the specs'; no
   simulator run was made.

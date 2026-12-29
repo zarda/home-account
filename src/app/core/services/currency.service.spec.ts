@@ -187,6 +187,22 @@ describe('CurrencyService', () => {
       expect(result).toContain('¥');
     });
 
+    for (const [tag, dinar, bahraini] of [
+      ['en-US', 'KWD\u00a01,234.568', 'BHD\u00a00.500'],
+      ['ja-JP', 'KWD\u00a01,234.568', 'BHD\u00a00.500'],
+      ['zh-TW', 'KWD\u00a01,234.568', 'BHD\u00a00.500'],
+    ] as const) {
+      it(`prints a currency whose minor unit is a thousandth to three decimals, rounded there and padded there, in ${tag}`, () => {
+        spyOn(TestBed.inject(TranslationService), 'getIntlLocale').and.returnValue(tag);
+
+        expect(service.formatCurrency(1234.5678, 'KWD')).withContext('rounded to the third decimal').toBe(dinar);
+        expect(service.formatCurrency(0.5, 'BHD')).withContext('padded to the third decimal').toBe(bahraini);
+        expect(service.formatCurrency(1234.5678, 'KWD'))
+          .withContext("the language's own format, at the currency's own decimals")
+          .toBe(new Intl.NumberFormat(tag, { style: 'currency', currency: 'KWD' }).format(1234.5678));
+      });
+    }
+
     it('should format KRW without decimals', () => {
       const result = service.formatCurrency(1234, 'KRW');
       expect(result).not.toContain('.');

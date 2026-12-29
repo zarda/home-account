@@ -1,12 +1,13 @@
 import { DestroyRef, Injectable, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { AbstractControl, ValidationErrors } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { Subscription, map } from 'rxjs';
 import { Timestamp, deleteField, serverTimestamp } from '@angular/fire/firestore';
 import type { FunctionsError } from '@angular/fire/functions';
-import { FirestoreService } from './firestore.service';
+import { DocumentWithMetadata, FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { ClientGoneService } from './client-gone.service';
 import { PwaService } from './pwa.service';
+import { HeldAnswer, StaleReadsService } from './stale-reads.service';
 import { TranslationService } from './translation.service';
 import { HOUSEHOLD_INVITE_CALLABLE, HouseholdInviteResponse } from './household-invite-callable';
 import { clearLedgerDeviceState } from './ledger-journal';
@@ -34,6 +35,7 @@ import {
   sameStamp,
   toMembership
 } from '../utils/household-index.utils';
+import { swallowed } from '../utils/swallowed.utils';
 
 /** firestore.rules, householdNameValid. */
 export const HOUSEHOLD_NAME_MAX_LENGTH = 60;
@@ -112,7 +114,8 @@ function readSelection(uid: string): string | null {
 function writeSelection(uid: string, householdId: string): void {
   try {
     localStorage.setItem(householdSelectionKey(uid), householdId);
-  } catch {
+  } catch (error) {
+    swallowed(error, 'the selection still holds for this session, and only the next visit loses it');
   }
 }
 
@@ -123,7 +126,8 @@ function writeSelection(uid: string, householdId: string): void {
 function forgetSelection(uid: string): void {
   try {
     localStorage.removeItem(householdSelectionKey(uid));
-  } catch {
+  } catch (error) {
+    swallowed(error, 'storage this client cannot reach is storage it cannot erase either');
   }
 }
 
@@ -170,12 +174,17 @@ const ENDED_ENTRIES = { field: 'endedAt', op: '>' as const, value: new Timestamp
  *   is gone.
  * - `member` with one. An owner's sentInvites() is not part of it and can
  *   trail it by a round trip.
- * - `unavailable` when the household or members listener failed, for a
- *   reason other than the rules ending the membership, before the member
- *   view was first heard. A failure after that keeps the last view. Also
- *   while the read of the account's index stands failed (#675), whatever
- *   was heard before it: with no index there is no saying which households
- *   the account is in, and `none` would offer a member the set-up.
+ * - `unavailable` when the household or members read failed before its
+ *   own first answer, for a reason other than the rules ending the
+ *   membership, with the member view not yet heard. One that fails after
+ *   an answer is held (`StaleReadsService.hold`): the last view stays,
+ *   under the shell's stale line. Also when the read of the account's
+ *   index failed before its first answer, was refused while the account
+ *   is signed in, or ended on a client that shut down, as the own member
+ *   read's ending on such a client does too: with no index there is no
+ *   saying which households the account is in, and `none` would offer a
+ *   member the set-up. An index read that fails after an answer is held
+ *   like the others and changes no status.
  */
 export type HouseholdStatus = 'idle' | 'loading' | 'notLoaded' | 'none' | 'member' | 'unavailable';
 
@@ -224,6 +233,18 @@ const householdPath = (householdId: string) => `households/${householdId}`;
 const membersPath = (householdId: string) => `households/${householdId}/members`;
 const memberPath = (householdId: string, uid: string) => `${membersPath(householdId)}/${uid}`;
 const invitePath = (inviteId: string) => `${INVITES}/${inviteId}`;
+
+/** The owner the household's held reads are warned of under, when one stops after it answered. */
+const HELD_AS = 'HouseholdService';
+
+/**
+ * A document read's snapshot as a held read's answer: the snapshot whole,
+ * since the household reads its flags, and the server's when the listener is
+ * in sync with it.
+ */
+function heldAnswer<T>(snapshot: DocumentWithMetadata<T>): HeldAnswer<DocumentWithMetadata<T>> {
+  return { value: snapshot, fromServer: !snapshot.fromCache };
+}
 const budgetsPath = (householdId: string) => `${householdPath(householdId)}/budgets`;
 const goalsPath = (householdId: string) => `${householdPath(householdId)}/goals`;
 const contributionsPath = (householdId: string, goalId: string) => `${goalsPath(householdId)}/${goalId}/contributions`;
@@ -285,6 +306,7 @@ export class HouseholdService {
   private readonly auth = inject(AuthService);
   private readonly client = inject(ClientGoneService);
   private readonly pwa = inject(PwaService);
+  private readonly staleReads = inject(StaleReadsService);
   private readonly translation = inject(TranslationService);
   private readonly inviteCallable = inject(HOUSEHOLD_INVITE_CALLABLE);
   private readonly injector = inject(Injector);
@@ -478,6 +500,20 @@ export class HouseholdService {
   }
 
   /**
+   * Selects a household a create or a join has just written. The selection
+   * only moves to a household the memberships read lists, and one held
+   * stale after a late failure lists nothing new until it is opened again,
+   * so every read held stale is opened again here
+   * (`StaleReadsService.refresh`, which does nothing with no read marked or
+   * while a refresh is out). Without it the set-up stayed on screen under
+   * its "created" toast and a second press formed a second household.
+   */
+  private selectLanded(householdId: string): void {
+    this.select(householdId);
+    this.staleReads.refresh();
+  }
+
+  /**
    * Forms a household owned by the caller, selects it and returns its id.
    * Refused at MAX_HOUSEHOLDS_PER_ACCOUNT live memberships.
    */
@@ -510,7 +546,7 @@ export class HouseholdService {
       } catch (error) {
         if (!(await this.landedCreate(uid, householdId, error))) throw error;
       }
-      this.select(householdId);
+      this.selectLanded(householdId);
       return householdId;
     });
   }
@@ -565,7 +601,7 @@ export class HouseholdService {
           throw this.joinRefusal(read.invite, error);
         }
       }
-      this.select(householdId);
+      this.selectLanded(householdId);
       const joined = await this.firestore.getDocument<Household>(householdPath(householdId)).catch(() => null);
       return joined?.name || read.invite?.householdName || '';
     });
@@ -761,10 +797,12 @@ export class HouseholdService {
     }
 
     this.preferred.set(readSelection(uid));
-    this.indexSub = this.firestore.subscribeToCollection<IndexData>(indexCollectionPath(uid)).subscribe({
-      next: entries => this.onIndex(entries),
-      error: error => this.indexListenerFailed(error)
-    });
+    this.indexSub = this.staleReads
+      .hold(HELD_AS, 'memberships', () => this.firestore.subscribeToCollectionAnswers<IndexData>(indexCollectionPath(uid)))
+      .subscribe({
+        next: entries => this.onIndex(entries),
+        error: error => this.indexListenerFailed(error)
+      });
     this.receivedSub = this.firestore
       .subscribeToCollection<HouseholdInvite>(INVITES, {
         where: [{ field: 'inviteeUid', op: '==', value: uid }]
@@ -787,17 +825,27 @@ export class HouseholdService {
    * nothing about the memberships, so the index keeps what it last
    * answered and the status reads `unavailable` until the listeners are
    * opened afresh. Either way the selected household's listeners close.
+   *
+   * A failed read arrives here only before the index first answered. One
+   * that follows an answer is held (`StaleReadsService.hold`): the household
+   * stays on show under the shell's stale line, whose Refresh opens the read
+   * again (#675).
    */
   private indexListenerFailed(error: unknown): void {
     this.quietly(error, 'memberships');
     if (readFailed(error) || this.client.gone() || this.refusedWhileSignedIn(error)) {
-      this.indexFailed.set(true);
-      this.followed = null;
-      this.closeMembership();
+      this.membershipsUnknown();
       return;
     }
     this.index.set([]);
     this.followSelection();
+  }
+
+  /** Nothing can say which households the account is in: `unavailable`, with the selected household's listeners closed. */
+  private membershipsUnknown(): void {
+    this.indexFailed.set(true);
+    this.followed = null;
+    this.closeMembership();
   }
 
   /**
@@ -865,17 +913,33 @@ export class HouseholdService {
       return;
     }
     this.setOwnMemberDoc(undefined);
-    this.ownSub = this.firestore
-      .subscribeToDocumentWithMetadata<HouseholdMember>(memberPath(householdId, uid))
+    this.ownSub = this.staleReads
+      .hold(HELD_AS, 'membership', () =>
+        this.firestore.subscribeToDocumentWithMetadata<HouseholdMember>(memberPath(householdId, uid)).pipe(map(heldAnswer))
+      )
       .subscribe({
         next: ({ data, fromCache, hasPendingWrites }) =>
           this.onOwnMember(uid, householdId, data, !fromCache && !hasPendingWrites),
-        error: error => {
-          this.quietly(error, 'membership');
-          this.detachMembership();
-          this.setOwnMemberDoc(null);
-        }
+        error: error => this.ownListenerFailed(error)
       });
+  }
+
+  /**
+   * The own member listener ended with an error that was not held: a
+   * refusal or an abort, which read as the membership being over. On a
+   * client that shut down every listener ends that way, and the memberships
+   * read, when it stands held stale after a late failure, has no listener
+   * left to say so (`indexListenerFailed`), so the ending is read here as
+   * that one would be: `unavailable`, never the set-up.
+   */
+  private ownListenerFailed(error: unknown): void {
+    this.quietly(error, 'membership');
+    if (this.client.gone()) {
+      this.membershipsUnknown();
+      return;
+    }
+    this.detachMembership();
+    this.setOwnMemberDoc(null);
   }
 
   private onOwnMember(uid: string, householdId: string, data: HouseholdMember | null, confirmed: boolean): void {
@@ -969,10 +1033,16 @@ export class HouseholdService {
     this.answer(shown);
   }
 
+  /**
+   * The membership has ended. A memberships read held stale would go on
+   * listing it, and the view would stay on a household the account is out
+   * of, so the held reads are opened again as for `selectLanded`.
+   */
   private answer(shown: ReadonlySet<string>): void {
     const lost = untracked(this.lostSet);
     for (const householdId of shown) if (lost.has(householdId)) this.answered.add(householdId);
     this.liftAnswered();
+    this.staleReads.refresh();
   }
 
   private attachMembership(uid: string, householdId: string, member: HouseholdMember): void {
@@ -981,22 +1051,28 @@ export class HouseholdService {
     this.detachMembership();
     this.membershipKey = key;
 
-    this.householdSub = this.firestore.subscribeToDocumentWithMetadata<Household>(householdPath(householdId)).subscribe({
-      next: ({ data, fromCache, hasPendingWrites }) => {
-        if (data) {
-          this.setHouseholdDoc(data);
-          this.refreshIndexName(uid, data);
-          return;
-        }
-        if (!fromCache && !hasPendingWrites) this.setHouseholdDoc(null);
-        else if (this.householdDoc() === undefined) this.setHouseholdDoc(null, true);
-      },
-      error: error => this.membershipListenerFailed(error, 'household')
-    });
-    this.membersSub = this.firestore
-      .subscribeToCollection<HouseholdMember>(membersPath(householdId), {
-        where: [{ field: 'since', op: '==', value: member.since }]
-      })
+    this.householdSub = this.staleReads
+      .hold(HELD_AS, 'household', () =>
+        this.firestore.subscribeToDocumentWithMetadata<Household>(householdPath(householdId)).pipe(map(heldAnswer))
+      )
+      .subscribe({
+        next: ({ data, fromCache, hasPendingWrites }) => {
+          if (data) {
+            this.setHouseholdDoc(data);
+            this.refreshIndexName(uid, data);
+            return;
+          }
+          if (!fromCache && !hasPendingWrites) this.setHouseholdDoc(null);
+          else if (this.householdDoc() === undefined) this.setHouseholdDoc(null, true);
+        },
+        error: error => this.membershipListenerFailed(error, 'household')
+      });
+    this.membersSub = this.staleReads
+      .hold(HELD_AS, 'members', () =>
+        this.firestore.subscribeToCollectionAnswers<HouseholdMember>(membersPath(householdId), {
+          where: [{ field: 'since', op: '==', value: member.since }]
+        })
+      )
       .subscribe({
         next: members => this.memberDocs.set([...members].sort(ownerThenJoined)),
         error: error => this.membershipListenerFailed(error, 'members')
@@ -1021,7 +1097,9 @@ export class HouseholdService {
    * membership ends. The listeners close, and the same membership is not
    * asked for again; the own member document says whether access was lost.
    *
-   * Any other failure says nothing about the membership. The listeners
+   * Any other failure says nothing about the membership, and reaches here
+   * only from a listener that had not answered yet: one that had is held
+   * under the stale mark and keeps what it gave (#675). The listeners
    * close, the view keeps what was last heard (`unavailable` while it had
    * heard nothing), and the next own-member emission attaches afresh.
    */

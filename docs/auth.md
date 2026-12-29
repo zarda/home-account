@@ -312,6 +312,32 @@ category's budgets and forgets the record. Until then the budget's stored
 *spent* still counts the row
 ([ADR 0278](ADR/0278-a-delete-whose-commit-landed-stays-deleted-and-its-budget-stays-owed.md)).
 
+**An Undo over a row the resume is deleting.** The resume leaves a row
+alone while a page holds its lock, but a reader can restore a row and
+confirm its delete again while the resume is already deleting it. The
+resume tells the page of each delete it makes
+(`PendingDeleteService.finishingKept`), and an Undo pressed over such a row
+waits for that delete: made, or landed with its budget owed, the row stays
+gone and an error notice says *Couldn't restore {{description}}: it was
+already deleted* (`transactions.undoTooLate`), the delete ends `too-late`,
+and the page refreshes its window so the header's count is read again and
+hands focus on from the notice; failed, the row is restored as ever, for
+the account that asked while it is still signed in by the signal and by the
+SDK's session; failed with it no longer signed in, another tab's sign-out
+included, nothing is announced, the delete ends `signed-out` and its record
+is forgotten, its reader having taken it back. A window that ends, or a flush, waits for that
+delete too and sends none of its own unless it failed: made, the page's
+delete ends `deleted-before`, carried out with no delete of the page's own,
+and the page refreshes its window as it does for `too-late`, since no
+mutation follows to start the count read that lets the hidden row go; with
+its budget owed, the same, its record marked `landed`. Made by the time the
+account that asked is no longer signed in, under an Undo or a window's end
+alike, the delete ends `signed-out` with nothing said and its record kept
+for that account's next start. The page's request for a row's lock carries an abort signal, so a
+request still queued behind another holder when the delete settles leaves
+the queue, and another tab's start no longer skips the row for it
+([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
+
 The resume is armed at each change to a signed-in account, a sign-out and a
 sign-in again in the same tab included, and at each return online
 (`armPendingDeleteResume` in `app.config.ts`). Each account keeps its own run
@@ -355,7 +381,11 @@ revoked or expired token or a disabled account:
   had drawn anything.
 - **In the iOS app nothing reloads** (`PAGE_RELOAD` is null there). The reader
   stays on the page they are on until their next page change, which now lands
-  on `/login`. Nothing watches the session between navigations: a page that
+  on `/login`. Until then the page keeps what it showed and says nothing:
+  each of its listeners is refused `permission-denied` and ends quietly,
+  which `dashboard-shutdown.smoke.spec.ts` drives on the emulators under
+  `/dashboard`
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). Nothing watches the session between navigations: a page that
   left at once would race the three sign-out paths, and ADR 0218 names it as
   left open.
 

@@ -123,6 +123,18 @@ describe('MemberChipComponent', () => {
     expect(element().querySelector('.member-avatar')).withContext('an avatar all the same').not.toBeNull();
   });
 
+  it('numbers a member who gave no name when the list gives their place among the nameless, and leaves a given name as it is', () => {
+    show({ uid: 'anon', displayName: '  ' });
+    fixture.componentRef.setInput('listNumber', 2);
+    fixture.detectChanges();
+
+    expect(spoken()).toBe(`household.unnamedMemberNumbered:${JSON.stringify({ n: 2 })}`);
+
+    show({ uid: 'kai', displayName: 'Kai Lin' });
+
+    expect(spoken()).toBe('Kai Lin');
+  });
+
   it('keeps a long name whole, wrapping rather than cut', () => {
     const name = 'Maximiliane-Alexandra Wolfeschlegelsteinhausenbergerdorff';
     show({ uid: 'long', displayName: name });

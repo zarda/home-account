@@ -11,7 +11,8 @@ import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcu
 import { MainLayoutComponent } from './main-layout.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
-import { createTranslationStub, expectOneRule, pinToggleFace, provideNoMotion, provideNoPendingDelete, styleRules, textLines } from '../../../core/services/testing';
+import { createTranslationStub, expectOneRule, pinToggleFace, provideNoMotion, provideNoPendingDelete, styleRules, textLines, catalogTranslator } from '../../../core/services/testing';
+import { quotedTransactionName } from '../../../core/utils/transaction-display.utils';
 import { ActionNotice, NotificationService } from '../../../core/services/notification.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
@@ -876,14 +877,14 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
    * Raises a notice with an action above the phone's bar, over a home indicator's 34px inset, and hands its parts to
    * `read`; the notice and the inset go afterwards, whatever `read` did.
    */
-  async function withNotice(message: string, read: (raised: RaisedNotice) => void | Promise<void>): Promise<void> {
+  async function withNotice(message: string, read: (raised: RaisedNotice) => void | Promise<void>, action = 'Undo'): Promise<void> {
     document.documentElement.style.setProperty('--safe-bottom', '34px');
     let notice: ActionNotice | undefined;
     try {
       fixture.detectChanges();
       breakpoint$.next(state([MOBILE]));
       fixture.detectChanges();
-      notice = TestBed.inject(NotificationService).withAction(message, 'Undo');
+      notice = TestBed.inject(NotificationService).withAction(message, action);
       let undone = 0;
       notice.onAction(() => (undone += 1));
       await settled();
@@ -1021,6 +1022,38 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
       await expectWholeInItsWindow(raised);
     });
   });
+
+  for (const [locale, name] of [
+    ['ja', 'スターバックス コーヒー 渋谷スクランブルスクエア店'],
+    ['tc', '星巴克咖啡 台北車站微風門市'],
+  ] as const) {
+    it(`keeps the delete notice in ${locale}'s own words, and its action, whole inside a 320px window: the sentence on lines the label holds, the action's words on one line beside it, and a tap on it pressing it (#671)`, async () => {
+      const t = catalogTranslator(locale, { strict: true });
+      const message = t('transactions.deleted', { description: quotedTransactionName(name, t) });
+      const action = t('common.undo');
+      expect(message).withContext('the sentence, which quotes the row').toContain(name);
+
+      await withNotice(
+        message,
+        async raised => {
+          holdTo320(raised);
+
+          expect(raised.undo.textContent?.trim()).withContext("the action's words").toBe(action);
+          expect(textLines(raised.undo)).withContext("the lines the action's words take").toBe(1);
+          expect(raised.label.scrollWidth).withContext("the label's words against its box, across").toBeLessThanOrEqual(raised.label.clientWidth);
+          expect(raised.label.getBoundingClientRect().right)
+            .withContext("the label's end edge, before the action's start")
+            .toBeLessThanOrEqual(raised.undo.getBoundingClientRect().left + 0.5);
+          const box = raised.container.getBoundingClientRect();
+          const words = raised.label.getBoundingClientRect();
+          expect(words.top).withContext("the label's top, inside the notice").toBeGreaterThanOrEqual(box.top - 0.5);
+          expect(words.bottom).withContext("the label's foot, inside the notice").toBeLessThanOrEqual(box.bottom + 0.5);
+          await expectWholeInItsWindow(raised);
+        },
+        action
+      );
+    });
+  }
 
   /** The rules outside any media query whose selector is `selector` and that declare `property`. */
   const declaring = (selector: string, property: string): CSSStyleRule[] =>

@@ -2,7 +2,7 @@ import { ANIMATION_MODULE_TYPE, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { provideNoMotion } from './index';
+import { needsMotion, provideNoMotion } from './index';
 
 @Component({ selector: 'app-no-motion-host', template: '<p>host</p>' })
 class HostComponent {}
@@ -50,5 +50,32 @@ describe('provideNoMotion', () => {
     await fixture.whenStable();
 
     expect(panes()).toBe(0);
+  });
+});
+
+describe('needsMotion', () => {
+  const answering = (reduced: boolean): void => {
+    const matchMedia = window.matchMedia.bind(window);
+    spyOn(window, 'matchMedia').and.callFake((query: string) =>
+      query.includes('prefers-reduced-motion') ? ({ matches: reduced, media: query } as MediaQueryList) : matchMedia(query)
+    );
+  };
+
+  it('marks the case pending, with why, on a page that asks for reduced motion', () => {
+    answering(true);
+    const marked = spyOn(globalThis as unknown as { pending: typeof pending }, 'pending');
+
+    needsMotion();
+
+    expect(marked).toHaveBeenCalledOnceWith(jasmine.stringContaining('(prefers-reduced-motion: reduce)'));
+  });
+
+  it('lets the case run on a page that does not', () => {
+    answering(false);
+    const marked = spyOn(globalThis as unknown as { pending: typeof pending }, 'pending');
+
+    needsMotion();
+
+    expect(marked).not.toHaveBeenCalled();
   });
 });

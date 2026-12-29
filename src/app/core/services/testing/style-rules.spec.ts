@@ -1,4 +1,4 @@
-import { expectOneRule, rulesUnder, underRule, withInlineStyle } from './style-rules';
+import { expectOneRule, outranks, rulesUnder, specificityOf, underRule, withInlineStyle } from './style-rules';
 
 describe('style-rules', () => {
   const made: HTMLElement[] = [];
@@ -116,6 +116,35 @@ describe('style-rules', () => {
 
       expect(during).withContext('while fn runs').toBe('rgb(2, 2, 2)');
       expect(node.style.cssText).withContext('after').toBe('');
+    });
+  });
+
+  describe('specificityOf', () => {
+    it('counts ids, then classes, attribute selectors and pseudo-classes, then element names and pseudo-elements', () => {
+      expect(specificityOf('.a')).toEqual([0, 1, 0]);
+      expect(specificityOf('#a .b[dir=rtl]:hover')).toEqual([1, 3, 0]);
+      expect(specificityOf('mat-dialog-actions.mat-mdc-dialog-actions')).toEqual([0, 1, 1]);
+      expect(specificityOf(':root .a > button + a ~ p')).toEqual([0, 2, 3]);
+      expect(specificityOf('.a::after')).toEqual([0, 1, 1]);
+      expect(specificityOf('.chip[_ngcontent-abc-1]:focus-visible')).toEqual([0, 3, 0]);
+    });
+
+    it('refuses a selector with a functional pseudo-class, whose weight is its argument\'s', () => {
+      expect(() => specificityOf('.a:not(.b)')).toThrowError(/functional pseudo-class/);
+      expect(() => specificityOf('.row:has(> button)')).toThrowError(/functional pseudo-class/);
+    });
+  });
+
+  describe('outranks', () => {
+    it('is decided by the first place that differs, ids before classes before types', () => {
+      expect(outranks([1, 0, 0], [0, 9, 9])).toBeTrue();
+      expect(outranks([0, 2, 0], [0, 1, 5])).toBeTrue();
+      expect(outranks([0, 1, 1], [0, 1, 0])).toBeTrue();
+      expect(outranks([0, 1, 0], [0, 2, 0])).toBeFalse();
+    });
+
+    it('is false for two equal weights, which the order of the sheets decides', () => {
+      expect(outranks([0, 2, 1], [0, 2, 1])).toBeFalse();
     });
   });
 });

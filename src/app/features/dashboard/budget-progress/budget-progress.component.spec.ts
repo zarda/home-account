@@ -36,6 +36,7 @@ import {
   withScheme,
   withTheme,
   provideNoMotion,
+  expectPainted,
 } from '../../../core/services/testing';
 
 /**
@@ -269,12 +270,7 @@ describe('BudgetProgressComponent', () => {
             expect(paintedBackground(row))
               .withContext(`${theme} row`)
               .toEqual(channels(tokenValue('--surface-subtle')).rgb);
-            expect(ratio(paintedColor(percentage), paintedBackground(percentage)))
-              .withContext(`${theme} ${severity.name} on the row`)
-              .toBeGreaterThanOrEqual(4.5);
-            expect(getComputedStyle(percentage).color)
-              .withContext(`${theme} ${severity.name}`)
-              .toBe(tokenValue(severity.token));
+            expectPainted(percentage, severity.token, `${theme} ${severity.name} on the row`);
           });
         }
       }
@@ -292,11 +288,8 @@ describe('BudgetProgressComponent', () => {
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
           try {
-            expect(ratio(paintedColor(link), paintedBackground(link)))
-              .withContext(`${theme} Manage at rest on the card`)
-              .toBeGreaterThanOrEqual(4.5);
+            expectPainted(link, '--color-accent', `${theme} Manage at rest on the card`);
             const rest = getComputedStyle(link).color;
-            expect(rest).withContext(`${theme} Manage at rest`).toBe(tokenValue('--color-accent'));
 
             link.style.color = hoverValue(link, '.view-all-link', 'color');
             expect(ratio(paintedColor(link), paintedBackground(link)))
@@ -319,12 +312,7 @@ describe('BudgetProgressComponent', () => {
             ['name', name, '--text-primary'],
             ['amounts', amounts, '--text-muted'],
           ] as const) {
-            expect(ratio(paintedColor(el), paintedBackground(el)))
-              .withContext(`${theme} ${label} on the row`)
-              .toBeGreaterThanOrEqual(4.5);
-            expect(getComputedStyle(el).color)
-              .withContext(`${theme} ${label}`)
-              .toBe(tokenValue(token));
+            expectPainted(el, token, `${theme} ${label} on the row`);
           }
         });
       }

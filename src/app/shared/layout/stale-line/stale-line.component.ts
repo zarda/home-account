@@ -41,6 +41,10 @@ const PAGE_HEADINGS = ['h1.page-title', 'h1'] as const;
  * no page to reload, there is no button and the sentence goes on, on a line
  * of its own, to say to close the app and open it again.
  *
+ * The box draws an edge in the colour of its words, as the offline line's
+ * does: the fill alone reads 1.02:1 against the page in light, and no fill
+ * is painted at all in forced colours, where a border still is.
+ *
  * When the button leaves while it holds focus, focus goes to the page's
  * heading in place of the document, without scrolling the page up to it;
  * focus the reader had put anywhere else stays there.
@@ -74,7 +78,8 @@ const PAGE_HEADINGS = ['h1.page-title', 'h1'] as const;
       flex-flow: row wrap;
       align-items: center;
       gap: 8px 12px;
-      padding: 12px 16px;
+      padding: 11px 15px;
+      border: 1px solid var(--color-warning-text);
       border-radius: var(--radius-md);
       background: var(--color-warning-light);
       color: var(--color-warning-text);

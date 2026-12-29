@@ -19,6 +19,7 @@ import { APP_BREAKPOINTS } from '../../../core/layout/breakpoints';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { filter, map, Subscription } from 'rxjs';
+import { swallowed } from '../../../core/utils/swallowed.utils';
 
 /** localStorage key: the '?' hint was retired on this device. */
 const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
@@ -30,8 +31,63 @@ const SHORTCUTS_HINT_KEY = 'homeaccount.shortcuts-hint-dismissed';
  */
 const SCROLLED_AWAY = 'scrolled-away';
 
-/** The events only a reader's own scroll raises: a script's or the browser's move of the page raises neither. */
-const READER_SCROLLS = ['wheel', 'touchmove'] as const;
+/**
+ * The events only a reader's own scroll raises: a script's or the browser's move of the page raises none
+ * of them. A `keydown` counts only for a key that scrolls a page (scrollsThePage).
+ */
+const READER_SCROLLS = ['wheel', 'touchmove', 'keydown'] as const;
+
+/** The keys a browser scrolls the page by. Enter is not one: it is what followed the link that navigated. */
+const SCROLLING_KEYS: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  ' ',
+]);
+
+/**
+ * Where every scrolling key is the control's own and scrolls no page: a field, where it moves the caret,
+ * types a space or changes a choice, and the widgets whose arrows, Home, End and page keys move a
+ * choice, an option or an item. A press on one of them, or on anything inside it, is not the reader
+ * scrolling.
+ */
+const KEEPS_ITS_KEYS = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[role="combobox"]',
+  '[role="listbox"]',
+  '[role^="menu"]',
+].join(', ');
+
+/**
+ * Where Space, the arrows, Home and End are the control's own and the page keys are not: a button, which
+ * Space presses, and a tab, whose arrows, Home and End change the tab. Neither takes Page Up or Page
+ * Down, so the browser scrolls the page for them there as anywhere.
+ */
+const KEEPS_ALL_BUT_THE_PAGE_KEYS = 'button, [role="tab"]';
+
+/** The two keys a button and a tab leave to the page (KEEPS_ALL_BUT_THE_PAGE_KEYS). */
+const PAGE_KEYS: ReadonlySet<string> = new Set(['PageUp', 'PageDown']);
+
+/**
+ * Whether an event heard between a navigation's two resets is the reader scrolling: any wheel or touch
+ * move, and a press of a scrolling key outside a control that keeps the key for itself (KEEPS_ITS_KEYS,
+ * and KEEPS_ALL_BUT_THE_PAGE_KEYS for a key that is no page key). A control that keeps every key wins
+ * over a button or a tab around or inside it, as a menu's item is a button. With Ctrl or Alt held the
+ * key is a shortcut of the browser's or the app's.
+ */
+function scrollsThePage(event: Event): boolean {
+  if (!(event instanceof KeyboardEvent)) return true;
+  if (!SCROLLING_KEYS.has(event.key) || event.ctrlKey || event.altKey) return false;
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest(KEEPS_ITS_KEYS)) return false;
+  return PAGE_KEYS.has(event.key) || !target?.closest(KEEPS_ALL_BUT_THE_PAGE_KEYS);
+}
 
 /**
  * When the toolbar runs short, the wordmark gives way and never the buttons: search and the account
@@ -236,13 +292,13 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
    * Puts the page at its top once more after the arrived page has rendered. At `NavigationEnd` the page
    * has drawn nothing, so an offset the browser gives its content as it arrives comes after the first
    * reset. A page that claimed its arrival lands the reader on a section of its own, and a reader who has
-   * scrolled since chose where to be: neither is moved.
+   * scrolled since, by wheel, by touch or by a scrolling key, chose where to be: neither is moved.
    */
   private scrollToTopOnceRendered(): void {
     this.stopHearingReader();
     let readerScrolled = false;
-    const heard = (): void => {
-      readerScrolled = true;
+    const heard = (event: Event): void => {
+      if (scrollsThePage(event)) readerScrolled = true;
     };
     this.ngZone.runOutsideAngular(() =>
       READER_SCROLLS.forEach(type => document.addEventListener(type, heard, { capture: true, passive: true }))
@@ -443,7 +499,8 @@ export class HeaderComponent implements OnInit, OnDestroy, AfterViewInit {
     this.shortcutsHintDismissed.set(true);
     try {
       localStorage.setItem(SHORTCUTS_HINT_KEY, 'true');
-    } catch {
+    } catch (error) {
+      swallowed(error, 'when storage refuses the write the dismissal lasts as long as this header');
     }
   }
 

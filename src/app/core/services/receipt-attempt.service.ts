@@ -19,6 +19,7 @@ import {
   ImportProvenance,
   ReceiptDoor,
   ReceiptFailureClass,
+  namedByImages,
 } from '../../models';
 
 /** The three failures the pipeline decides itself, with no error to classify. */
@@ -276,7 +277,7 @@ export class ReceiptAttemptService {
       importedAt: Timestamp.now(),
       source: 'image',
       fileType: kind,
-      fileName: files[0]?.name ?? '',
+      ...namedByImages(files),
       fileSize: files.reduce((sum, f) => sum + f.size, 0),
       transactionCount: 0,
       successCount: 0,

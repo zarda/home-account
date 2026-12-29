@@ -145,6 +145,10 @@ formats.
   callback reads `context.parsed.y ?? 0`, as it did before this record,
   where Forecast's now prints no line. Whether its series can hold such a
   point was not read.
+  *Closed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  both charts read their points by index, and Chart.js leaves a skipped
+  point out of the tooltip, so neither answer is drawn.*
 - **The unit cases call the label callback.** They hand it a point and
   read the string beside the table's cell. The emulator case and the
   browser run below make a point of a drawn chart active and read the
@@ -153,7 +157,15 @@ formats.
 - **Two currencies were read**, the dollar and the yen, in English. A
   currency with three decimals, and the figure in Japanese and Traditional
   Chinese, were not.
+  *Narrowed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  a currency of three decimals is read through the formatter in three
+  languages and through each chart's label callback.*
 - **No other chart's tooltip was looked at.**
+  *Closed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  Monthly Comparison's prints its table's figure, and the dashboard's
+  donut prints the share its rows print.*
 - **A tooltip is a pointer's.** The table is what a keyboard or a screen
   reader gets, as 0249 has it.
 - **No device was used.**

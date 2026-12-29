@@ -20,7 +20,9 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
+import { SaveLandedError } from '../../../core/services/transaction.service';
+import { joinSentences } from '../../../core/utils/import-review.utils';
 import { pendingSave } from '../../../core/utils/pending-save';
 import { Budget, CreateBudgetDTO, BudgetPeriod, baseCurrencyOf} from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -158,11 +160,19 @@ export class BudgetFormComponent implements OnInit {
    * nothing, and a failure is still reported, since the budget the reader was told would be saved
    * was not. A save that closes the form says what was saved, by the budget's own name; one that
    * lands after Cancel closed the form says nothing more, Cancel having said it would be saved.
+   *
+   * A write that landed while the recalculation of `spent` after it failed (SaveLandedError) is a
+   * save made: the form closes and counts the budget as it does after any save, since a second
+   * press of Save would create a second budget, and the notice adds that the spent amount was not
+   * updated. *Couldn't save budget …* is said only of a write that did not land, and names the
+   * budget by the name that was submitted, read before the write and not from the field after it.
    */
   async onSubmit(): Promise<void> {
     if (this.form.invalid || this.isSubmitting()) return;
 
     this.isSubmitting.set(true);
+    const name = String(this.form.value.name ?? '').trim();
+    let spentOwed = false;
 
     try {
       const formValue = this.form.value;
@@ -180,22 +190,34 @@ export class BudgetFormComponent implements OnInit {
         budgetData.startDate = formValue.startDate;
       }
 
-      if (this.data.mode === 'add') {
-        await this.budgetService.createBudget(budgetData);
-        this.analytics.trackBudgetCreate();
-      } else if (this.data.budget) {
-        await this.budgetService.updateBudget(this.data.budget.id, budgetData);
+      try {
+        if (this.data.mode === 'add') {
+          await this.budgetService.createBudget(budgetData);
+        } else if (this.data.budget) {
+          await this.budgetService.updateBudget(this.data.budget.id, budgetData);
+        }
+      } catch (error) {
+        if (!(error instanceof SaveLandedError)) throw error;
+        console.warn('[BudgetForm] Saved, with its spent amount not recalculated:', error);
+        spentOwed = true;
       }
+      if (this.data.mode === 'add') this.analytics.trackBudgetCreate();
 
       this.dialogRef.close(true);
       if (!this.closedUnsaved) {
-        this.notifications.success(
-          this.translationService.t(this.data.mode === 'add' ? 'budget.created' : 'budget.saved', { name: budgetData.name })
-        );
+        const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
+        const saved = t(this.data.mode === 'add' ? 'budget.created' : 'budget.saved', { name });
+        if (spentOwed) {
+          this.notifications.success(joinSentences(t, saved, t('budget.spentNotUpdated')), {
+            durationMs: NOTIFICATION_DURATION_MS.success + NOTICE_MS_PER_EXTRA_SENTENCE,
+          });
+        } else {
+          this.notifications.success(saved);
+        }
       }
     } catch (error) {
       console.error('[BudgetForm] Save failed:', error);
-      this.notifications.error(this.translationService.t('common.error'));
+      this.notifications.error(this.translationService.t('budget.saveFailed', { name }));
     } finally {
       this.isSubmitting.set(false);
     }

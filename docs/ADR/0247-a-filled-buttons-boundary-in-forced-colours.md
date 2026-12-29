@@ -239,8 +239,15 @@ for the outline as it stood when this was written.
   border and holds its outline to its twin's, but no value was read, so
   whether a stroked button draws one line or two in forced colours is not
   stated here.
+  *Closed by
+  [0319](0319-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md):
+  one line, its 1px border, and no outline at rest.*
 - **The tonal button, the FAB and the mini FAB were not read at rest.**
   Material's rule names the tonal button; the app's FABs were not read in
   forced colours by 0201 either.
+  *Closed by
+  [0319](0319-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md):
+  the FAB and the mini FAB are read at rest; the app has no tonal button
+  (0246).*
 - **No browser reading.** Forced colours are not read in any journey; the
   lane stands for them.

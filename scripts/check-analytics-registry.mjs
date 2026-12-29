@@ -27,12 +27,16 @@
  * are read between markers (`analytics-params`, `analytics-dimensions`), the
  * way the registry and screen tables are. Each row of the Parameter values
  * table also lists exactly the values the taxonomy declares for its
- * parameter, across every event that declares it (`valueCellProblems`).
+ * parameter, across every event that declares it (`valueCellProblems`). A
+ * digit range in a cell stands for each of its numbers, written with an en
+ * dash or a hyphen, between two backticked numbers or inside one pair of
+ * backticks (`expandDigitRanges`).
  *
  * And every value the taxonomy declares has to be written as a quoted literal
- * by something its event's senders import: a file that calls the event's
- * wrapper, or a file such a file reaches by relative imports, re-exports and
- * `import()`, never a testing helper or a skipped file (`senderGraphs`,
+ * within reach of its event's senders: in a file that calls the event's
+ * wrapper, a file such a file names in a relative import, re-export or
+ * `import()`, or a file one of those names in turn, and no further
+ * (`VALUE_REACH`), never a testing helper or a skipped file (`senderGraphs`,
  * `valueProblems`). Otherwise the taxonomy (and with it the GA4 dimension)
  * advertises a value no sender can produce.
  *
@@ -42,21 +46,29 @@
  *
  * `--self-test` runs each comparison above over synthetic files and documents
  * (the parameter lists, the value cells, the senders' graph, the testing
- * helpers, the template rule and the loader) and exits before anything reads
- * the repository. It holds the pure checks only. The
- * main section that turns what each returns into failures, and the event and
- * screen checks written inline there, are held by a live run alone: a loop
- * deleted from it, such as the one over valueCellProblems, still passes the
- * self-test.
+ * helpers, the template rule and the loader). It also runs `run()`, the whole
+ * check, over a small synthetic tree handed in through the reader `run()`
+ * takes: once agreeing, then once for each early stop and each comparison,
+ * with the one thing changed that the comparison exists to catch, so a loop
+ * deleted from `run()` fails the self-test. Of the repository it reads one
+ * thing: that each file, directory and skipped path `run()` names
+ * (`RUN_INPUTS`) exists.
  *
  * What it deliberately cannot see:
  *   - Which event a value cell's word belongs to. A cell is held to its
  *     parameter's values across every event, so a word the `action` cell
  *     files under the wrong event passes.
  *   - Whether the event's own sender can produce a declared value. Its
- *     senders' import graph is a floor: it runs to any depth and through
- *     type-only imports, so a common word (`none`) that some file in it
- *     writes passes for every sender that reaches the file.
+ *     senders' reach is a floor: it runs two imports out and through
+ *     type-only imports, and a quote counts wherever it stands, a type
+ *     included, so a common word (`none`) that some file within reach
+ *     writes passes for every sender that reaches the file. A value first
+ *     written three imports from every sender fails, though the sender
+ *     could be handed it: it is then written, or typed, nearer.
+ *   - What `DISK` does: the reader the live run hands `run()`, the walk
+ *     under src/app and the three reads, is held by the live run alone.
+ *   - A range written any other way (`0` to `5`, `0..5`): its ends read as
+ *     two values, and the cell fails for the numbers between.
  *   - Whether a parameter the wrapper fills from a boolean or a number
  *     (`has_tags`, `receipt_image_count`) can take each declared value: such a
  *     list is never looked for (`isCoerced`).
@@ -115,14 +127,37 @@ const TABLE_ROW =
 /** `path: 'dashboard'` in the routes file. Redirects are filtered by the caller. */
 const ROUTE_PATH = /path:\s*'([^']*)'/g;
 
-const failures = [];
+/** The two tables of the doc run() reads itself, each between its own markers. */
+const REGISTRY_MARKER = 'analytics-registry';
+const SCREENS_MARKER = 'analytics-screens';
 
 /**
- * Records a failure to print. One marked `template` is a tracking call made from a template; it
- * is fixed in the component's class, so it alone asks for no change to the doc or the taxonomy.
+ * Everything run() reads by a fixed name: the three files, the directory it walks, and the files
+ * it skips. The self-test holds each to a path that exists, and each list to one that is not
+ * empty.
  */
-function fail(message, sites = [], { template = false } = {}) {
-  failures.push({ message, sites, template });
+const RUN_INPUTS = { files: [TAXONOMY, ROUTES, DOC], directories: [SOURCE_DIR], skipped: SKIP_PREFIXES };
+
+/** TypeScript's "'{0}' expected.": something is missing before the token the diagnostic starts at. */
+const EXPECTED_BEFORE = 1005;
+
+/**
+ * The 1-based line a syntax error is reported at. TypeScript starts a diagnostic at the token it
+ * could not place; when what is wrong is something left out before that token (a comma after an
+ * event's closing brace), the token stands on a later line, past any blank lines and comments. So
+ * for that diagnostic the line is where the token before it ends, found by scanning the file's
+ * tokens up to the diagnostic. Every other error is the fault of the token it starts at, and is
+ * reported there.
+ */
+function faultLine(sourceFile, diagnostic) {
+  const lineAt = position => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
+  if (diagnostic.code !== EXPECTED_BEFORE) return lineAt(diagnostic.start);
+  const scanner = ts.createScanner(ts.ScriptTarget.ES2022, true, ts.LanguageVariant.Standard, sourceFile.text);
+  let end = null;
+  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken && scanner.getTokenStart() < diagnostic.start; kind = scanner.scan()) {
+    end = scanner.getTokenEnd();
+  }
+  return end === null ? lineAt(diagnostic.start) : lineAt(Math.max(0, end - 1));
 }
 
 /**
@@ -131,7 +166,7 @@ function fail(message, sites = [], { template = false } = {}) {
  * parser: importing the `.ts` itself makes Node warn that package.json names no module type. A
  * module loaded from a `data:` URL resolves no relative specifier, so the file must import
  * nothing, and one that imports anything, a type included, is refused by name. A file that does
- * not parse is refused at its first syntax error, because transpileModule repairs what it can
+ * not parse is refused at its first syntax error, on the line faultLine() gives it, because transpileModule repairs what it can
  * and would hand the check an object the compiler rejects. A file that throws as it loads, or
  * that exports no `ANALYTICS_EVENTS` object, is refused by name too.
  */
@@ -147,10 +182,7 @@ async function loadTaxonomy(source) {
   });
   const syntax = diagnostics.find(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error);
   if (syntax) {
-    const line =
-      syntax.file && syntax.start !== undefined
-        ? `:${syntax.file.getLineAndCharacterOfPosition(syntax.start).line + 1}`
-        : '';
+    const line = syntax.file && syntax.start !== undefined ? `:${faultLine(syntax.file, syntax)}` : '';
     throw new Error(`${TAXONOMY}${line} does not parse: ${ts.flattenDiagnosticMessageText(syntax.messageText, ' ')}`);
   }
   const module = await import(
@@ -165,6 +197,7 @@ async function loadTaxonomy(source) {
   return events;
 }
 
+/** The `.ts` files but specs, and the `.html` files, under a directory, at any depth. */
 function walk(dir) {
   const out = [];
   for (const entry of readdirSync(dir)) {
@@ -447,14 +480,24 @@ function parameterProblems(taxonomy, docText) {
   return problems;
 }
 
-/** A value cell's digit range, `0`–`5`: it stands for each whole number from one end to the other. */
-const DIGIT_RANGE = /`(\d+)`–`(\d+)`/g;
+/**
+ * A value cell's digit range: it stands for each whole number from one end to the other. Written
+ * between two backticked numbers (`0`–`5`) or inside one pair of backticks (`0–5`), with an en dash
+ * or a hyphen, blanks allowed around one that stands between backticks. Only digits on both sides
+ * make a range, so a hyphenated word (`a-b`) is a value.
+ */
+const DIGIT_RANGE = /`(\d+)`\s*[–-]\s*`(\d+)`|`(\d+)[–-](\d+)`/g;
 
-/** A value cell with each digit range written out as its backticked numbers. */
-function expandDigitRanges(cell) {
-  return cell.replace(DIGIT_RANGE, (_, from, to) => {
+/**
+ * A value cell with each digit range written out as its backticked numbers. A pair of numbers
+ * inside one pair of backticks that `values`, what the cell's parameter declares, holds as
+ * written (a size bucket `1-3`) is that value and is left as it is.
+ */
+function expandDigitRanges(cell, values = new Set()) {
+  return cell.replace(DIGIT_RANGE, (written, from, to, innerFrom, innerTo) => {
+    if (innerFrom !== undefined && values.has(written.slice(1, -1))) return written;
     const numbers = [];
-    for (let number = Number(from); number <= Number(to); number++) numbers.push(`\`${number}\``);
+    for (let number = Number(from ?? innerFrom); number <= Number(to ?? innerTo); number++) numbers.push(`\`${number}\``);
     return numbers.join(', ');
   });
 }
@@ -464,7 +507,7 @@ function expandDigitRanges(cell) {
  * declares, as `{ message, sites }`, each sited at its row's line. A row's second cell is prose
  * around its values, so its values are its backticked words, less any word that names an event
  * (the `action` cell is split by event, and an aside says which event it is about) and is not
- * itself one of that parameter's values, with each digit range written out. They are compared both ways with the union of every value any event
+ * itself one of that parameter's values, with each digit range written out (expandDigitRanges). They are compared both ways with the union of every value any event
  * declares for that parameter, not event by event: a word no event declares fails, and so does a
  * declared value the cell leaves out. The table's markers and its names are parameterProblems'.
  */
@@ -485,8 +528,8 @@ function valueCellProblems(taxonomy, docText) {
     const row = PARAM_ROW.exec(line);
     if (!row) continue;
     const parameter = row[1];
-    const cell = expandDigitRanges(line.split('|')[2] ?? '');
     const values = declared.get(parameter) ?? new Set();
+    const cell = expandDigitRanges(line.split('|')[2] ?? '', values);
     const listed = new Set(
       [...cell.matchAll(BACKTICKED)]
         .map(match => match[1])
@@ -541,15 +584,25 @@ function importsOf(path, files) {
 }
 
 /**
+ * How many imports from a sender a file may stand and still be read for a value: the sender, a file
+ * it imports, and a file one of those imports. Two is the least that holds today's tree: the doors
+ * `receipt_import` is handed (`camera`, `wizard`, `form`) and the severities
+ * `budget_exceeded_viewed` reads are spelled out two imports from their senders, and nothing the
+ * taxonomy declares is first written further off.
+ */
+const VALUE_REACH = 2;
+
+/**
  * Pure: each event's senders and their import graph, as `event -> { senders, graph }`, each a Set
  * of paths. An event's senders are the files that call its wrapper (CALL_SITE, comments blanked);
  * its graph is those files and every file they import, re-export or load with `import()`,
- * followed to any depth (importsOf). Only the app's own files are entered: never a testing helper
+ * followed `reach` imports from a sender and no further (importsOf), each file at its least
+ * distance from any sender. Only the app's own files are entered: never a testing helper
  * (isAppSource), and never a file SKIP_PREFIXES names, since the taxonomy quotes every value and
  * the service declares every wrapper, so either would pass every value. An event no file sends
  * has no graph. Each file's imports are read once, however many graphs reach it.
  */
-function senderGraphs(sources) {
+function senderGraphs(sources, reach = VALUE_REACH) {
   const files = new Map(
     sources
       .filter(({ path }) => isAppSource(path) && !SKIP_PREFIXES.includes(path))
@@ -563,20 +616,24 @@ function senderGraphs(sources) {
     }
   }
   const edges = new Map();
-  const reach = path => {
+  const imported = path => {
     if (!edges.has(path)) edges.set(path, importsOf(path, files));
     return edges.get(path);
   };
   const graphs = new Map();
   for (const [event, sent] of senders) {
     const graph = new Set(sent);
-    const queue = [...graph];
-    while (queue.length > 0) {
-      for (const next of reach(queue.pop())) {
-        if (graph.has(next)) continue;
-        graph.add(next);
-        queue.push(next);
+    let ring = [...sent];
+    for (let distance = 0; distance < reach && ring.length > 0; distance += 1) {
+      const next = [];
+      for (const path of ring) {
+        for (const found of imported(path)) {
+          if (graph.has(found)) continue;
+          graph.add(found);
+          next.push(found);
+        }
       }
+      ring = next;
     }
     graphs.set(event, { senders: sent, graph });
   }
@@ -584,11 +641,11 @@ function senderGraphs(sources) {
 }
 
 /**
- * Every value the taxonomy declares that nothing its event's senders import writes as a quoted
- * literal. `sources` is `{ path, text }` for each file a value could be written in; comments are
+ * Every value the taxonomy declares that nothing within reach of its event's senders writes as a
+ * quoted literal. `sources` is `{ path, text }` for each file a value could be written in; comments are
  * blanked first, so a value named in one is not written. A value counts only when a file in its
- * event's senders' import graph (senderGraphs) quotes it, wherever the quote stands, a type
- * included: `receipt_confirm` and `budget_exceeded_viewed` are handed values a helper or a model
+ * event's senders' import graph (senderGraphs: a sender, a file it imports, a file one of those
+ * imports) quotes it, wherever the quote stands, a type included: `receipt_confirm` and `budget_exceeded_viewed` are handed values a helper or a model
  * file wrote, and their senders import those files. The graph runs down from a sender, never up
  * to its callers, so the values `receipt_import`'s callers hand in (`path`'s `camera`, `wizard`
  * and `form`, and `failure`'s `nothing_extracted` and `queue_write`) pass only because types in
@@ -598,11 +655,11 @@ function senderGraphs(sources) {
  * files a developer can write it in or have import it. `graphs` is senderGraphs(sources), passed
  * in by a caller that also reads it.
  *
- * It is a floor, not a proof that the sender can produce the value: a graph runs to any depth
- * and through type-only imports, and a common word (`none`) has several writers in one graph.
- * It catches what it was built for: a value declared for a sender that was never written, as
- * `ai_import` and `mixed` were (#517), now even when some file the sender never reaches writes
- * the same word.
+ * It is a floor, not a proof that the sender can produce the value: a graph runs two imports out
+ * and through type-only imports, and a common word (`none`) still has more than one writer in a
+ * graph. It catches what it was built for: a value declared for a sender that was never written,
+ * as `ai_import` and `mixed` were (#517), now even when some file the sender never reaches, or
+ * reaches only three imports out, writes the same word.
  */
 function valueProblems(taxonomy, sources, graphs = senderGraphs(sources)) {
   const texts = new Map(sources.map(source => [source.path, blankComments(source.text)]));
@@ -783,6 +840,24 @@ async function selfTest() {
     ]),
     []
   );
+  check(
+    'a digit range written with a hyphen, between two backticked numbers or inside one pair of backticks, stands for each digit too',
+    [
+      cellMessages([['method', '`manual`, `scan`'], ['count', '`0`-`3` — how many were attached']]),
+      cellMessages([['method', '`manual`, `scan`'], ['count', '`0-3`']]),
+      cellMessages([['method', '`manual`, `scan`'], ['count', '`0–1`, `2` - `3`']]),
+    ],
+    [[], [], []]
+  );
+  check(
+    'a hyphenated word is one value, not a range, and so is a pair of numbers its parameter declares as written',
+    [
+      valueCellProblems({ add: { since: '1.0.0', params: { kind: ['a-b', 'x'] } } }, cellPage([['kind', '`a-b`, `x`']])).map(problem => problem.message),
+      valueCellProblems({ add: { since: '1.0.0', params: { size: ['1-3', '4'] } } }, cellPage([['size', '`1-3`, `4`']])).map(problem => problem.message),
+      cellMessages([['method', '`manual`, `scan`'], ['count', '`0`, `1`, `1-b`, `2`, `3`']]),
+    ],
+    [[], [], ['`count` lists `1-b`, which no event declares']]
+  );
 
   const valued = {
     add: { since: '1.0.0', params: { method: ['manual', 'scan'], has_tags: ['true', 'false'], count: ['0', '1', '2'] } },
@@ -892,6 +967,25 @@ async function selfTest() {
       scanned('src/app/models/method.model.ts'),
     ]),
     []
+  );
+  const chained = far => [
+    addForm(["import { methodOf } from '../../core/utils/method.utils';"]),
+    source('src/app/core/utils/method.utils.ts', "import { read } from './read.utils';\nexport const methodOf = () => read();"),
+    source('src/app/core/utils/read.utils.ts', `import { SCANNED } from '../../models/method.model';\nexport const read = () => SCANNED;${far ? '' : "\nexport type Read = 'scan';"}`),
+    scanned('src/app/models/method.model.ts'),
+  ];
+  check(
+    'a value written three imports from its sender is not written for it, though the whole graph reaches the file, and one written two imports away is',
+    [graphValues(chained(true)), graphValues(chained(false))],
+    [[notWritten('add.method', 'scan')], []]
+  );
+  check(
+    "a sender's reach is itself, what it imports and what those import, and a file two senders reach at different distances is read at the nearer",
+    [...senderGraphs([...chained(true), source('src/app/features/add/quick-add.component.ts', "import { read } from '../../core/utils/read.utils';\nanalytics.trackView({});")])].map(([event, { graph }]) => [event, ...[...graph].map(path => path.replace('src/app/', '')).sort()]),
+    [
+      ['add', 'core/utils/method.utils.ts', 'core/utils/read.utils.ts', 'features/add/add-form.component.ts'],
+      ['view', 'core/utils/read.utils.ts', 'features/add/quick-add.component.ts', 'models/method.model.ts'],
+    ]
   );
   check(
     'an index barrel is followed',
@@ -1100,6 +1194,17 @@ async function selfTest() {
     `${TAXONOMY}:3 does not parse: ',' expected.`
   );
   check(
+    'a parse error over something left out is reported at the line it was left out of, not the line of the token after it',
+    await Promise.all(
+      [
+        taxonomyFile.replace("['manual', 'scan'] } },", "['manual', 'scan'] } }"),
+        taxonomyFile.replace("['manual', 'scan'] } },", "['manual', 'scan'] } }\n\n  /** The next event. */"),
+        taxonomyFile.replace("['manual', 'scan'] } },", "['manual', 'scan'] }, },,"),
+      ].map(broken => loadTaxonomy(broken).then(() => 'loaded', error => error.message))
+    ),
+    [`${TAXONOMY}:3 does not parse: ',' expected.`, `${TAXONOMY}:3 does not parse: ',' expected.`, `${TAXONOMY}:3 does not parse: Property assignment expected.`]
+  );
+  check(
     'a taxonomy file that exports no ANALYTICS_EVENTS is refused',
     await loadTaxonomy(taxonomyFile.replaceAll('ANALYTICS_EVENTS', 'EVENTS')).then(
       () => 'loaded',
@@ -1114,6 +1219,180 @@ async function selfTest() {
       error => error.message
     ),
     `${TAXONOMY} does not load: Cannot read properties of undefined (reading 'length')`
+  );
+
+  check(
+    'every file, directory and skipped path run() reads by name exists, and none of its lists is empty',
+    {
+      missing: [...RUN_INPUTS.files, ...RUN_INPUTS.directories, ...RUN_INPUTS.skipped].filter(path => !existsSync(path)),
+      empty: Object.entries(RUN_INPUTS).filter(([, list]) => list.length === 0).map(([name]) => name),
+      skippedOutside: RUN_INPUTS.skipped.filter(path => !RUN_INPUTS.directories.some(directory => path.startsWith(`${directory}/`))),
+      taxonomySkipped: RUN_INPUTS.skipped.includes(TAXONOMY),
+    },
+    { missing: [], empty: [], skippedOutside: [], taxonomySkipped: true }
+  );
+
+  const REPORTS = 'src/app/features/reports/reports.component.ts';
+  const BUDGETS = 'src/app/features/budgets/budgets.component.ts';
+  const tree = (change = {}) => {
+    const files = new Map([
+      ...SKIP_PREFIXES.map(path => [path, 'export class Internal {\n  trackReportView(params: unknown): void {}\n}\n']),
+      [
+        TAXONOMY,
+        [
+          'export const ANALYTICS_EVENTS = {',
+          "  report_view: { since: '1.0.0', params: { report_type: ['list', 'chart'], count: ['0', '1', '2'] } },",
+          "  budget_create: { since: '1.1.0', params: {} },",
+          '};',
+        ].join('\n'),
+      ],
+      [ROUTES, ["  { path: '', redirectTo: 'reports' },", "  { path: 'reports', component: Reports },", "  { path: 'budgets', component: Budgets },", "  { path: '**', redirectTo: 'reports' },"].join('\n')],
+      [REPORTS, "analytics.trackReportView({ report_type: chart ? 'chart' : 'list', count });\nother.trackSomething();"],
+      [BUDGETS, 'analytics.trackBudgetCreate();'],
+      ['src/app/features/budgets/budgets.component.html', '<p>{{ total }}</p>'],
+      [
+        DOC,
+        [
+          '<!-- analytics-registry:start -->',
+          '| Event | Trigger | Params | Source | Since |',
+          '|---|---|---|---|---|',
+          `| \`report_view\` | a report opens | \`report_type\`, \`count\` | \`${REPORTS}\` | 1.0.0 |`,
+          `| \`budget_create\` | a budget is saved | — | \`${BUDGETS}\` | 1.1.0 |`,
+          '<!-- analytics-registry:end -->',
+          '<!-- analytics-screens:start -->',
+          '| Path | Screen |',
+          '|---|---|',
+          '| `reports` | Reports |',
+          '| `budgets` | Budgets |',
+          '<!-- analytics-screens:end -->',
+          '<!-- analytics-params:start -->',
+          '| Parameter | Values |',
+          '|---|---|',
+          '| `report_type` | `list`, `chart` |',
+          '| `count` | `0`-`2` |',
+          '<!-- analytics-params:end -->',
+          '<!-- analytics-dimensions:start -->',
+          '`report_type`, `count`.',
+          '<!-- analytics-dimensions:end -->',
+        ].join('\n'),
+      ],
+    ]);
+    for (const [path, edit] of Object.entries(change)) {
+      if (edit === null) files.delete(path);
+      else files.set(path, typeof edit === 'function' ? edit(files.get(path)) : edit);
+    }
+    return {
+      read: path => {
+        if (!files.has(path)) throw new Error(`no such file ${path}`);
+        return files.get(path);
+      },
+      exists: path => files.has(path),
+      files: directory => [...files].filter(([path]) => path.startsWith(`${directory}/`) && /\.(ts|html)$/.test(path)).map(([path, body]) => ({ path, text: body })),
+    };
+  };
+  const ran = async change => {
+    const { code, err } = await run(tree(change));
+    return [code, ...err.map(line => line.trim()).filter(line => line !== '' && !/^\d+ problem\(s\):$/.test(line))];
+  };
+  const update = `Update ${DOC} and ${TAXONOMY} in the same commit as the tagging change.`;
+  const without = part => body => {
+    if (!body.includes(part)) throw new Error(`the fixture holds no ${part}`);
+    return body.replace(part, '');
+  };
+  const swapped = (part, other) => body => {
+    if (!body.includes(part)) throw new Error(`the fixture holds no ${part}`);
+    return body.replace(part, other);
+  };
+
+  check('run(): a tree whose taxonomy, call sites, routes and doc agree exits 0, having counted each', await run(tree()), {
+    code: 0,
+    out: [
+      'Checked 2 events (1 unrelated track*() call skipped) against 2 registry rows, and 2 routed paths against 2 documented screens, ' +
+        'and 2 parameters against the Parameter values table and the custom-dimension list, and 2 value cells against the values their parameters declare, ' +
+        'and every declared value against what its senders write or import within 2 imports (1 to 1 of 3 source files), and 1 templates for a tracking call',
+      `Every analytics call site and parameter is registered in ${DOC}, each value cell lists what its parameter declares, no template makes a tracking call, ` +
+        'and every declared value is written by a sender, a file it imports, or a file one of those imports.',
+    ],
+    err: [],
+  });
+  check(
+    'run(): stops, exit 1, on a taxonomy that does not load or declares nothing, a skipped path that is gone, and a table without its markers or its rows',
+    [
+      await ran({ [TAXONOMY]: swapped("['0', '1', '2'] } },", "['0', '1', '2'] } }") }),
+      await ran({ [TAXONOMY]: 'export const ANALYTICS_EVENTS = {};' }),
+      await ran({ [SKIP_PREFIXES[1]]: null }),
+      await ran({ [DOC]: without('<!-- analytics-registry:start -->') }),
+      await ran({ [DOC]: body => body.split('\n').filter(line => !line.includes('a report opens') && !line.includes('a budget is saved')).join('\n') }),
+      await ran({ [DOC]: without('<!-- analytics-screens:end -->') }),
+    ],
+    [
+      [1, `${TAXONOMY}:2 does not parse: ',' expected.`],
+      [1, `${TAXONOMY} declares no events. That is never a real state — check the file.`],
+      [1, `Skip path ${SKIP_PREFIXES[1]} does not exist. A stale entry silently turns its internal event names into call sites — fix the list.`],
+      [1, `${DOC} is missing the <!-- analytics-registry:start/end --> markers.`],
+      [1, `${DOC} has the registry markers but no rows between them.`],
+      [1, `${DOC} is missing the <!-- analytics-screens:start/end --> markers.`],
+    ]
+  );
+  check(
+    'run(): an event without its row, a row without its call site, and a row for no event each fail',
+    [
+      await ran({ [DOC]: body => body.split('\n').filter(line => !line.includes('a budget is saved')).join('\n') }),
+      await ran({ [BUDGETS]: 'export class Budgets {}' }),
+      await ran({ [DOC]: swapped('| `budget_create` | a budget is saved', '| `budget_create` | a budget is saved | — | `x.ts` | 1.1.0 |\n| `goal_create` | a goal is saved') }),
+    ],
+    [
+      [1, `budget_create — in the taxonomy but not listed in ${DOC}`, `${BUDGETS}:1`, update],
+      [1, `budget_create — listed in ${DOC} but never sent from src/app`, `${DOC}:5`, update],
+      [1, 'budget_create — sent from files the Source column does not list', BUDGETS, 'budget_create — Source column lists files with no call site', 'x.ts', `goal_create — listed in ${DOC} but absent from the taxonomy`, `${DOC}:6`, update],
+    ]
+  );
+  check(
+    "run(): a row's Params, Since and Source columns are each held to the taxonomy and the call sites",
+    [
+      await ran({ [DOC]: swapped('| `report_type`, `count` |', '| `count`, `report_type` |') }),
+      await ran({ [DOC]: swapped(' | 1.1.0 |', ' | 1.2.0 |') }),
+      await ran({ [DOC]: swapped(`\`${BUDGETS}\``, `\`${BUDGETS}\`, \`${REPORTS}\``) }),
+      await ran({ 'src/app/features/budgets/quick-budget.component.ts': 'analytics.trackBudgetCreate();' }),
+    ],
+    [
+      [1, `report_view — Params column disagrees with the taxonomy\n      ${DOC}:4   count, report_type\n      taxonomy            report_type, count`, update],
+      [1, 'budget_create — Since column says 1.2.0, taxonomy says 1.1.0', `${DOC}:5`, update],
+      [1, 'budget_create — Source column lists files with no call site', REPORTS, update],
+      [1, 'budget_create — sent from files the Source column does not list', 'src/app/features/budgets/quick-budget.component.ts', update],
+    ]
+  );
+  check(
+    'run(): a routed path without its screen row and a screen row without its route each fail',
+    [await ran({ [DOC]: without('| `budgets` | Budgets |') }), await ran({ [ROUTES]: without("  { path: 'budgets', component: Budgets },") })],
+    [
+      [1, `budgets — routed in ${ROUTES} but missing from the screen table`, ROUTES, update],
+      [1, `budgets — in the screen table but not routed in ${ROUTES}`, DOC, update],
+    ]
+  );
+  check(
+    "run(): the parameter names, the value cells and the senders' reach are each wired to a failure",
+    [
+      await ran({ [DOC]: swapped('`report_type`, `count`.', '`report_type`.') }),
+      await ran({ [DOC]: swapped('| `count` | `0`-`2` |', '| `count` | `0`-`3` |') }),
+      await ran({ [REPORTS]: swapped("chart ? 'chart' : 'list'", "'list'") }),
+    ],
+    [
+      [1, 'count — declared in the taxonomy but missing from the custom-dimension list under Console setup', `${DOC}:19`, update],
+      [1, '`count` lists `3`, which no event declares', `${DOC}:17`, update],
+      [1, 'report_view.report_type declares `chart`, which nothing its senders import writes; write it in a sender below or a file one imports, or drop it from the taxonomy', TAXONOMY, REPORTS, update],
+    ]
+  );
+  check(
+    'run(): a tracking call in a template fails alone, with no word about the doc, and beside another failure the doc is named',
+    [
+      await ran({ 'src/app/features/budgets/budgets.component.html': '<a (click)="analytics.trackBudgetCreate()">Add</a>' }),
+      await ran({ 'src/app/features/budgets/budgets.component.html': '<a (click)="analytics.trackBudgetCreate()">Add</a>', [DOC]: without('| `budgets` | Budgets |') }),
+    ],
+    [
+      [1, 'src/app/features/budgets/budgets.component.html:1 calls trackBudgetCreate from a template; call it from the class'],
+      [1, 'src/app/features/budgets/budgets.component.html:1 calls trackBudgetCreate from a template; call it from the class', `budgets — routed in ${ROUTES} but missing from the screen table`, ROUTES, update],
+    ]
   );
 
   let failed = 0;
@@ -1135,212 +1414,243 @@ async function selfTest() {
   console.log(`check-analytics-registry self-test: ${results.length} passed`);
 }
 
+/** The repository as run() reads it from the working directory. */
+const DISK = {
+  read: path => readFileSync(path, 'utf8'),
+  exists: path => existsSync(path),
+  files: dir => walk(dir).map(file => ({ path: relative('.', file), text: readFileSync(file, 'utf8') })),
+};
+
+/**
+ * The whole check, over `io`: `read(path)` a file's text, `exists(path)`, and `files(dir)` the
+ * `{ path, text }` of each file walk() would list under a directory. Hands back the exit code and
+ * the lines for standard output (`out`) and standard error (`err`), and prints nothing itself. It
+ * stops at the first thing that leaves nothing to compare: a taxonomy that does not load or
+ * declares no event, a skipped path that is gone, a table without its markers or without a row.
+ * Otherwise every comparison runs and each problem is one failure: the template rule, the
+ * registry's rows against the taxonomy and the call sites, the screen table against the routes,
+ * the parameter names, the value cells, and the declared values against their senders' reach. A
+ * failure marked `template` is a tracking call made from a template; it is fixed in the
+ * component's class, so it alone asks for no change to the doc or the taxonomy.
+ */
+async function run(io = DISK) {
+  const out = [];
+  const err = [];
+  const stop = message => {
+    err.push(message);
+    return { code: 1, out, err };
+  };
+  const failures = [];
+  const fail = (message, sites = [], { template = false } = {}) => failures.push({ message, sites, template });
+
+  let taxonomy;
+  try {
+    taxonomy = await loadTaxonomy(io.read(TAXONOMY));
+  } catch (error) {
+    return stop(error.message);
+  }
+  const taxonomyEvents = Object.keys(taxonomy);
+  if (taxonomyEvents.length === 0) {
+    return stop(`${TAXONOMY} declares no events. That is never a real state — check the file.`);
+  }
+
+  for (const prefix of RUN_INPUTS.skipped) {
+    if (!io.exists(prefix)) {
+      return stop(
+        `Skip path ${prefix} does not exist. A stale entry silently turns its ` +
+          `internal event names into call sites — fix the list.`
+      );
+    }
+  }
+
+  const appFiles = RUN_INPUTS.directories.flatMap(directory => io.files(directory));
+  const { callSites, unknownMethods, sources } = appCode(appFiles, taxonomyEvents);
+  const templates = templatesOf(appFiles);
+  const templateCount = templates.length;
+
+  for (const { message, sites } of templateCallProblems(templates, taxonomyEvents)) {
+    fail(message, sites, { template: true });
+  }
+
+  const doc = io.read(DOC);
+
+  const registry = sliceBetween(doc, REGISTRY_MARKER);
+  if (!registry) {
+    return stop(`${DOC} is missing the <!-- ${REGISTRY_MARKER}:start/end --> markers.`);
+  }
+
+  const rows = new Map();
+  for (const line of registry.body.split('\n')) {
+    const match = TABLE_ROW.exec(line);
+    if (!match) continue;
+    const [, event, , params, source, since] = match;
+    rows.set(event, {
+      params: params
+        .split(',')
+        .map(cell => cell.trim().replace(/`/g, ''))
+        .filter(Boolean)
+        .filter(cell => cell !== '—'),
+      source: source
+        .split(',')
+        .map(cell => cell.trim().replace(/`/g, ''))
+        .filter(Boolean),
+      since: since.trim(),
+      line: lineOf(doc, registry.offset + registry.body.indexOf(line)),
+    });
+  }
+
+  if (rows.size === 0) {
+    return stop(`${DOC} has the registry markers but no rows between them.`);
+  }
+
+  for (const event of taxonomyEvents) {
+    const sites = callSites.get(event);
+    const row = rows.get(event);
+
+    if (!row) {
+      fail(`${event} — in the taxonomy but not listed in ${DOC}`, [...(sites ?? [])]);
+      continue;
+    }
+
+    if (!sites || sites.size === 0) {
+      fail(`${event} — listed in ${DOC} but never sent from ${SOURCE_DIR}`, [`${DOC}:${row.line}`]);
+      continue;
+    }
+
+    const declared = Object.keys(taxonomy[event].params);
+    if (row.params.join(',') !== declared.join(',')) {
+      fail(
+        `${event} — Params column disagrees with the taxonomy\n` +
+          `      ${DOC}:${row.line}   ${row.params.join(', ') || '—'}\n` +
+          `      taxonomy            ${declared.join(', ') || '—'}`
+      );
+    }
+
+    if (row.since !== taxonomy[event].since) {
+      fail(
+        `${event} — Since column says ${row.since}, taxonomy says ${taxonomy[event].since}`,
+        [`${DOC}:${row.line}`]
+      );
+    }
+
+    const actual = new Set([...sites].map(site => site.split(':')[0]));
+    const listed = new Set(row.source);
+    const missing = [...actual].filter(path => !listed.has(path));
+    const stale = [...listed].filter(path => !actual.has(path));
+
+    if (missing.length > 0) {
+      fail(`${event} — sent from files the Source column does not list`, missing);
+    }
+    if (stale.length > 0) {
+      fail(`${event} — Source column lists files with no call site`, stale);
+    }
+  }
+
+  for (const event of rows.keys()) {
+    if (!taxonomyEvents.includes(event)) {
+      fail(`${event} — listed in ${DOC} but absent from the taxonomy`, [
+        `${DOC}:${rows.get(event).line}`,
+      ]);
+    }
+  }
+
+  const screens = sliceBetween(doc, SCREENS_MARKER);
+  if (!screens) {
+    return stop(`${DOC} is missing the <!-- ${SCREENS_MARKER}:start/end --> markers.`);
+  }
+
+  const routesText = io.read(ROUTES);
+  const routedPaths = new Set();
+  for (const line of routesText.split('\n')) {
+    if (line.includes('redirectTo')) continue;
+    ROUTE_PATH.lastIndex = 0;
+    let match;
+    while ((match = ROUTE_PATH.exec(line)) !== null) {
+      if (match[1] === '' || match[1] === '**') continue;
+      routedPaths.add(match[1]);
+    }
+  }
+
+  const documentedScreens = new Set();
+  for (const line of screens.body.split('\n')) {
+    const match = /^\|\s*`([^`]+)`\s*\|/.exec(line);
+    if (match) documentedScreens.add(match[1]);
+  }
+
+  for (const path of routedPaths) {
+    if (!documentedScreens.has(path)) {
+      fail(`${path} — routed in ${ROUTES} but missing from the screen table`, [ROUTES]);
+    }
+  }
+  for (const path of documentedScreens) {
+    if (!routedPaths.has(path)) {
+      fail(`${path} — in the screen table but not routed in ${ROUTES}`, [DOC]);
+    }
+  }
+
+  for (const { message, sites } of parameterProblems(taxonomy, doc)) {
+    fail(message, sites);
+  }
+
+  for (const { message, sites } of valueCellProblems(taxonomy, doc)) {
+    fail(message, sites);
+  }
+
+  const eventGraphs = senderGraphs(sources);
+
+  for (const { message, sites } of valueProblems(taxonomy, sources, eventGraphs)) {
+    fail(message, sites);
+  }
+
+  const graphSizes = [...eventGraphs]
+    .filter(([event]) => taxonomyEvents.includes(event))
+    .map(([, { graph }]) => graph.size);
+  const graphRange =
+    graphSizes.length > 0
+      ? ` (${Math.min(...graphSizes)} to ${Math.max(...graphSizes)} of ${sources.length} source files)`
+      : '';
+  const valueCells = tableNames(sliceBetween(doc, 'analytics-params')?.body ?? '').length;
+
+  out.push(
+    `Checked ${taxonomyEvents.length} events ` +
+      `(${unknownMethods} unrelated track*() call${unknownMethods === 1 ? '' : 's'} skipped) ` +
+      `against ${rows.size} registry rows, ` +
+      `and ${routedPaths.size} routed paths against ${documentedScreens.size} documented screens, ` +
+      `and ${declaredParameters(taxonomy).size} parameters against the Parameter values table ` +
+      `and the custom-dimension list, ` +
+      `and ${valueCells} value cells against the values their parameters declare, ` +
+      `and every declared value against what its senders write or import within ${VALUE_REACH} imports${graphRange}, ` +
+      `and ${templateCount} templates for a tracking call`
+  );
+
+  if (failures.length > 0) {
+    err.push(`\n${failures.length} problem(s):\n`);
+    for (const { message, sites } of failures) {
+      err.push(`  ${message}`);
+      for (const site of [...sites].sort()) {
+        err.push(`      ${site}`);
+      }
+    }
+    if (failures.some(failure => !failure.template)) {
+      err.push(`\nUpdate ${DOC} and ${TAXONOMY} in the same commit as the tagging change.`);
+    }
+    return { code: 1, out, err };
+  }
+
+  out.push(
+    `Every analytics call site and parameter is registered in ${DOC}, each value cell lists what its ` +
+      `parameter declares, no template makes a tracking call, ` +
+      `and every declared value is written by a sender, a file it imports, or a file one of those imports.`
+  );
+  return { code: 0, out, err };
+}
+
 if (process.argv.includes('--self-test')) {
   await selfTest();
   process.exit(0);
 }
 
-const taxonomy = await loadTaxonomy(readFileSync(TAXONOMY, 'utf8')).catch(error => {
-  console.error(error.message);
-  process.exit(1);
-});
-const taxonomyEvents = Object.keys(taxonomy);
-
-if (taxonomyEvents.length === 0) {
-  console.error(`${TAXONOMY} declares no events. That is never a real state — check the file.`);
-  process.exit(1);
-}
-
-for (const prefix of SKIP_PREFIXES) {
-  if (!existsSync(prefix)) {
-    console.error(
-      `Skip path ${prefix} does not exist. A stale entry silently turns its ` +
-        `internal event names into call sites — fix the list.`
-    );
-    process.exit(1);
-  }
-}
-
-const appFiles = walk(SOURCE_DIR).map(file => ({ path: relative('.', file), text: readFileSync(file, 'utf8') }));
-const { callSites, unknownMethods, sources } = appCode(appFiles, taxonomyEvents);
-const templates = templatesOf(appFiles);
-const templateCount = templates.length;
-
-for (const { message, sites } of templateCallProblems(templates, taxonomyEvents)) {
-  fail(message, sites, { template: true });
-}
-
-const doc = readFileSync(DOC, 'utf8');
-
-const registry = sliceBetween(doc, 'analytics-registry');
-if (!registry) {
-  console.error(`${DOC} is missing the <!-- analytics-registry:start/end --> markers.`);
-  process.exit(1);
-}
-
-/** event -> { params, source, since, line } */
-const rows = new Map();
-for (const line of registry.body.split('\n')) {
-  const match = TABLE_ROW.exec(line);
-  if (!match) continue;
-  const [, event, , params, source, since] = match;
-  rows.set(event, {
-    params: params
-      .split(',')
-      .map(cell => cell.trim().replace(/`/g, ''))
-      .filter(Boolean)
-      .filter(cell => cell !== '—'),
-    source: source
-      .split(',')
-      .map(cell => cell.trim().replace(/`/g, ''))
-      .filter(Boolean),
-    since: since.trim(),
-    line: lineOf(doc, registry.offset + registry.body.indexOf(line)),
-  });
-}
-
-if (rows.size === 0) {
-  console.error(`${DOC} has the registry markers but no rows between them.`);
-  process.exit(1);
-}
-
-for (const event of taxonomyEvents) {
-  const sites = callSites.get(event);
-  const row = rows.get(event);
-
-  if (!row) {
-    fail(`${event} — in the taxonomy but not listed in ${DOC}`, [...(sites ?? [])]);
-    continue;
-  }
-
-  if (!sites || sites.size === 0) {
-    fail(`${event} — listed in ${DOC} but never sent from ${SOURCE_DIR}`, [`${DOC}:${row.line}`]);
-    continue;
-  }
-
-  const declared = Object.keys(taxonomy[event].params);
-  if (row.params.join(',') !== declared.join(',')) {
-    fail(
-      `${event} — Params column disagrees with the taxonomy\n` +
-        `      ${DOC}:${row.line}   ${row.params.join(', ') || '—'}\n` +
-        `      taxonomy            ${declared.join(', ') || '—'}`
-    );
-  }
-
-  if (row.since !== taxonomy[event].since) {
-    fail(
-      `${event} — Since column says ${row.since}, taxonomy says ${taxonomy[event].since}`,
-      [`${DOC}:${row.line}`]
-    );
-  }
-
-  const actual = new Set([...sites].map(site => site.split(':')[0]));
-  const listed = new Set(row.source);
-  const missing = [...actual].filter(file => !listed.has(file));
-  const stale = [...listed].filter(file => !actual.has(file));
-
-  if (missing.length > 0) {
-    fail(`${event} — sent from files the Source column does not list`, missing);
-  }
-  if (stale.length > 0) {
-    fail(`${event} — Source column lists files with no call site`, stale);
-  }
-}
-
-for (const event of rows.keys()) {
-  if (!taxonomyEvents.includes(event)) {
-    fail(`${event} — listed in ${DOC} but absent from the taxonomy`, [
-      `${DOC}:${rows.get(event).line}`,
-    ]);
-  }
-}
-
-const screens = sliceBetween(doc, 'analytics-screens');
-if (!screens) {
-  console.error(`${DOC} is missing the <!-- analytics-screens:start/end --> markers.`);
-  process.exit(1);
-}
-
-const routesText = readFileSync(ROUTES, 'utf8');
-const routedPaths = new Set();
-for (const line of routesText.split('\n')) {
-  if (line.includes('redirectTo')) continue;
-  ROUTE_PATH.lastIndex = 0;
-  let match;
-  while ((match = ROUTE_PATH.exec(line)) !== null) {
-    if (match[1] === '' || match[1] === '**') continue;
-    routedPaths.add(match[1]);
-  }
-}
-
-const documentedScreens = new Set();
-for (const line of screens.body.split('\n')) {
-  const match = /^\|\s*`([^`]+)`\s*\|/.exec(line);
-  if (match) documentedScreens.add(match[1]);
-}
-
-for (const path of routedPaths) {
-  if (!documentedScreens.has(path)) {
-    fail(`${path} — routed in ${ROUTES} but missing from the screen table`, [ROUTES]);
-  }
-}
-for (const path of documentedScreens) {
-  if (!routedPaths.has(path)) {
-    fail(`${path} — in the screen table but not routed in ${ROUTES}`, [DOC]);
-  }
-}
-
-for (const { message, sites } of parameterProblems(taxonomy, doc)) {
-  fail(message, sites);
-}
-
-for (const { message, sites } of valueCellProblems(taxonomy, doc)) {
-  fail(message, sites);
-}
-
-const eventGraphs = senderGraphs(sources);
-
-for (const { message, sites } of valueProblems(taxonomy, sources, eventGraphs)) {
-  fail(message, sites);
-}
-
-const graphSizes = [...eventGraphs]
-  .filter(([event]) => taxonomyEvents.includes(event))
-  .map(([, { graph }]) => graph.size);
-const graphRange =
-  graphSizes.length > 0
-    ? ` (${Math.min(...graphSizes)} to ${Math.max(...graphSizes)} of ${sources.length} source files)`
-    : '';
-const valueCells = tableNames(sliceBetween(doc, 'analytics-params')?.body ?? '').length;
-
-console.log(
-  `Checked ${taxonomyEvents.length} events ` +
-    `(${unknownMethods} unrelated track*() call${unknownMethods === 1 ? '' : 's'} skipped) ` +
-    `against ${rows.size} registry rows, ` +
-    `and ${routedPaths.size} routed paths against ${documentedScreens.size} documented screens, ` +
-    `and ${declaredParameters(taxonomy).size} parameters against the Parameter values table ` +
-    `and the custom-dimension list, ` +
-    `and ${valueCells} value cells against the values their parameters declare, ` +
-    `and every declared value against its senders' import graph${graphRange}, ` +
-    `and ${templateCount} templates for a tracking call`
-);
-
-if (failures.length > 0) {
-  console.error(`\n${failures.length} problem(s):\n`);
-  for (const { message, sites } of failures) {
-    console.error(`  ${message}`);
-    for (const site of sites.sort()) {
-      console.error(`      ${site}`);
-    }
-  }
-  if (failures.some(failure => !failure.template)) {
-    console.error(`\nUpdate ${DOC} and ${TAXONOMY} in the same commit as the tagging change.`);
-  }
-  process.exit(1);
-}
-
-console.log(
-  `Every analytics call site and parameter is registered in ${DOC}, each value cell lists what its ` +
-    `parameter declares, no template makes a tracking call, ` +
-    `and every declared value is written by something its event's senders import.`
-);
+const result = await run();
+for (const line of result.out) console.log(line);
+for (const line of result.err) console.error(line);
+process.exit(result.code);

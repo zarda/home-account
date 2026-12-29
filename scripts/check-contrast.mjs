@@ -808,6 +808,20 @@ function selfTest() {
     []
   );
 
+  const shipped = palettes(readFileSync(STYLESHEET, 'utf8'));
+  const edgeRows = ({ findings }) => findings.map(finding => `${finding.mode}: ${finding.pair.fg} on ${finding.pair.bg}`).sort();
+  check('the production edge table finds nothing in the stylesheet as it ships', edgeRows(edgeFindings(shipped)), []);
+  for (const token of new Set(HIGH_CONTRAST_EDGES.map(row => row.fg))) {
+    for (const [mode, plain] of [['light-hc', 'light'], ['dark-hc', 'dark']]) {
+      const regressed = { ...shipped, [mode]: [...shipped[mode], { [token]: resolve(token, shipped[plain]) }] };
+      check(
+        `the production edge table fails each row of ${token} once ${mode} draws it as ${plain} does`,
+        edgeRows(edgeFindings(regressed)),
+        HIGH_CONTRAST_EDGES.filter(row => row.fg === token).map(row => `${mode}: ${token} on ${row.bg}`).sort()
+      );
+    }
+  }
+
   let failed = 0;
   for (const result of results) {
     if (result.ok) {

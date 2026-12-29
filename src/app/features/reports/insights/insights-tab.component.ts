@@ -28,7 +28,7 @@ import {
   PeriodSelection,
 } from '../../../shared/components/period-selector/period-selector.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
-import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import { FocusContext, focusWhenRendered, holdsFocus } from '../../../shared/utils/focus-when-rendered';
 import { InsightCardComponent } from './insight-card/insight-card.component';
 import { RecurringListComponent } from './recurring-list/recurring-list.component';
 
@@ -305,9 +305,7 @@ export class InsightsTabComponent implements OnInit {
    */
   private focusInPlaceOfRefresh(): void {
     const button = '.window-banner .refresh-button';
-    const { host } = this.focus;
-    const active = host.ownerDocument.activeElement;
-    if (!active || active !== host.querySelector(button)) return;
+    if (!holdsFocus(this.focus.host.querySelector(button))) return;
     focusWhenRendered(this.focus, [button, '.window-banner .load-failed-landing'], { onlyIfDropped: true });
   }
 

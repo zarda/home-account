@@ -54,8 +54,9 @@
 import { Location } from '@angular/common';
 import { FocusMonitor } from '@angular/cdk/a11y';
 import { MediaMatcher } from '@angular/cdk/layout';
+import { type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { NavigationStart, Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -92,8 +93,11 @@ import {
   closeEveryDialog,
   createMockUser,
   keepTheThemeWhereFound,
+  holdKeyRead,
   pressKey,
-  provideNoMotion
+  provideNoMotion,
+  provideProviderStandIn,
+  storeStandInKey
 } from './core/services/testing';
 import { TransactionFormComponent } from './features/transactions/transaction-form/transaction-form.component';
 import { DEFAULT_USER_PREFERENCES } from './models';
@@ -111,6 +115,8 @@ describe('the route table: the guard on every move, titles, arrivals and section
   const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const CASE_TIMEOUT = 60000;
   const WALK_TIMEOUT = 180000;
+  /** Longer than Chrome runs a smooth scroll, so one begun when the keys came in has moved the page, and said so, by the time the scroll is read. */
+  const SCROLL_SETTLE_MS = 800;
 
   /** The twelve shell pages and the catalog key of each one's name. */
   const SHELL_PAGES: readonly { url: string; key: string }[] = [
@@ -272,6 +278,8 @@ describe('the route table: the guard on every move, titles, arrivals and section
    * emulator uid with onboarding complete, so no welcome dialog opens over a
    * page and keeps focus from its heading. With `phone`, the breakpoints are
    * answered as a 320px window answers them, through the CDK's own observer.
+   * `providers` are laid in last, for a case that brings the provider
+   * stand-in (`provideProviderStandIn`).
    * With `motion`, Material and the CDK keep their animations, so a dialog
    * that closes stays open, on its way out, for as long as its exit plays.
    */
@@ -281,8 +289,9 @@ describe('the route table: the guard on every move, titles, arrivals and section
       realAuth = false,
       catalogs = false,
       phone = false,
-      motion = false
-    }: { realAuth?: boolean; catalogs?: boolean; phone?: boolean; motion?: boolean } = {}
+      motion = false,
+      providers = []
+    }: { realAuth?: boolean; catalogs?: boolean; phone?: boolean; motion?: boolean; providers?: Provider[] } = {}
   ): void {
     const mockAuth = new MockAuthService();
     mockAuth.setMockUser(createMockUser(client.uid, {
@@ -303,7 +312,8 @@ describe('the route table: the guard on every move, titles, arrivals and section
         { provide: Storage, useValue: client.storage },
         { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
         ...(realAuth ? [] : [{ provide: AuthService, useValue: mockAuth }]),
-        ...(phone ? [{ provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(320)) }] : [])
+        ...(phone ? [{ provide: MediaMatcher, useValue: new FakeMediaMatcher(new BehaviorSubject<number>(320)) }] : []),
+        ...providers
       ],
       teardown: { destroyAfterEach: false }
     });
@@ -998,6 +1008,310 @@ describe('the route table: the guard on every move, titles, arrivals and section
         button.blur();
         await scrollAway(`${name}: a further scroll down once focus has left`);
         expect(held()).withContext(`${name}: the three tooltips disabled, the header away again`).toEqual([true, true, true]);
+      }
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "lands focus under the room the phone header takes, with the header off screen after a scroll of /data to its end, so the header the landing's own upward scroll brings back covers none of what was focused (#710)",
+    async () => {
+      configure(await bringOnline('phone-header-landing'), { phone: true });
+      const page = await open('/data', 'a.kind-link');
+      harness!.fixture.autoDetectChanges();
+      const header = document.querySelector<HTMLElement>('app-header')!;
+      const scroller = document.querySelector<HTMLElement>('.main-container')!;
+      const padding = parseFloat(getComputedStyle(scroller).scrollPaddingTop);
+      expect(padding).withContext("the page's scroll padding with the header on screen: its 64px and the safe area, px").toBeGreaterThanOrEqual(64);
+      expect(header.getBoundingClientRect().bottom).withContext("the header's foot at rest, px, which the padding clears").toBeLessThanOrEqual(padding + 0.5);
+
+      for (let down = 120; down < scroller.scrollHeight - scroller.clientHeight; down += 120) {
+        scroller.scrollTop = down;
+        await new Promise(resolve => requestAnimationFrame(() => resolve(undefined)));
+      }
+      scroller.scrollTop = scroller.scrollHeight;
+      await waitFor(
+        'the header off screen, its slide ended',
+        () => header.classList.contains('scrolled-away') && header.getBoundingClientRect().bottom <= 0,
+        15000,
+        () => `header ${header.getBoundingClientRect().top} to ${header.getBoundingClientRect().bottom}, class ${header.className}, page scrolled ${scroller.scrollTop}`
+      );
+      expect(parseFloat(getComputedStyle(scroller).scrollPaddingTop))
+        .withContext("the page's scroll padding with the header really away, px")
+        .toBe(padding);
+
+      const edge = scroller.getBoundingClientRect().top;
+      const above = Array.from(page.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')).filter(each => {
+        const box = each.getBoundingClientRect();
+        return box.height > 0 && box.bottom < edge;
+      });
+      expect(above.length).withContext('the links and buttons the scroll left above the window').toBeGreaterThan(0);
+      const landing = above[above.length - 1];
+      const scrolled = scroller.scrollTop;
+
+      landing.focus();
+
+      expect(document.activeElement).withContext('focus, on the landing').toBe(landing);
+      expect(scroller.scrollTop).withContext('the page, scrolled up to the landing and not to its top, px').toBeGreaterThan(0);
+      expect(scroller.scrollTop).withContext('the page, scrolled up, px').toBeLessThan(scrolled);
+      expect(landing.getBoundingClientRect().top - edge)
+        .withContext("the landing's top below the window's, px, against the scroll padding")
+        .toBeGreaterThanOrEqual(padding - 1);
+      await waitFor(
+        'the header back at rest, brought by the upward scroll',
+        () => !header.classList.contains('scrolled-away') && header.getBoundingClientRect().top === 0,
+        15000,
+        () => `header ${header.getBoundingClientRect().top} to ${header.getBoundingClientRect().bottom}, class ${header.className}, page scrolled ${scroller.scrollTop}`
+      );
+      expect(landing.getBoundingClientRect().top)
+        .withContext("the landing's top, at or below the returned header's foot, px")
+        .toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 0.5);
+      const box = landing.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + Math.min(box.height / 2, 8));
+      expect(!!hit && landing.contains(hit)).withContext(`a hit test near the landing's top, which finds ${hit?.tagName.toLowerCase()}.${hit?.className}`).toBeTrue();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "moves to /transactions on Smart Search's apply filters, the filters a provider read from the reader's own words: the dialog gone, the list down to the rows they keep, focus on the page's heading and its name said once (#678)",
+    async () => {
+      const client = await bringOnline('apply-filters');
+      const stamp = Timestamp.now();
+      for (const [id, description, type, categoryId, amount] of [
+        ['tx-coffee', 'Harbour coffee', 'expense', 'food', 7],
+        ['tx-pay', 'Monthly pay', 'income', 'salary', 900]
+      ] as const) {
+        await setDoc(doc(client.firestore, `users/${client.uid}/transactions/${id}`), {
+          userId: client.uid, type, categoryId, description, amount, currency: 'USD', amountInBaseCurrency: amount,
+          exchangeRate: 1, date: stamp, isRecurring: false, createdAt: stamp, updatedAt: stamp
+        });
+      }
+      await storeStandInKey(client.firestore, client.uid);
+      const { providers, standIn } = provideProviderStandIn({
+        searchQuery: { kind: 'filter', filters: { type: 'expense', searchQuery: 'coffee' } }
+      });
+      configure(client, { motion: true, providers });
+      const router = TestBed.inject(Router);
+      const dialogs = TestBed.inject(MatDialog);
+      const announce = spyOn(TestBed.inject(AnnouncerService), 'announce').and.callThrough();
+      await open('/dashboard', 'app-dashboard');
+      harness!.fixture.autoDetectChanges();
+      expect(await TestBed.inject(AIStrategyService).cloudProvidersReady()).withContext('the stand-in, up on the stored key').toBeTrue();
+
+      const opener = document.querySelector<HTMLButtonElement>('app-header [aria-label="aiSearch.title"]')!;
+      let entered = false;
+      const opened = dialogs.afterOpened.subscribe(ref => ref.afterOpened().subscribe(() => (entered = true)));
+      opener.focus();
+      opener.click();
+      const question = (): HTMLInputElement | null => document.querySelector<HTMLInputElement>('mat-dialog-container #ai-search-question');
+      await waitFor('Smart Search, its entrance ended', () => entered && !!question(), 15000, () => `focus on ${focused()}`);
+      opened.unsubscribe();
+      typeInto(question(), 'what I spent on coffee');
+      const submit = (): HTMLButtonElement | null => document.querySelector<HTMLButtonElement>('mat-dialog-container .search-submit');
+      await waitFor('the search button, enabled by the typed words', () => submit()?.disabled === false);
+      submit()!.click();
+      const apply = (): HTMLButtonElement | null =>
+        document.querySelector<HTMLButtonElement>('mat-dialog-container .result-block button');
+      await waitFor('the filters the provider read, with their apply button', () => !!apply(), 15000, () =>
+        `prompts sent ${standIn.sent.map(sent => sent.promptId).join(' ')}, unanswered ${standIn.unanswered.join(' ')}`
+      );
+      expect(standIn.sentFor('searchQuery').map(sent => sent.rendered.user.includes('what I spent on coffee')))
+        .withContext("the search prompts sent, each holding the reader's words")
+        .toEqual([true]);
+      expect(squeezed(apply()!)).withContext("the button's words, the key here as no catalog is served").toContain('aiSearch.apply');
+
+      announce.calls.reset();
+      apply()!.focus();
+      apply()!.click();
+      expect(dialogs.openDialogs.map(ref => ref.getState()))
+        .withContext('the dialog right after apply filters, on its way out and not yet gone')
+        .toEqual([MatDialogState.CLOSING]);
+
+      const heading = (): HTMLElement | null => harness?.routeNativeElement?.querySelector<HTMLElement>('h1.page-title') ?? null;
+      const rows = (): string[] =>
+        Array.from(harness?.routeNativeElement?.querySelectorAll<HTMLElement>('app-transaction-list [data-tx-id]') ?? []).map(row => squeezed(row));
+      await waitFor(
+        'the transactions page drawn with its filtered rows and the dialog gone',
+        () => router.url === '/transactions' && !!heading() && rows().length > 0 && dialogs.openDialogs.length === 0 && !document.querySelector('mat-dialog-container'),
+        15000,
+        () => `router at ${router.url}, ${dialogs.openDialogs.length} dialogs open, rows ${rows().join(' | ')}`
+      );
+      expect(rows().every(row => row.includes('Harbour coffee'))).withContext(`the rows the filters keep, of ${rows().join(' | ')}`).toBeTrue();
+      expect(rows().some(row => row.includes('Monthly pay'))).withContext('the income row, filtered out').toBeFalse();
+      await waitFor("focus on the page's heading once the dialog has closed", () => document.activeElement === heading(), 5000, () => `focus on ${focused()}`);
+      await settleAnnouncements(announce, '/transactions');
+      expect(announce.calls.allArgs().filter(args => args[0] === 'transactions.title'))
+        .withContext("the page's name, said once, counted once the announcer is quiet")
+        .toEqual([['transactions.title', 'polite', 'queue']]);
+      expect(document.activeElement === opener).withContext(`focus, given back to the dialog's opener: ${focused()}`).toBeFalse();
+      expect(document.activeElement).withContext(`focus, still on the heading once things settle: ${focused()}`).toBe(heading());
+    },
+    CASE_TIMEOUT
+  );
+
+  for (const placed of [false, true]) {
+    it(
+      placed
+        ? "leaves focus on the control a reader reached, and the page where it was read, when /ai?section=api-keys's stored keys answer after a read held open (#678)"
+        : "lands /ai?section=api-keys on the section's heading, under the header's room, only once a stored keys read held open has answered, nothing holding focus meanwhile (#678)",
+      async () => {
+        const client = await bringOnline(`ai-section-held-${placed ? 'placed' : 'untouched'}`);
+        await storeStandInKey(client.firestore, client.uid);
+        const { providers } = provideProviderStandIn();
+        configure(client, { providers });
+        const held = holdKeyRead();
+        harness ??= await RouterTestingHarness.create();
+        await harness.navigateByUrl('/ai?section=api-keys');
+        const page = harness.routeNativeElement!;
+        const scroller = document.querySelector<HTMLElement>('.main-container')!;
+        const section = (): HTMLElement | null => page.querySelector<HTMLElement>('#cloud-ai-providers-title');
+        await waitFor('the page drawn and its keys asked for', () => !!section() && held.asked() > 0, 15000, () => `key reads ${held.asked()}`);
+        await new Promise(resolve => setTimeout(resolve, 400));
+        harness.detectChanges();
+        TestBed.tick();
+
+        const connect = (): HTMLButtonElement | null => page.querySelector<HTMLButtonElement>('button[aria-describedby="openrouter-connect-hint"]');
+        expect(connect()?.disabled).withContext('OpenRouter\'s connect, held disabled while the keys are out').toBeTrue();
+        expect(document.activeElement).withContext(`focus while the keys are out, held by nothing: ${focused()}`).toBe(document.body);
+        const before = scroller.scrollTop;
+        const control = page.querySelector<HTMLElement>('app-page-header button[header-leading]')!;
+        if (placed) {
+          control.focus();
+          expect(document.activeElement).withContext('focus, placed on Back by the reader').toBe(control);
+        }
+        const scrolled: number[] = [];
+        const onScroll = (): void => {
+          scrolled.push(scroller.scrollTop);
+        };
+        scroller.addEventListener('scroll', onScroll);
+
+        held.release();
+        await waitFor(
+          "the stored keys in: OpenRouter's connect no longer held disabled",
+          () => {
+            harness!.detectChanges();
+            return connect()?.disabled === false;
+          },
+          15000,
+          () => `connect ${connect() ? (connect()!.disabled ? 'disabled' : 'enabled') : 'not drawn'}`
+        );
+        TestBed.tick();
+        await new Promise(resolve => setTimeout(resolve));
+        TestBed.tick();
+
+        if (placed) {
+          expect(document.activeElement).withContext(`focus, still where the reader put it: ${focused()}`).toBe(control);
+          await new Promise(resolve => setTimeout(resolve, SCROLL_SETTLE_MS));
+          scroller.removeEventListener('scroll', onScroll);
+          expect(scrolled).withContext('each place a scroll took the page to once the keys were in, a smooth one counted while it ran, px').toEqual([]);
+          expect(scroller.scrollTop).withContext("the page's scroll, where it was read, px").toBe(before);
+        } else {
+          scroller.removeEventListener('scroll', onScroll);
+          await waitFor("focus on the section's heading", () => document.activeElement === section(), 5000, () => `focus on ${focused()}`);
+          const header = document.querySelector<HTMLElement>('app-header');
+          const geometry = (): { top: number; floor: number; bottom: number } => {
+            const box = scroller.getBoundingClientRect();
+            return {
+              top: section()!.getBoundingClientRect().top,
+              floor: Math.max(box.top, header?.getBoundingClientRect().bottom ?? box.top),
+              bottom: box.bottom
+            };
+          };
+          const where = (): string => `top ${geometry().top}, visible from ${geometry().floor} to ${geometry().bottom}, scrolled ${scroller.scrollTop}`;
+          await waitFor("the heading, in the scroller's view below the header", () => geometry().top >= geometry().floor - 1 && geometry().top < geometry().bottom, 5000, where);
+          expect(geometry().top).withContext(`the heading's top against the header's foot: ${where()}`).toBeGreaterThanOrEqual(geometry().floor - 1);
+          expect(geometry().top).withContext(`the heading's top against the scroller's foot: ${where()}`).toBeLessThan(geometry().bottom);
+        }
+      },
+      CASE_TIMEOUT
+    );
+  }
+
+  it(
+    "hands the add form's own scan of a photo of two receipts to /import/file through the form's door, read by a provider: the form filled from the first, the offer taken, the review at its top with a row for each receipt, the move's state laid in the window's history as a browser's location lays it and the harness's does not (#680)",
+    async () => {
+      const client = await bringOnline('form-own-scan');
+      await storeStandInKey(client.firestore, client.uid);
+      const read = (merchant: string, amount: number) => ({ merchant, amount, currency: 'USD', date: '2026-12-01', type: 'expense' });
+      const item = (merchant: string, amount: number) => ({
+        ...read(merchant, amount), description: merchant, imageIndex: 0, confidence: 0.95, dateConfidence: 0.95, receiptTotal: amount
+      });
+      const { providers, standIn } = provideProviderStandIn({
+        receiptParse: { ...read('Harbour Supplies', 18.4), receiptCount: 2 },
+        multiImageReceipts: [
+          { ...item('Harbour Supplies', 18.4), receiptId: 1 },
+          { ...item('Quay Bakery', 6.2), receiptId: 2 }
+        ],
+        categorizeTransactions: [
+          { index: 0, categoryId: 'other_expense', confidence: 0.6 },
+          { index: 1, categoryId: 'other_expense', confidence: 0.6 }
+        ]
+      });
+      configure(client, { providers });
+      const router = TestBed.inject(Router);
+      const dashboard = await open('/dashboard', 'app-recent-transactions app-empty-state button');
+      expect(await TestBed.inject(AIStrategyService).cloudProvidersReady()).withContext('the stand-in, up on the stored key').toBeTrue();
+      const scroller = document.querySelector<HTMLElement>('.main-container')!;
+      const addFirst = dashboard.querySelector<HTMLButtonElement>('app-recent-transactions app-empty-state button')!;
+      addFirst.focus();
+      addFirst.click();
+      await waitFor('the move to the add form', () => router.url.startsWith('/transactions'), 15000, () => `router at ${router.url}`);
+      const txForm = (): HTMLElement | null => document.querySelector<HTMLElement>('mat-dialog-container app-transaction-form');
+      await waitFor('the add form, open', () => !!txForm()?.querySelector('button.submit-button'));
+      const sentIds = (): string => `prompts sent ${standIn.sent.map(sent => sent.promptId).join(' ')}, unanswered ${standIn.unanswered.join(' ')}`;
+
+      const pixel = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+      const picker = txForm()!.querySelector<HTMLInputElement>('.receipt-scanner-section input[type="file"]');
+      expect(picker).withContext("the form's own photo picker, offered once a provider is up").not.toBeNull();
+      if (!picker) return;
+      const picked = new DataTransfer();
+      picked.items.add(new File([pixel], 'two-receipts.jpg', { type: 'image/jpeg' }));
+      picker.files = picked.files;
+      picker.dispatchEvent(new Event('change'));
+      const offer = (): HTMLButtonElement | null =>
+        Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container app-confirm-dialog button'))
+          .find(button => squeezed(button).includes('ai.reviewSeparately')) ?? null;
+      await waitFor('the offer to review the two receipts apart', () => !!offer(), 20000, sentIds);
+      expect(standIn.sentFor('receiptParse').length).withContext("the form's own scan, sent to the provider").toBe(1);
+      expect((txForm()!.querySelector<HTMLInputElement>('input[formcontrolname="description"]'))?.value)
+        .withContext('the form, filled from the first receipt')
+        .toBe('Harbour Supplies');
+
+      let laid: { unsubscribe(): void } | undefined;
+      try {
+        scroller.scrollTop = 160;
+        expect(scroller.scrollTop).withContext("the page's own scroller, scrolled down before the offer is taken, px").toBeGreaterThan(0);
+        const carried: string[][] = [];
+        laid = router.events.subscribe(event => {
+          if (!(event instanceof NavigationStart) || event.url !== '/import/file') return;
+          const state = router.currentNavigation()?.extras.state ?? {};
+          carried.push(Object.keys(state).sort());
+          history.replaceState(state, '');
+        });
+        offer()!.click();
+        await waitFor('the review, on /import/file', () => router.url === '/import/file' && !document.querySelector('mat-dialog-container'), 30000, () =>
+          `router at ${router.url}, ${sentIds()}`
+        );
+        const page = harness!.routeNativeElement!;
+        const rows = (): string[] =>
+          Array.from(page.querySelectorAll<HTMLElement>('app-transaction-preview-table [data-row-id]')).map(row => squeezed(row));
+        await waitFor('the review step with its rows', () => rows().length > 0, 20000, sentIds);
+        expect(rows().map(row => ['Harbour Supplies', 'Quay Bakery'].find(name => row.includes(name))))
+          .withContext(`the review's rows, one for each receipt the provider read: ${rows().join(' | ')}`)
+          .toEqual(['Harbour Supplies', 'Quay Bakery']);
+        expect(standIn.sentFor('multiImageReceipts').map(sent => sent.images.length))
+          .withContext('the second read, of the one photo, sent once')
+          .toEqual([1]);
+        expect(carried).withContext('what each move to /import/file carried').toEqual([['door', 'fromCamera', 'importResult', 'multiImage']]);
+        expect((router.lastSuccessfulNavigation()?.extras.state as { door?: string } | undefined)?.door)
+          .withContext("the door the hand-off names, the form's")
+          .toBe('form');
+        expect(scroller.scrollTop).withContext("the page's own scroller, back at its top from where it was scrolled").toBe(0);
+        expect(standIn.unanswered).withContext('prompts the app sent that no answer was staged for').toEqual([]);
+      } finally {
+        laid?.unsubscribe();
+        history.replaceState({}, '');
       }
     },
     CASE_TIMEOUT

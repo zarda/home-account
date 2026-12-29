@@ -30,17 +30,13 @@ import {
   expectTapsWithin,
   headingOutline,
   holdsShownWords,
-  paintedBackground,
-  paintedColor,
-  PALETTES,
-  inPalette,
+  describeSavedAnswerPin,
   keepThePageWhereFound,
   pressKey,
   provideNoMotion,
-  ratio,
-  tokenValue,
   withTheme,
   expectStandsAtShellEdge,
+  expectPainted,
 } from '../../../core/services/testing';
 
 describe('SearchAnswerHistoryComponent', () => {
@@ -510,76 +506,14 @@ describe('SearchAnswerHistoryComponent', () => {
     });
   }
 
-  describe("a saved answer's pin, filled when pinned and outlined when not", () => {
-    const FILLED = 'Material Icons';
-    const OUTLINED = 'Material Icons Outlined';
-
-    const pinOf = (id: string): HTMLButtonElement => {
-      const rows = Array.from(fixture.nativeElement.querySelectorAll('.history-row')) as HTMLElement[];
-      const row = rows.find(each => each.textContent?.includes(`question ${id}`))!;
-      return row.querySelector('.history-pin') as HTMLButtonElement;
+  describeSavedAnswerPin(() => {
+    storedAnswers.set([rec('a-1', 2_000, { pinned: true }), rec('a-2', 1_000)]);
+    fixture.detectChanges();
+    return {
+      root: () => fixture.nativeElement as HTMLElement,
+      render: () => fixture.detectChanges(),
+      togglePin: answerHistory.togglePin as jasmine.Spy,
     };
-    const glyphOf = (pin: HTMLElement): HTMLElement => pin.querySelector('mat-icon') as HTMLElement;
-    const familyOf = (glyph: HTMLElement): string =>
-      getComputedStyle(glyph).fontFamily.split(',')[0].replace(/["']/g, '').trim();
-    const boxOf = (element: HTMLElement) => {
-      const { width, height } = element.getBoundingClientRect();
-      return { width, height };
-    };
-
-    beforeEach(() => {
-      storedAnswers.set([rec('a-1', 2_000, { pinned: true }), rec('a-2', 1_000)]);
-      fixture.detectChanges();
-    });
-
-    for (const palette of PALETTES) {
-      it(`draws a pinned answer's glyph from the filled icon font and an unpinned one's from the outlined, in ${palette.name}`, () => {
-        inPalette(palette.classes, () => {
-          const pinned = glyphOf(pinOf('a-1'));
-          const loose = glyphOf(pinOf('a-2'));
-
-          expect(familyOf(pinned)).withContext('the pinned glyph').toBe(FILLED);
-          expect(familyOf(loose)).withContext('the unpinned glyph').toBe(OUTLINED);
-          expect(familyOf(pinned)).withContext('the two differ by more than colour').not.toBe(familyOf(loose));
-        });
-      });
-    }
-
-    it('swaps the face and aria-pressed together on a press, and back on the next', () => {
-      const state = () => ({
-        family: familyOf(glyphOf(pinOf('a-2'))),
-        pressed: pinOf('a-2').getAttribute('aria-pressed'),
-      });
-      expect(state()).toEqual({ family: OUTLINED, pressed: 'false' });
-
-      pinOf('a-2').click();
-      fixture.detectChanges();
-      expect(answerHistory.togglePin).toHaveBeenCalledWith('a-2', true);
-      expect(state()).withContext('after the first press').toEqual({ family: FILLED, pressed: 'true' });
-
-      pinOf('a-2').click();
-      fixture.detectChanges();
-      expect(answerHistory.togglePin).toHaveBeenCalledWith('a-2', false);
-      expect(state()).withContext('after the second press').toEqual({ family: OUTLINED, pressed: 'false' });
-    });
-
-    it('keeps its name, its ligature, its hidden glyph and both boxes the same pinned and unpinned', () => {
-      const read = () => ({
-        name: accessibleName(pinOf('a-2')),
-        ligature: glyphOf(pinOf('a-2')).textContent?.trim(),
-        hidden: glyphOf(pinOf('a-2')).getAttribute('aria-hidden'),
-        button: boxOf(pinOf('a-2')),
-        glyph: boxOf(glyphOf(pinOf('a-2'))),
-      });
-      const loose = read();
-      expect(loose.ligature).toBe('push_pin');
-      expect(loose.hidden).toBe('true');
-
-      pinOf('a-2').click();
-      fixture.detectChanges();
-      expect(pinOf('a-2').getAttribute('aria-pressed')).toBe('true');
-      expect(read()).toEqual(loose);
-    });
   });
 
   /**
@@ -766,14 +700,9 @@ describe('SearchAnswerHistoryComponent', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        const muted = tokenValue('--text-muted');
-
         for (const [row, where] of [[open, 'open'], [closed, 'closed']] as const) {
           const meta = row.querySelector('.history-meta') as HTMLElement;
-          expect(getComputedStyle(meta).color).withContext(`${theme} ${where} row's meta`).toBe(muted);
-          expect(ratio(paintedColor(meta), paintedBackground(meta)))
-            .withContext(`${theme} ${where} row's meta on what it sits on`)
-            .toBeGreaterThanOrEqual(4.5);
+          expectPainted(meta, '--text-muted', `${theme} ${where} row's meta on what it sits on`);
         }
       });
     }

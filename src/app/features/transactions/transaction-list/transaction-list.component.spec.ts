@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { FocusMonitor } from '@angular/cdk/a11y';
@@ -16,6 +16,7 @@ import { TransactionWindowService } from '../../../core/services/transaction-win
 import { CurrencyService } from '../../../core/services/currency.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
+import { CategoryService } from '../../../core/services/category.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
@@ -35,6 +36,8 @@ import { ShareDialogComponent, ShareDialogData } from '../sharing/share-dialog.c
 import { MAX_BULK_SHARE, Transaction } from '../../../models';
 import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
+  MockAuthService,
+  MockFirestoreService,
   PALETTES,
   accessibleName,
   atExtraLarge,
@@ -68,6 +71,7 @@ import {
   textLines,
   tokenValue,
   withTheme,
+  needsMotion,
 } from '../../../core/services/testing';
 
 /** An account in no household: its index, as the share controls read it, is empty. */
@@ -412,6 +416,178 @@ describe('TransactionListComponent', () => {
       expect(plainOptions.data.message).toBe(
         translation.t('transactions.deleteConfirmMessage', { description: txns[0].description })
       );
+    });
+  });
+
+  describe('the scroll anchor of a page fetch while the list scrolls under it (#678)', () => {
+    interface Paging {
+      maybeFetch(): Promise<void>;
+      isNearEdge(edge: 'top' | 'bottom'): boolean;
+      scrollParent: HTMLElement | null;
+    }
+    let scroller: HTMLElement;
+    let above: HTMLElement;
+    let below: HTMLElement;
+    let inside: ComponentFixture<TransactionListComponent>;
+    let list: Paging;
+
+    /**
+     * A list of its own inside a box that scrolls, as the shell's `.main-container` holds the page's,
+     * with room to scroll either way. The describe's own list is taken down first: the two would share
+     * one window, and each answer queued for a fetch here could go to the other.
+     */
+    function aListInAScrollingBox(): void {
+      fixture.destroy();
+      scroller = document.createElement('div');
+      scroller.style.cssText = 'height: 300px; overflow-y: auto; position: relative;';
+      above = document.createElement('div');
+      above.style.height = '1000px';
+      below = document.createElement('div');
+      below.style.height = '4000px';
+      inside = TestBed.createComponent(TransactionListComponent);
+      scroller.append(above, inside.nativeElement, below);
+      document.body.appendChild(scroller);
+      inside.componentRef.setInput('transactions', txns);
+      inside.detectChanges();
+      TestBed.tick();
+      list = inside.componentInstance as unknown as Paging;
+      const first = scroller.querySelector<HTMLElement>('[data-tx-id]')!;
+      scroller.scrollTop += first.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 40;
+    }
+
+    beforeEach(aListInAScrollingBox);
+
+    afterEach(() => {
+      inside.destroy();
+      scroller.remove();
+    });
+
+    /**
+     * A page fetch at `edge`, held while `meanwhile` runs, then landed with one row and rendered.
+     * `asItRenders` runs once the page is in and before the render, where the window's own trim
+     * changes the rows. Gives back where the box stood as the fetch began.
+     */
+    async function fetchWhile(
+      edge: 'top' | 'bottom',
+      meanwhile: () => void,
+      asItRenders: () => void = () => undefined
+    ): Promise<number> {
+      expect(list.scrollParent).withContext('the box the list pages in').toBe(scroller);
+      windowSource.reachedEnd.set(false);
+      windowSource.reachedStart.set(false);
+      spyOn(list, 'isNearEdge').and.callFake(asked => asked === edge);
+      let land!: (added: number) => void;
+      (edge === 'bottom' ? windowSource.fetchNext : windowSource.fetchPrev).and.returnValues(
+        new Promise<number>(resolve => (land = resolve)),
+        Promise.resolve(0)
+      );
+      const began = scroller.scrollTop;
+
+      const fetching = list.maybeFetch();
+      meanwhile();
+      land(1);
+      for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+      asItRenders();
+      TestBed.tick();
+      await fetching;
+      return began;
+    }
+
+    it('leaves the list where a scroll took it while a page was appended: a row being scrolled to is not pulled back', async () => {
+      const began = await fetchWhile('bottom', () => (scroller.scrollTop += 200));
+
+      expect(scroller.scrollTop).withContext('the box, px, 200 on from where the fetch began').toBe(began + 200);
+    });
+
+    it('still moves the list by what a prepended page pushed the rows down', async () => {
+      scroller.style.overflowAnchor = 'none';
+      const began = await fetchWhile('top', () => (above.style.height = '1300px'));
+
+      expect(scroller.scrollTop).withContext('the box, px, 300 on: the rows stand where they stood').toBe(began + 300);
+    });
+
+    it('moves the list by the prepended rows alone when it also scrolled meanwhile', async () => {
+      scroller.style.overflowAnchor = 'none';
+      const began = await fetchWhile('top', () => {
+        above.style.height = '1300px';
+        scroller.scrollTop += 200;
+      });
+
+      expect(scroller.scrollTop).withContext('the box, px: 200 scrolled and 300 pushed').toBe(began + 500);
+    });
+
+    it('keeps the anchor row in its place when an appended page trims more above it than it adds, the box near its bottom: the browser\'s own clamp is not read as a scroll', async () => {
+      scroller.style.overflowAnchor = 'none';
+      below.style.height = '100px';
+      scroller.scrollTop = scroller.scrollHeight;
+      const row = scroller.querySelector<HTMLElement>('[data-tx-id]')!;
+      const boxTop = scroller.getBoundingClientRect().top;
+      const stood = row.getBoundingClientRect().top - boxTop;
+      expect(row.getBoundingClientRect().bottom).withContext('the first row, in view as the anchor').toBeGreaterThan(boxTop);
+
+      const began = await fetchWhile(
+        'bottom',
+        () => undefined,
+        () => {
+          above.style.height = '400px';
+          below.style.height = '200px';
+        }
+      );
+
+      expect(row.getBoundingClientRect().top - boxTop).withContext('the anchor row, px from the box\'s top').toBeCloseTo(stood, 0);
+      expect(scroller.scrollTop).withContext('the box, px: the 600 trimmed above the row, once').toBe(began - 600);
+    });
+
+    describe('with a scroll to a row View named still out', () => {
+      keepThePageWhereFound();
+
+      /** Resolves once the box has stood at one place for twelve frames, or after 240 of them. */
+      async function atRest(): Promise<void> {
+        let stood = scroller.scrollTop;
+        let still = 0;
+        for (let frame = 0; frame < 240 && still < 12; frame++) {
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+          still = scroller.scrollTop === stood ? still + 1 : 0;
+          stood = scroller.scrollTop;
+        }
+      }
+
+      /** How far the middle of row `id` stands from the middle of the box, px. */
+      function offCentre(id: string): number {
+        const row = scroller.querySelector<HTMLElement>(`[data-tx-id="${id}"]`)!.getBoundingClientRect();
+        const box = scroller.getBoundingClientRect();
+        return Math.abs((row.top + row.bottom) / 2 - (box.top + box.bottom) / 2);
+      }
+
+      /** The box at its top, the rows below its fold, and a scroll to the first row started. */
+      function startTheScroll(): string {
+        scroller.style.overflowAnchor = 'none';
+        scroller.scrollTop = 0;
+        const id = txns[0].id;
+        (inside.componentInstance as unknown as { scrollToTarget(id: string): void }).scrollToTarget(id);
+        TestBed.tick();
+        return id;
+      }
+
+      it('ends on the row when a prepended page lands under the scroll: the anchor\'s write ends the glide, and the scroll is asked for again', async () => {
+        const id = startTheScroll();
+
+        await fetchWhile('top', () => (above.style.height = '1300px'));
+        await atRest();
+
+        expect(offCentre(id)).withContext('the row\'s middle from the box\'s middle, px').toBeLessThan(2);
+      });
+
+      it('leaves the list where the anchor put it once the reader has turned the wheel: the scroll is not asked for again', async () => {
+        startTheScroll();
+        scroller.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 }));
+
+        await fetchWhile('top', () => (above.style.height = '1300px'));
+        const written = scroller.scrollTop;
+        await atRest();
+
+        expect(scroller.scrollTop).withContext('the box, px, where the anchor wrote it').toBe(written);
+      });
     });
   });
 
@@ -1867,6 +2043,40 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           }
         });
 
+        it('after an Undo that came too late, moves focus off the notice as it leaves, to the row that followed the one gone', async () => {
+          await confirmAndHide('b');
+          const notice = document.createElement('div');
+          notice.className = 'mat-mdc-snack-bar-container';
+          notice.setAttribute('mat-exit', '');
+          const undo = document.createElement('button');
+          notice.append(undo);
+          document.body.append(notice);
+          try {
+            undo.focus();
+
+            fixture.componentInstance.deleteTooLate('b');
+            fixture.detectChanges();
+            TestBed.tick();
+
+            expect(document.activeElement).withContext('focus, on the menu button of the row that followed').toBe(menuButton('c'));
+            expect(windowSource().requestScrollTo).withContext('a scroll to a row that is gone').not.toHaveBeenCalled();
+          } finally {
+            notice.remove();
+          }
+        });
+
+        it('after an Undo that came too late, leaves focus where the reader put it', async () => {
+          await confirmAndHide('b');
+          const moved = menuButton('a');
+          moved.focus();
+
+          fixture.componentInstance.deleteTooLate('b');
+          fixture.detectChanges();
+          TestBed.tick();
+
+          expect(document.activeElement).withContext('focus, where the reader put it').toBe(moved);
+        });
+
         it('after a failed delete, offers focus to the row that came back and scrolls to it', async () => {
           await confirmAndHide('b');
           (document.activeElement as HTMLElement).blur();
@@ -2720,6 +2930,9 @@ describe("TransactionListComponent a first load that failed: its words said at o
     }
 
     describe('on a device, where the app has no page to reload', () => {
+      /** The stop the spec's translation gives joinSentences to put between two sentences. */
+      const STOP = '.';
+
       beforeEach(() => {
         onDevice = true;
       });
@@ -2739,7 +2952,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
 
         expect(host.querySelector('.initial-error [role="alert"]')).withContext('the alert is the one that was there').toBe(alert);
         expect(host.querySelector('.initial-error button')).toBeNull();
-        expect(words(alert)).toBe('transactions.loadMoreError common.reopenApp');
+        expect(words(alert)).withContext('the two sentences, joined by the catalog\'s stop').toBe(`transactions.loadMoreError${STOP} common.reopenApp`);
         expect(alert?.getAttribute('tabindex')).toBe('-1');
         expect(alert?.classList).toContain('load-failed-landing');
       });
@@ -2753,7 +2966,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
 
           const said = host.querySelector<HTMLElement>('.edge-row [role="alert"]');
           expect(host.querySelector('.edge-row button')).toBeNull();
-          expect(words(said)).toBe('transactions.loadMoreError common.reopenApp');
+          expect(words(said)).withContext('the two sentences, joined by the catalog\'s stop').toBe(`transactions.loadMoreError${STOP} common.reopenApp`);
           expect(said?.getAttribute('tabindex')).toBe('-1');
           expect(said?.classList).toContain('load-failed-landing');
         });
@@ -2773,11 +2986,11 @@ describe("TransactionListComponent a first load that failed: its words said at o
       });
 
       for (const [locale, said] of [
-        ['en', "Couldn't load transactions Close the app and open it again."],
-        ['ja', '取引を読み込めませんでした アプリを閉じて、もう一度開いてください。'],
-        ['tc', '無法載入交易 請關閉應用程式後再重新開啟。'],
+        ['en', "Couldn't load transactions. Close the app and open it again."],
+        ['ja', '取引を読み込めませんでした。 アプリを閉じて、もう一度開いてください。'],
+        ['tc', '無法載入交易。 請關閉應用程式後再重新開啟。'],
       ] as const) {
-        it(`reads in the catalog's words: ${locale}`, async () => {
+        it(`reads its two sentences with the catalog's stop between them: ${locale}`, async () => {
           windowSource.loadError.set(null);
           await render(false, [banana, apple]);
           speak(locale);
@@ -2917,6 +3130,99 @@ describe('TransactionListComponent desktop sort headers', () => {
       expect(described(button)).withContext(`the description of sortable column ${index + 1}`).toEqual(['transactions.sortBy']);
     }
   });
+
+  describe('what a header says of the order the rows are in', () => {
+    type Column = 'date' | 'description' | 'amount';
+    let asked: string[];
+
+    beforeEach(() => {
+      asked = [];
+      fixture.componentInstance.dateSortChange.subscribe(direction => asked.push(direction));
+    });
+
+    const header = (column: Column): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`th.col-${column}`)!;
+    const says = (column: Column): string | null => header(column).getAttribute('aria-sort');
+
+    function press(column: Column): void {
+      header(column).querySelector<HTMLElement>('.mat-sort-header-container')!.click();
+      fixture.detectChanges();
+    }
+
+    it('reads descending on the Date header as the list opens', () => {
+      expect(says('date')).toBe('descending');
+    });
+
+    it('turns the Date header from descending to ascending and back, press by press: none is never said over rows in date order', () => {
+      const said: (string | null)[] = [];
+      for (let presses = 0; presses < 4; presses++) {
+        press('date');
+        said.push(says('date'));
+      }
+
+      expect(said).withContext("the Date header's aria-sort after each press").toEqual(['ascending', 'descending', 'ascending', 'descending']);
+      expect(asked).withContext('the date order asked of the page').toEqual(['asc', 'desc', 'asc', 'desc']);
+    });
+
+    for (const column of ['description', 'amount'] as const) {
+      it(`gives the order back to the Date header, descending, when the third press on ${column} clears its sort`, () => {
+        press(column);
+        expect([says(column), says('date')]).withContext('after one press').toEqual(['ascending', 'none']);
+        press(column);
+        expect([says(column), says('date')]).withContext('after two').toEqual(['descending', 'none']);
+        expect(asked).withContext('the date order asked while the column sorts').toEqual([]);
+
+        press(column);
+
+        expect([says(column), says('date')]).withContext('after the third, the rows in date order again').toEqual(['none', 'descending']);
+        expect(asked).withContext('the date order asked of the page').toEqual(['desc']);
+      });
+    }
+
+    it('starts a column again from ascending after its sort was cleared', () => {
+      for (let presses = 0; presses < 3; presses++) press('description');
+
+      press('description');
+
+      expect([says('description'), says('date')]).toEqual(['ascending', 'none']);
+    });
+
+    describe('after the table was taken down and built again, as an emptied list that fills again does', () => {
+      function rebuild(): void {
+        const rows = fixture.componentInstance.transactions();
+        fixture.componentRef.setInput('transactions', []);
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).querySelector('table')).withContext('the table while the list is empty').toBeNull();
+        fixture.componentRef.setInput('transactions', rows);
+        fixture.detectChanges();
+      }
+
+      it('still reads ascending on the Date header over rows the page orders oldest first, and its next press asks for newest first', () => {
+        press('date');
+        fixture.componentRef.setInput('dateSortDirection', 'asc');
+        fixture.detectChanges();
+
+        rebuild();
+
+        expect(says('date')).withContext('the rebuilt Date header').toBe('ascending');
+        press('date');
+        expect(says('date')).withContext('after the next press').toBe('descending');
+        expect(asked).withContext('the date order asked of the page').toEqual(['asc', 'desc']);
+      });
+
+      it('still reads the Amount sort on its header, none on Date, and the next Date press asks for newest first', () => {
+        press('amount');
+        press('amount');
+
+        rebuild();
+
+        expect([says('amount'), says('date')]).withContext('the rebuilt headers').toEqual(['descending', 'none']);
+        press('amount');
+        expect([says('amount'), says('date')]).withContext('after the press that clears Amount').toEqual(['none', 'descending']);
+        expect(asked).withContext('the date order asked of the page').toEqual(['desc']);
+      });
+    });
+  });
 });
 
 describe('TransactionListComponent desktop hit boxes', () => {
@@ -3038,6 +3344,46 @@ describe('TransactionListComponent desktop hit boxes', () => {
     const hit = hitBox(button);
     expect(hit.width).withContext('action button hit area width').toBeGreaterThanOrEqual(40);
     expect(hit.height).withContext('action button hit area height').toBeGreaterThanOrEqual(40);
+  });
+
+  describe('the maps link after a description, at 1440px', () => {
+    const linked = createTransaction({
+      id: 'linked', description: 'Weekly shop', location: { name: 'Aoyama Market', lat: 35.66, lng: 139.71 },
+    });
+    const unlinked = createTransaction({
+      id: 'unlinked', description: 'Weekly shop', location: { name: 'Aoyama Market' },
+    });
+
+    /** A row's height and where its place stands in it, px from the row's top to the place's middle. */
+    function placed(id: string): { row: number; place: number; words: number } {
+      const row = host.querySelector<HTMLElement>(`tr[data-tx-id="${id}"]`)!;
+      const box = row.getBoundingClientRect();
+      const place = row.querySelector<HTMLElement>('.location-chip')!.getBoundingClientRect();
+      const words = row.querySelector<HTMLElement>('.description-text')!.getBoundingClientRect();
+      return { row: box.height, place: (place.top + place.bottom) / 2 - box.top, words: words.top - box.top };
+    }
+
+    beforeEach(() => {
+      host.style.width = '1440px';
+      fixture.componentRef.setInput('transactions', [linked, unlinked]);
+      fixture.detectChanges();
+    });
+
+    it('stands 24px tall or more', () => {
+      const link = host.querySelector<HTMLElement>('tr[data-tx-id="linked"] a.location-link')!;
+
+      expect(link.getBoundingClientRect().height).withContext("the link's height, px").toBeGreaterThanOrEqual(24);
+    });
+
+    it('leaves its row as tall, and the description and the place where they stood, as a row whose place links nowhere', () => {
+      expect(host.querySelector('tr[data-tx-id="unlinked"] a.location-link')).withContext('a link on a place with no coordinates').toBeNull();
+      const plain = placed('unlinked');
+      const withLink = placed('linked');
+
+      expect(withLink.row).withContext("the row's height, px").toBeCloseTo(plain.row, 0);
+      expect(withLink.words).withContext("the description's top, px from the row's").toBeCloseTo(plain.words, 0);
+      expect(withLink.place).withContext("the place's middle, px from the row's top").toBeCloseTo(plain.place, 0);
+    });
   });
 
   describe('where a tap on the row actions trigger lands', () => {
@@ -3245,6 +3591,7 @@ describe('TransactionListComponent the row a save lands on, marked still where m
     });
 
     it(`flashes the ${view} row for two seconds where motion is not reduced, and holds no mark past the flash`, async () => {
+      needsMotion();
       await render(desktop);
       fixture.componentInstance.highlightedId.set('a');
       fixture.detectChanges();
@@ -3461,8 +3808,105 @@ describe('TransactionListComponent the row a save lands on, marked still where m
           pane.remove();
         }
       });
+
+      it('is what the page finds under the sticky select bar, never over it, once the mark is let take a hit; and the same question finds the mark when it is lifted over the bar', async () => {
+        await render(desktop, [OWN_HOUSEHOLD]);
+        const pane = document.createElement('div');
+        pane.style.cssText = 'block-size: 240px; overflow-y: auto;';
+        document.body.appendChild(pane);
+        pane.appendChild(host);
+        fixture.componentRef.setInput('transactions', [
+          ...txns,
+          ...Array.from({ length: 12 }, (_, at) => createTransaction({ id: `more-${at}`, amount: 1, description: `Row ${at}` })),
+        ]);
+        fixture.detectChanges();
+        const marks = 'app-transaction-row.row-highlight::after, tr.row-highlight > td:first-child::after';
+        const hit = document.createElement('style');
+        hit.textContent = `${marks} { pointer-events: auto !important; }`;
+        const lifted = document.createElement('style');
+        lifted.textContent = `${marks} { z-index: 4 !important; }`;
+        document.head.appendChild(hit);
+        try {
+          host.querySelector<HTMLButtonElement>('button.select-toggle')!.click();
+          fixture.detectChanges();
+          const row = landOn('a')!;
+          const bar = host.querySelector<HTMLElement>('.select-bar.selecting')!;
+          const owner = carrier(row, desktop);
+          const mark = markOf(row, desktop);
+          const markTop = (): number => owner.getBoundingClientRect().top + px(mark.top);
+          pane.scrollTop += markTop() - bar.getBoundingClientRect().top - 8;
+          const x = owner.getBoundingClientRect().left + px(mark.left) + px(mark.width) / 2;
+          const y = markTop() + px(mark.height) / 2;
+          const over = bar.getBoundingClientRect();
+          expect(y).withContext('the middle of the mark, under the bar').toBeGreaterThan(over.top);
+          expect(y).withContext('the middle of the mark, under the bar').toBeLessThan(over.bottom);
+          expect(mark.pointerEvents).withContext('the mark takes a hit for this case, as its owner').toBe('auto');
+
+          const found = document.elementFromPoint(x, y);
+          expect(found !== null && bar.contains(found))
+            .withContext(`what the page finds at the middle of the mark: the bar or a part of it, and it found ${found?.tagName.toLowerCase()}.${found?.className}`)
+            .toBeTrue();
+
+          document.head.appendChild(lifted);
+          const then = document.elementFromPoint(x, y);
+          expect(then !== null && (then === owner || owner.contains(then)) && !bar.contains(then))
+            .withContext('with the mark lifted over the bar, the same question finds the mark\'s owner: the question tells the two apart')
+            .toBeTrue();
+        } finally {
+          hit.remove();
+          lifted.remove();
+          document.body.appendChild(host);
+          pane.remove();
+        }
+      });
+
+      it('reads right to left from the other edge: the mark 4px in from the right, inside its box, and the chosen row\'s bar on the right edge', async () => {
+        await render(desktop, [OWN_HOUSEHOLD]);
+        host.dir = 'rtl';
+        try {
+          host.querySelector<HTMLButtonElement>('button.select-toggle')!.click();
+          fixture.detectChanges();
+          rowOf('a').click();
+          fixture.detectChanges();
+          const row = landOn('a')!;
+          const owner = desktop ? row.querySelector<HTMLElement>('td.col-select')! : row;
+          const mark = markOf(row, desktop);
+          const bar = getComputedStyle(owner, '::before');
+          const box = owner.getBoundingClientRect();
+
+          expect(getComputedStyle(owner).direction).withContext('the owner reads right to left').toBe('rtl');
+          expect(px(mark.right)).withContext('the mark, from the right edge, which is the start').toBeCloseTo(4, 1);
+          expect(px(mark.left)).withContext('the mark, inside from the left').toBeGreaterThanOrEqual(0);
+          expect(px(mark.left) + px(mark.width) + px(mark.right)).withContext('the mark and its two offsets fill the owner').toBeCloseTo(box.width, 0);
+          expect(px(bar.right)).withContext('the bar, on the right edge').toBeCloseTo(0, 1);
+          expect(bar.width).withContext('the bar').toBe('3px');
+          expect(px(mark.right)).withContext('the mark clear of the bar').toBeGreaterThanOrEqual(3);
+        } finally {
+          host.removeAttribute('dir');
+        }
+      });
     });
   }
+
+  it('paints the mark over the table\'s select cell bar and clear of it: the cell holds both, the bar 3px at the start and the mark from 4px, one layer up', async () => {
+    await render(true, [OWN_HOUSEHOLD]);
+    host.querySelector<HTMLButtonElement>('button.select-toggle')!.click();
+    fixture.detectChanges();
+    rowOf('a').click();
+    fixture.detectChanges();
+    const row = landOn('a')!;
+    const cell = row.querySelector<HTMLElement>('td.col-select')!;
+
+    expect(cell).withContext('the select cell is the row\'s first, so it carries the mark too').toBe(carrier(row, true));
+    const bar = getComputedStyle(cell, '::before');
+    const mark = getComputedStyle(cell, '::after');
+    expect(bar.content).withContext('the cell\'s bar is drawn').not.toBe('none');
+    expect(mark.content).withContext('the cell\'s mark is drawn').toContain(CHECK_MARK);
+    expect(px(bar.left) + px(bar.width)).withContext('the bar ends at 3px').toBeCloseTo(3, 1);
+    expect(px(mark.left)).withContext('the mark starts past the bar').toBeGreaterThanOrEqual(px(bar.left) + px(bar.width));
+    expect(Number(mark.zIndex)).withContext('the mark, a layer over the bar in the cell they share').toBeGreaterThan(Number(bar.zIndex));
+    expect(getComputedStyle(cell).position).withContext('the cell places both').toBe('relative');
+  });
 
   describe("the stylesheet's two marks", () => {
     const ownRules = (): CSSStyleRule[] => {
@@ -4335,7 +4779,7 @@ describe('TransactionListComponent select mode', () => {
       expect(accessibleName(menu!)).withContext('the row menu').toBe(t('common.moreActionsFor', { description: nameless }));
 
       enter();
-      const row = t('transactions.rowLabel', { description: nameless, amount: '-USD 5', date: 'rel' });
+      const row = t('transactions.rowLabel', { description: nameless, amount: '-\u2060USD 5', date: 'rel' });
       expect(accessibleName(boxOf('u'))).withContext('the checkbox').toBe(row);
       expect(accessibleName(rowOf('u').querySelector<HTMLElement>('.row-activate')!)).withContext('the row button').toBe(row);
     });
@@ -4971,7 +5415,7 @@ describe('TransactionListComponent select mode', () => {
 
       enter();
       expect(accessibleName(boxOf('u'))).withContext('the checkbox')
-        .toBe(t('transactions.rowLabel', { description: nameless, amount: '-USD 5', date: 'rel' }));
+        .toBe(t('transactions.rowLabel', { description: nameless, amount: '-\u2060USD 5', date: 'rel' }));
     });
 
     it("clips the select column header's words as every visually hidden label is, and keeps them its name", async () => {
@@ -5365,5 +5809,155 @@ describe('TransactionListComponent an empty list, in the words a reader sees (re
     fixture.componentRef.setInput('accountHasRows', true);
     fixture.detectChanges();
     expect(shown('app-empty-state h2')).toBe(say('transactions.noTransactions'));
+  });
+});
+
+/**
+ * The list as the page draws it: the rows its own window shows, in a box that scrolls and is taller
+ * than a handful of rows.
+ */
+@Component({
+  standalone: true,
+  imports: [TransactionListComponent],
+  template: `
+    <div class="searched-box" style="height: 600px; overflow-y: auto;">
+      <app-transaction-list [transactions]="source.visibleWindow()" />
+    </div>
+  `,
+})
+class SearchedListHost {
+  readonly source = inject(TransactionWindowService);
+}
+
+describe('TransactionListComponent a search over an account longer than the window (real window)', () => {
+  const PATH = 'users/test-user-123/transactions';
+  const NAMED = [0, 10, 20, 130, 135, 140];
+  let fixture: ComponentFixture<SearchedListHost>;
+  let source: TransactionWindowService;
+  let firestore: MockFirestoreService;
+  let seeded: Transaction[];
+
+  beforeEach(async () => {
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
+    currency.amountInBase.and.callFake((t: { amount: number }) => t.amount);
+    currency.formatCurrency.and.callFake((a: number, c: string) => `${c} ${a}`);
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRelativeDate']);
+    dateFormat.formatDate.and.returnValue('date');
+    dateFormat.formatRelativeDate.and.returnValue('rel');
+    const categoryHelper = jasmine.createSpyObj('CategoryHelperService', [
+      'getCategoryName', 'getCategoryIcon', 'getCategoryColor',
+    ]);
+    categoryHelper.getCategoryName.and.returnValue('Cat');
+    categoryHelper.getCategoryIcon.and.returnValue('icon');
+    categoryHelper.getCategoryColor.and.returnValue('#000');
+
+    await TestBed.configureTestingModule({
+      imports: [SearchedListHost],
+      providers: [
+        TransactionWindowService,
+        { provide: FirestoreService, useClass: MockFirestoreService },
+        { provide: AuthService, useClass: MockAuthService },
+        { provide: CategoryService, useValue: { categories: signal([]) } },
+        { provide: CurrencyService, useValue: currency },
+        { provide: DateFormatService, useValue: dateFormat },
+        { provide: CategoryHelperService, useValue: categoryHelper },
+        { provide: TranslationService, useValue: { t: (key: string) => key } },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    firestore = TestBed.inject(FirestoreService) as unknown as MockFirestoreService;
+    (TestBed.inject(AuthService) as unknown as MockAuthService).setAuthenticated(true);
+    const newest = new Date(2026, 5, 30, 12).getTime();
+    seeded = Array.from({ length: 147 }, (_, i) =>
+      createTransaction({
+        id: `txn-${String(i).padStart(4, '0')}`,
+        date: Timestamp.fromMillis(newest - i * 60 * 60 * 1000),
+        amount: 10 + i,
+        description: NAMED.includes(i) ? 'Grocery run' : `row ${i}`,
+      })
+    );
+    firestore.setMockCollection(PATH, seeded);
+    source = TestBed.inject(TransactionWindowService);
+    source.retryBaseDelayMs = 0;
+
+    fixture = TestBed.createComponent(SearchedListHost);
+    document.body.appendChild(fixture.nativeElement);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    fixture.nativeElement.remove();
+  });
+
+  /** Renders, and lets the list page, until twenty turns in a row have asked the server for nothing. */
+  async function untilNoPageIsAsked(): Promise<void> {
+    let asked = -1;
+    let quiet = 0;
+    for (let turn = 0; turn < 400 && quiet < 20; turn++) {
+      fixture.detectChanges();
+      TestBed.tick();
+      await new Promise<void>(resolve => setTimeout(resolve));
+      const now = firestore.getPageSpy.calls.length;
+      quiet = now === asked ? quiet + 1 : 0;
+      asked = now;
+    }
+    expect(quiet).withContext('turns in a row with no page asked').toBe(20);
+  }
+
+  const page = (): HTMLElement => fixture.nativeElement;
+  const shownIds = (): (string | undefined)[] =>
+    Array.from(page().querySelectorAll<HTMLElement>('[data-tx-id]'), row => row.dataset['txId']);
+
+  it('lists every match of a search with no dates, the three newest with the three oldest, and owes no page at either edge', async () => {
+    await source.reset({ searchQuery: 'Grocery run' });
+    await untilNoPageIsAsked();
+
+    const box = page().querySelector<HTMLElement>('.searched-box')!;
+    expect(box.scrollHeight).withContext('the list, px, inside its 600px box: nothing to scroll').toBeLessThanOrEqual(box.clientHeight);
+    expect(shownIds()).withContext('the rows drawn').toEqual(NAMED.map(i => seeded[i].id));
+    expect(source.reachedStart()).withContext('the window holds the newest row').toBeTrue();
+    expect(source.reachedEnd()).withContext('the window holds the oldest row').toBeTrue();
+  });
+
+  it('asks the server for each page of the account once: no page is dropped and read again', async () => {
+    await source.reset({ searchQuery: 'Grocery run' });
+    await untilNoPageIsAsked();
+
+    expect(firestore.getPageSpy.calls.length).withContext('pages read: the first 50 rows and four of 25').toBe(5);
+  });
+
+  describe('on an account of 400 rows, more than ten fetches reach', () => {
+    beforeEach(() => {
+      const newest = new Date(2026, 5, 30, 12).getTime();
+      seeded = Array.from({ length: 400 }, (_, i) =>
+        createTransaction({
+          id: `txn-${String(i).padStart(4, '0')}`,
+          date: Timestamp.fromMillis(newest - i * 60 * 60 * 1000),
+          amount: 10 + i,
+          description: i === 390 ? 'Grocery run' : `row ${i}`,
+        })
+      );
+      firestore.setMockCollection(PATH, seeded);
+    });
+
+    it('reads on to the end while a search lists no row, past ten fetches, and says so with the empty state: a list with no row and a page owed would show nothing at all', async () => {
+      await source.reset({ searchQuery: 'No such words' });
+      await untilNoPageIsAsked();
+
+      expect(shownIds()).withContext('the rows drawn').toEqual([]);
+      expect(source.reachedEnd()).withContext('the window holds the oldest row').toBeTrue();
+      expect(page().querySelector('app-empty-state')).withContext('the empty state').not.toBeNull();
+      expect(firestore.getPageSpy.calls.length).withContext('pages read: 50 rows, fourteen of 25, and the one that came back empty').toBe(16);
+    });
+
+    it('finds the one match in the oldest rows of a search that lists nothing before it', async () => {
+      await source.reset({ searchQuery: 'Grocery run' });
+      await untilNoPageIsAsked();
+
+      expect(shownIds()).withContext('the rows drawn').toEqual([seeded[390].id]);
+    });
   });
 });

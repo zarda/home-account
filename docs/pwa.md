@@ -109,11 +109,23 @@ when nothing can read a receipt.
 
 `StaleLineComponent` (`shared/layout/stale-line`) is the scroller's second
 element, between the offline line and the routed page, with the same look
-and the same column. It speaks when a live read that had answered has
+and the same column. Each line's box draws a 1px edge in
+`--color-warning-text`, the colour of its words, with a pixel less padding
+each way so the box is the size it was. The fill alone reads 1.02:1 against
+the page in light and is not painted in forced colours, where a border
+still is; the edge holds 3:1 against the fill and against the page in all
+four palettes ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). It speaks when a live read that had answered has
 stopped, *Some of what's shown may be out of date.*, with **Refresh**. It
 reads `isOnline()` too and is **empty while offline**: the offline line
 already says what is shown may be out of date, and a refresh could not
-answer. It is back with the connection if the read is still stopped
+answer. It is back with the connection if the read is still stopped.
+
+Being offline raises no mark. Every answer a listener gives offline is the
+device's own copy, and only a read that failed is marked. Nor does the
+device's own copy clear one: a **Refresh** pressed while the server is out
+of reach is given the cached rows, keeps the line, and ends as *Couldn't
+refresh.* after fifteen seconds; the line leaves when the server answers
+([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md))
 ([page-states.md](page-states.md#stale),
 [ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 
@@ -215,6 +227,10 @@ while *Auto-sync when online* is on, as that switch is turned on with
 receipts waiting, and on **Sync Now** on the AI settings page
 ([receipt-import.md](receipt-import.md#offline-capture-and-the-queue),
 [ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
+The drain an `online` event starts raises one error notice where it met
+receipts already out of tries or broke off, whatever page is open, and none
+where it only handed receipts to the reader
+([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 ## Verifying it
 
@@ -246,7 +262,11 @@ receipts waiting, and on **Sync Now** on the AI settings page
   them while offline. The stale line offline:
   `stale-line.component.spec.ts`, *is empty while offline, where the
   offline line speaks, and back once online if the mark still stands* and
-  *stays empty when a mark arrives offline*. The pending save:
+  *stays empty when a mark arrives offline*; and over the real shell,
+  `failed-reads.smoke.spec.ts`, whose cache-only *Refresh* case sends the
+  window's `offline` event under a marked budgets read and reads the stale
+  line empty beside `shell.offline`, then back with the `online` event.
+  Both boxes in forced colours: `shell-lines.forced-colors.spec.ts`. The pending save:
   `pending-save.spec.ts`, the three forms' *a save that waits for a
   connection* describes, and `page-states.smoke.spec.ts`, which saves a
   budget with the SDK's network disabled. Journey 144 in
@@ -273,6 +293,12 @@ receipts waiting, and on **Sync Now** on the AI settings page
 - **In the native app the probe only confirms.** It fetches a path relative
   to the page, which the app's bundled web server answers whatever the radio
   is doing, so there `isOnline` follows `navigator.onLine`.
+- **The household page's own notes draw no edge.** Its offline line and
+  its other notes keep the fill alone, so they no longer look quite as the
+  shell's two lines do.
+- **The edge was read in the four palettes, not in forced colours.** The
+  cases read the computed border and its contrast; no run under
+  `forced-colors: active` drew either line.
 - **The offline line reads `isOnline`, not Firestore.** A connection the
   probe reaches and Firestore cannot use shows no line, and a write can
   still be waiting after `isOnline` has turned true again.

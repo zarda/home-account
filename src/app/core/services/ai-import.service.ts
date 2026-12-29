@@ -58,6 +58,7 @@ import {
   ImportCompletion,
   ImportHistory,
   ImportProvenance,
+  namedByImages,
   ImportSource,
   ImportFileType,
   DuplicateCheck,
@@ -944,14 +945,10 @@ export class AIImportService {
 
     const totalFileSize = files.reduce((sum, f) => sum + f.size, 0);
 
-    const combinedFileName = files.length === 1
-      ? files[0].name
-      : `${files.length} images (${files[0].name}, ...)`;
-
     return {
       source: 'image',
       fileType: 'receipt_image',
-      fileName: combinedFileName,
+      ...namedByImages(files),
       fileSize: totalFileSize,
       transactions,
       confidence: avgConfidence,
@@ -1313,7 +1310,8 @@ export class AIImportService {
     source: ImportSource,
     fileType: ImportFileType,
     sourceFiles?: File[],
-    provenance?: ImportProvenance
+    provenance?: ImportProvenance,
+    imageCount?: number
   ): Promise<ImportHistory> {
     this.processingProgress.set(0);
 
@@ -1333,7 +1331,8 @@ export class AIImportService {
         fileSize,
         source,
         fileType,
-        provenance
+        provenance,
+        imageCount
       );
     } catch (error) {
       throw new Error(IMPORT_NOT_STARTED, { cause: error });

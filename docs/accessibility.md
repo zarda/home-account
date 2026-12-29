@@ -279,18 +279,36 @@ it either way. The table has the
 chart's name as its caption, a `scope="col"` header per column and a
 `scope="row"` header per point, and a value the series lacks is an empty
 cell, neither a dash nor a zero. It stands in a scroller at most `20rem`
-tall that scrolls both ways, a scroll region named by the caption, which is
-a tab stop only while it overflows (*A region that scrolls takes focus, a
-name and its keys*). Forecast's rows are its points, up to 200, headed by
+tall that scrolls both ways, a scroll region which is a tab stop only while
+it overflows (*A region that scrolls takes focus, a name and its keys*).
+The region has a name of its own, the chart's name and that it is a table
+that scrolls (`common.tableScrollArea`: *Cash-flow Forecast, scrollable
+table*, *…、スクロールできる表*, *…，可捲動的表格*), held in a `hidden`
+element beside the scroller that `aria-labelledby` points at: named by the
+caption as the table is, a screen reader that entered a long table's region
+said the one name twice. The column heads stay at the top of the scroller
+while the rows scroll under them, on the card's own ground and with their
+line; the table's borders are separate ones with no spacing, since a
+collapsed border scrolls away from a cell held in place
+([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)). Forecast's rows are its points, up to 200, headed by
 the axis's own dates, with the actuals to date and the projection in the
 reader's currency ([forecast.md](forecast.md)); Spending Analysis's are its
 days or months, headed *Date* or *Month* (`common.month`), with income,
 total expenses and, where the chart draws it, the savings rate. Each
 rebuilds from the same computed state the chart reads, so a horizon or a
-granularity change reaches both. A point's tooltip prints the money figure
-its table cell prints, both through `CurrencyService.formatCurrency`, so a
-reader of the table and a reader of the chart are given one figure
-([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md)).
+granularity change reaches both, and a change of language while a table is
+open turns its button, its caption, its region's name and its heads and
+keeps its rows. The rows are built only while the table is open: the
+component hands the table one empty list while it is closed. A point's
+tooltip prints the money figure its table cell prints, both through
+`CurrencyService.formatCurrency`, so a reader of the table and a reader of
+the chart are given one figure; Monthly Comparison's bars of this year
+print *Monthly Details*' figure the same way, and its bars of last year,
+which the table gives only as a percent of change, go through the same
+format. A table left open is open again when its chart leaves for a failed
+state and a *Retry* draws it, since the chart's component keeps the state
+([ADR 0302](ADR/0302-a-charts-tooltip-prints-its-tables-figure.md);
+[ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 The button's words wrap whole in a narrow
 card at Extra large, and the button grows with them.
 
@@ -301,20 +319,28 @@ Comparison tells its four series apart by fill and by hatch: this year's
 bars are filled and last year's hollow, with a 2px edge; income is plain and
 expenses are hatched, densely over a tint this year and sparsely over
 nothing last year, by `diagonalHatch` in `core/utils/chart-pattern.utils.ts`.
-The legends follow, since Chart.js draws each swatch from its dataset's
-fill and dash.
+A hollow bar is edged on every side, the one on the axis too
+(`borderSkipped: false`). The hatch's tile is drawn in the device's pixels,
+the window's ratio when it is made, and scaled back so that it repeats
+every 6 or 12 CSS pixels at any ratio, and its lines end in square caps, so
+a stripe is whole where it crosses a tile's corner. The legends follow,
+since Chart.js draws each swatch from its dataset's fill and dash
+([ADR 0313](ADR/0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md)).
 
 **Known gaps.** By day Spending Analysis draws no points, so there its two
 lines differ by dash alone. The donut and Monthly Comparison gain no new
 table: their text is the donut's legend rows and the *Monthly Details*
-table they already had. The hatch's tile is drawn in CSS pixels, so on a
-denser screen Chart.js scales it up a little soft rather than drawing it at
-the device's ratio.
+table they already had. The hatch is drawn for the ratio the window had
+when the chart's data was last computed: a window moved to a screen of
+another ratio keeps the old tile, at the right spacing and a little soft,
+until the data is computed again. The table's heads take the elevated
+card's ground, the one ground both tables stand on today.
 
 Held in `chart-data-table.component.spec.ts` (closed at first; a press,
 Enter and Space opening it in en, ja and tc; the caption and scopes; a
-200-row table a named tab stop and a short one not; axe in both states;
-the button's words in a narrow host at 1.3), `forecast.component.spec.ts`
+200-row table a tab stop with its region's own name in en, ja and tc, and a
+short one not; the heads at the top of a scrolled table; axe in both
+states; the button's words in a narrow host at 1.3), `forecast.component.spec.ts`
 and `spending-analysis.component.spec.ts` (each canvas's name, the table's
 rows against the chart's, a horizon or granularity change),
 `monthly-comparison.component.spec.ts` and `spending-chart.component.spec.ts`
@@ -457,8 +483,8 @@ row shows, and a control that shows words keeps them whole inside its name
 |---|---|---|
 | The review card's fields and its three buttons | the row's description, in 「」 in tc, or *an untitled row*, never quoted (`announceDescription`) | *Amount of {description}*, *Not a duplicate — import {description}*, and the location chip's remove under two names: *Remove the suggested location from {description}* for a place the import proposed, *Remove the location you added from {description}* for one the reviewer made on the card (below) |
 | The review card's type toggle, and its place and country buttons while unset | the row's description, the same way (`typeToggleLabel`, `placeNameLabel`, `countryButtonLabel`); the toggle's name opens with the type it shows, after the flag's sentence on a row the scan doubted, and a row with a place name or a country keeps *Edit place name ({name})* and *Country: {country} — change* | *Expense for {description}* (`import.typeFor`), *Add a place name to {description}* (`import.addPlaceNameTo`), *Set country for {description}* (`import.setCountryFor`) |
-| The review card's *Add location*, *Add tag* and *Notes* | the row's description, as the card's other controls; *Notes* reads its field's own label, `import.notesLabel` | *Add location to {description}*, *Add tag to {description}*, *Notes for {description}* |
-| A receipt image's controls | its number, the one its thumbnail's alt says, and, where the list holds several transactions, the transaction, its day and its amount | *Move image {index} up* in the camera, *Remove image {index} of {description} ({date}, {amount})* in the receipt manager, *Remove new image {index}* and *Remove stored image {index}* on the transaction form |
+| The review card's *Add location*, *Add tag* and *Notes* | the row's description, as the card's other controls; *Notes* reads `import.notesLabel`, and the box it opens `import.notesBoxLabel`, in its hint's words; the split field reads `import.splitAmountLabel` the same way | *Add location to {description}*, *Add tag to {description}*, *Notes for {description}*, *Items, details, or notes for {description}*, *Split amount off {description}* |
+| A receipt image's controls | its number, the one its thumbnail's alt says, and, where the list holds several transactions, the transaction, its day and its amount | *Move image {index}*, the camera tile's menu button, *Remove image {index} of {description} ({date}, {amount})* in the receipt manager, *Remove new image {index}* and *Remove stored image {index}* on the transaction form |
 | The receipt manager's thumbnails, each a button named by its image's alt | the image's number, the transaction, its day and its amount (`receiptImages.imageNumberOf`) | *Receipt image {index} of {total} for {description} ({date}, {amount})* |
 | The receipt manager's rows of one shop, day, amount and currency | each of the row's four names, and after it the row's place among the rows alike (`receiptImages.amongAlike`); a row that is alone keeps its names as they are | *Remove all images of {description} ({date}, {amount}), receipt 1 of 2* |
 | The upload area's rows | a photo's number among the photos, or a file's among the other files, and its name | *Move photo 2 (image.jpg)*, *Remove file 1 (rows.csv)* (below) |
@@ -475,7 +501,7 @@ row shows, and a control that shows words keeps them whole inside its name
 | The filter panel's suggestions | the saved search's label or else its query, and the recent query | *Remove saved search {name}*, *Remove recent search {query}* |
 | The transaction list's note and receipt buttons, and the row's swipe *Edit* and *Delete* | the transaction's display name, in 「」 in tc when it is the description (`quotedTransactionName`) | *View note for {description}*, *View receipt for {description}*, *Edit {description}*, *Delete {description}* |
 | The household overview's goal button, on one's own shared rows | the transaction's display name | *Count toward a goal: {name}* |
-| The household's members, plans and received invites | the member's name, the invitee's address, the goal's name or the household's, in a sentence that holds the word the button shows | *Remove {name}*, *Try again for {name}*, *Revoke the invite to {email}*, *Add contribution to {name}*, *Accept the invite to {name}*, *Decline the invite to {name}* |
+| The household's members, plans and received invites | the member's name, the invitee's address, the goal's name or the household's, in a sentence that holds the word the button shows | *Remove {name}*, *Try again for {name}*, *Revoke the invite to {email}*, *Add contribution to {name}*, *Accept the invite to {name} from {inviter}*, *Decline the invite to {name} from {inviter}*; a member who gave no name is *a member*, and *a member (1)* where the list holds two or more |
 
 The receipt manager lists the images of several transactions, so its
 thumbnails' alt names the transaction too, with the row's day and its
@@ -583,9 +609,11 @@ see (WCAG 2.5.3). They used to open with the reason and end in *Keep
 {date}*, or read *Use {currency} for this row* before the reason, words the
 chip never showed. The transaction form's offer was always named by its own
 text, which holds its reason. The duplicate overrule reads one key with one
-set of parameters for its name and its tooltip; the amount flag and each
-category grade's dot carry a tooltip equal to their `aria-label`; and the
-date, currency and type flags sit on hidden icons inside the controls whose
+set of parameters for its name and its tooltip; the amount flag beside an
+open amount field carries a tooltip equal to its `aria-label`; the category
+grade's dot is a hidden mark whose sentence describes the category button
+(`aria-describedby`) and is its tooltip; and the amount, date, currency and
+type flags sit on hidden icons inside the controls whose
 names carry their sentences, each opened by its control when the keyboard
 reaches it (*A control opens its hidden flag's sentence when the keyboard
 reaches it*, below). `transaction-preview-table.component.spec.ts`
@@ -754,7 +782,9 @@ its `message` under the arc, and a control takes its name from all it holds,
 so an arc named by the same words would say them twice. With `inControl` the
 arc carries a literal `aria-hidden="true"` and no `aria-label`, and the drawn
 words alone name the control; it needs a `message`, or the control is left
-with no words. Two controls use it: the transaction form's receipt preview,
+with no words. A control that carries its own `aria-label` or
+`aria-labelledby` takes no name from what it holds, so a shared spinner
+there says nothing twice and needs neither. Two controls use it: the transaction form's receipt preview,
 *Receipt image 2 of 2 Converting…* while it works, and `/data`'s import
 dropzone, *Processing file…*. A shared spinner outside a control keeps its
 name
@@ -781,10 +811,12 @@ did not tell them apart
 
 **A spinner inside a control takes no focus.** Material gives the spinner's
 host `tabindex="-1"`, which makes it a focusable element inside a button,
-axe's `nested-interactive`. Each spinner drawn in a button or a
-`role="button"` takes the attribute off with `[attr.tabindex]="null"`, and
+axe's `nested-interactive`. Each spinner drawn in a button, a link or an
+element with `role="button"` takes the attribute off with `[attr.tabindex]="null"`, and
 so does the one in `LoadingSpinnerComponent`, which stands in the
-transaction form's receipt preview and in `/data`'s import dropzone. Every
+transaction form's receipt preview and in `/data`'s import dropzone.
+Material gives `mat-progress-bar` the same `tabindex="-1"`, and a bar in
+such a control takes the same binding; none stands in one today. Every
 such control also carries `aria-busy` while it waits. Each one's spec reads
 its busy state through `expectBusyControl(control, name, label)`
 (`busy-control.ts`): the name, `aria-busy`, no `tabindex` on the spinner,
@@ -839,8 +871,10 @@ list it keeps is empty:
 - a `mat-icon` with a `matTooltip`, a name and a literal
   `aria-hidden="false"` carries a literal `tabindex`, so its sentence opens
   for the keyboard: MatTooltip opens on focus, and an icon takes none by
-  itself. The form's amount and date flags and the review card's amount flag
-  carry `tabindex="0"`. An icon under an open `<ng-template>` is exempt — the
+  itself. The form's amount and date flags, and the review card's amount flag
+  beside an open amount field, carry `tabindex="0"`; at rest the card's flag
+  is a hidden icon inside the amount button
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). An icon under an open `<ng-template>` is exempt — the
   wizard's seal icon is stamped into a step header that is already the
   `role="tab"` control and the tab stop — and so is a hidden icon inside a
   control that takes focus and names itself, as both type flags are: the
@@ -1152,13 +1186,17 @@ list it keeps is empty:
   time(s) an element around one reads its reference in a (click) or an
   on-click*
   ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md));
-- a `mat-spinner` or `mat-progress-spinner` inside a `<button>`, an `<a>` or
-  an element with a literal `role="button"`, at any depth, carries
-  `[attr.tabindex]="null"` or its `bind-attr.` spelling, so the control
-  holds no second focusable element (`scanFocusableSpinners`). Nothing is
-  frozen. The run reads *Checked 15 spinner(s) inside a button, a link or a
+- a `mat-spinner`, `mat-progress-spinner` or `mat-progress-bar` inside a
+  `<button>`, an `<a>` or an element with a literal `role="button"`, at any
+  depth, carries `[attr.tabindex]="null"` or its `bind-attr.` spelling, so
+  the control holds no second focusable element (`scanFocusableSpinners`).
+  A control of another kind is not read: an element with another control's
+  literal role, a `mat-button-toggle`, a chip that acts and a
+  `mat-expansion-panel-header`. Nothing is frozen. The run reads *Checked
+  15 spinner(s) and progress bar(s) inside a button, a link or a
   role="button" across 107 template(s): 0 of them take focus*
-  ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md));
+  ([ADR 0281](ADR/0281-a-busy-buttons-spinner-takes-no-focus.md),
+  [ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md));
 - a `mat-icon` with a tooltip, bound or literal, and a literal
   `aria-hidden="true"`, in either quote, that stands inside a control stands
   in one that carries `appOpenFlagTooltip`, the attribute of the directive
@@ -1169,19 +1207,26 @@ list it keeps is empty:
   attribute on a control further out, or on an element that is no control,
   opens nothing for the control the keyboard lands on. Only the whole
   attribute counts, not a longer name or the name inside another attribute's
-  value. Nothing is frozen. The run reads *Checked 5 hidden tooltip icon(s)
+  value. Nothing is frozen. The run reads *Checked 6 hidden tooltip icon(s)
   inside a control across 107 template(s): 0 of them stand in a control that
   does not open them*
   ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md));
-- an `app-loading-spinner` inside a `<button>`, an `<a>` or an element with a
-  literal `role="button"`, at any depth, carries exactly
-  `[inControl]="true"` and a `message`, bound or literal, so the control says
-  its busy words once (`scanDoubleNamingSpinners`). `false`, another
-  expression, the literal `inControl` and `bind-inControl` fail, and so does
-  an empty literal `message`. Nothing is frozen. The run reads *Checked 2
-  shared spinner(s) inside a button, a link or a role="button" across 107
-  template(s): 0 of them lack [inControl]="true" or a message*
-  ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md)).
+- an `app-loading-spinner` inside a `<button>`, an `<a>` or an element with
+  a literal `role="button"`, the thirteenth rule's three, at any depth, carries exactly `[inControl]="true"`
+  and a `message`, bound or literal, so the control says its busy words once
+  (`scanDoubleNamingSpinners`). `false`, another expression, the literal
+  `inControl` and `bind-inControl` fail, and so do a blank literal `message`
+  and a `[message]` bound to an empty literal: `''`, `""`, `null` or
+  `undefined`, in any parentheses. A control that names itself is let
+  through: one with a literal `aria-label` or `aria-labelledby` that is not
+  blank, or a bound one that is no empty literal and no ternary with an
+  empty branch, takes no name from what it holds, so its spinner says
+  nothing twice. Only the innermost control's own label counts. Nothing is
+  frozen. The run reads *Checked 2 shared spinner(s) inside a button, a link
+  or a role="button" across 107 template(s), 0 of them in a control that
+  names itself: 0 of the rest lack [inControl]="true" or a message*
+  ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md),
+  [ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 
 It reads the markup, so it cannot tell a useful label from a useless one, nor
 whether the control a hidden indicator sits in really announces the state;
@@ -1241,8 +1286,11 @@ guards itself in `onZoneClick`, a `<label>` that wraps the input or names
 it, a bound `type`, an element HTML closes implicitly, or a `<` in a
 block's parameters. The thirteenth cannot see a spinner another component's
 template draws, as the shared `app-loading-spinner`, whose own spec holds its
-binding; one in an `<ng-template>` written outside the button that stamps it;
-a role bound or set by a host; or a `mat-progress-bar`. The fourteenth
+binding; one in an `<ng-template>` written outside the control that stamps
+it through `ngTemplateOutlet`; a role bound or set by a host; or a control
+of another kind: an element with another control's literal role, `link`,
+`tab` or `menuitem` among them, a `mat-button-toggle`, a chip that acts
+and a `mat-expansion-panel-header`. The fourteenth
 cannot see a hidden flag inside no control; a bound `aria-hidden`; a tooltip
 icon with no `aria-hidden` attribute at all, which `MatIcon` hides itself; a
 second tooltip in one control, of which the directive opens the first; a
@@ -1250,10 +1298,13 @@ component that carries the attribute and does not list the directive in its
 imports, which its spec holds when it renders the component with its own
 imports; a flag in an `<ng-template>` written outside the control that stamps
 it, which the directive does not find either; or a role bound or set by a
-host. The fifteenth cannot see a bound message that is empty when drawn; a
-shared spinner another component stamps inside the control, or one in an
-`<ng-template>` written outside it; or a control of any other kind, a role
-bound or set by a host among them. The script's header lists each limit, and
+host. The fifteenth cannot see a bound message that is empty when drawn,
+from a method, a signal or a ternary; a bound label that is empty when
+drawn, or an `aria-labelledby` that points inside the control, either of
+which lets the spinner through; a shared spinner another component stamps
+inside the control, or one in an `<ng-template>` written outside it; or a
+control outside the thirteenth rule's set, a role bound or set by a host
+among them. The script's header lists each limit, and
 for the last five what to do about it.
 
 ### A dialog is named by its title alone
@@ -1496,6 +1547,20 @@ for assistive technology.
   `a11y.frame-ring` in `src/theme/_a11y.scss` writes for the row, the
   upload area and the filter panel's two pills round their text boxes
   alike, clearing the control's own ring.
+- **The maps link is a 24px target, and its row no taller.**
+  `.location-link` has `min-block-size: 24px` in a row and in the table.
+  In the table it takes the growth back with a negative block margin. In
+  a row it sits in the category strip, which clips: a strip with a link
+  and no `tabindex` grows to hold it and takes the growth back the same
+  way, and the link's focus indicator is drawn inside its box
+  (`outline-offset: -2px`), where the strip cannot clip it. A browser
+  without `lh` or `:has()` leaves the row 3px taller
+  ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+- **The table's Date header never reads `aria-sort="none"` over rows in
+  date order.** It turns between `descending` and `ascending`, one press
+  each way. Description and Amount go ascending, descending, cleared, and
+  the press that clears one hands the order back to the Date header,
+  which reads `descending` again (ADR 0320).
 
 `a11y.frame-ring($frame, $control, $offset)` is included at the top level of a
 component's stylesheet, with the frame's and the control's selectors, since its
@@ -1648,20 +1713,28 @@ runs `**/*.forced-colors.spec.ts` under `karma.forced-colors.conf.cjs`, the
 builder's Karma configuration with a ChromeHeadless launcher started with
 `--force-high-contrast`, which forces colours on macOS, and without the
 HTML reporter, as every run is; `test:ci` leaves the
-pattern out, so CI never runs it. The lane holds two files and twelve
-cases. `focus-indicator.forced-colors.spec.ts` holds six: *runs in forced
+pattern out, so CI never runs it. The lane holds three files and eighteen
+cases. `focus-indicator.forced-colors.spec.ts` holds nine: *runs in forced
 colours*, red where the launcher forces nothing; *a focused Material button
 keeps an outline*, for the text, flat, stroked, raised and icon buttons,
 which Material outlines in a solid line there; *a focused link draws its
 indicator 2px or more inside the outline that marks the page's own link*;
-two under *a button in forced colours*, which hold a resting filled button's
+five under *a button in forced colours*, which hold a resting filled button's
 boundary, Material's 1px solid outline off its face, on a flat, a warn and a
 raised one, and a warn button's boundary and words to its primary twin's
-([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)); and the narrow toggle row's band (*Active state is never conveyed
+([ADR 0247](ADR/0247-a-filled-buttons-boundary-in-forced-colours.md)), a resting stroked button's one line, its 1px border
+with no outline round it, a resting FAB's, mini FAB's and the transactions
+page's Add's boundary, the transparent border Material lays on `::before`,
+which forced colours paint, and the solid line over a dialog's row of
+buttons, each off the surface it stands on
+([ADR 0319](ADR/0319-the-unit-suite-runs-under-forced-reduced-motion-in-a-local-lane-and-forced-colours-read-a-stroked-button-the-fabs-and-a-dialogs-row-line.md)); and the narrow toggle row's band (*Active state is never conveyed
 by colour alone*). `state-cues.forced-colors.spec.ts` holds six: its own
 *runs in forced colours*, and the four states of *A state shows without its
 colour*, the saved row once in the phone list and once in the table, each
-mark read against the surface painted under it.
+mark read against the surface painted under it. `shell-lines.forced-colors.spec.ts`
+holds three: its own *runs in forced colours*, and the shell's stale line
+and offline line, each a box with a solid edge on four sides where its
+fill is not painted ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 ## The category dot says where its grade came from
 
@@ -1891,12 +1964,21 @@ all, a suggestion or the save-search box takes the pressed control away
 told apart*, and by *the two text boxes' ring (real template)*. A
 suggestion's own remove still drops focus (*Known gaps*).
 
-`npm run lint` refuses a focus call inside `afterNextRender` in app code,
+`npm run lint` refuses a focus moved inside a render hook in app code,
 anywhere in the hook's arguments, a phase object included, unless it stands
-in the function declared as `focusWhenRendered`; the rule sits in the app's
-block of `eslint.config.js` and again in the analytics transport's, and
-`scripts/check-lint-guards.mjs` holds both, its self-test passing 109
-cases. Upcoming Bills focuses a bill row from a render hook through a
+in the function declared as `focusWhenRendered`. A render hook is
+`afterNextRender`, `afterEveryRender` or `afterRenderEffect`, the three
+Angular exports, by its bare name or off a namespace. What is refused
+inside one is a member named `focus` or `focusVia`, plain or computed
+(`el['focus']`), used as a function: called, an optional call included;
+with `.call`, `.apply` or `.bind` taken off it; or handed on as an argument
+(`afterNextRender(el.focus)`). A member only read through passes, since a
+component keeps its focus context in a field named `focus` and a hook reads
+`this.focus.injector` off it, and so does that context handed to
+`focusWhenRendered`. The rule sits in the list every block of
+`eslint.config.js` over the app's `.ts` files takes, and
+`scripts/check-lint-guards.mjs` holds it in all four, its self-test passing
+185 cases ([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Upcoming Bills focuses a bill row from a render hook through a
 method, which the rule does not read, and stays outside the helper by
 decision: the row is `tabindex="-1"`, which a held key cannot press, and
 moving it would need focus options and a callback the helper does not take
@@ -2656,9 +2738,9 @@ raises a notice, and the notice is its one voice
 
 | What | The notice | A failure |
 |---|---|---|
-| A transaction added or edited | *Added {description}* or *Saved {description}* (`transactions.added`, `transactions.saved`), beside one action, **View** | the form's own error, as before |
-| A budget created or edited | *Budget {name} created*, *Budget {name} saved* (`budget.created`, `budget.saved`) | `common.error` |
-| A budget deleted | *Budget {name} deleted* (`budget.deleted`) | `common.error` |
+| A transaction added or edited | *Added {description}* or *Saved {description}* (`transactions.added`, `transactions.saved`), beside one action, **View**; followed by *Its budgets could not be updated.* (`transactions.budgetsNotUpdated`) when the write landed and the recalculation of its budgets failed ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)) | the form's own error, as before |
+| A budget created or edited | *Budget {name} created*, *Budget {name} saved* (`budget.created`, `budget.saved`); followed by *Its spent amount could not be updated.* (`budget.spentNotUpdated`) when the write landed and the recalculation failed | *Couldn't save budget {name}.* (`budget.saveFailed`) |
+| A budget deleted | *Budget {name} deleted* (`budget.deleted`) | *Couldn't delete budget {name}.* (`budget.deleteFailed`) |
 | A feedback entry deleted | *Feedback of {date} deleted*, or *Feedback deleted* for an entry not yet stamped (`about.feedback.deleted`, `deletedUndated`) | *Couldn't delete your feedback* (`about.feedback.deleteFailed`) |
 | A saved answer deleted, in the search history or the search dialog | *Deleted {query}* (`aiSearch.historyDeleted`) | *Couldn't delete {query}* (`aiSearch.historyDeleteFailed`) |
 | A typed AI key saved or removed, on each of `/ai`'s three cards that take one | *{provider} API key saved*, *{provider} API key removed* (`aiPage.keySaved`, `aiPage.keyRemoved`) | *Could not save the API key. Try again.* (`aiPage.keySaveFailed`), as before |
@@ -2751,9 +2833,16 @@ month the panel opens on among them, the notice says *Showing all dates to
 show {description}* instead (`transactions.datesWidenedToShow`): no reader
 chose that month, and *filters cleared* would name a filter they never
 set ([ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md)). A row the filters let through, missing
-for another reason, is jumped to by its date, and nothing is cleared or
-said; nor is anything for a row already listed, with no filter set, or
-while the list's own read has failed. Neither notice is raised while a
+for another reason, is jumped to by its date, with a filter set or with
+none, and nothing is cleared or said; nor is anything for a row already
+listed, or while the list's own read has failed. The landing waits for a
+read of the list that is out, a save's own refresh among them, before it
+looks for the row, so no filter is cleared on rows from before the save;
+it looks again after its jump, and clears a search that leaves the row out
+once it is in the window; and a search or an amount the panel commits on
+its timer just after View no longer costs the row its form
+([ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)). The list's scroll to the row is not taken back by
+a page that arrives meanwhile. Neither notice is raised while a
 delete waits on its Undo, since a notice in the Undo's place makes the
 delete real: the sentence is announced in the live region instead, once,
 the filters are cleared and the row is opened. *This transaction no longer
@@ -2793,9 +2882,11 @@ Material's snack bar would read the action's label out with the message in
 its own live region, so that region is off for this notice
 (`withAction` opens it with `politeness: 'off'`), and the notice is
 announced once, politely, through the queue, in words that name the action
-and the window: *Deleted {description}. Undo is available for 10 seconds.*
+and the window: *Deleted {description}. Undo is available for 10 seconds.
+It ends sooner if this page is closed or leaves the screen, another
+transaction is deleted or another notice takes its place.*
 (`transactions.deletedWithUndoFor`, the setting's own label in its
-`{{length}}` slot), or, with the window off, *Deleted {description}. Undo
+`{{length}}` slot; the second sentence since [ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)), or, with the window off, *Deleted {description}. Undo
 stays available while this page is open and on screen.*
 (`transactions.deletedWithUndoUntilLeft`). Both carry the translated
 `common.undo` in their `{{action}}` slot, so every language names the button
@@ -3098,7 +3189,7 @@ The camera dialog's remove works the same way. When focus stood in its
 photos (`.image-grid`) as the remove was pressed, and the render dropped it,
 focus goes to the remove of the photo that takes the place, else of the one
 before it, else to *Take Photo*. A tap that held none there moves none, and
-focus on another photo's arrow, or on the dialog's container, stays
+focus on another photo's menu button, or on the dialog's container, stays
 (`camera-capture.component.spec.ts`, *after a press that held no focus in
 the photos, as a tap on WebKit*;
 [ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
@@ -3328,12 +3419,30 @@ by the same rule, the table measured with its returned column first
 out:** the card's own, or the page's for the period, each with
 `tabindex="-1"`, so a slow read leaves the reader a place in the page. When
 the read lands, focus goes on from there. Focus the reader has put anywhere
-else stays; focus they put on that same heading is moved on with the rest,
-since it cannot be told from focus *Retry* left there. This holds for all
-five headings, the four cards' and the page's. The page's takes focus
-without a scroll, since on a phone it can stand a screen above the figures
-that are being read again; a card's heading is right above its card
-([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md)).
+else stays, and so does focus they put on that same heading: the hold
+(`holdFocusWhenRendered`) lets go the first time focus leaves the heading
+or a pointer is pressed on it, and never stood where the reader held focus
+elsewhere at the press, so only focus *Retry* left there is moved on. A
+screen reader's cursor taken to the heading moves no focus and cannot be
+seen, so that reader is moved on with the rest. This holds for all five headings, the four cards' and
+the page's. The page's takes focus without a scroll, since on a phone it
+can stand a screen above the figures that are being read again; a card's
+heading is right above its card
+([ADR 0294](ADR/0294-focus-stands-on-a-cards-heading-while-its-retried-read-is-out-and-recent-transactions-waits-for-its-first-answer.md),
+[ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
+
+**A landing out of view leaves the page with the reader.** Where the
+landing after a retried read stands outside what is in view, the scroll
+container less its `scroll-padding-top`, and the control *Retry* was
+pressed from is still in view, focus goes there with `preventScroll`. Once
+that control has left the page, what is asked about is the spot it stood
+on, its box at the press moved by the scroll since, and not the page left
+around it, which meets the viewport wherever the reader has gone. The
+dashboard's period selector, the Monthly tab's label and Reports' *Show as
+table* were such landings, each a screen from its *Retry*. A reader who has
+scrolled away from the press, and any landing in view, get the browser's
+own scroll, and 0303's scroll padding is what that scroll clears the
+header's band by ([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
 **Every other page's *Retry* does the same.** Budgets, Reports, Import
 history, the saved answers and the household stand focus on the page's
@@ -3343,14 +3452,18 @@ Forecast and the transaction list's first load on the heading of the page
 each is drawn in, which `pageHeadingOf` finds at the press; and the category
 manager on the header of the Settings panel it sits in, the one hold that is
 a tab stop. Each is taken without a scroll and only when the press held
-focus, and the landing after the read moves focus on `from:` it; the
-panel's header is let go once focus leaves it, so a reader who tabs back to
-it is left there. A landing
+focus, and the landing after the read moves focus on with `held:` that
+hold; every one of them is let go once focus leaves it, so a reader who
+comes back to it is left there. A landing
 no *Retry* armed, a horizon change that fails or the list's first load,
 moves no focus from the heading, and a change of household still leaves
-focus on the switcher
+focus on the switcher. A period change on Reports that replaces a retried
+read keeps that read's landing for the one that answers, and a household
+*Retry* that ends on the notice that the household is not loaded on this
+device lands on the notice, a region named by its title that is no tab stop
 ([page-states.md](page-states.md#where-focus-stands-while-a-retried-read-is-out),
-[ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
+[ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
+[ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 
 **Offline is a status region that is always there.** The shell's
 `p.offline-line` carries `role="status"` and is in the page online and
@@ -3439,7 +3552,7 @@ document root the way `ThemeService` carries the theme (see [ADR 0070](ADR/0070-
 | High contrast | `highContrast?: boolean` | Adds `.high-contrast` to `<html>` |
 | Reduce motion | `reducedMotion?: boolean` | Adds `.reduced-motion` to `<html>`, and zeroes the animations CSS cannot reach |
 | Single-key shortcuts | `characterShortcuts?: boolean`, absent meaning on | Off, `n` and `?` reach the page instead of adding a transaction and showing the shortcuts ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)) |
-| Time to undo a delete | `undoWindowSeconds?: number` — one of `10`, `30`, `120`, `0` | How long a deleted transaction's Undo is offered, `0` until the page is left; anything else reads as ten seconds (`effectiveUndoWindowMs`, [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)) |
+| Time to undo a delete | `undoWindowSeconds?: number` — one of `10`, `30`, `120`, `0` | How long a deleted transaction's Undo is offered, `0` until the page is left; anything else reads as ten seconds; a length just picked applies from the pick, before its save has answered (`effectiveUndoWindowMs`, `UndoWindowService`, [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)) |
 
 The three switches are named by the words their own label shows and
 described by the hint under them (*Accessible names come from the catalog*);
@@ -3660,14 +3773,39 @@ resting opacity* and before *Check colour contrast*.
   `font: { size: 18px }`; Material's `icon-size` tokens, some of which size
   a glyph's font with its box and the rest a box alone, and its system
   tokens, whose names end in a bare `size`; a size set from TypeScript,
-  `element.style.fontSize` among them, which `FitTextDirective` writes in
-  px from the size it measures, down to a 12px floor, a host binding,
-  `[ngStyle]`, a `[style.font-size]` bound to anything but one quoted
+  which lint holds instead (below), a host binding, `[ngStyle]`, a `[style.font-size]` bound to anything but one quoted
   literal, and a class named in code and not in a template; text that is
   not CSS text, a chart's labels, which Chart.js draws on a canvas, and an
   SVG `font-size` attribute; Tailwind's own scale, since
   `tailwind.config.js` is outside `src`; a `template:` that is not a
   string literal; and a spec's host template.
+
+`font-size:check` reads no TypeScript, so `npm run lint` holds the three ways
+code writes a size on a style: an assignment to a member named `fontSize`,
+plain or computed (`el.style.fontSize = …`, `style['font-size'] = …`),
+whatever it is written on, so a style object held in a variable is read
+too; a `setProperty('font-size', …)`; and a `setStyle(el, 'font-size', …)`
+or `setStyle(el, 'fontSize', …)`, on a renderer or called bare. All three
+are `no-restricted-syntax` selectors in the list every `.ts` file under `src/app` but a spec is held
+to. Two populations are exempt, each by a block of `eslint.config.js` that
+restates the rest of the list and carries its reason:
+`shared/directives/fit-text.directive.ts`, the one place in the app's own
+code that fits text to its box, in px from the size it measured and down to
+a 12px floor
+([ADR 0241](ADR/0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md));
+and the helpers under `core/services/testing`, which only specs compile and
+one of which sizes a probe to read what a size token computes to
+(`icon-box.ts`). `scripts/check-lint-guards.mjs` holds both exemptions in
+both directions and proves, by fixture, that each exempt file is still
+under every other selector. Lint does not read a `font` shorthand
+(`style.font`, or a canvas context's `font`), `cssText`,
+`setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, a
+`setStyle` whose property name is not a string literal, a `setStyle`
+reached by a computed name (`renderer['setStyle'](…)`), or a
+custom property set from code that a stylesheet then reads as a size.
+Chart.js sizes its canvas text from option objects (`font: { size: 12 }`),
+which are no style and stay unread by either gate
+([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 
 | File | Rule | Size | What it is |
 |---|---|---|---|
@@ -3680,8 +3818,9 @@ resting opacity* and before *Check colour contrast*.
 
 The run reads *Checked 117 stylesheets and 108 templates, inline ones
 included, for font sizes set in px (6 recorded: 6 that stay, none due to
-move to the type scale)*; its self-test has 148 cases. A finding names its
-file, its line and the rule it stands in, and the advice under it is to set
+move to the type scale)*; its self-test has 153 cases. A finding names its
+file, its line and the rule it stands in, an unquoted `url(…)`'s address
+shown in both as the source holds it, and the advice under it is to set
 the size in rem or em, or take a step of the scale, and give a glyph a `1em`
 box.
 
@@ -3742,7 +3881,13 @@ which amends [ADR 0070](ADR/0070-accessibility-preferences-ride-the-account-and-
   history, the AI summary, the insight narrative, `/about`'s donate card and
   the sign-in card, set
   `--high-contrast-card-edge: transparent`, which the rule reads first, so
-  each shows one edge, its own, held at 3:1. The sign-in card's glass
+  each shows one edge, its own, held at 3:1. The property is registered
+  with `@property` as one that does not inherit, with no initial value so
+  the rule's fallback still answers where nothing sets it, and the
+  `::after` takes its card's value by `--high-contrast-card-edge: inherit`.
+  A `mat-card` nested in one of the six therefore keeps the firm edge its
+  holder gave up
+  ([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)). The sign-in card's glass
   border takes `--border-primary` there, 4.83:1 in light and 5.15:1 in dark
   against the card's fill; against the brand gradient behind the card it
   reads 1.32 to 2.36:1 in light and 3.39 to 4.94:1 in dark, and the card's
@@ -3764,10 +3909,11 @@ border under its component's compiled stylesheet, and
 ([testing.md](testing.md)). `npm run colors:check` fails a `color-mix()`
 written in a border or an outline outside the mixin, and holds the mixin's
 hue to a declared `var()` or `currentColor`. It fails two other ways to
-the same edge as well: a Sass variable the file declares as a
-`color-mix()` and gives to a border or an outline, and a ring, a
+the same edge as well: a Sass variable that holds a `color-mix()` where
+a border or an outline reads it, found by Sass's scope, and a ring, a
 `box-shadow` layer over a `color-mix()` with no offset and no blur
-([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
+([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md),
+[ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 `contrast:check` cannot read a `color-mix()`, so the 3:1 is the painted
 cases'.
 
@@ -3837,6 +3983,82 @@ outline that marks the page's own link. A gate demanding it of the rest
 would be a gate that asserts nothing. `npm run test:forced-colors` renders
 the buttons' and the link's in a local run (*A focused control shows one
 indicator*), and the four state cues' (*A state shows without its colour*).
+
+### A hover look is a mouse's
+
+A touch screen has no pointer at rest, and a browser on one keeps `:hover`
+on the last thing tapped until something else is tapped. A hover look
+written bare therefore stays on a tapped row, link or button as if it were
+chosen. Every hover look the app writes stands under
+`@media (hover: hover)`, the query a device answers when its first pointer
+can rest over a thing:
+
+```scss
+.kind-link {
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface-hover);
+    }
+  }
+}
+```
+
+A hover look that shared its rule with another state is written twice:
+`:focus-visible`, or a checked class, keeps the rule on its own, and
+`:hover` takes a copy under the query, so a keyboard on a tablet still
+sees its focus look. A Tailwind `hover:` utility is a bare `:hover` rule
+too, since this build does not set `hoverOnlyWhenSupported`; the one the
+app applied, the scan button's border, is the plain utility inside
+`&:hover` under the query, and no template writes one.
+
+Material paints a hover layer of its own, which is not the app's rule to
+move. Where one lingered after a tap it is taken off under
+`@media (hover: none)`: by its token where Material reads one (the upload
+area's two icon buttons and the drawer's rows set theirs to 0), and for a
+tab, whose layer is a fixed opacity that reads no token, by one rule in
+`src/styles.scss`, two classes heavier than Material's (five to its
+three), that leaves the
+layer of a tab the keyboard or a script focused:
+
+```scss
+@media (hover: none) {
+  .mat-mdc-tab:hover:not(.cdk-keyboard-focused):not(.cdk-program-focused) .mdc-tab__ripple::before {
+    opacity: 0;
+  }
+}
+```
+
+```
+npm run hover:check
+```
+
+`scripts/check-hover.mjs` holds it, in CI's static job after its own
+`--self-test`. It reads every stylesheet under `src`, every inline style
+in a component, and every template. It fails a `:hover` rule outside the
+query (nesting counted as Sass reads it), a rule that shares its selector
+list with a selector that has no `:hover`, such a selector inside the
+query, where a touch device would lose it, an `@apply` of a hover utility
+outside the query, and a hover utility in a template. A list shared inside
+`:is(…)` or `:where(…)` (`:is(:hover, :focus-visible)`) is read as a
+shared rule, an `@apply` is read whether a semicolon or its block's brace
+ends it, and a utility is read as a class, as the name of a
+`[class.hover:…]` binding, behind a named group or peer
+(`group-hover/row:`), behind a bracketed variant
+(`data-[state=open]:hover:`, `[&_p]:hover:`, `has-[:checked]:hover:`) and
+as an arbitrary variant (`[&:hover]:`). `:hover` inside `:not(…)` is the
+state at rest and is passed over, in a stylesheet and in an arbitrary
+variant (`[&:not(:hover)]:`) alike, and so is a rule under
+`@media (hover: none)`, which is written for the touch screen on purpose.
+`(any-hover: hover)` does not count as the query: a phone with a mouse
+paired answers it while its screen is still tapped. Its allowlist is
+empty. It cannot see a hover look laid by script, a selector or a class
+name put together at run time, or Material's own layers
+([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
+
+ChromeHeadless answers `(hover: hover)` on a Mac and `(hover: none)` on the
+Linux runner, so no unit case stands on either answer: `tab-hover-layer.spec.ts` and the upload area's and the sidebar's
+specs read the `(hover: none)` rules from the stylesheet, and the gate
+reads the source.
 
 ### Colour contrast is a property of a pair
 
@@ -4185,9 +4407,18 @@ quietly widen. Adding, removing or moving a marker edits that row in the
 same commit.
 
 **What the gate fails**, over `src/app/**/*.{scss,html,ts}` (specs and
-`testing/` helpers aside) and `src/styles.scss` (a theme token's own
-declaration aside). A component's inline `styles:` is read as the
-stylesheet it is, so every rule below applies to it:
+`testing/` helpers aside), `src/styles.scss` (a theme token's own
+declaration aside) and every stylesheet under `src/theme`, the partials
+the others load. Two of those partials define colour, and each has a row
+in the script's `TOKEN_SOURCES` naming the one rule it is let off, how
+many hits that is and why: `_theme-colors.scss`, the 106 hexes of the
+tonal palettes `mat.theme()` builds Material's system colours from, and
+`_tinted-edge.scss`, the one `color-mix()` a tinted edge is written with.
+The count is held both ways, so a tone added to a palette or taken from
+it edits its row, and every other rule still applies there: a hex in the
+mixin, or a mix among the palettes, fails. The eight other partials are
+read with no exemption and hold no hit. A component's inline `styles:` is
+read as the stylesheet it is, so every rule below applies to it:
 
 - a Tailwind palette utility, in an `@apply`, a stylesheet value, a
   template's class bindings or any TypeScript string, and an alias given an
@@ -4211,10 +4442,21 @@ stylesheet it is, so every rule below applies to it:
   fallback or `currentColor`;
 - two more ways to a tinted edge
   ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md)).
-  A Sass variable the file itself declares with a `color-mix()` fails, as
-  `edge-mix`, where a `border*` or `outline*` declaration or an
-  edge-named custom property uses it, interpolated or not, declared before
-  or after; the same variable in a fill passes. And a `box-shadow` or
+  A Sass variable that holds a `color-mix()` fails, as `edge-mix`, where a
+  `border*` or `outline*` declaration or an edge-named custom property
+  reads it, interpolated or not, declared before or after; the same
+  variable in a fill passes. Which variable a name is, is read by Sass's
+  scope and not by file ([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)):
+  a block's own `$c` is not a sibling block's nor the file's, and shadows
+  the file's inside that block and the blocks nested in it, and nowhere
+  else; `!global` in a block writes the file's; a declaration under `@if`,
+  `@else`, `@each`, `@for` or `@while` writes the variable of the block the
+  rule stands in; a declaration in a block nested in one that declares the
+  name writes that outer variable, as Sass assigns to a local already in
+  scope; and a mixin's or a function's arguments, and a loop's variables,
+  are that block's own, an argument holding a mix when its default does.
+  Order is not read: a variable holds a mix when any declaration that
+  writes it does. And a `box-shadow` or
   `-webkit-box-shadow` layer over a `color-mix()` fails, as `ring-mix`,
   when its offsets and its blur are zero as written and its spread is
   written and is not zero, `inset` or not, since all it paints is a line
@@ -4222,9 +4464,10 @@ stylesheet it is, so every rule below applies to it:
   bar's *Add* button's `0 4px 12px` for one; so does a layer whose offset
   or blur is a `var()` or a `calc()`, which the gate cannot read; and so
   does one with no spread or a spread written as zero, which paints
-  nothing. The tree holds no hit
-  of either, and `src/app` and `src/styles.scss` declare no Sass variable,
-  so the self-test's rows are the variable rule's only proof;
+  nothing. The tree holds no hit of either. The only Sass variables that
+  hold a colour are the tinted-edge mixin's own `$colour`, which its
+  interpolated `#{$border}` property keeps out of the edge rule, and the
+  palettes, so the self-test's rows are the variable rule's only proof;
 - a colour bound in a template (`[style.color]`, `[style.background]`,
   `[style.background-image]`, `[style.filter]`, `[style]`, `[attr.fill]`,
   …), in any spelling Angular compiles to the same binding:
@@ -4243,6 +4486,13 @@ items are a colour assembled at runtime or read from data, a colour set from
 code (a host binding, `Renderer2`, a custom property bound as
 `[style.--name]`), and whether a token is the right one:
 `var(--text-muted)` on a tint passes here and may still fail AA.
+
+The live run ends *Colours are where the baseline says: 0 frozen in 0
+file(s), 146 marked in 17, 107 defined in 2 token source(s).*, after
+*Checked 106 stylesheets, 97 templates and 374 TypeScript sources*; its
+self-test has 224 cases. The script runs through a link to it as it does
+by its own path: it resolves both before comparing them, where it used to
+print nothing and exit 0.
 
 **How a colour is tested.** A spec that holds a colour renders the real
 template and measures what is painted, in both themes, through
@@ -4358,7 +4608,10 @@ opacity* step.
   still fades `.a:hover`. One lexer blanks comments and steps past an
   unquoted `url(…)` alike, blanking its address in code alone, so the `//`
   of `url(http://…)` opens no comment, and a `url(` inside a comment stays
-  comment: `/* url(x */ .a { opacity: .5; } /* ) */` reads the fade between
+  comment. What a finding prints, its statement and the rules above it, is
+  cut at the same offsets from a second mask that keeps the address, as the
+  five other gates that read stylesheets print theirs:
+  `/* url(x */ .a { opacity: .5; } /* ) */` reads the fade between
   the two comments
   ([ADR 0195](ADR/0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md)).
 - **What it reads.** Every `.scss`, `.css` and `.html` under `src`, and
@@ -4395,11 +4648,13 @@ opacity* step.
   host template.
 
 The run reads *Checked 117 stylesheets and 108 templates, inline ones
-included, for resting fades (1 recorded)*; its self-test has 153 cases. The
+included, for resting fades (1 recorded)*; its self-test has 158 cases. The
 five other gates that read stylesheets, `direction:check`, `grid:check`,
 `motion:check`, `colors:check` and `truncation:check`, now step over an
 unquoted `url(…)` the same way, each with its own copy of the step
-([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md)). Of
+([ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md));
+`font-size:check` is a seventh copy and takes the same step
+([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Of
 the 24 fractional `opacity` declarations the stylesheets held before the
 change, the 13 left were all exempt: four keyframe frames, three disabled
 controls and six drag states. Two of those drag states, the upload area's
@@ -4984,9 +5239,10 @@ did not describe
   view (the next gap). On `/login` axe scores only the sign-in button's
   words; the title, subtitle, lead line and footer stand on a gradient and
   are left `incomplete`, held by the sign-in spec's reads at each stop of
-  the gradient. The walkthrough never visits `/lock`; the app lock's smoke
-  specs route through it and run no pass, and no spec audits `/lock` at
-  all. It opens `/import/history` and `/search-history` only in their empty
+  the gradient. The walkthrough never visits `/lock`; the pass and the
+  heading run over it are `app-lock.smoke.spec.ts`'s own, in the PIN state,
+  and its component spec's through four states
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). It opens `/import/history` and `/search-history` only in their empty
   states, and `/ai` only with no provider set up.
   `/import/file` is opened with nothing picked; the import wizard's upload
   step with photos picked and a refusal standing, its review step, its step
@@ -5115,12 +5371,14 @@ did not describe
 
 ### Names and readers
 
-- **Two members who gave no name read alike**, *Remove a member* and, after
-  a failed purge, *Try again for a member*; members carry no e-mail. **Two
-  invites from households of one name read alike** on *Accept* and
-  *Decline*, which slot the household's name and nothing else; the inviter
-  in the sentence would close it
-  ([ADR 0199](ADR/0199-names-say-their-item-and-what-they-act-on-across-a-page-and-hold-the-words-their-controls-show-in-each-language-by-a-gate.md)).
+- **Nameless members are numbered on the members list alone.** There two or
+  more read *a member (1)*, *a member (2)* by their order; the overview's
+  chips, the plans' contribution rows and a shared row's chip still read *A
+  member* for each, and the number moves when the list's order does. **Two
+  invites from households of one name, sent by accounts with no name, read
+  alike** on *Accept* and *Decline*, which name the inviter only where the
+  invite carries a name
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Two feedback entries of one category sent on one day read alike**, on
   their deletes and in the notice that says one went, *Feedback of {date}
   deleted* (ADR 0222).
@@ -5133,11 +5391,12 @@ did not describe
   stored before a card carried its merchant (ADR 0223).
 - **A proposed place the reviewer renamed reads *added*** on the review
   card, though its country may still be the import's (ADR 0223).
-- **The import card's split field and notes box are not held to their
-  placeholders.** en names the split field *Amount to split off
-  {description}* while it shows *Split amount*; ja and tc hold theirs, and
-  no language's name holds the notes box's *Items, details, or notes…*. A
-  placeholder is no shown words to the eleventh rule, so neither fails.
+- **A placeholder is no shown words to the eleventh rule.** The import
+  card's split field and notes box are named in their hints' words, *Split
+  amount off {description}* and *Items, details, or notes for
+  {description}*, and their specs hold them; the gate would not fail a name
+  that left a placeholder's words out
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The spending chart's legend joins its runs with an ASCII comma** in ja
   and tc too
   ([F16](ui-audit/ledger-2026-11.md#f16-lists-and-dates-are-formatted-outside-the-locales-own-rules)).
@@ -5150,16 +5409,18 @@ did not describe
   their short words as a tooltip (*Remove image* on *Remove image 2 of
   {description} ({date}, {amount})*), which the CDK reads after the name as
   a description.
-- **The category dot is a 10px span with a tooltip and no tab stop**, older
-  than ADR 0206: a keyboard reaches its sentence only through the accessible
-  name, and a sighted keyboard user never opens the tooltip
-  ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
-- **The import wizard's seal shows its sentence to no keyboard reader
-  either.** Its icon names itself, so a screen reader reads why a step is
-  sealed, and it is stamped into a step header, which is the tab stop, so its
-  tooltip opens for a pointer alone. Neither it nor the category dot is a
-  hidden icon inside a control, so `appOpenFlagTooltip` was not put to them
+- **The import wizard's seal shows its sentence to no keyboard reader.**
+  Its icon names itself, so a screen reader reads why a step is sealed, and
+  it is stamped into a step header, which is the tab stop, so its tooltip
+  opens for a pointer alone. It is no hidden icon inside a control, so
+  `appOpenFlagTooltip` was not put to it
   ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
+  The category dot, which stood beside it here, is a hidden mark now: the
+  category button is described by its sentence and opens its tooltip when
+  the keyboard reaches the button. Nobody has heard the description after
+  the button's name, and the amount's flag beside an open amount field is
+  still a 16 by 16 tab stop of its own
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **No native reader has read the new words.** The names of ADR 0199, the
   amount button's name with a signed figure in it, the legend's name and the
   twelve single-choice groups' names, beside ADR 0196's list; the undo
@@ -5176,11 +5437,13 @@ did not describe
 
 ### Headings
 
-- **An import record's heading can read in English.** A record made from
-  several images is named in English when it is written, *3 images*, with
-  the first file's name after it from the import service, and its `h2`
-  reads so under ja and tc too. A stored image count and a catalog key, with
-  a decision for the records already stored, would close it.
+- **An import record stored before 2026-12-29 can head its card in
+  English.** A record made from several images now stores their count, and
+  its `h2` words it from `import.imagesRecordName`, *3 images (first.jpg and
+  others)*, in the reader's language; one stored earlier reads the name it
+  was stored under, *3 images (first.jpg, ...)*, and a batch that mixes
+  photos with another kind of file is still named by its first file alone
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **Two Settings panels have no heading of their own.** The Dashboard
   layout's and the Categories panel's bodies follow Security activity's `h2`
   in the outline; Material's `role="region"` on a panel body softens it.
@@ -5188,9 +5451,11 @@ did not describe
 - **The summary's Financial Tip label and the narrative's note are no
   headings**, and follow the model's `h3`s. Whether the label is one, and
   what sets the note apart from the model's text, are not decided.
-- **A `## ` line between code fences is a heading**, since `markdownToHtml`
-  reads no fences, and `holdHeadingsUnder` follows neither SVG nor MathML
-  content.
+- **`holdHeadingsUnder` follows neither SVG nor MathML content.** A `## `
+  line between code fences is code now, kept as written in one `<pre
+  class="markdown-code">`, and no heading; inline code is not read, so `**`
+  between single backticks is still bold
+  ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The walkthrough reads Insights only in its getting-started state**, and
   no browser has read a model's held headings or the insights titles' new
   look: neither card draws without a configured provider, and no key is
@@ -5216,17 +5481,25 @@ did not describe
   lint rule does not see it. After a reminder's tap on the device the row
   was in view with no indicator drawn, and whether its focus landed is open
   (device journey D4 in [e2e.md](e2e.md#device-journeys)).
-- **What the lint rule cannot see:** a focus call made through a method, a
-  function held in a variable or passed by reference, `el['focus']()`,
-  `.focus.call(el)`, a method of another name such as the CDK's
-  `FocusMonitor.focusVia`, `afterNextRender` imported under another name or
-  called off a namespace, `afterEveryRender` and `afterRenderEffect`; and any
-  function declared as `focusWhenRendered` is spared, whatever file it
-  stands in.
+- **What the lint rule cannot see:** a focus a hook reaches through a
+  method, through a function held in a variable and passed by its name, or
+  through a member destructured first; a focus moved by a method of another
+  name (the CDK's `setActiveItem`, `focusInitialElement`); and a hook
+  imported under another name. Any function declared as `focusWhenRendered`
+  is spared, whatever file it stands in. It refuses one thing that moves
+  nothing: a focus context handed, inside a hook, to a function other than
+  the helper.
 - **A hand-off made inside an Enter `keydown` lands before that press's
   `keypress`**, which then presses the landing. The review card's editors
-  were the instances found, and cancel their committing Enter now; no rule
-  finds another.
+  were the instances found, and cancel their committing Enter now. Lint
+  finds one shape of another: a template binding that moves focus in its
+  own expression without cancelling the Enter,
+  `(keydown.enter)="next.focus()"`, fails, and passes once the expression
+  also calls `preventDefault()`. A handler method that hands focus on is
+  not read, and that is the shape every Enter binding in the app has:
+  whether `(keydown.enter)="commit($event)"` cancels its Enter is a fact
+  about the method's body and the methods it calls, in another file from
+  the binding.
 - **A recap link followed from the shell's navigation, on a dashboard
   already open, leaves focus there.** Focus outside the dashboard counts as
   standing nowhere on the page, so the recap takes it only from the page's
@@ -5454,7 +5727,7 @@ did not describe
   40px box
   ([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md);
   [F23](ui-audit/ledger-2026-11.md#f23-the-imports-photo-arrows-are-28px-targets)),
-  each camera photo's up, down and remove are 40px with their touch spans
+  each camera photo's menu button and remove are 40px with their touch spans
   clear of each other (the audit's row A23), and the header's shortcuts hint,
   its dismiss now a 40px button, takes the dismiss's touch target away. The
   goal card's Edit and Delete keep Material's target and stand 8px apart,
@@ -5503,18 +5776,21 @@ did not describe
   word until that notice goes. Heard at once, shown late, or both, is a
   decision not yet taken; *waits as long as that Undo has no window, an hour
   on included, and names the failed row once its notice goes* pins the wait.
-- **A new length applies once the profile write is acknowledged**, and
-  offline only at the reconnect, since the preference reaches the account
-  after the write; the app lock's delay behaves the same. An optimistic
-  merge in `AuthService` would close it.
+- **A length picked and reloaded on before its save answered is the
+  account's again.** A new length applies from the pick: `UndoWindowService`
+  holds it over the account's until the save answers, for the delete's
+  reader and the select that shows it ([ADR 0307](ADR/0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md)). It holds it in memory, so a reload drops the pick and
+  the window is whatever the profile's read then gives. The app lock's
+  delay still applies only once its write is
+  acknowledged.
 - **A notice opened from inside a dialog takes the Undo notice's place**,
   and the delete is made though the dialog is open, timed or off; *still
   makes the delete when a notice opened from inside the dialog takes the
   Undo notice's place, the window timed or off* pins it.
 - **Every window ends early** when the page is hidden, when another notice
   takes its place, a saved transaction's among them, or when another row is
-  deleted. The hint and the untimed sentence say the first; the timed
-  sentences say none of them, and the save's notice says nothing of the
+  deleted. The hint and the untimed sentence say the first and the timed
+  sentence says all three (ADR 0307); the save's notice says nothing of the
   delete it made final (ADR 0222).
 - **View stays three seconds.** Hover or focus holds a saved transaction's
   notice, and the three seconds are counted from its own open, but a
@@ -5608,21 +5884,23 @@ did not describe
   falls to the document; if it does here, the remove's hand-off comes back
   for a double-tap. The camera dialog's remove is the same: a press that
   held no focus in its photos gets no landing (ADR 0297).
-- **The camera dialog's photo tiles keep their own *Move up* and *Move
-  down* arrow buttons**, 40px each; the row menu is the upload area's
-  alone (ADR 0261).
-- **The list announces nothing.** The file list and its rows are plain
-  `div`s with no list semantics, and nothing says how many files a pick
-  listed; a pick that refuses some files shows its alert in the render that
-  moves focus to *Add more files*. A photo's name is read twice, as the
-  thumbnail's `alt` and as the text beside it, in the zone and in the
-  wizard's preview grid; the badge's number is read as a bare digit before
-  the thumbnail's `alt`; the multi-image hint names only dragging, never the
-  row's menu and its *Move up* and *Move down*, in all three catalogs; and once files
-  are listed, *Add more files* is described by no hint of the file types.
-  These came from reading the template, not from a listener, and have no
-  draft under the audit's *To file*
-  ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)).
+- **A pick that refuses some files shows its alert in the render that
+  moves focus to *Add more files*.** The rest of what stood here is
+  answered: the file list is a `role="list"` named *Files to import* whose
+  rows are items, and a pick announces *Files listed: {count}* politely; a
+  thumbnail's `alt` is empty in the zone and in the wizard's preview grid,
+  since the name stands beside it; the badge is hidden, since every button
+  of the row says the number; the multi-image hint names the row's menu and
+  its *Move up* and *Move down* beside dragging; and *Add more files* is
+  described by a hidden copy of the file-types hint. The camera dialog's
+  tiles move by the same menu, *Move image {index}*, one 40px button where
+  two arrows stood. The sentence carries the list's total and is passed as
+  a state, so two picks in a row say different words; they repeat only
+  when a pick follows a remove that brings the total back to the last count
+  said, or where the area takes one file, and a screen reader may not
+  repeat them then. None of this has been heard
+  ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md);
+  [ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
 - **The same refusal twice is announced once.** A second refusal of a
   different file changes the banner's text, and the alert says it. Refusing
   the identical file again leaves the text as it was, so there is nothing new
@@ -5667,10 +5945,12 @@ did not describe
   or an abort still says nothing
   ([ADR 0252](ADR/0252-a-live-read-that-stops-after-it-answered-keeps-its-rows-and-the-shell-says-they-may-be-old.md)).
 - **A retried read that is replaced before it answers leaves focus on the
-  heading *Retry* stood it on,** and so does a household retry that ends on
-  the notice that the household is not loaded on this device, which is no
-  landing. The heading is still on the page
-  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md)).
+  heading *Retry* stood it on** on Forecast, where a horizon change
+  replaces it, and on the dashboard, where a period change does. Reports
+  keeps the landing for the read that answers. The heading is still on the
+  page
+  ([ADR 0299](ADR/0299-every-pages-retry-keeps-focus-on-a-heading-while-its-read-is-out.md),
+  [ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)).
 - **The transaction list's alert in the native app runs two sentences
   together,** *Couldn't load transactions Close the app and open it
   again.*, the first having no stop of its own.
@@ -5686,6 +5966,18 @@ did not describe
 
 ### Colour, motion and layout
 
+- **Material's hover layer stays after a tap on every control but three.**
+  The upload area's icon buttons, the drawer's rows and a tab drop theirs
+  under `(hover: none)`. A button, a chip, a list item, a menu item and a
+  toggle keep Material's layer on the control last tapped; none was
+  reported on a device. No hover rule was read on a device after the sweep
+  ([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
+- **A dialog in a box panned at its whole height loses the bottom inset
+  from its cap.** The service writes the visible height for a pan with no
+  keyboard too, and the cap then takes no bottom inset off, so a tall
+  dialog may be 34pt taller and, centred as it is, its bottom about 17pt
+  lower, towards the home indicator's strip
+  ([ADR 0314](ADR/0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)).
 - **The destructive colour is held by a spec, not a gate.** `contrast:check`
   cannot read Material's tokens, so an error role that fell under 4.5:1
   fails in the unit run only, and its forced-colours case runs locally only

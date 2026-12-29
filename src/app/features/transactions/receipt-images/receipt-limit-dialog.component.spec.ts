@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { MatDialogRef } from '@angular/material/dialog';
 
 import { ReceiptLimitDialogComponent } from './receipt-limit-dialog.component';
 import { ReceiptQuotaService } from '../../../core/services/receipt-quota.service';
@@ -14,11 +15,22 @@ import {
 } from '../../../core/services/testing';
 
 describe('ReceiptLimitDialogComponent', () => {
+  let remaining: number | null;
+
+  function firstSentence(): string {
+    TestBed.overrideProvider(MatDialogRef, { useValue: { close: () => undefined } });
+    const fixture = TestBed.createComponent(ReceiptLimitDialogComponent);
+    fixture.detectChanges();
+    const paragraph = (fixture.nativeElement as HTMLElement).querySelector('.limit-content p');
+    return paragraph?.textContent?.trim() ?? '';
+  }
+
   beforeEach(async () => {
+    remaining = 0;
     await TestBed.configureTestingModule({
       imports: [ReceiptLimitDialogComponent],
       providers: [
-        { provide: ReceiptQuotaService, useValue: { imageLimit: () => 200 } },
+        { provide: ReceiptQuotaService, useValue: { imageLimit: () => 200, remaining: () => remaining } },
         { provide: TranslationService, useValue: createTranslationStub() },
         provideNoMotion(),
       ],
@@ -36,5 +48,17 @@ describe('ReceiptLimitDialogComponent', () => {
     await readDialogActions(ReceiptLimitDialogComponent, {}, container => {
       expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
     });
+  });
+
+  it('says every image is used when none is left', () => {
+    remaining = 0;
+
+    expect(firstSentence()).toBe('receiptImages.limitMessage:{"limit":200}');
+  });
+
+  it('says how many are left of how many when some are left but fewer than were offered', () => {
+    remaining = 2;
+
+    expect(firstSentence()).toBe('receiptImages.limitMessageSomeLeft:{"limit":200,"remaining":2}');
   });
 });

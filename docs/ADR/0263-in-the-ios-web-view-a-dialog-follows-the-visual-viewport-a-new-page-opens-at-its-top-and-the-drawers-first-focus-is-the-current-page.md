@@ -330,6 +330,10 @@ no tint, focus on the `nav` with no outline, Tab reaching *Dashboard*; on
   The dialog held its place; the header behind the backdrop moved under
   the clock. It is behind a backdrop and takes no press there, and is
   kept for filing.
+  *2026-12-29: accepted in
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  the dialog keeps its place with its title and close in view, and what
+  moves is behind the backdrop.*
 - **The default text size and 1.3 were not read apart in the native
   build,** which #600 asks for: the one reading was at the account's own
   size. Mobile Safari was read at both.
@@ -342,11 +346,17 @@ no tint, focus on the `nav` with no outline, Tab reaching *Dashboard*; on
 
 - **A scroll by a key in the one render after a navigation is undone.**
   Only `wheel` and `touchmove` are heard.
+  *Closed by
+  [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
+  the keys that scroll a page are heard too, outside a field.*
 - **The smoke case does not tell the two resets apart,** the one at
   `NavigationEnd` from the one after the render; the document's half was
   never seen red; and the two skips are held by the header's spec alone.
 - **`--safe-bottom` is given away under a keyboard,** about 34pt of a
   dialog's height on a phone with a home indicator.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  the cap takes the bottom inset off only while no height is written.*
 - **A desktop window with a classic horizontal scrollbar** has a visual
   viewport about 15px shorter than `innerHeight`, so the two properties
   are set there with no keyboard. A dialog then sits in a box 15px
@@ -359,6 +369,10 @@ no tint, focus on the `nav` with no outline, Tab reaching *Dashboard*; on
   menu, a bottom sheet. Only a dialog's wrapper is laid in it.
 - **Material's hover layer elsewhere is as it was.** D5 saw a tapped tab
   on Budgets keep a grey tint until the next tap.
+  *Narrowed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  a tapped tab drops its layer; Material's other controls keep
+  theirs.*
 - **In the native app the + menu's first item, *Add manually*, draws a
   focus ring after a finger's tap.** Seen in D6, and once in Mobile Safari
   before the fixes. Kept for filing.

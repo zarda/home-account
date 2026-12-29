@@ -45,6 +45,54 @@ export interface FocusOptions {
    * stays where it was read. Off unless asked for; `scroll` implies it.
    */
   preventScroll?: boolean;
+  /**
+   * The hold this landing ends (holdFocusWhenRendered), for the landing of a
+   * read a Retry opened. Read with `onlyIfDropped`, as the render settles:
+   * focus found on what the hold stood it on moves too, but only while the
+   * hold stands, so focus the reader put there, or came back to, stays.
+   *
+   * It also keeps the page with the reader. A landing that stands out of
+   * view (inView) while the place the Retry was pressed from is still in
+   * view is focused with `preventScroll`: the reader is looking at what the
+   * read drew, and the landing would take the page from them. A landing in
+   * view, or a press the reader has scrolled away from, is focused as any
+   * other, with the browser's own scroll.
+   *
+   * The hold is released as the landing runs, whether or not focus moved.
+   */
+  held?: FocusHold | null;
+  /**
+   * Called with the element focus was moved to, as it is moved, and not at
+   * all by a hand-off that moved none. How a hold learns that it landed.
+   */
+  landed?: (landing: HTMLElement) => void;
+}
+
+/**
+ * Focus stood on a heading while the read a Retry opened is out, as
+ * holdFocusWhenRendered makes it, for that read's landing to end (`held`).
+ */
+export interface FocusHold {
+  /**
+   * What the hold stood focus on, while that focus is still the hold's: null
+   * until the hold has landed, for good where it did not land (the reader
+   * held focus somewhere else at the press), once focus has left the element,
+   * and once released. So the landing can tell focus the hold put on the
+   * heading from focus the reader put there, or came back to.
+   */
+  standing(): HTMLElement | null;
+  /**
+   * Whether the place the Retry was pressed from is in view (inView): the
+   * control that held focus at the press, or, once it has left the page,
+   * the spot it stood on, which is its box as the press found it, moved by
+   * however far everything around it has scrolled since the press's render. The element left
+   * standing around a control that has gone can be the whole page, some of
+   * which is in view wherever the reader is, so it is not what is asked
+   * about. A press that held no focus under the host is placed on the host.
+   */
+  pressInView(): boolean;
+  /** Ends the hold and its watch. `standing()` answers null from then on. */
+  release(): void;
 }
 
 /**
@@ -78,27 +126,248 @@ export type FocusTarget = string | readonly string[] | HTMLElement | (() => HTML
 export function focusWhenRendered(
   { host, injector, destroyRef }: FocusContext,
   target: FocusTarget,
-  { onlyIfDropped = false, from = null, unless, scroll, preventScroll = false }: FocusOptions = {}
+  { onlyIfDropped = false, from = null, unless, scroll, preventScroll = false, held = null, landed }: FocusOptions = {}
 ): void {
   if (destroyRef.destroyed) return;
   afterNextRender(
     () => {
+      const stood = held?.standing() ?? null;
+      const pressInView = held?.pressInView() ?? false;
+      held?.release();
       if (unless?.()) return;
-      if (onlyIfDropped && !focusDropped() && !holdsFocus(from)) return;
+      if (onlyIfDropped && !focusDropped() && !holdsFocus(from) && !holdsFocus(stood)) return;
       const landing = landingOf(host, target);
       if (!landing) return;
       if (scroll) {
         landing.scrollIntoView(scroll);
         landing.focus({ preventScroll: true });
-      } else if (preventScroll) {
+      } else if (preventScroll || (pressInView && !inView(landing))) {
         landing.focus({ preventScroll: true });
       } else {
         landing.focus();
       }
+      landed?.(landing);
       dropHeldRepeats(host.ownerDocument, destroyRef);
     },
     { injector }
   );
+}
+
+/**
+ * Stands focus on `target`, a heading, once the next render has settled, as
+ * a Retry leaves the page with focus on it, and answers the hold for the
+ * landing of the read that Retry opened to end (`held`). Focus moves only
+ * from the document or where it was dropped, and the page is not scrolled
+ * to the heading unless `scrollTo` asks. Call it in the press, before the read is opened: the
+ * place of the press is read here, and a read that answers as it is
+ * subscribed to queues both landings for one render, which run in the order
+ * they were queued.
+ *
+ * Nothing on a page marks whose focus stands on a heading, so the hold
+ * keeps that itself. It stands from the moment it moves focus to the
+ * heading until focus first leaves the heading; a `focusout` on the heading
+ * ends it, and whoever is on the heading after that chose it. Standing
+ * focus on it leaves nothing, so the hold does not end itself, and a window
+ * that loses focus fires `focusout` with the heading still the document's
+ * active element, which is not taken for the reader leaving. A pointer
+ * pressed on the heading, or on anything inside it, ends the hold as well:
+ * focus is already there, so the press moves none and no `focusout` says
+ * the reader chose it. A hold that
+ * moved nothing, because the reader held focus elsewhere at the press,
+ * never stands, so a reader who then goes to the heading is left on it. A
+ * press made with focus already on the heading, as a tap is in a browser
+ * that does not focus a tapped button after the page's arrival put focus
+ * there, stands the hold at once.
+ *
+ * `previous` is the hold of the press before, released here; the component
+ * going releases the hold too. `scrollTo` lets the browser scroll to the
+ * heading as to any focus, for a heading that stands right above what the
+ * read draws, as a dashboard card's does.
+ */
+export function holdFocusWhenRendered(
+  context: FocusContext,
+  target: FocusTarget,
+  previous: FocusHold | null = null,
+  { scrollTo = false }: { scrollTo?: boolean } = {}
+): FocusHold {
+  previous?.release();
+  const { host, destroyRef } = context;
+  const press = pressOf(host);
+  let stood: HTMLElement | null = null;
+  let watch: AbortController | null = null;
+  let released = false;
+  const release = (): void => {
+    released = true;
+    stood = null;
+    watch?.abort();
+    watch = null;
+    unregister();
+  };
+  const unregister = destroyRef.destroyed ? () => undefined : destroyRef.onDestroy(release);
+  const stand = (landing: HTMLElement): void => {
+    if (released || stood === landing) return;
+    const leaving = new AbortController();
+    stood = landing;
+    watch?.abort();
+    watch = leaving;
+    landing.addEventListener(
+      'focusout',
+      event => {
+        if (event.target !== landing || landing.ownerDocument.activeElement === landing) return;
+        release();
+      },
+      { signal: leaving.signal }
+    );
+    landing.addEventListener('pointerdown', release, { signal: leaving.signal });
+  };
+  const already = destroyRef.destroyed ? null : landingOf(host, target);
+  if (already && already === host.ownerDocument.activeElement) stand(already);
+  focusWhenRendered(context, target, {
+    onlyIfDropped: true,
+    preventScroll: !scrollTo,
+    unless: () => {
+      settle(press);
+      return released;
+    },
+    landed: stand
+  });
+  return {
+    standing: () => stood,
+    pressInView: () => pressInView(press, host),
+    release,
+  };
+}
+
+/**
+ * Where a press was made from: the control that held focus under the host,
+ * with the box it drew as the press found it, and how far each element
+ * around it, up to the document's root, was scrolled once the press's own
+ * render had settled (settle). No control
+ * where focus was not under the host, as after a tap in a browser that
+ * does not focus a tapped button, or where the control drew no box.
+ */
+interface Press {
+  control: Element | null;
+  box: DOMRect | null;
+  around: { element: Element; top: number; left: number }[];
+}
+
+function pressOf(host: HTMLElement): Press {
+  const active = host.ownerDocument.activeElement;
+  if (!active || active === host || !host.contains(active) || !hasBox(active)) {
+    return { control: null, box: null, around: [] };
+  }
+  const around: Press['around'] = [];
+  for (let element = active.parentElement; element; element = element.parentElement) {
+    around.push({ element, top: element.scrollTop, left: element.scrollLeft });
+  }
+  return { control: active, box: active.getBoundingClientRect(), around };
+}
+
+/**
+ * Reads again how far everything around the press is scrolled, in the
+ * render the press caused. A page that is shorter while its read is out
+ * pulls its scroll container up as the Retry leaves; that is the page
+ * moving under the reader, who is still looking at the same part of the
+ * screen, so it is not counted as scroll of theirs.
+ */
+function settle(press: Press): void {
+  for (const place of press.around) {
+    place.top = place.element.scrollTop;
+    place.left = place.element.scrollLeft;
+  }
+}
+
+/**
+ * Whether the place of `press` is in view. A control still drawn is asked
+ * itself. One that has gone is asked for by the spot it stood on: its box
+ * moved by what each element still around it has scrolled since,
+ * and clipped as that element's content is. A press with no control is the
+ * host's, or, for a host that draws no box, the nearest element around it
+ * that does.
+ */
+function pressInView(press: Press, host: HTMLElement): boolean {
+  const { control, box } = press;
+  if (!control || !box) {
+    const drawn = hasBox(host) ? host : boxAround(host);
+    return !!drawn && inView(drawn);
+  }
+  if (hasBox(control)) return inView(control);
+  const standing = press.around.filter(({ element }) => element.isConnected);
+  const nearest = standing[0]?.element;
+  if (!nearest) return false;
+  let down = 0;
+  let across = 0;
+  for (const { element, top, left } of standing) {
+    down += top - element.scrollTop;
+    across += left - element.scrollLeft;
+  }
+  return boxInView(new DOMRect(box.x + across, box.y + down, box.width, box.height), nearest);
+}
+
+/** Whether `element` is on the page and draws a box of some area. */
+function hasBox(element: Element): boolean {
+  if (!element.isConnected) return false;
+  const box = element.getBoundingClientRect();
+  return box.width > 0 && box.height > 0;
+}
+
+/**
+ * The nearest element around `host` that draws a box. A component's host is
+ * an inline box unless its styles say otherwise, and one holding blocks can
+ * measure as a line of no height.
+ */
+function boxAround(host: Element): Element | null {
+  for (let around = host.parentElement; around; around = around.parentElement) {
+    if (hasBox(around)) return around;
+  }
+  return null;
+}
+
+/**
+ * Whether any part of `element` can be seen where it scrolls: inside the
+ * window and inside every element around it that clips or scrolls its
+ * content, each less its own `scroll-padding-top`, which is the band the
+ * shell's header covers (MainLayoutComponent's `.main-container`). An
+ * element under that band is not in view, and neither is one with no box.
+ */
+export function inView(element: Element): boolean {
+  return boxInView(element.getBoundingClientRect(), element.parentElement);
+}
+
+/**
+ * Whether any part of `box`, a box in the window's coordinates, can be seen
+ * as content of `within`: inside the window, inside `within` where it clips
+ * or scrolls, and inside every such element around it, as inView reads it.
+ */
+function boxInView(box: DOMRect, within: Element | null): boolean {
+  const view = within?.ownerDocument.defaultView;
+  if (!within || !view) return false;
+  if (box.width === 0 || box.height === 0) return false;
+  const root = within.ownerDocument.documentElement;
+  let top = paddingTopOf(view, root);
+  let bottom = root.clientHeight;
+  let left = 0;
+  let right = root.clientWidth;
+  for (let around: Element | null = within; around && around !== root; around = around.parentElement) {
+    const style = view.getComputedStyle(around);
+    if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+    const port = around.getBoundingClientRect();
+    if (style.overflowY !== 'visible') {
+      top = Math.max(top, port.top + paddingTopOf(view, around));
+      bottom = Math.min(bottom, port.bottom);
+    }
+    if (style.overflowX !== 'visible') {
+      left = Math.max(left, port.left);
+      right = Math.min(right, port.right);
+    }
+  }
+  return box.bottom > top && box.top < bottom && box.right > left && box.left < right;
+}
+
+/** An element's computed `scroll-padding-top` in pixels: 0 for `auto`. */
+function paddingTopOf(view: Window, element: Element): number {
+  return parseFloat(view.getComputedStyle(element).scrollPaddingTop) || 0;
 }
 
 /** The element `target` names as the render settles: the first selector matched under the host, or the element given, while it is on the page. */
@@ -160,8 +429,13 @@ export function dropRepeatsOfHeldKey({ host, destroyRef }: Pick<FocusContext, 'h
   dropHeldRepeats(host.ownerDocument, destroyRef);
 }
 
-/** Whether focus is on `region` or inside it. */
-function holdsFocus(region: Element | null): boolean {
+/**
+ * Whether focus is on `region` or inside it. For a hand-off that has to
+ * know where focus stands before the render that will move it: read it in
+ * the press, since a control that leaves in the render drops focus to the
+ * document and the answer is gone by then.
+ */
+export function holdsFocus(region: Element | null): boolean {
   const active = region?.ownerDocument.activeElement;
   return !!region && !!active && region.contains(active);
 }

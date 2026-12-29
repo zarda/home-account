@@ -1331,6 +1331,23 @@ describe('ImportWizardComponent', () => {
       expect(args[4]).toBe('receipt_image');
     });
 
+    it('records the count of an upload made of images alone, two or more, and none for one image or a mixed batch', async () => {
+      const imgA = new File(['aa'], 'a.png', { type: 'image/png' });
+      const imgB = new File(['bbb'], 'b.png', { type: 'image/png' });
+      const csv = new File(['bbbb'], 'rows.csv', { type: 'text/csv' });
+      const countOf = async (files: File[]): Promise<unknown> => {
+        component.selectedFiles.set(files);
+        await component.processFiles();
+        await component.confirmImport();
+        return mockImportService.confirmImport.calls.mostRecent().args[7];
+      };
+
+      expect(await countOf([imgA, imgB])).withContext('two images through the upload door').toBe(2);
+      expect(mockImportService.confirmImport.calls.mostRecent().args[1]).toBe('a.png');
+      expect(await countOf([imgA])).withContext('one image').toBeUndefined();
+      expect(await countOf([imgA, imgB, csv])).withContext('two images beside a CSV').toBeUndefined();
+    });
+
     it('records statement photos as a screenshot import', async () => {
       component.imageKind.set('statement');
       component.selectedFiles.set([new File(['x'], 'stmt.png', { type: 'image/png' })]);
@@ -1381,7 +1398,7 @@ describe('ImportWizardComponent', () => {
         importResult: {
           ...mockImportResult,
           source: 'image', fileType: 'receipt_image',
-          fileName: '3 images', fileSize: 999
+          fileName: 'first.jpg', imageCount: 3, fileSize: 999
         },
         fromCamera: true
       }, '');
@@ -1394,7 +1411,8 @@ describe('ImportWizardComponent', () => {
         await cameraComponent.confirmImport();
 
         const args = mockImportService.confirmImport.calls.mostRecent().args;
-        expect(args[1]).toBe('3 images');
+        expect(args[1]).withContext('the first photo, with no English count').toBe('first.jpg');
+        expect(args[7]).withContext('the count the capture handed over').toBe(3);
         expect(args[2]).toBe(999);
         expect(args[3]).toBe('image');
         expect(args[4]).toBe('receipt_image');
@@ -2711,7 +2729,8 @@ describe('ImportWizardComponent', () => {
       expect(kept?.transactions.map(t => t.id)).toEqual(['h1', 'a1']);
       expect(kept?.transactions.map(t => t.imageMetadata?.imageIndex)).toEqual([0, 1]);
       expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['h1.png', 'a1.png']);
-      expect(kept?.fileName).toBe('2 images (h1.png, ...)');
+      expect(kept?.fileName).toBe('h1.png');
+      expect(kept?.imageCount).toBe(2);
       expect(kept?.fileSize).toBe(140);
       expect(kept?.multiImageMetadata).toEqual({ totalImages: 2 });
       expect(history.state).toEqual(jasmine.objectContaining({
@@ -3019,7 +3038,8 @@ describe('ImportWizardComponent', () => {
 
       const args = mockImportService.confirmImport.calls.mostRecent().args;
       expect(args[0].map(t => t.id)).toEqual(['h1', 'a1', 'a2']);
-      expect(args[1]).toBe('2 images (h1.png, ...)');
+      expect(args[1]).toBe('h1.png');
+      expect(args[7]).withContext('both photos, counted').toBe(2);
       expect(args[2]).toBe(345);
       expect(args[3]).toBe('image');
       expect(args[4]).toBe('receipt_image');
@@ -3088,7 +3108,8 @@ describe('ImportWizardComponent', () => {
 
       const args = mockImportService.confirmImport.calls.mostRecent().args;
       expect(args[0].map(t => t.id)).toEqual(['o1', 'o2', 'a1']);
-      expect(args[1]).toBe('3 images (own-a.png, ...)');
+      expect(args[1]).toBe('own-a.png');
+      expect(args[7]).withContext("the wizard's two photos and the one that arrived").toBe(3);
       expect(args[2]).toBe(ownA.size + ownB.size + 40);
       expect(args[5]).toEqual([ownA, ownB, ...arrived.sourceFiles!]);
       expect(args[6]).toEqual({ door: 'wizard', ...ownDiagnostics });
@@ -3229,7 +3250,8 @@ describe('ImportWizardComponent', () => {
         expect(kept?.transactions.map(t => t.id)).withContext('both scans, and no CSV row').toEqual(['a1', 'b1']);
         expect(kept?.transactions.map(t => t.imageMetadata?.imageIndex)).toEqual([0, 1]);
         expect(kept?.sourceFiles?.map(f => f.name)).toEqual(['a1.png', 'b1.png']);
-        expect(kept?.fileName).toBe('2 images (a1.png, ...)');
+        expect(kept?.fileName).toBe('a1.png');
+        expect(kept?.imageCount).toBe(2);
         expect(kept?.fileSize).toBe(100);
         expect(history.state).toEqual(jasmine.objectContaining({ fromCamera: true, door: 'form', multiImage: true }));
 
@@ -5317,6 +5339,14 @@ describe('ImportWizardComponent', () => {
         expect(tiles[1]).withContext('the wizard\'s second tile').not.toBe(tiles[0]);
       }));
 
+      it("gives a preview tile's picture no name of its own, the file's name standing as text beside it", fakeAsync(() => {
+        arrive({ accepted: [photo('shared.png')], refused: [] });
+        const tile = el().querySelector<HTMLElement>('.image-previews .preview-item');
+
+        expect(tile?.querySelector('img')?.getAttribute('alt')).withContext('the picture, decorative').toBe('');
+        expect(tile?.querySelector('.preview-name')?.textContent?.trim()).withContext('the name, said once').toBe('shared.png');
+      }));
+
       it('keeps a shared file through the next pick, and when that pick is removed', fakeAsync(() => {
         arrive({ accepted: [photo('shared.png')], refused: [] });
         const real = realFixture.componentInstance;
@@ -6320,6 +6350,29 @@ describe('ImportWizardComponent', () => {
           expect(floorAt).withContext(`${locale}: the directive reached its floor as the card narrowed`).not.toBeNull();
         });
       }
+
+      it("reads a side's two currency lines at one size, the size its longer line needs, when only the shorter line's pass runs, in tc", () => {
+        const card = confirmIn('tc');
+        realFixture.componentInstance.extractedTransactions.set([
+          { ...mockTransactions[0], id: 'small', type: 'expense', currency: 'EUR', amount: 12 },
+          { ...mockTransactions[0], id: 'large', type: 'expense', currency: 'USD', amount: 1234567.89 },
+        ]);
+        realFixture.detectChanges();
+        const [short, long] = Array.from(card.querySelectorAll<HTMLElement>('.card-value'));
+        expect(long.textContent!.trim().length).toBeGreaterThan(short.textContent!.trim().length);
+        let shrunkAt: number | null = null;
+
+        for (let width = WIDEST_PX; width >= 2 * STEP_PX; width -= STEP_PX) {
+          card.style.width = `${width}px`;
+          fit(short);
+          const sizes = [short, long].map(value => parseFloat(getComputedStyle(value).fontSize));
+          expect(sizes[0]).withContext(`at ${width}px: the short line at the long line's size`).toBe(sizes[1]);
+          if (long.style.fontSize && sizes[1] > FLOOR_PX) shrunkAt ??= width;
+          if (sizes[1] <= FLOOR_PX) break;
+        }
+
+        expect(shrunkAt).withContext('a width where the long line was fitted above the floor, and the short one with it').not.toBeNull();
+      });
     });
 
     describe('colours, as painted', () => {

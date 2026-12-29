@@ -16,13 +16,9 @@ import {
   catalogTranslator,
   createTranslationStub,
   holdsShownWords,
-  paintedBackground,
-  paintedColor,
   pinToggleFace,
   provideNoMotion,
-  ratio,
   settleAnimations,
-  tokenValue,
   withTheme,
   actionRowLook,
   expectSharedRow,
@@ -30,6 +26,9 @@ import {
   readDialogActions,
   stackedLook,
   textLines,
+  amountRow,
+  fieldOfControl,
+  expectPainted,
 } from '../../../../core/services/testing';
 
 const savedGoalFixture: Goal = {
@@ -494,11 +493,7 @@ describe('GoalFormComponent, through its own template', () => {
 
     for (const theme of ['light', 'dark'] as const) {
       withTheme(theme, () => {
-        settleAnimations(document);
-        expect(getComputedStyle(note).color).withContext(theme).toBe(tokenValue('--text-muted'));
-        expect(ratio(paintedColor(note), paintedBackground(note)))
-          .withContext(`${theme} note on the dialog`)
-          .toBeGreaterThanOrEqual(4.5);
+        expectPainted(note, '--text-muted', `${theme} note on the dialog`);
       });
     }
   });
@@ -569,8 +564,6 @@ describe('GoalFormComponent, through its own template', () => {
     const EXTRA_LARGE = 1.3;
     const LOCALES = ['en', 'ja', 'tc'] as const;
 
-    const fieldOf = (control: string) =>
-      el().querySelector(`[formcontrolname="${control}"]`)?.closest<HTMLElement>('mat-form-field') ?? null;
     const rootFontPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 
     afterEach(() => document.documentElement.style.removeProperty('--app-font-scale'));
@@ -587,63 +580,27 @@ describe('GoalFormComponent, through its own template', () => {
       settleAnimations(document);
     }
 
-    function expectLabelWhole(control: string, key: string, locale: (typeof LOCALES)[number], context: string): void {
-      const label = fieldOf(control)?.querySelector<HTMLElement>('.mdc-floating-label') ?? null;
-      expect(label).withContext(`${context}: the ${control} label`).not.toBeNull();
-      if (!label) return;
-      expect(label.textContent?.trim())
-        .withContext(`${context}: the ${control} label's words`)
-        .toBe(catalogTranslator(locale, { strict: true })(key));
-      expect(label.clientWidth).withContext(`${context}: the ${control} label's box, px`).toBeGreaterThan(0);
-      expect(label.scrollWidth)
-        .withContext(`${context}: the ${control} label's words, px, against its box`)
-        .toBeLessThanOrEqual(label.clientWidth);
-    }
-
-    function expectBothLabelsWhole(locale: (typeof LOCALES)[number], context: string): void {
-      expectLabelWhole('targetAmount', 'goal.targetAmount', locale, context);
-      expectLabelWhole('currency', 'settings.currency', locale, context);
-    }
-
-    function expectStacked(locale: (typeof LOCALES)[number], context: string): void {
-      const amount = fieldOf('targetAmount')?.getBoundingClientRect();
-      const currency = fieldOf('currency')?.getBoundingClientRect();
-      const row = fieldOf('targetAmount')?.parentElement?.getBoundingClientRect();
-      expect(amount && currency && row).withContext(`${context}: the row and its two fields`).toBeTruthy();
-      if (!amount || !currency || !row) return;
-      expect(currency.top)
-        .withContext(`${context}: the currency's top, px, against the amount's bottom`)
-        .toBeGreaterThanOrEqual(amount.bottom - 0.5);
-      expect(amount.width).withContext(`${context}: the amount's width, px, against the row's`).toBeCloseTo(row.width, 1);
-      expectBothLabelsWhole(locale, context);
-    }
-
-    function expectSideBySide(locale: (typeof LOCALES)[number], context: string): void {
-      const amount = fieldOf('targetAmount')?.getBoundingClientRect();
-      const currency = fieldOf('currency')?.getBoundingClientRect();
-      expect(amount && currency).withContext(`${context}: the two fields`).toBeTruthy();
-      if (!amount || !currency) return;
-      expect(Math.abs(currency.top - amount.top)).withContext(`${context}: the currency's top, px, from the amount's`).toBeLessThanOrEqual(0.5);
-      expectBothLabelsWhole(locale, context);
-    }
-
+    const row = amountRow(
+      { field: fieldOfControl(el, 'targetAmount'), key: 'goal.targetAmount' },
+      { field: fieldOfControl(el, 'currency'), key: 'settings.currency' }
+    );
     for (const locale of LOCALES) {
       for (const scale of [1, EXTRA_LARGE]) {
         it(`stacks the currency under the amount in a ${PHONE_320_PX} px dialog at text size ${scale}, each label whole, in ${locale}`, async () => {
           await renderAt(PHONE_320_PX, locale, scale === 1 ? undefined : scale);
           expect(rootFontPx()).withContext('the root font, px').toBeCloseTo(16 * scale, 1);
-          expectStacked(locale, `${locale} at ${PHONE_320_PX} px, size ${scale}`);
+          row.expectStacked(locale, `${locale} at ${PHONE_320_PX} px, size ${scale}`);
         });
       }
 
       it(`keeps the amount and the currency side by side in a ${PHONE_375_PX} px dialog, each label whole, in ${locale}`, async () => {
         await renderAt(PHONE_375_PX, locale);
-        expectSideBySide(locale, `${locale} at ${PHONE_375_PX} px`);
+        row.expectSideBySide(locale, `${locale} at ${PHONE_375_PX} px`);
       });
 
       it(`keeps the amount and the currency side by side in a desktop's ${DESKTOP_DIALOG_PX} px dialog, in ${locale} (pin)`, async () => {
         await renderAt(DESKTOP_DIALOG_PX, locale);
-        expectSideBySide(locale, `${locale} at ${DESKTOP_DIALOG_PX} px`);
+        row.expectSideBySide(locale, `${locale} at ${DESKTOP_DIALOG_PX} px`);
       });
     }
   });
@@ -678,23 +635,8 @@ describe('GoalFormComponent, through its own template', () => {
       settleAnimations(document);
     }
 
-    function expectLabelWhole(field: HTMLElement | null, key: string, locale: Locale, context: string): void {
-      const label = field?.querySelector<HTMLElement>('.mdc-floating-label') ?? null;
-      expect(label).withContext(`${context}: the label of ${key}`).not.toBeNull();
-      if (!label) return;
-      expect(label.textContent?.trim())
-        .withContext(`${context}: the label's words`)
-        .toBe(catalogTranslator(locale, { strict: true })(key));
-      expect(label.clientWidth).withContext(`${context}: ${key}'s box, px`).toBeGreaterThan(0);
-      expect(label.scrollWidth)
-        .withContext(`${context}: ${key}'s words, px, against its box`)
-        .toBeLessThanOrEqual(label.clientWidth);
-    }
-
-    function expectLabelsWhole(locale: Locale, context: string): void {
-      expectLabelWhole(nameField(), 'goal.itemName', locale, context);
-      expectLabelWhole(amountField(), 'goal.itemAmount', locale, context);
-    }
+    const items = amountRow({ field: nameField, key: 'goal.itemName' }, { field: amountField, key: 'goal.itemAmount' });
+    const expectLabelsWhole = items.expectLabelsWhole;
 
     function expectOneLine(locale: Locale, context: string): void {
       const name = nameField()?.getBoundingClientRect();
@@ -710,12 +652,10 @@ describe('GoalFormComponent, through its own template', () => {
     function expectStacked(locale: Locale, context: string): void {
       const row = itemRow()?.getBoundingClientRect();
       const name = nameField()?.getBoundingClientRect();
-      const amount = amountField()?.getBoundingClientRect();
       const remove = removeButton()?.getBoundingClientRect();
-      expect(row && name && amount && remove).withContext(`${context}: the row and its three`).toBeTruthy();
-      if (!row || !name || !amount || !remove) return;
-      expect(amount.top).withContext(`${context}: the amount's top, px, against the name's bottom`).toBeGreaterThanOrEqual(name.bottom - 0.5);
-      expect(name.width).withContext(`${context}: the name's width, px, against the row's`).toBeCloseTo(row.width, 1);
+      expect(row && name && remove).withContext(`${context}: the row, the name and the button`).toBeTruthy();
+      if (!row || !name || !remove) return;
+      items.expectStacked(locale, context);
       expect(remove.top).withContext(`${context}: the button's top, px, against the name's bottom`).toBeGreaterThanOrEqual(name.bottom - 0.5);
       expect(remove.right).withContext(`${context}: the button's right, px, against the row's`).toBeLessThanOrEqual(row.right + 0.5);
       expect(remove.width).withContext(`${context}: the button's width, px`).toBeGreaterThanOrEqual(40);

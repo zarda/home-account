@@ -55,14 +55,18 @@ import {
 import { addMonths, clampToEndOfToday, yearWindow } from '../../core/utils/transaction-date.utils';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
 import { readFailed } from '../../core/utils/firebase-error.utils';
-import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+  holdsFocus,
+} from '../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../core/config/dialog.config';
+import { uniqueElementId } from '../../core/utils/element-id.utils';
 
 /** The tab strip's sections, in the order the template lays them out. */
 export const REPORT_TABS = ['analysis', 'categories', 'monthly', 'insights', 'forecast'] as const;
-
-/** Numbers each page's Export reason, so its id is the only one in the document. */
-let exportHintSeq = 0;
 
 /** The heading focus stands on while the read the period's Retry opened is out. */
 const PAGE_HEADING = 'h1.page-title';
@@ -119,7 +123,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
   private readonly periodFailed = signal(false);
 
   /** The id of the line that says why Export is held, which the button names as its description. */
-  readonly exportHintId = `reports-export-hint-${++exportHintSeq}`;
+  readonly exportHintId = uniqueElementId('reports-export-hint');
 
   /**
    * Why Export has nothing to act on, as a catalog key, or null when it has: the period's read is
@@ -277,7 +281,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
     const strip = this.tabStrip();
     if (strip) {
       const group = this.tabStripElement()?.nativeElement ?? null;
-      const leavesBody = index !== strip.selectedIndex && !this.focusIsOnATab() && this.focusIsIn(group);
+      const leavesBody = index !== strip.selectedIndex && !this.focusIsOnATab() && holdsFocus(group);
       strip.selectedIndex = index;
       if (this.focusIsOnATab()) strip.focusTab(index);
       if (leavesBody) {
@@ -294,12 +298,6 @@ export class ReportsComponent implements OnInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-  }
-
-  /** Whether focus is on `region` or inside it. */
-  private focusIsIn(region: Element | null): boolean {
-    const active = this.document.activeElement;
-    return !!region && !!active && region.contains(active);
   }
 
   /** Whether focus is on a tab of this page's strip, not on a tab of any other strip. */
@@ -436,9 +434,19 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * alike; a refusal or an abort is not, and a stop after an answer leaves
    * the page as it stood. `retried` marks the read a Retry opened, whose
    * landing hands focus on.
+   *
+   * A read that replaces a retried one before that answered, as a period
+   * change does, takes its landing over (landingOwed): the Retry's button is
+   * gone and its hold may still stand focus on a heading, and the read that
+   * answers in its place is the one that can hand it on. The comparison's
+   * own Retry is taken over the same way, since this opens the year
+   * before's read anew and draws the spinner over Monthly Details; what is
+   * owed then is the period's landing.
    */
   private loadData(retried = false): void {
     let answered = false;
+    const lands = retried || this.landingOwed !== null;
+    this.landingOwed = lands ? 'period' : null;
     this.isLoading.set(true);
     this.periodFailed.set(false);
     const range = this.dateRange();
@@ -451,12 +459,12 @@ export class ReportsComponent implements OnInit, OnDestroy {
         const first = !answered;
         answered = true;
         this.finishLoading();
-        if (first && retried) this.focusAfterRetry();
+        if (first && lands) this.focusAfterRetry();
       },
       error: (error: unknown) => {
         this.periodFailed.set(!answered && readFailed(error));
         this.finishLoading();
-        if (!answered && retried) this.focusAfterRetry();
+        if (!answered && lands) this.focusAfterRetry();
       }
     });
   }
@@ -470,6 +478,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
    */
   private loadPriorYear(retried = false): void {
     let answered = false;
+    if (retried) this.landingOwed = 'priorYear';
     const range = this.dateRange();
     const clampedEnd = clampToEndOfToday(range.end, new Date());
 
@@ -502,6 +511,20 @@ export class ReportsComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * The landing a Retry is still owed: set as its read opens, kept across a
+   * read that replaces that one, and cleared as the landing is queued. Null
+   * when no retried read is out.
+   */
+  private landingOwed: 'period' | 'priorYear' | null = null;
+
+  /**
+   * The hold the last Retry made, the period's or the comparison's, for the
+   * landing of its read to end: it knows whether focus on the heading is
+   * still the hold's or the reader's own, and where the press was made.
+   */
+  private hold: FocusHold | null = null;
+
+  /**
    * Stands focus on `heading` as a Retry leaves the page with focus on it,
    * until its read lands and hands focus on: the page's heading for the
    * period's Retry, whose spinner replaces the tab strip and every body, and
@@ -512,7 +535,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * focus the reader holds anywhere else stays there.
    */
   private holdFocusOn(heading: string): void {
-    focusWhenRendered(this.focus, heading, { onlyIfDropped: true, preventScroll: true });
+    this.hold = holdFocusWhenRendered(this.focus, heading, this.hold);
   }
 
   /**
@@ -521,7 +544,10 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * scroll region, a tab stop of its own; where the table fits, to the
    * Monthly tab's label. A read that failed again draws the Retry again, and
    * focus goes back to it. Focus the reader has put anywhere else stays
-   * there.
+   * there, on the heading too where they went to it themselves or came back
+   * to it. The tab's label can stand a screen above the table the reader
+   * pressed in: out of view, it is focused where it stands and the page is
+   * left with the reader, while the place of the press is still in view.
    *
    * The column the read brings back can be what makes the table scroll, and
    * the region measures itself only as sizes are reported, a frame later. So
@@ -530,6 +556,9 @@ export class ReportsComponent implements OnInit, OnDestroy {
    */
   private focusAfterPriorYearRetry(): void {
     if (this.focus.destroyRef.destroyed) return;
+    this.landingOwed = null;
+    const held = this.hold;
+    this.hold = null;
     afterNextRender(() => this.monthlyComparison()?.remeasureTable(), { injector: this.focus.injector });
     focusWhenRendered(
       this.focus,
@@ -538,7 +567,7 @@ export class ReportsComponent implements OnInit, OnDestroy {
         'app-monthly-comparison .table-container[tabindex="0"]',
         '.mat-mdc-tab[aria-selected="true"]',
       ],
-      { onlyIfDropped: true, from: this.focus.host.querySelector(COMPARISON_HEADING) }
+      { onlyIfDropped: true, held }
     );
   }
 
@@ -553,14 +582,20 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * heading while the strip gave way to the spinner, goes to the first control in the body of the tab
    * shown; where that body has none, to the tab's own label in the strip.
    * A read that failed again draws the Retry as that first control. Focus
-   * the reader has put anywhere else stays there.
+   * the reader has put anywhere else stays there, on the heading too where
+   * they went to it themselves or came back to it. A first control out of
+   * view is focused where it stands, the page left with the reader, while
+   * the place of the press is still in view.
    */
   private focusAfterRetry(): void {
+    this.landingOwed = null;
+    const held = this.hold;
+    this.hold = null;
     const control = ':is(button, a[href], input, select, textarea, [tabindex="0"]):not([disabled])';
     focusWhenRendered(
       this.focus,
       [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-landing'],
-      { onlyIfDropped: true, from: this.focus.host.querySelector(PAGE_HEADING) }
+      { onlyIfDropped: true, held }
     );
   }
 

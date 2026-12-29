@@ -27,11 +27,9 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
 import { FocusContext, focusWhenRendered } from '../../utils/focus-when-rendered';
 import { CustomPeriod, PeriodOption, PeriodSelection } from '../../../models';
 import { periodWindow, pickerBounds } from '../../../core/utils/transaction-date.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 export type { CustomPeriod, PeriodOption, PeriodSelection };
-
-/** Numbers each selector's chip label, so two selectors on one page describe their own buttons. */
-let nextPeriodLabelId = 0;
 
 /**
  * The selection every consumer starts from ('This Month', calendar
@@ -119,7 +117,7 @@ export class PeriodSelectorComponent {
    * opens, in every state, and the chip is no live region, so a user sent
    * back to the button after a pick would otherwise not hear what was picked.
    */
-  readonly periodLabelId = `period-selector-chosen-${nextPeriodLabelId++}`;
+  readonly periodLabelId = uniqueElementId('period-selector-chosen');
 
   @ViewChild('monthPicker') monthPicker!: MatDatepicker<Date>;
   @ViewChild('yearPicker') yearPicker!: MatDatepicker<Date>;

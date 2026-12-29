@@ -244,6 +244,46 @@ describe('TransactionWindowService', () => {
       expect(service.window().length).toBe(75);
     });
 
+    it('clears the error and marks the edge as loading within the press, before the page it retries answers, which the list follows its Retry by', async () => {
+      seedTransactions(300);
+      await service.reset();
+      const before = service.window();
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      const spy = spyOn(mockFirestore, 'getPage').and.rejectWith(new Error('offline'));
+      expect(await service.fetchNext()).toBe(0);
+      expect([service.loadError(), service.fetchingEdge()]).withContext('the failed edge, at rest').toEqual(['next', null]);
+      spy.and.callFake(realGetPage as never);
+
+      const retried = service.retry();
+
+      expect([service.loadError(), service.fetchingEdge()]).withContext('within the press').toEqual([null, 'next']);
+      expect(service.window()).withContext('the window, within the press').toBe(before);
+
+      await retried;
+      expect([service.loadError(), service.fetchingEdge()]).withContext('once the page answered').toEqual([null, null]);
+      expect(service.window().length).toBe(75);
+    });
+
+    it('clears an initial error within the press and counts the reset only once its page has landed, which the list waits on', async () => {
+      seedTransactions(300);
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      const spy = spyOn(mockFirestore, 'getPage').and.rejectWith(new Error('offline'));
+      spyOn(console, 'error');
+      await service.reset();
+      expect(service.loadError()).toBe('initial');
+      const pressedAt = service.resetSeq();
+      spy.and.callFake(realGetPage as never);
+
+      const retried = service.retry();
+
+      expect(service.loadError()).withContext('within the press').toBeNull();
+      expect(service.resetSeq()).withContext('resets counted, within the press').toBe(pressedAt);
+
+      await retried;
+      expect(service.resetSeq()).withContext('resets counted, once the page landed').toBe(pressedAt + 1);
+      expect(service.window().length).toBe(INITIAL_BATCH);
+    });
+
     it('re-runs the initial load when retrying an initial error', async () => {
       seedTransactions(300);
       const realGetPage = mockFirestore.getPage.bind(mockFirestore);
@@ -619,6 +659,150 @@ describe('TransactionWindowService', () => {
     });
   });
 
+  describe('the first-load state under a read that overtakes the first reset (#678)', () => {
+    /** The first reset, its page held: `land` lets it answer, after whatever overtook it. */
+    function firstResetHeld(): { first: Promise<void>; land: () => void } {
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      let land!: () => void;
+      const gate = new Promise<void>(resolve => (land = resolve));
+      let pages = 0;
+      spyOn(mockFirestore, 'getPage').and.callFake(((path: string, options: never) =>
+        ++pages === 1 ? gate.then(() => realGetPage(path, options)) : realGetPage(path, options)) as never);
+      return { first: service.reset(), land };
+    }
+
+    for (const [name, overtake] of [
+      ['a jump', (target: Transaction) => service.jumpTo(target.date)],
+      ['a refresh', () => service.refresh()],
+    ] as [string, (target: Transaction) => Promise<void>][]) {
+      it(`is lowered by ${name} that lands while the first reset is still out`, async () => {
+        const seeded = seedTransactions(300);
+        const { first, land } = firstResetHeld();
+        expect(service.isInitialLoading()).withContext('before any read lands').toBeTrue();
+
+        await overtake(seeded[200]);
+
+        expect(service.window().length).withContext('rows the overtaking read drew').toBeGreaterThan(0);
+        expect(service.isInitialLoading()).withContext('once the overtaking read has landed').toBeFalse();
+
+        land();
+        await first;
+        expect(service.isInitialLoading()).withContext('after the superseded reset answered').toBeFalse();
+      });
+
+      it(`is lowered by ${name} that fails while the first reset is still out, so the error is drawn and no spinner`, async () => {
+        const seeded = seedTransactions(300);
+        const { first, land } = firstResetHeld();
+        (mockFirestore.getPage as jasmine.Spy).and.callFake((() =>
+          Promise.reject(Object.assign(new Error('index'), { code: 'failed-precondition' }))) as never);
+
+        await overtake(seeded[200]);
+
+        expect(service.loadError()).toBe('initial');
+        expect(service.isInitialLoading()).toBeFalse();
+        land();
+        await first.catch(() => undefined);
+      });
+    }
+
+    it('is left up by a jump that a newer reset replaced before it landed', async () => {
+      const seeded = seedTransactions(300);
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      let land!: () => void;
+      const gate = new Promise<void>(resolve => (land = resolve));
+      spyOn(mockFirestore, 'getPage').and.callFake(((path: string, options: never) =>
+        gate.then(() => realGetPage(path, options))) as never);
+
+      const jump = service.jumpTo(seeded[200].date);
+      const newest = service.reset();
+      await Promise.resolve();
+      expect(service.isInitialLoading()).withContext('while the newest read is out').toBeTrue();
+
+      land();
+      await jump;
+      await newest;
+      expect(service.isInitialLoading()).toBeFalse();
+    });
+  });
+
+  describe('settled, which a caller waits on before it reads the window (#678)', () => {
+    /** Every page read held until `land` is called. */
+    function pagesHeld(): () => void {
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      let land!: () => void;
+      const gate = new Promise<void>(resolve => (land = resolve));
+      spyOn(mockFirestore, 'getPage').and.callFake(((path: string, options: never) =>
+        gate.then(() => realGetPage(path, options))) as never);
+      return land;
+    }
+
+    /** Whether `wait` has resolved, read after the microtasks queued so far have run. */
+    async function resolved(wait: Promise<void>): Promise<boolean> {
+      let done = false;
+      void wait.then(() => (done = true));
+      for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+      return done;
+    }
+
+    it('resolves at once with no read out', async () => {
+      seedTransactions(10);
+      await service.reset();
+
+      expect(await resolved(service.settled())).toBeTrue();
+    });
+
+    for (const [name, start] of [
+      ['a reset', () => service.reset()],
+      ['a refresh', () => service.refresh()],
+      ['a jump', () => service.jumpTo(Timestamp.fromMillis(new Date(2026, 5, 20).getTime()))],
+    ] as [string, () => Promise<void>][]) {
+      it(`waits for ${name} that is out, and resolves once it has drawn its rows`, async () => {
+        seedTransactions(300);
+        const land = pagesHeld();
+        const read = start();
+
+        const wait = service.settled();
+        expect(await resolved(wait)).withContext('while the read is out').toBeFalse();
+        expect(service.window().length).toBe(0);
+
+        land();
+        await wait;
+        expect(service.window().length).withContext('rows drawn by the time it resolves').toBeGreaterThan(0);
+        await read;
+      });
+    }
+
+    it('waits on for a read that replaced the one it began on', async () => {
+      const seeded = seedTransactions(300);
+      const realGetPage = mockFirestore.getPage.bind(mockFirestore);
+      const lands: (() => void)[] = [];
+      spyOn(mockFirestore, 'getPage').and.callFake(((path: string, options: never) =>
+        new Promise<void>(resolve => lands.push(resolve)).then(() => realGetPage(path, options))) as never);
+      const first = service.refresh();
+      const wait = service.settled();
+      const second = service.jumpTo(seeded[200].date);
+
+      lands[0]();
+      await first;
+      expect(await resolved(wait)).withContext('once the replaced read has ended, the newer still out').toBeFalse();
+
+      while (!(await resolved(wait))) lands.splice(1).forEach(land => land());
+      await second;
+      expect(service.window().map(row => row.id)).withContext('the newer read, drawn').toContain(seeded[200].id);
+    });
+
+    it('resolves after a read that failed', async () => {
+      seedTransactions(10);
+      spyOn(mockFirestore, 'getPage').and.rejectWith(Object.assign(new Error('index'), { code: 'failed-precondition' }));
+      const read = service.refresh();
+
+      await service.settled();
+
+      expect(service.loadError()).toBe('initial');
+      await read;
+    });
+  });
+
   describe('isInLoadedRange', () => {
     it('classifies dates against the loaded range and reached edges', async () => {
       const seeded = seedTransactions(300);
@@ -719,6 +903,118 @@ describe('TransactionWindowService', () => {
 
       expect(await service.fetchNext()).toBe(BATCH_SIZE);
       expect(service.visibleWindow().length).toBe(55);
+    });
+  });
+
+  describe('the cap under a client-only filter, counted in the rows the list shows', () => {
+    /** `count` rows, newest first, the ones at `named` called Grocery run. */
+    function seedWithMatchesAt(count: number, named: number[]): Transaction[] {
+      const seeded = seedTransactions(count).map((row, i) =>
+        named.includes(i) ? { ...row, description: 'Grocery run' } : row
+      );
+      mockFirestore.setMockCollection(PATH, seeded);
+      return seeded;
+    }
+
+    it('drops no row while a search shows fewer than the cap: 147 rows paged to their end are all held, and the six that match all shown', async () => {
+      const named = [0, 10, 20, 130, 135, 140];
+      const seeded = seedWithMatchesAt(147, named);
+      await service.reset({ searchQuery: 'Grocery run' });
+
+      while (!service.reachedEnd()) await service.fetchNext();
+
+      expect(service.visibleWindow().map(row => row.id))
+        .withContext('the rows the list shows')
+        .toEqual(named.map(i => seeded[i].id));
+      expect(service.window().length).withContext('the rows held').toBe(147);
+      expect(service.reachedStart()).withContext('the window still starts at the newest row').toBeTrue();
+      expect(await service.fetchPrev()).withContext('rows a page above would add').toBe(0);
+    });
+
+    it('drops from the head once the shown rows pass the cap by a batch, beside the first shown row it keeps', async () => {
+      const even = Array.from({ length: 200 }, (_, i) => i * 2);
+      const seeded = seedWithMatchesAt(400, even);
+      await service.reset({ searchQuery: 'Grocery run' });
+
+      while (service.reachedStart()) await service.fetchNext();
+
+      const shown = service.visibleWindow();
+      expect(shown.length).withContext('the rows the list shows').toBe(MAX_WINDOW);
+      expect(shown[0].id).withContext('the first shown row, a batch of matches on').toBe(seeded[BATCH_SIZE * 2].id);
+      expect(service.window()[0].id).withContext('the first row held is the first shown').toBe(shown[0].id);
+      expect(service.window().length).withContext('the rows held, every one between two shown').toBe(MAX_WINDOW * 2);
+
+      expect(await service.fetchPrev()).withContext('the page above the first shown row').toBe(BATCH_SIZE);
+      expect(service.window()[0].id).toBe(seeded[BATCH_SIZE].id);
+    });
+
+    it('drops from the tail on the way back up, beside the last shown row it keeps', async () => {
+      const even = Array.from({ length: 200 }, (_, i) => i * 2);
+      const seeded = seedWithMatchesAt(400, even);
+      await service.reset({ searchQuery: 'Grocery run' });
+      while (service.reachedStart()) await service.fetchNext();
+      const lastHeld = service.window().at(-1)!.id;
+
+      while (service.window().at(-1)!.id === lastHeld) await service.fetchPrev();
+
+      const shown = service.visibleWindow();
+      expect(shown.length).withContext('the rows the list shows').toBe(MAX_WINDOW);
+      expect(service.window().at(-1)!.id).withContext('the last row held is the last shown').toBe(shown.at(-1)!.id);
+      expect(service.reachedEnd()).withContext('rows are owed below again').toBeFalse();
+      expect(service.window()[0].id).withContext('the first row held').toBe(seeded[0].id);
+    });
+
+    it('re-reads a window not at its start by the rows it shows: a refresh keeps the cap of them', async () => {
+      const even = Array.from({ length: 200 }, (_, i) => i * 2);
+      seedWithMatchesAt(400, even);
+      await service.reset({ searchQuery: 'Grocery run' });
+      while (service.reachedStart()) await service.fetchNext();
+      const first = service.window()[0].id;
+
+      await service.refresh();
+
+      expect(service.window()[0].id).withContext('the first row held').toBe(first);
+      expect(service.visibleWindow().length).withContext('the rows the list shows').toBe(MAX_WINDOW);
+      expect(service.reachedEnd()).toBeFalse();
+    });
+
+    it('holds no more rows after a refresh than before it, where the window is not at its start and the search shows few: five refreshes leave it as long as it was', async () => {
+      const seeded = seedWithMatchesAt(400, [190, 210, 230]);
+      await service.reset({ searchQuery: 'Grocery run' });
+      await service.jumpTo(seeded[200].date);
+      const held = service.window().length;
+      const first = service.window()[0].id;
+      expect(service.reachedStart()).withContext('the window starts below the newest row').toBeFalse();
+
+      const lengths: number[] = [];
+      for (let refreshes = 0; refreshes < 5; refreshes++) {
+        await service.refresh();
+        lengths.push(service.window().length);
+      }
+
+      expect(lengths).withContext('the rows held after each refresh').toEqual([held, held, held, held, held]);
+      expect(service.window()[0].id).withContext('the first row held').toBe(first);
+      expect(service.reachedEnd()).withContext('rows are owed below').toBeFalse();
+    });
+
+    it('keeps a row added inside a window that has reached the end: the refresh that reads it cuts nothing', async () => {
+      const seeded = seedWithMatchesAt(120, [100, 110]);
+      await service.reset({ searchQuery: 'Grocery run' });
+      await service.jumpTo(seeded[90].date);
+      expect([service.reachedStart(), service.reachedEnd()]).withContext('below the start, at the end').toEqual([false, true]);
+      const held = service.window().length;
+      const added = createTransaction({
+        id: 'txn-added',
+        date: Timestamp.fromMillis(seeded[105].date.toMillis() + 1000),
+        description: 'Grocery run'
+      });
+      mockFirestore.setMockCollection(PATH, [...seeded.slice(0, 105), added, ...seeded.slice(105)]);
+
+      await service.refresh();
+
+      expect(service.window().length).withContext('the rows held').toBe(held + 1);
+      expect(service.visibleWindow().map(row => row.id)).toContain('txn-added');
+      expect(service.reachedEnd()).toBeTrue();
     });
   });
 });

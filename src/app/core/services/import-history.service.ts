@@ -40,7 +40,7 @@ export class ImportHistoryService {
     if (!userId) return of([]);
 
     return this.staleReads.hold('ImportHistory', 'import history', () =>
-      this.firestoreService.subscribeToCollection<ImportHistory>(
+      this.firestoreService.subscribeToCollectionAnswers<ImportHistory>(
         this.userImportsPath,
         {
           orderBy: [{ field: 'importedAt', direction: 'desc' }],
@@ -217,7 +217,8 @@ export class ImportHistoryService {
     fileSize: number,
     source: ImportHistory['source'],
     fileType: ImportHistory['fileType'],
-    provenance?: ImportProvenance
+    provenance?: ImportProvenance,
+    imageCount?: number
   ): Promise<string> {
     const userId = this.authService.userId();
     if (!userId) throw new Error('User not authenticated');
@@ -228,6 +229,7 @@ export class ImportHistoryService {
       source,
       fileType,
       fileName,
+      ...(imageCount !== undefined && imageCount > 1 ? { imageCount } : {}),
       fileSize,
       transactionCount: 0,
       successCount: 0,

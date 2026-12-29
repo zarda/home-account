@@ -8,6 +8,7 @@ import { DeleteLandedError, TransactionService } from './transaction.service';
 import { AuthService } from './auth.service';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
+import { UndoWindowService } from './undo-window.service';
 import { FakeNotice, catalogTranslator, createTransaction, provideNoMotion } from './testing';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
 import { KeptDelete, LOCK_MANAGER, keptDeletesKey, readKeptDeletes } from './pending-delete-store';
@@ -50,19 +51,22 @@ class CoveringDialog {}
 interface FakeLockRequest {
   readonly name: string;
   readonly options: LockOptions;
-  state: 'waiting' | 'held' | 'released' | 'refused';
+  state: 'waiting' | 'held' | 'released' | 'refused' | 'aborted';
 }
 
 /**
  * A LockManager by shape: it grants a request a turn after it is made, or
  * leaves it waiting until grantWaiting, or refuses it, as `answer` says, and
  * keeps a granted lock until the promise its callback returned settles, as
- * the browser's own does.
+ * the browser's own does. A request still waiting when its signal aborts
+ * leaves the queue and rejects, as the browser's does; `heedsSignal` off
+ * stands for a manager that reads no signal.
  */
 class FakeLocks {
   readonly requests: FakeLockRequest[] = [];
   answer: 'grant' | 'wait' | 'refuse' = 'grant';
-  private readonly waiting: (() => void)[] = [];
+  heedsSignal = true;
+  private waiting: (() => void)[] = [];
 
   request(name: string, ...rest: unknown[]): Promise<unknown> {
     const callback = rest[rest.length - 1] as LockGrantedCallback<unknown>;
@@ -91,6 +95,13 @@ class FakeLocks {
       };
       if (this.answer === 'grant') void Promise.resolve().then(grant);
       else this.waiting.push(grant);
+      if (!this.heedsSignal) return;
+      options.signal?.addEventListener('abort', () => {
+        if (entry.state !== 'waiting') return;
+        entry.state = 'aborted';
+        this.waiting = this.waiting.filter(queued => queued !== grant);
+        reject(new DOMException('The request was aborted.', 'AbortError'));
+      });
     });
   }
 
@@ -482,6 +493,33 @@ describe('PendingDeleteService', () => {
     expect(untimed.landed()).toBeNull();
     await service.flush();
     await expectAsync(untimed.outcome).toBeResolvedTo('deleted');
+  });
+
+  it("gives a delete the length picked in Settings while that pick's save is still out, in what is heard and in the wait, and the account's length again once the save was refused", async () => {
+    chose(10);
+    const answered = TestBed.inject(UndoWindowService).hold(120);
+
+    const picked = deferred(coffee);
+
+    expect(withAction.calls.mostRecent().args[2].announcement)
+      .withContext('what is heard, with the profile still holding ten seconds')
+      .toBe(t('transactions.deletedWithUndoFor', {
+        description: '「Coffee」',
+        action: 'common.undo',
+        length: t('settings.undoWindowMinutes', { minutes: 2 }),
+      }));
+    jasmine.clock().tick(120_000 - 1);
+    await settle();
+    expect(deleteTransaction).withContext('before two minutes have passed').not.toHaveBeenCalled();
+    jasmine.clock().tick(1);
+    expect(deleteTransaction).toHaveBeenCalledOnceWith(coffee.id);
+    await expectAsync(picked.outcome).toBeResolvedTo('deleted');
+
+    answered();
+    const stored = deferred(rent);
+    jasmine.clock().tick(UNDO_WINDOW_MS);
+    expect(deleteTransaction).withContext("after the refusal, the account's ten seconds").toHaveBeenCalledWith(rent.id);
+    await expectAsync(stored.outcome).toBeResolvedTo('deleted');
   });
 
   it('runs no timer for a window turned off when its notice is hovered or focused and let go', async () => {
@@ -1250,8 +1288,44 @@ describe('PendingDeleteService', () => {
       expect(consoleError).withContext('nothing reported as uncaught').not.toHaveBeenCalled();
     });
 
-    it('makes the delete at the window\'s end while another holder keeps the lock, and lets go of one granted late at once', async () => {
+    it('takes its request for the lock back once its delete has settled while another holder kept the lock, so nothing stays queued behind that holder (#621)', async () => {
+      const consoleError = spyOn(console, 'error');
       locks.answer = 'wait';
+
+      const { outcome } = deferred(coffee);
+      await settle();
+      expect(locks.requests.map(request => request.state)).withContext('another holder has it').toEqual(['waiting']);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await settle();
+
+      expect(locks.requests.map(request => request.state)).withContext('the request, once the delete is made').toEqual(['aborted']);
+      locks.grantWaiting();
+      await settle();
+      expect(locks.held()).withContext('a lock granted to a delete long settled').toEqual([]);
+      await nextTask();
+      expect(consoleError).withContext('the aborted request, reported as uncaught').not.toHaveBeenCalled();
+    });
+
+    it('takes its request back on Undo too, and leaves a lock it was granted to its delete', async () => {
+      locks.answer = 'wait';
+      deferred(coffee);
+      await settle();
+      notices[0].press();
+      await settle();
+      expect(locks.requests.map(request => request.state)).withContext('taken back while it waited for the lock').toEqual(['aborted']);
+
+      locks.answer = 'grant';
+      deferred(rent);
+      await settle();
+      expect(locks.held()).withContext('a lock granted, its delete waiting').toEqual(['pending-delete:user-1:txn-rent']);
+      expect((locks.requests[1].options.signal as AbortSignal).aborted).withContext('its signal, while the delete waits').toBeFalse();
+    });
+
+    it('makes the delete at the window\'s end while another holder keeps the lock, and lets go of one granted late at once, under a manager that reads no signal', async () => {
+      locks.answer = 'wait';
+      locks.heedsSignal = false;
 
       const { outcome } = deferred(coffee);
       await settle();
@@ -1331,6 +1405,286 @@ describe('PendingDeleteService', () => {
       await expectAsync(outcome).toBeResolvedTo('undone');
       expect(await heldBy(false)).withContext('taken back').toBeFalse();
     });
+
+    it('leaves nothing queued in the browser\'s own Web Locks for a row another holder keeps, once its delete is taken back', async () => {
+      build(navigator.locks);
+      const row = createTransaction({ id: 'txn-browser-queued', description: 'Stamps' });
+      const name = 'pending-delete:user-1:txn-browser-queued';
+      let letGo!: () => void;
+      let granted!: () => void;
+      const taken = new Promise<void>(resolve => (granted = resolve));
+      const other = navigator.locks.request(name, () => {
+        granted();
+        return new Promise<void>(resolve => (letGo = resolve));
+      });
+      await taken;
+      const queued = async () => ((await navigator.locks.query()).pending ?? []).some(lock => lock.name === name);
+      const queuedBy = async (want: boolean) => {
+        for (let task = 0; task < 20 && (await queued()) !== want; task++) await nextTask();
+        return queued();
+      };
+
+      const { outcome } = deferred(row);
+      expect(await queuedBy(true)).withContext('queued behind the other holder').toBeTrue();
+
+      notices[0].press();
+      await expectAsync(outcome).toBeResolvedTo('undone');
+      expect(await queuedBy(false)).withContext('once taken back').toBeFalse();
+      letGo();
+      await other;
+    });
+  });
+
+  describe('a row whose kept delete the resume makes real under its Undo (#621)', () => {
+    const kept = () => readKeptDeletes('user-1');
+    const restored = t('transactions.restored', { description: '「Coffee」' });
+    const tooLate = t('transactions.undoTooLate', { description: '「Coffee」' });
+    let land: () => void;
+    let fail: (error: Error) => void;
+    let made: Promise<void>;
+
+    beforeEach(() => {
+      made = new Promise<void>((resolve, reject) => {
+        land = resolve;
+        fail = reject;
+      });
+    });
+
+    it('does not say the row was restored when Undo is pressed after that delete landed: it ends as too late, and an error notice says the Undo came too late', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      land();
+      await settle();
+
+      notices[0].press();
+
+      await expectAsync(outcome).toBeResolvedTo('too-late');
+      await settle();
+      expect(announce).withContext('announced as restored, the row gone').not.toHaveBeenCalledWith(restored, 'polite');
+      expect(notificationError).toHaveBeenCalledOnceWith(tooLate);
+      expect(deleteTransaction).withContext('a delete of the page\'s own').not.toHaveBeenCalled();
+      expect(kept()).withContext('the record, the delete made').toEqual([]);
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('waits for a delete still running when Undo is pressed, and says which way it went', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome, landed } = deferred(coffee);
+
+      notices[0].press();
+      await settle();
+
+      expect(notices[0].dismissCalls).withContext('the Undo notice, taken down at the press').toBe(1);
+      expect(landed()).withContext('settled before the resume\'s delete has').toBeNull();
+      expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
+      expect(service.holds('txn-coffee')).withContext('still this page\'s to settle').toBeTrue();
+
+      land();
+      await expectAsync(outcome).toBeResolvedTo('too-late');
+      await settle();
+      expect(notificationError).toHaveBeenCalledOnceWith(tooLate);
+    });
+
+    it('restores the row, and says so, when the resume\'s delete failed: the row still stands', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      fail(new Error('permission-denied'));
+
+      await expectAsync(outcome).toBeResolvedTo('undone');
+      expect(announce).toHaveBeenCalledOnceWith(restored, 'polite');
+      expect(notificationError).not.toHaveBeenCalled();
+      expect(kept()).toEqual([]);
+    });
+
+    it('announces no row restored to another account signed in by the time the resume\'s delete has failed: the Undo stands, and its record goes', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      userId.set('user-2');
+      fail(new Error('permission-denied'));
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      await settle();
+      expect(announce).withContext('said to an account that never held the row').not.toHaveBeenCalledWith(restored, 'polite');
+      expect(notificationError).not.toHaveBeenCalled();
+      expect(kept()).withContext('the row its reader took back, left for no later start to delete').toEqual([]);
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('announces no row restored once nobody is signed in by the time the resume\'s delete has failed', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      userId.set(null);
+      fail(new Error('permission-denied'));
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
+      expect(kept()).toEqual([]);
+    });
+
+    it('announces no row restored once another tab signed out and the resume\'s delete was refused, the signal not yet moved: ends signed out, and its record goes', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      stillSignedInAs.and.returnValue(false);
+      fail(new Error('permission-denied'));
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      await settle();
+      expect(stillSignedInAs).withContext('the SDK\'s session, asked for the account the delete was asked for').toHaveBeenCalledWith('user-1');
+      expect(announce).withContext('said under a session that is no longer the reader\'s').not.toHaveBeenCalledWith(restored, 'polite');
+      expect(notificationError).not.toHaveBeenCalled();
+      expect(kept()).withContext('the row its reader took back, left for no later start to delete').toEqual([]);
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('keeps the record marked landed when the resume\'s delete landed and left its budget owed', async () => {
+      spyOn(console, 'warn');
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      fail(new DeleteLandedError('txn-coffee', { cause: new Error('unavailable') }));
+      await settle();
+
+      notices[0].press();
+
+      await expectAsync(outcome).toBeResolvedTo('too-late');
+      expect(kept().map(record => [record.id, record.landed])).withContext('for the next start to recalculate').toEqual([['txn-coffee', true]]);
+      expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
+    });
+
+    it('owed, then the window ends: sends no second delete and keeps the record marked landed, so a later start repairs the budget', async () => {
+      spyOn(console, 'warn');
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      fail(new DeleteLandedError('txn-coffee', { cause: new Error('unavailable') }));
+      await settle();
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+
+      await expectAsync(outcome).toBeResolvedTo('deleted-before');
+      expect(deleteTransaction).withContext('a second delete, over a row already gone').not.toHaveBeenCalled();
+      expect(kept().map(record => [record.id, record.landed])).withContext('for the next start to recalculate').toEqual([['txn-coffee', true]]);
+      expect(notificationError).not.toHaveBeenCalled();
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('made, then the window ends: sends no second delete and forgets the record', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      land();
+      await settle();
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+
+      await expectAsync(outcome).toBeResolvedTo('deleted-before');
+      expect(deleteTransaction).not.toHaveBeenCalled();
+      expect(kept()).toEqual([]);
+    });
+
+    it('made after the reader signed out, with the Undo pressed before: ends signed out and keeps the record for that account\'s next start', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      userId.set(null);
+      land();
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      await settle();
+      expect(notificationError).withContext('an Undo that came too late, said to nobody').not.toHaveBeenCalled();
+      expect(announce).not.toHaveBeenCalledWith(restored, 'polite');
+      expect(kept().map(record => record.id)).withContext('the record, kept').toEqual(['txn-coffee']);
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('made after another tab signed out, with the Undo pressed before and the signal not yet moved: ends signed out and keeps the record', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+      stillSignedInAs.and.returnValue(false);
+      land();
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      await settle();
+      expect(stillSignedInAs).withContext('the SDK\'s session, asked for the account the delete was asked for').toHaveBeenCalledWith('user-1');
+      expect(notificationError).withContext('an Undo that came too late, said to nobody').not.toHaveBeenCalled();
+      expect(kept().map(record => record.id)).withContext('the record, kept').toEqual(['txn-coffee']);
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('made after the reader signed out, with the window ended before: ends signed out and keeps the record for that account\'s next start', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome } = deferred(coffee);
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      userId.set(null);
+      land();
+
+      await expectAsync(outcome).toBeResolvedTo('signed-out');
+      expect(deleteTransaction).not.toHaveBeenCalled();
+      expect(kept().map(record => record.id)).withContext('the record, kept').toEqual(['txn-coffee']);
+      expect(locks.held()).toEqual([]);
+    });
+
+    it('waits, at a flush, for the resume\'s delete still running, and deletes itself only when that one failed', async () => {
+      service.finishingKept('txn-coffee', made);
+      const { outcome, landed } = deferred(coffee);
+
+      let flushed = false;
+      void service.flush().then(() => (flushed = true));
+      await settle();
+      expect(deleteTransaction).withContext('while the resume\'s delete runs').not.toHaveBeenCalled();
+      expect(flushed).withContext('a flush waits for it').toBeFalse();
+      expect(landed()).toBeNull();
+
+      fail(new Error('unavailable'));
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      await settle();
+      expect(deleteTransaction).withContext('the row still stood').toHaveBeenCalledOnceWith('txn-coffee');
+      expect(flushed).toBeTrue();
+    });
+
+    it('holds the too-late notice back while a later row\'s Undo is up, which it would take down', async () => {
+      service.finishingKept('txn-coffee', made);
+      const first = deferred(coffee);
+      notices[0].press();
+      deferred(rent);
+      land();
+      await expectAsync(first.outcome).toBeResolvedTo('too-late');
+      await settle();
+
+      expect(notificationError).withContext('over the next row\'s Undo').not.toHaveBeenCalled();
+
+      notices[1].press();
+      await settle();
+      expect(notificationError).toHaveBeenCalledOnceWith(tooLate);
+    });
+
+    it('restores as ever a row confirmed after the resume\'s delete failed, and one the resume never touched', async () => {
+      service.finishingKept('txn-coffee', made);
+      fail(new Error('unavailable'));
+      await settle();
+      const again = deferred(coffee);
+      notices[0].press();
+      await expectAsync(again.outcome).toBeResolvedTo('undone');
+
+      const other = deferred(rent);
+      notices[1].press();
+      await expectAsync(other.outcome).toBeResolvedTo('undone');
+      expect(notificationError).not.toHaveBeenCalled();
+    });
+
+    it('forgets a delete the resume made with no Undo of this page over it, so a row of that id restored and confirmed later is taken back as any', async () => {
+      service.finishingKept('txn-coffee', made);
+      land();
+      await settle();
+
+      const { outcome } = deferred(coffee);
+      notices[0].press();
+
+      await expectAsync(outcome).toBeResolvedTo('undone');
+      expect(announce).toHaveBeenCalledOnceWith(restored, 'polite');
+    });
   });
 });
 
@@ -1395,6 +1749,13 @@ const HEARD_LENGTHS = {
   tc: { ten: '10 秒內', thirty: '30 秒內', twoMinutes: '2 分鐘內', untilLeft: '此頁面保持開啟並顯示在螢幕上時' },
 } as const;
 
+/** What ends a timed window before its time, in the words each catalog's timed sentence should hold. */
+const HEARD_ENDS_EARLY = {
+  en: ['this page is closed or leaves the screen', 'another transaction is deleted', 'another notice takes its place'],
+  ja: ['このページを閉じるか画面に表示されなくなったとき', '別の取引を削除したとき', '別の通知に置き換わったとき'],
+  tc: ['關閉此頁面或頁面不再顯示在螢幕上', '刪除另一筆交易', '有其他通知取代此通知'],
+} as const;
+
 describe('PendingDeleteService, in each catalog', () => {
   beforeEach(() => jasmine.clock().install());
   afterEach(() => {
@@ -1427,7 +1788,7 @@ describe('PendingDeleteService, in each catalog', () => {
       expect(announcement).withContext('the spoken text says more than the shown message').not.toBe(message);
     });
 
-    it(`names the Undo and its length in what is heard, in ${locale}`, () => {
+    it(`names the Undo, its length and, for a timed window, what ends it sooner in what is heard, in ${locale}`, () => {
       const t = catalogTranslator(locale, { strict: true });
       const withAction = jasmine.createSpy('withAction').and.callFake(
         (message: string, action: string) => new FakeNotice(message, action)
@@ -1458,6 +1819,13 @@ describe('PendingDeleteService, in each catalog', () => {
         expect(sentence).withContext(`${seconds}: the spoken text names the button`).toContain(t('common.undo'));
         expect(sentence).withContext(`${seconds}: the spoken text names the row`).toContain(quotedTransactionName('Coffee', t));
         expect(sentence).withContext(`${seconds}: the spoken text says how long the Undo stays`).toContain(length);
+        for (const ending of HEARD_ENDS_EARLY[locale]) {
+          if (seconds === 0) {
+            expect(sentence).withContext('0: the untimed sentence, which has no time to end before').not.toContain(ending);
+          } else {
+            expect(sentence).withContext(`${seconds}: the timed sentence says what ends the window sooner`).toContain(ending);
+          }
+        }
       }
     });
   }

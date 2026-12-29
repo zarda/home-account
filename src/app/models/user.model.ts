@@ -188,7 +188,9 @@ export const DEFAULT_UNDO_WINDOW_SECONDS = 10;
  * offered length, absent or written by another build, is the default, the
  * way effectiveAppLockTimeoutMinutes() tolerates unknown delays.
  */
-export function effectiveUndoWindowMs(prefs: UserPreferences | null | undefined): number {
+export function effectiveUndoWindowMs(
+  prefs: Pick<UserPreferences, 'undoWindowSeconds'> | null | undefined
+): number {
   const stored = prefs?.undoWindowSeconds;
   const seconds = typeof stored === 'number' && UNDO_WINDOW_SECONDS.includes(stored)
     ? stored

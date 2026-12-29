@@ -15,7 +15,8 @@
  * listed; this gate is what keeps a colour from being painted outside them.
  *
  * Four rules, over `src/app/**` (`.scss`, `.html`, `.ts`; specs and
- * `testing/` helpers excluded) and src/styles.scss. A component's inline
+ * `testing/` helpers excluded), src/styles.scss and the stylesheets under
+ * src/theme, the partials every one of those loads. A component's inline
  * `styles:` is read as the stylesheet it is, so every rule a `.scss` file
  * meets applies to it:
  *
@@ -45,10 +46,16 @@
  *     all: a tinted edge is written with the `tinted-edge` mixin of
  *     src/theme/_tinted-edge.scss, which firms it under high contrast, and
  *     the mixin's hue is held to the same rule as a written operand, a
- *     declared var() or `currentColor`, since the mix it writes is outside
- *     what this scans. Two more doors to the same edge are held shut: a
- *     Sass variable the file itself declares as a `color-mix()` fails where
- *     a border or an outline uses it, and a `box-shadow` layer over a
+ *     declared var() or `currentColor`, since the mix it goes into is the
+ *     mixin's, read once there and not at each include. Two more doors to
+ *     the same edge are held shut: a
+ *     Sass variable that holds a `color-mix()` fails where a border or an
+ *     outline reads it, the variable being found by Sass's scope and not by
+ *     file (a block's own variable is not its sibling's nor the file's, and
+ *     shadows the file's inside that block only; `!global` writes the
+ *     file's; a declaration under `@if` or a loop, or in a block nested in
+ *     one that declares the name, writes the variable around it; a mixin's
+ *     arguments are its own), and a `box-shadow` layer over a
  *     `color-mix()` fails when it draws a ring, with no offset, a blur
  *     written as zero and a spread that is written and is not zero. A shadow
  *     that is offset or blurred passes, as does one whose offset or blur is
@@ -115,6 +122,13 @@
  *   - In src/styles.scss, a declaration of a theme token
  *     (`--surface-* --border-* --text-* --color-* --scrollbar-* --shadow-*
  *     --overlay-*`): that is where the literals belong.
+ *   - Under src/theme, the two partials whose work is to define colour, each
+ *     by a row in TOKEN_SOURCES that names one rule, a count and a reason:
+ *     the tonal palettes of _theme-colors.scss, which Material's theme is
+ *     built from, and the one mix _tinted-edge.scss writes. The count is
+ *     held both ways, a row for a file that is gone fails, and every other
+ *     rule applies there, so a hex in the mixin or a mix among the palettes
+ *     is a hit. Any other partial is read with no exemption.
  *   - A system colour (`CanvasText`, `Highlight`, …) inside a
  *     `@media (forced-colors: …)` block, where it is the only right answer.
  *   - Comments, blanked before scanning with offsets kept, so prose about a
@@ -154,10 +168,29 @@
  *     joined on in the binding itself is a hit (a string or a number after
  *     a `+`, or a template literal that interpolates); the rest is for the
  *     component's rendered spec to measure.
+ *   - A mix that reaches an edge from another module: a variable another
+ *     partial declares and a stylesheet reads through `@use` (`theme.$edge`),
+ *     a mixin other than tinted-edge that writes one, or a function's result.
+ *     Each file is read on its own.
+ *   - A ring or an edge whose colour arrives through a custom property: a
+ *     `--ring: color-mix(…)` under a name that does not end in
+ *     `outline-color` or `border-color`, read by a `box-shadow` or a border
+ *     elsewhere. Nor what the `--shadow-*` tokens of src/styles.scss hold:
+ *     their declarations are exempt whole, a ring among them included.
+ *   - The order of a variable's declarations. A variable holds a mix when
+ *     any declaration that writes it does, so one overwritten with a token
+ *     before the edge reads it still fails; and a nested block's
+ *     declaration is taken to write the variable of that name in a block
+ *     around it even where that one is declared later in the file, where
+ *     Sass would make a new variable.
+ *   - A variable a `@use … with (…)` configures, an `@include … using ($x)`
+ *     hands to its content block, or a `@function`'s `@return`.
  *   - Material's own stylesheets, which are not ours to police here.
  *
  * `--print-baseline` prints the baseline for the current tree, sorted and
- * copy-pasteable, and the per-file marker counts ALLOWED must match.
+ * copy-pasteable, and the per-file counts ALLOWED and TOKEN_SOURCES must
+ * match. The script runs when node is asked for it by its own path or
+ * through a link to it: both are resolved before they are compared.
  * `--self-test` runs the scanners over embedded must-hit and must-not-hit
  * fixtures; colors:check chains it ahead of the live scan. As with the other
  * gate scripts there is no .spec.ts: the self-test is the spec.
@@ -165,12 +198,13 @@
  * Reference documentation lives in docs/accessibility.md.
  */
 
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, statSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SOURCE_DIR = 'src/app';
+const THEME_DIR = 'src/theme';
 const GLOBAL_STYLESHEET = 'src/styles.scss';
 const STYLESHEET_ROOT = 'src';
 const DOC = 'docs/accessibility.md';
@@ -278,6 +312,25 @@ const ALLOWED = {
     kind: 'token-mirror',
     count: 2,
     reason: "CHIP_SURFACE mirrors --surface-card's two values so the chip can composite its tint; its spec holds them to the stylesheet",
+  },
+};
+
+/**
+ * The stylesheets under src/theme whose work is to define colour, per file: the one rule whose hits
+ * are that definition, how many there are, and why. Every other rule is held there as anywhere, and
+ * the count goes stale in both directions, so a colour added to a palette or taken from it edits its
+ * row.
+ */
+const TOKEN_SOURCES = {
+  'src/theme/_theme-colors.scss': {
+    rule: 'literal',
+    count: 106,
+    reason: "the tonal palettes mat.theme() builds Material's system colours from, one hex per tone, the same in every theme because the theme picks among them",
+  },
+  'src/theme/_tinted-edge.scss': {
+    rule: 'color-mix',
+    count: 1,
+    reason: 'the one mix a tinted edge is written with: the mixin mixes the hue its caller hands it, which this gate holds to a declared var() or currentColor at each include',
   },
 };
 
@@ -1013,32 +1066,97 @@ function ringMixHits(value, offset, found) {
 /** A Sass variable's name as Sass compares it: a `_` and a `-` are one character. */
 const sassName = (name) => name.replace(/_/g, '-');
 
+/** A block Sass gives no scope for a declaration: what is declared under it belongs to the block around it. */
+const FLOW_PRELUDE = /^@(?:if|else|each|for|while)\b/i;
+
+/** A mixin's or a function's prelude, up to the `(` that opens its arguments. */
+const ARGUMENTS_PRELUDE = /^@(?:mixin|function)\s+[\w-]+\s*\(/i;
+
 /**
- * The Sass variables a stylesheet declares with a `color-mix()` in their
- * value, wherever in the file and at whatever depth.
+ * Which Sass variable a name read in a block is, and whether it holds a `color-mix()`, by Sass's own
+ * scope and not by file. Returns the reader: `(name, block) => boolean`.
+ *
+ *   - A declaration at the top of the file is the file's variable. One inside a block is that
+ *     block's own: a sibling block does not see it, and it shadows the file's variable of that
+ *     name inside the block and the blocks nested in it, and nowhere else.
+ *   - `!global` in a block writes the file's variable.
+ *   - A declaration under `@if`, `@else`, `@each`, `@for` or `@while` writes the variable of the
+ *     block the rule stands in, the file's when it stands at the top.
+ *   - A declaration in a block nested in one that declares the same name writes that outer
+ *     variable, as Sass assigns to a local variable already in scope and makes no new one.
+ *   - A mixin's or a function's arguments, and the variables an `@each` or a `@for` names, are
+ *     variables of its block; an argument holds a mix when its default does.
+ *
+ * Order is not read: a variable holds a mix when any declaration that writes it does, since a
+ * mixin's body runs where it is included and not where it is written.
  */
-function mixVariables(list) {
-  const names = new Set();
+function sassVariables(list) {
+  const parent = new Map([[0, null]]);
+  const flow = new Set();
+  const homes = new Map();
+  const written = [];
+  const hold = (block, name, mix) => {
+    if (!homes.has(block)) homes.set(block, new Map());
+    homes.get(block).set(name, mix || homes.get(block).get(name) === true);
+  };
+
   for (const statement of list) {
-    if (statement.terminator === '{') continue;
-    const declaration = statement.text.match(/^\$([\w-]+)\s*:/);
-    if (declaration && /color-mix\(/i.test(statement.text.slice(declaration[0].length))) {
-      names.add(sassName(declaration[1]));
+    if (statement.terminator === '{') {
+      parent.set(statement.opens, statement.block);
+      if (FLOW_PRELUDE.test(statement.text)) flow.add(statement.opens);
+      const head = ARGUMENTS_PRELUDE.exec(statement.text);
+      if (head) {
+        const open = head[0].length - 1;
+        for (const argument of topLevelArguments(statement.text.slice(open + 1, closeParen(statement.text, open) - 1))) {
+          const named = /^\s*\$([\w-]+)\s*(?::([\s\S]*))?/.exec(argument);
+          if (named) hold(statement.opens, sassName(named[1]), /color-mix\(/i.test(named[2] ?? ''));
+        }
+      }
+      const loop = /^@(?:each\s+([\s\S]*?)\s+in\b|for\s+(\$[\w-]+))/i.exec(statement.text);
+      if (loop) {
+        for (const named of (loop[1] ?? loop[2]).matchAll(/\$([\w-]+)/g)) hold(statement.opens, sassName(named[1]), false);
+      }
+      continue;
     }
+    const declaration = statement.text.match(/^\$([\w-]+)\s*:/);
+    if (!declaration) continue;
+    const value = statement.text.slice(declaration[0].length);
+    let block = /!global\b/i.test(value) ? 0 : statement.block;
+    while (flow.has(block)) block = parent.get(block);
+    written.push({ block, name: sassName(declaration[1]), mix: /color-mix\(/i.test(value) });
   }
-  return names;
+
+  const declares = new Map([...homes].map(([block, names]) => [block, new Set(names.keys())]));
+  for (const { block, name } of written) {
+    if (!declares.has(block)) declares.set(block, new Set());
+    declares.get(block).add(name);
+  }
+  for (const { block, name, mix } of written) {
+    let home = block;
+    for (let outer = parent.get(block); outer !== null && outer !== undefined && outer !== 0; outer = parent.get(outer)) {
+      if (declares.get(outer)?.has(name)) home = outer;
+    }
+    hold(home, name, mix);
+  }
+
+  return (name, block) => {
+    for (let scope = block; scope !== null && scope !== undefined; scope = parent.get(scope)) {
+      const names = homes.get(scope);
+      if (names?.has(name)) return names.get(name);
+    }
+    return false;
+  };
 }
 
 /**
- * Each use, in a border's or an outline's value, of a variable the same file
- * declares as a `color-mix()`: the mix reaches the edge all the same, one
- * line removed. A variable of another module (`theme.$edge`) is not read.
+ * Each use, in a border's or an outline's value, of a variable that holds a `color-mix()` where it
+ * is read, `holdsMix` answering for the block the declaration stands in: the mix reaches the edge
+ * all the same, one line removed. A variable of another module (`theme.$edge`) is not read.
  */
-function edgeVariableHits(value, offset, variables) {
-  if (variables.size === 0) return [];
+function edgeVariableHits(value, offset, holdsMix, block) {
   const hits = [];
   for (const use of value.matchAll(/(?<![\w.-])\$([\w-]+)/g)) {
-    if (!variables.has(sassName(use[1]))) continue;
+    if (!holdsMix(sassName(use[1]), block)) continue;
     const start = offset + use.index;
     hits.push({ start, end: start + use[0].length, token: use[0], rule: 'edge-mix' });
   }
@@ -1146,7 +1264,7 @@ function stylesheetHits(source, { global, declared }) {
   const byBlock = new Map();
   const hits = [];
   const list = statements(masked);
-  const variables = mixVariables(list);
+  const holdsMix = sassVariables(list);
 
   for (const statement of list) {
     if (statement.terminator === '{') {
@@ -1181,7 +1299,7 @@ function stylesheetHits(source, { global, declared }) {
       found.push(...valueHits(value, statement.start + colon + 1, { declared, named, forced }));
       if (EDGE_PROPERTY.test(property) || EDGE_TOKEN.test(property)) {
         found.push(...edgeMixHits(value, statement.start + colon + 1, found));
-        found.push(...edgeVariableHits(value, statement.start + colon + 1, variables));
+        found.push(...edgeVariableHits(value, statement.start + colon + 1, holdsMix, statement.block));
       }
       if (RING_PROPERTY.test(property)) {
         found.push(...ringMixHits(value, statement.start + colon + 1, found));
@@ -1656,6 +1774,31 @@ export function allowedDrift(exempted, entry) {
   return problems;
 }
 
+/** A file's hits with those of its token-source row's rule taken out, and how many that was. */
+export function splitTokenSource(hits, row) {
+  if (row === undefined) return { kept: hits, sourced: 0 };
+  const kept = hits.filter((hit) => hit.rule !== row.rule);
+  return { kept, sourced: hits.length - kept.length };
+}
+
+/**
+ * Where a token source parts from its row, in either direction: a row with no rule this gate
+ * names, no positive count or no reason, or a count above or below the hits the file holds.
+ */
+export function tokenSourceDrift(sourced, row) {
+  const valid =
+    row !== null &&
+    typeof row === 'object' &&
+    Object.hasOwn(ADVICE, row.rule) &&
+    Number.isInteger(row.count) &&
+    row.count > 0 &&
+    typeof row.reason === 'string' &&
+    row.reason.trim().length > 0;
+  if (!valid) return ['a TOKEN_SOURCES row needs a rule this gate names, a positive count and a reason'];
+  if (sourced === row.count) return [];
+  return [`it holds ${sourced} ${row.rule} hit(s) but TOKEN_SOURCES says ${row.count}; a colour added to the definition or taken from it edits the row`];
+}
+
 function walk(dir, extensions, found = []) {
   for (const entry of readdirSync(dir)) {
     if (SKIP_DIRS.has(entry)) continue;
@@ -1676,9 +1819,22 @@ function flavourOf(file) {
   return 'ts';
 }
 
+/**
+ * Every file in scope, repo-relative: the global stylesheet, the app's stylesheets, templates and
+ * TypeScript, and the stylesheets under src/theme. `list` is the walker, given so a case can stand
+ * in for the tree.
+ */
+export function sourceFiles(list = walk) {
+  return [
+    GLOBAL_STYLESHEET,
+    ...list(SOURCE_DIR, ['.scss', '.html', '.ts']).map(posix),
+    ...list(THEME_DIR, ['.scss']).map(posix),
+  ];
+}
+
 /** Every file in scope, reviewed, keyed by repo-relative path. */
 function collect() {
-  const files = [GLOBAL_STYLESHEET, ...walk(SOURCE_DIR, ['.scss', '.html', '.ts']).map(posix)];
+  const files = sourceFiles();
   const declared = treeDeclared();
   const reviewed = new Map();
   for (const file of files) {
@@ -1687,9 +1843,10 @@ function collect() {
       declared,
       global: file === GLOBAL_STYLESHEET,
     });
+    const { kept, sourced } = splitTokenSource(verdict.kept, TOKEN_SOURCES[file]);
     const counts = {};
-    for (const hit of verdict.kept) counts[hit.token] = (counts[hit.token] ?? 0) + 1;
-    reviewed.set(file, { ...verdict, counts });
+    for (const hit of kept) counts[hit.token] = (counts[hit.token] ?? 0) + 1;
+    reviewed.set(file, { ...verdict, kept, sourced, counts });
   }
   return { files, reviewed };
 }
@@ -1717,6 +1874,11 @@ function printBaseline() {
 
   const sum = listed.reduce((total, p) => total + sumOf(reviewed.get(p).counts), 0);
   console.error(`\nBASELINE: ${listed.length} file(s), ${sum} hit(s).`);
+  const sources = paths.filter((p) => reviewed.get(p).sourced > 0);
+  if (sources.length > 0) {
+    console.error('Token-source counts TOKEN_SOURCES must match (each row also needs its rule and a reason):');
+    for (const p of sources) console.error(`  ${p}  ${TOKEN_SOURCES[p].rule}: ${reviewed.get(p).sourced}`);
+  }
   const marked = paths.filter((p) => Object.keys(reviewed.get(p).exempted).length > 0);
   if (marked.length > 0) {
     console.error('Marker counts ALLOWED must match (each row also needs a reason):');
@@ -1793,6 +1955,13 @@ function run() {
   for (const file of Object.keys(ALLOWED).sort()) {
     if (!reviewed.has(file)) problems.push(`${file} — ALLOWED has a row but the file is ${existsSync(file) ? 'out of scope' : 'gone'}.`);
   }
+  for (const file of Object.keys(TOKEN_SOURCES).sort()) {
+    if (!reviewed.has(file)) {
+      problems.push(`${file} — TOKEN_SOURCES has a row but the file is ${existsSync(file) ? 'out of scope' : 'gone'}.`);
+      continue;
+    }
+    for (const drift of tokenSourceDrift(reviewed.get(file).sourced, TOKEN_SOURCES[file])) problems.push(`${file} — ${drift}.`);
+  }
 
   const counts = { scss: 0, html: 0, ts: 0 };
   for (const file of files) counts[flavourOf(file)] += 1;
@@ -1810,7 +1979,8 @@ function run() {
         `commit. A category's own colour reaches a template through the category chip or a\n` +
         `glyph pipe. A colour that is meant to be literal is marked where it stands,\n` +
         `colors:allow(<kind>) <reason>, and counted in ALLOWED; a marker that is added,\n` +
-        `removed or widened edits its file's row in the same commit.\n` +
+        `removed or widened edits its file's row in the same commit. A stylesheet under\n` +
+        `src/theme that defines colour has a row in TOKEN_SOURCES, with its count.\n` +
         `\`node scripts/check-colors.mjs --print-baseline\` prints the baseline and the marker\n` +
         `counts for the current tree. Reference: ${DOC}.\n`
     );
@@ -1819,9 +1989,10 @@ function run() {
 
   const frozen = (table) => Object.values(table).reduce((total, row) => total + sumOf(row), 0);
   const allowed = Object.values(ALLOWED).flatMap(rowsOf).reduce((total, row) => total + row.count, 0);
+  const sourced = Object.values(TOKEN_SOURCES).reduce((total, row) => total + row.count, 0);
   console.log(
     `Colours are where the baseline says: ${frozen(BASELINE)} frozen in ${Object.keys(BASELINE).length} file(s), ` +
-      `${allowed} marked in ${Object.keys(ALLOWED).length}.`
+      `${allowed} marked in ${Object.keys(ALLOWED).length}, ${sourced} defined in ${Object.keys(TOKEN_SOURCES).length} token source(s).`
   );
 }
 
@@ -2155,6 +2326,117 @@ function selfTest() {
       [4, 'edge-mix', '$soft-edge'],
     ]
   );
+  const placedRule = (source) => kept('scss', source).map((hit) => [hit.line, hit.rule, hit.token]);
+  check(
+    'two blocks each with a variable of one name: the one that holds a mix fails',
+    placedRule(
+      '.a {\n  $c: color-mix(in srgb, var(--color-primary) 30%, transparent);\n  border: 1px solid $c;\n}\n.b {\n  $c: var(--border-primary);\n  border: 1px solid $c;\n}'
+    ),
+    [[3, 'edge-mix', '$c']]
+  );
+  check(
+    "a block's own variable shadows the file's inside that block only",
+    placedRule(
+      '$c: color-mix(in srgb, var(--color-primary) 30%, transparent);\n.a {\n  $c: var(--border-primary);\n  border: 1px solid $c;\n}\n.b {\n  border: 1px solid $c;\n}'
+    ),
+    [[7, 'edge-mix', '$c']]
+  );
+  check(
+    "a mix in a block's own variable fails there, and not where the file's variable of that name is read",
+    placedRule(
+      '$c: var(--border-primary);\n.a {\n  $c: color-mix(in srgb, var(--color-primary) 30%, transparent);\n  outline: 1px solid $c;\n}\n.b {\n  outline: 1px solid $c;\n}'
+    ),
+    [[4, 'edge-mix', '$c']]
+  );
+  check(
+    "a !global declaration in a block writes the file's variable",
+    placedRule(
+      '$c: var(--border-primary);\n.a {\n  $c: color-mix(in srgb, var(--color-primary) 30%, transparent) !global;\n}\n.b {\n  border: 1px solid $c;\n}'
+    ),
+    [[6, 'edge-mix', '$c']]
+  );
+  check(
+    "a nested block reads the variable of the block around it",
+    placedRule('.a {\n  $c: color-mix(in srgb, var(--color-primary) 30%, transparent);\n  .b {\n    @media (min-width: 600px) {\n      border-color: $c;\n    }\n  }\n}'),
+    [[5, 'edge-mix', '$c']]
+  );
+  check(
+    'a declaration in a nested block writes the variable the block around it declared',
+    placedRule('.a {\n  $c: var(--border-primary);\n  .b {\n    $c: color-mix(in srgb, var(--color-primary) 30%, transparent);\n  }\n  border: 1px solid $c;\n}'),
+    [[6, 'edge-mix', '$c']]
+  );
+  check(
+    'a declaration under an @if or an @else writes the variable of the block the condition stands in',
+    placedRule(
+      '.a {\n  $c: var(--border-primary);\n  @if $on {\n    $c: var(--color-primary);\n  } @else {\n    $c: color-mix(in srgb, var(--color-primary) 30%, transparent);\n  }\n  border: 1px solid $c;\n}\n@if $on {\n  $d: color-mix(in srgb, var(--color-primary) 30%, transparent);\n}\n.b {\n  outline-color: $d;\n}'
+    ),
+    [
+      [8, 'edge-mix', '$c'],
+      [14, 'edge-mix', '$d'],
+    ]
+  );
+  check(
+    "a mixin's argument whose default is a mix, and a variable a mixin's body declares, read in that mixin",
+    placedRule(
+      '@mixin edge($c: color-mix(in srgb, var(--color-primary) 30%, transparent), $w: 1px) {\n  border: $w solid $c;\n}\n@mixin ring() {\n  $r: color-mix(in srgb, var(--color-primary) 30%, transparent);\n  outline: 1px solid $r;\n}'
+    ),
+    [
+      [2, 'edge-mix', '$c'],
+      [6, 'edge-mix', '$r'],
+    ]
+  );
+  check(
+    "a block's own variable in inline styles",
+    rules(
+      'ts',
+      '@Component({ styles: `.a { $c: color-mix(in srgb, var(--color-primary) 30%, transparent); border: 1px solid $c; }\n.b { $c: var(--border-primary); border: 1px solid $c; }` })\nclass A {}'
+    ),
+    ['edge-mix']
+  );
+  check(
+    "a theme partial's palette is read like any stylesheet",
+    kept('scss', '$_palettes: (\n  primary: (\n    0: #000000,\n    100: #ffffff,\n  ),\n);\n@mixin tinted($hue) {\n  border-color: color-mix(in srgb, #{$hue} 30%, transparent);\n}').map((hit) => [hit.line, hit.rule]),
+    [
+      [3, 'literal'],
+      [4, 'literal'],
+      [8, 'color-mix'],
+    ]
+  );
+  check(
+    'the theme folder is listed with the rest, stylesheets only, after the global stylesheet',
+    sourceFiles((dir, extensions) => [`${dir}/a${extensions.at(-1)}`, ...(extensions.length > 1 ? [`${dir}/b.scss`] : [])]),
+    ['src/styles.scss', 'src/app/a.ts', 'src/app/b.scss', 'src/theme/a.scss']
+  );
+  check(
+    'every stylesheet under src/theme is in scope in the tree',
+    walk(THEME_DIR, ['.scss']).map(posix).filter((file) => !sourceFiles().includes(file)),
+    []
+  );
+  const palette = [
+    { line: 3, token: '#000000', rule: 'literal' },
+    { line: 4, token: '#ffffff', rule: 'literal' },
+    { line: 8, token: 'red', rule: 'color-mix' },
+  ];
+  const source = { rule: 'literal', count: 2, reason: 'the palette' };
+  check('a token source keeps the hits of its one rule out, and counts them', splitTokenSource(palette, source), {
+    kept: [{ line: 8, token: 'red', rule: 'color-mix' }],
+    sourced: 2,
+  });
+  check('a file that is no token source keeps every hit', splitTokenSource(palette, undefined), { kept: palette, sourced: 0 });
+  check('a token source that matches its count', tokenSourceDrift(2, source), []);
+  check(
+    'a token source that gained a colour, lost one, or has a row with no reason',
+    [tokenSourceDrift(3, source).length, tokenSourceDrift(1, source).length, tokenSourceDrift(2, { ...source, reason: ' ' }).length],
+    [1, 1, 1]
+  );
+  check(
+    'every token source is a stylesheet under src/theme with a rule, a count and a reason',
+    Object.entries(TOKEN_SOURCES).filter(
+      ([file, row]) => !file.startsWith(`${THEME_DIR}/`) || !file.endsWith('.scss') || tokenSourceDrift(row.count, row).length > 0
+    ),
+    []
+  );
+
   check(
     'a tinted-edge include over an undeclared token, which would paint currentColor',
     kept('scss', '.a { @include edge.tinted-edge(var(--color-warn), 30%); }').map((hit) => [hit.rule, hit.token]),
@@ -2345,6 +2627,13 @@ function selfTest() {
   check(
     'a drop-shadow filter over a color-mix()',
     scss('.a { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--color-primary) 40%, transparent)); }'),
+    []
+  );
+  check(
+    "a mix in a sibling block's variable, in a block's variable that is never global, and in a file's variable a mixin's argument or a loop's variable shadows",
+    scss(
+      '.a {\n  $c: color-mix(in srgb, var(--color-primary) 30%, transparent);\n}\n.b {\n  border: 1px solid $c;\n}\n$d: color-mix(in srgb, var(--color-primary) 30%, transparent);\n@mixin edge($d, $e: 1px) {\n  border: $e solid $d;\n}\n@function line($d) {\n  @return $d;\n}\n@each $d, $f in $map {\n  .x-#{$f} {\n    border-color: $d;\n  }\n}\n@for $d from 1 through 3 {\n  .y {\n    outline-color: $d;\n  }\n}'
+    ),
     []
   );
   check(
@@ -2685,6 +2974,20 @@ function selfTest() {
   check('a row with an empty reason drifts', allowedDrift({ brand: 1 }, { kind: 'brand', count: 1, reason: ' ' }).length, 1);
   check('every allowed row is valid', Object.values(ALLOWED).flatMap(rowsOf).every(allowedRowValid), true);
 
+  const here = '/repo/scripts/check-colors.mjs';
+  const links = { '/tmp/link.mjs': here, '/repo-link/scripts/check-colors.mjs': here };
+  const realpath = (path) => {
+    if (path.includes('gone')) throw new Error('ENOENT');
+    return links[path] ?? path;
+  };
+  check(
+    'runs when node is asked for it by its path or through a link, and not for another file, a missing one or none',
+    [here, '/tmp/link.mjs', '/repo-link/scripts/check-colors.mjs', '/repo/scripts/check-comments.mjs', '/tmp/gone.mjs', undefined].map(
+      (argvPath) => invokedAs(pathToFileURL(here).href, argvPath, realpath)
+    ),
+    [true, true, true, false, false, false]
+  );
+
   let failed = 0;
   for (const result of results) {
     if (result.ok) {
@@ -2704,7 +3007,22 @@ function selfTest() {
   console.log(`check-colors self-test: ${results.length} passed`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+/**
+ * Whether `argvPath`, the path node was asked to run, names the module at `moduleUrl`, compared as
+ * real paths: node loads a module from its real path, so a run through a link would otherwise match
+ * nothing, print nothing and exit 0. A path that does not exist names no module. `realpath` is the
+ * resolver, given so a case can stand in for the file system.
+ */
+export function invokedAs(moduleUrl, argvPath, realpath = realpathSync) {
+  if (argvPath === undefined) return false;
+  try {
+    return realpath(fileURLToPath(moduleUrl)) === realpath(resolve(argvPath));
+  } catch {
+    return false;
+  }
+}
+
+if (invokedAs(import.meta.url, process.argv[1])) {
   if (process.argv.includes('--self-test')) selfTest();
   else if (process.argv.includes('--print-baseline')) printBaseline();
   else run();

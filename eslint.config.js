@@ -42,7 +42,7 @@ const ANALYTICS_IMPORT_PATTERNS = [
  * window the session happened to browse before — a plausible-looking
  * subset, not the collection. The names are TransactionService's Observable
  * methods, FirestoreService's (subscribeToCollection,
- * subscribeToCollectionWithMetadata, subscribeToDocument,
+ * subscribeToCollectionAnswers, subscribeToCollectionWithMetadata, subscribeToDocument,
  * subscribeToDocumentWithMetadata — every household listener goes through
  * one of them — and the private listener they all open), and watch — this selector flags them wherever they are
  * called, not just on those services. The names are anchored, so a longer
@@ -57,7 +57,7 @@ const LISTENER_METHOD_ALTERNATION =
   "getTransactions|getTransactionById|getTransactionsInRange|getTransactionsWithReceipts|" +
   "getRecentTransactions|getExpensesInRange|getPeriodTotals|getPeriodCategoryTotals|" +
   "getTransactionDatesForMonth|getByDateRange|" +
-  "subscribeToCollection|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|listener|watch";
+  "subscribeToCollection|subscribeToCollectionAnswers|subscribeToCollectionWithMetadata|subscribeToDocument|subscribeToDocumentWithMetadata|listener|watch";
 const FIRST_VALUE_FROM_LISTENER_MESSAGE =
   "firstValueFrom takes a listener's first emission, which the persistent " +
   "cache can answer from a stale subset (docs/one-shot-reads.md). Use the " +
@@ -128,32 +128,118 @@ const LOOSE_TYPE_DEFAULT_MESSAGE =
   "\"income\" as income and everything else as an expense (ADR 0162).";
 
 /**
- * A focus call inside an `afterNextRender` hook outside focusWhenRendered
+ * A focus moved inside a render hook outside focusWhenRendered
  * (shared/utils/focus-when-rendered.ts). Chrome and WebKit press a focused
  * button on every repeat of a held Enter, and on the keyup that ends a held
  * Space, so a hook that focuses a control hands the rest of the hold to it;
- * the helper cancels those repeats until the key is let go. The selector reads
- * the hook's own arguments, a phase object included, and spares the function
- * declared with the helper's name, so the helper needs no exemption block. A
- * focus the hook reaches through a method is not read: Upcoming Bills focuses
- * a `tabindex="-1"` row that way, which a held key cannot press. It is
- * matched on the member name `focus`, whatever it is called on, so a signal
- * or method named focus that a hook reads is refused too, and a focus moved
- * through a method of another name, such as the CDK's FocusMonitor.focusVia,
- * passes. It is appended to the app block's array and restated in the
- * analytics transport's block, which replaces that array; specs resolve
- * neither block. scripts/check-lint-guards.mjs carries its own copy of the
- * string.
+ * the helper cancels those repeats until the key is let go. A render hook is
+ * a call of `afterNextRender`, `afterEveryRender` or `afterRenderEffect`, by
+ * its bare name or off a namespace (`core.afterNextRender(…)`); they are the
+ * three this Angular exports. The selector reads the hook's own arguments, a
+ * phase object included, and spares the function declared with the helper's
+ * name, so the helper needs no exemption block. Inside the hook it reads a
+ * member named `focus` or `focusVia`, plain or computed (`el['focus']`), in
+ * the three places that use one as a function: called, an optional call
+ * included; with `.call`, `.apply` or `.bind` taken off it; and handed on as
+ * an argument (`afterNextRender(el.focus)`, `.then(el.focus)`). A signal or a
+ * method named focus that a hook calls is refused too. A member that is only
+ * read through is not: components hold their focus context in a field named
+ * `focus`, and a hook reads `this.focus.injector` and `this.focus.host` off
+ * it. The context handed to focusWhenRendered as an argument is spared by
+ * name; handed to any other function inside a hook, it is refused. A focus
+ * the hook reaches through a method is not read: Upcoming Bills focuses a
+ * `tabindex="-1"` row that way, which a held key cannot press. Nor is a
+ * function held in a variable and passed by its name, a hook imported under
+ * another name, or a focus moved by a method called something else
+ * (`setActiveItem`, `focusInitialElement`). The selector is in the app's
+ * shared list, so every block that restates the list carries it; specs
+ * resolve none of them.
+ * scripts/check-lint-guards.mjs carries its own copy of the string.
  */
 const RENDER_HOOK_FOCUS_SELECTOR =
-  "CallExpression[callee.name='afterNextRender']" +
+  "CallExpression:matches([callee.name=/^(afterNextRender|afterEveryRender|afterRenderEffect)$/], " +
+  "[callee.property.name=/^(afterNextRender|afterEveryRender|afterRenderEffect)$/])" +
   ":not(FunctionDeclaration[id.name='focusWhenRendered'] *) " +
-  "CallExpression[callee.property.name='focus']";
+  "MemberExpression:matches([property.name=/^(focus|focusVia)$/], [property.value=/^(focus|focusVia)$/])" +
+  ":matches(CallExpression > .callee, MemberExpression[property.name=/^(call|apply|bind)$/] > .object, " +
+  "CallExpression:not([callee.name='focusWhenRendered']) > .arguments)";
 const RENDER_HOOK_FOCUS_MESSAGE =
   "Move focus after a render with focusWhenRendered " +
-  "(shared/utils/focus-when-rendered.ts). A .focus() in a render hook lands " +
+  "(shared/utils/focus-when-rendered.ts). A focus moved in a render hook lands " +
   "on a control that every repeat of a held Enter then presses; the helper " +
   "cancels those repeats until the key is let go.";
+
+/**
+ * A font size written from TypeScript (#671): an assignment to a member named
+ * `fontSize`, plain or computed, a `setProperty('font-size', …)`, and a
+ * `setStyle(el, 'font-size', …)` or `setStyle(el, 'fontSize', …)`, on a
+ * renderer or called bare. Settings'
+ * text size scales the root, and every size in a stylesheet or a template is
+ * held to `rem` and `em` by font-size:check, which reads no TypeScript; a
+ * size set from code is a size that gate never sees. The assignment is matched
+ * on the member's name, whatever it is written on, so a style object held in a
+ * variable (`const s = el.style; s.fontSize = …`) is read too.
+ * FitTextDirective is the one writer in the app's own code (ADR 0241), and the
+ * helpers under core/services/testing build probes that only specs run; each
+ * has a block below that restates the list without these three. Not read: a
+ * `font` shorthand (`style.font`, a canvas context's `font`), `cssText`,
+ * `setAttribute('style', …)`, `Object.assign(el.style, { fontSize })`, a
+ * `setStyle` whose property name is not a string literal, a `setStyle`
+ * reached by a computed name (`renderer['setStyle'](…)`), and a Chart.js
+ * option object (`font: { size: 12 }`), which is no style at all.
+ * scripts/check-lint-guards.mjs carries its own copies of the strings.
+ */
+const FONT_SIZE_ASSIGNMENT_SELECTOR =
+  "AssignmentExpression > MemberExpression.left" +
+  ":matches([property.name='fontSize'], [property.value=/^(fontSize|font-size)$/])";
+const FONT_SIZE_SET_PROPERTY_SELECTOR =
+  "CallExpression[callee.property.name='setProperty'][arguments.0.value='font-size']";
+const FONT_SIZE_SET_STYLE_SELECTOR =
+  "CallExpression:matches([callee.property.name='setStyle'], [callee.name='setStyle'])" +
+  "[arguments.1.value=/^(fontSize|font-size)$/]";
+const FONT_SIZE_WRITE_MESSAGE =
+  "Set a font size in a stylesheet, in rem or em, where font-size:check reads it. " +
+  "A size written from TypeScript does not follow Settings' text size unless the code " +
+  "does the arithmetic itself; FitTextDirective is the one place that does (ADR 0241).";
+
+/**
+ * A call of `swallowed` (core/utils/swallowed.utils.ts) that does not say why
+ * (#621). `no-empty` refuses an empty `catch`, so a `catch` that drops a
+ * failure calls the helper, and this refuses the call unless it has exactly
+ * two arguments and the second is a string literal of at least three words:
+ * no reason, an empty one, one word such as "ignored", a template literal and
+ * a reason held in a constant all fail. It applies to specs as well as to the
+ * app, since `no-empty` does. What the words say is not read.
+ * scripts/check-lint-guards.mjs carries its own copy of the string.
+ */
+const SWALLOWED_REASON_SELECTOR =
+  "CallExpression[callee.name='swallowed']" +
+  ":not([arguments.length=2][arguments.1.type='Literal'][arguments.1.value=/\\S\\s+\\S+\\s+\\S/])";
+const SWALLOWED_REASON_MESSAGE =
+  "Give swallowed(error, '…') the reason as a string literal of a few words: what is lost " +
+  "and why that is acceptable here. An empty catch says nothing to the next reader " +
+  "(core/utils/swallowed.utils.ts).";
+
+/**
+ * A focus moved in a template's Enter `keydown` binding with the Enter left
+ * as it was (ADR 0201): `(keydown.enter)="next.focus()"`. A button presses
+ * itself on the keypress that follows Enter's keydown to whatever holds focus
+ * by then, so the landing is pressed by the press that moved focus to it. A
+ * binding that also calls `preventDefault()` passes: cancelling the keydown
+ * is the repair the review card's editors and the filters' save box took.
+ * Only the binding's own expression is read. A handler method that hands
+ * focus on (`(keydown.enter)="commit($event)"`) is in another file, and
+ * whether it cancels the Enter is a fact about its body and the methods it
+ * calls, which no selector joins to the binding.
+ * scripts/check-lint-guards.mjs carries its own copy of the string.
+ */
+const ENTER_KEYDOWN_FOCUS_SELECTOR =
+  'BoundEvent[name="keydown.enter"]:has(:matches(Call, SafeCall)[receiver.name="focus"])' +
+  ':not(:has(:matches(Call, SafeCall)[receiver.name="preventDefault"]))';
+const ENTER_KEYDOWN_FOCUS_MESSAGE =
+  "Cancel the Enter ($event.preventDefault()) before moving focus on its keydown. The " +
+  "keypress that follows presses whatever holds focus by then, so the landing is pressed " +
+  "by the press that moved focus to it (ADR 0201).";
 
 /**
  * A `width`, `maxWidth` or `minWidth` in the object literal a `.open(...)` call is given (#567).
@@ -161,9 +247,9 @@ const RENDER_HOOK_FOCUS_MESSAGE =
  * (core/config/dialog.config.ts), whose variables hold the window's whole width on a phone, so
  * a literal at a call site is a dialog that ignores the rule. Only a property written in the
  * literal is read, which is why no constant holds one: a config in a constant, or spread in,
- * is not seen. It is appended to the app block's array and restated in the analytics
- * transport's block, which replaces that array; specs resolve neither block.
- * scripts/check-lint-guards.mjs carries its own copy of the string.
+ * is not seen. It is in the app's shared list, so every block that restates the list carries
+ * it; specs resolve none of them. scripts/check-lint-guards.mjs carries its own copy of the
+ * string.
  */
 const DIALOG_OPEN_SIZE_SELECTOR =
   "CallExpression[callee.property.name='open'] > ObjectExpression.arguments > " +
@@ -224,6 +310,66 @@ const DATE_MODULE_IMPORT_PATHS = [
   },
 ];
 
+/**
+ * Every syntax selector the app's own .ts files are held to, in one list. Flat
+ * config gives a file the LAST matching block's options for a rule key, whole,
+ * so a block that exempts some files from one selector must restate all the
+ * others; each such block below takes this list less the selectors it names,
+ * and scripts/check-lint-guards.mjs asserts, from plain strings of its own,
+ * what each population resolves to in both directions.
+ */
+const APP_SYNTAX_RESTRICTIONS = [
+  {
+    selector:
+      "CallExpression[callee.name='firstValueFrom'] > CallExpression.arguments:first-child" +
+      `[callee.property.name=/^(${LISTENER_METHOD_ALTERNATION})$/]`,
+    message: FIRST_VALUE_FROM_LISTENER_MESSAGE,
+  },
+  {
+    selector:
+      "CallExpression[callee.name='firstValueFrom'] > CallExpression.arguments:first-child" +
+      "[callee.property.name='pipe']" +
+      `[callee.object.callee.property.name=/^(${LISTENER_METHOD_ALTERNATION})$/]`,
+    message: FIRST_VALUE_FROM_LISTENER_MESSAGE,
+  },
+  {
+    selector: DYNAMIC_ANALYTICS_IMPORT_SELECTOR,
+    message: DYNAMIC_ANALYTICS_IMPORT_MESSAGE,
+  },
+  {
+    selector: LOOSE_TYPE_DEFAULT_SELECTOR,
+    message: LOOSE_TYPE_DEFAULT_MESSAGE,
+  },
+  {
+    selector: RENDER_HOOK_FOCUS_SELECTOR,
+    message: RENDER_HOOK_FOCUS_MESSAGE,
+  },
+  {
+    selector: DIALOG_OPEN_SIZE_SELECTOR,
+    message: DIALOG_OPEN_SIZE_MESSAGE,
+  },
+  {
+    selector: FONT_SIZE_ASSIGNMENT_SELECTOR,
+    message: FONT_SIZE_WRITE_MESSAGE,
+  },
+  {
+    selector: FONT_SIZE_SET_PROPERTY_SELECTOR,
+    message: FONT_SIZE_WRITE_MESSAGE,
+  },
+  {
+    selector: FONT_SIZE_SET_STYLE_SELECTOR,
+    message: FONT_SIZE_WRITE_MESSAGE,
+  },
+  {
+    selector: SWALLOWED_REASON_SELECTOR,
+    message: SWALLOWED_REASON_MESSAGE,
+  },
+];
+
+/** The app's list less the selectors named: what an exempting block restates. */
+const appSyntaxWithout = (...selectors) =>
+  APP_SYNTAX_RESTRICTIONS.filter(restriction => !selectors.includes(restriction.selector));
+
 module.exports = defineConfig([
   {
     files: ["**/*.ts"],
@@ -252,7 +398,13 @@ module.exports = defineConfig([
         },
       ],
       "@angular-eslint/prefer-on-push-component-change-detection": "error",
-      "no-empty": ["error", { allowEmptyCatch: true }],
+      /**
+       * An empty `catch` fails with every other empty block (#621). A `catch` that drops a failure
+       * on purpose calls swallowed(error, 'why') (core/utils/swallowed.utils.ts), and the syntax
+       * rule below refuses the call without its reason. The option is written out, though false is
+       * its default, so that scripts/check-lint-guards.mjs has a stated value to hold.
+       */
+      "no-empty": ["error", { allowEmptyCatch: false }],
     },
   },
   {
@@ -323,76 +475,51 @@ module.exports = defineConfig([
     /**
      * Specs are left out: a fixture double that calls a listener method by its name reads no
      * cache, and a spec cannot send an event, so a dynamic analytics ban that misses specs errs on
-     * the safe side. Every selector for the app's .ts files is appended to this one array rather
-     * than given a block of its own, since a second block over the same files would replace these
-     * options wholesale (ADR 0038).
+     * the safe side. Every selector for the app's .ts files is in the one list this block takes
+     * whole rather than given a block of its own, since a second block over the same files would
+     * replace these options wholesale (ADR 0038).
      */
     ignores: ["**/*.spec.ts"],
     rules: {
+      "no-restricted-syntax": ["error", ...APP_SYNTAX_RESTRICTIONS],
+    },
+  },
+  {
+    /**
+     * The analytics transport's constructor default is the dynamic import of its SDK, kept out of
+     * the initial bundle; it is the one file that may write it.
+     */
+    files: ["src/app/core/services/analytics-transport.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...appSyntaxWithout(DYNAMIC_ANALYTICS_IMPORT_SELECTOR)],
+    },
+  },
+  {
+    /**
+     * FitTextDirective is the one place in the app's own code that fits text to its box: it
+     * writes a font size in px, floored at 12px, that it measured against the size the stylesheet
+     * gave, and takes the write back when the box changes (ADR 0241).
+     */
+    files: ["src/app/shared/directives/fit-text.directive.ts"],
+    rules: {
       "no-restricted-syntax": [
         "error",
-        {
-          selector:
-            "CallExpression[callee.name='firstValueFrom'] > CallExpression.arguments:first-child" +
-            `[callee.property.name=/^(${LISTENER_METHOD_ALTERNATION})$/]`,
-          message: FIRST_VALUE_FROM_LISTENER_MESSAGE,
-        },
-        {
-          selector:
-            "CallExpression[callee.name='firstValueFrom'] > CallExpression.arguments:first-child" +
-            "[callee.property.name='pipe']" +
-            `[callee.object.callee.property.name=/^(${LISTENER_METHOD_ALTERNATION})$/]`,
-          message: FIRST_VALUE_FROM_LISTENER_MESSAGE,
-        },
-        {
-          selector: DYNAMIC_ANALYTICS_IMPORT_SELECTOR,
-          message: DYNAMIC_ANALYTICS_IMPORT_MESSAGE,
-        },
-        {
-          selector: LOOSE_TYPE_DEFAULT_SELECTOR,
-          message: LOOSE_TYPE_DEFAULT_MESSAGE,
-        },
-        {
-          selector: RENDER_HOOK_FOCUS_SELECTOR,
-          message: RENDER_HOOK_FOCUS_MESSAGE,
-        },
-        {
-          selector: DIALOG_OPEN_SIZE_SELECTOR,
-          message: DIALOG_OPEN_SIZE_MESSAGE,
-        },
+        ...appSyntaxWithout(FONT_SIZE_ASSIGNMENT_SELECTOR, FONT_SIZE_SET_PROPERTY_SELECTOR, FONT_SIZE_SET_STYLE_SELECTOR),
       ],
     },
   },
   {
-    files: ["src/app/core/services/analytics-transport.ts"],
+    /**
+     * The helpers under core/services/testing are compiled into specs alone. One builds a probe
+     * and gives it a size token to read what the token computes to (icon-box.ts), which is a
+     * measurement and no size any reader is shown.
+     */
+    files: ["src/app/core/services/testing/**/*.ts"],
+    ignores: ["**/*.spec.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",
-        {
-          selector:
-            "CallExpression[callee.name='firstValueFrom'] > CallExpression.arguments:first-child" +
-            `[callee.property.name=/^(${LISTENER_METHOD_ALTERNATION})$/]`,
-          message: FIRST_VALUE_FROM_LISTENER_MESSAGE,
-        },
-        {
-          selector:
-            "CallExpression[callee.name='firstValueFrom'] > CallExpression.arguments:first-child" +
-            "[callee.property.name='pipe']" +
-            `[callee.object.callee.property.name=/^(${LISTENER_METHOD_ALTERNATION})$/]`,
-          message: FIRST_VALUE_FROM_LISTENER_MESSAGE,
-        },
-        {
-          selector: LOOSE_TYPE_DEFAULT_SELECTOR,
-          message: LOOSE_TYPE_DEFAULT_MESSAGE,
-        },
-        {
-          selector: RENDER_HOOK_FOCUS_SELECTOR,
-          message: RENDER_HOOK_FOCUS_MESSAGE,
-        },
-        {
-          selector: DIALOG_OPEN_SIZE_SELECTOR,
-          message: DIALOG_OPEN_SIZE_MESSAGE,
-        },
+        ...appSyntaxWithout(FONT_SIZE_ASSIGNMENT_SELECTOR, FONT_SIZE_SET_PROPERTY_SELECTOR, FONT_SIZE_SET_STYLE_SELECTOR),
       ],
     },
   },
@@ -408,6 +535,10 @@ module.exports = defineConfig([
         {
           selector: REJECTION_EVENT_HANDLER_SELECTOR,
           message: REJECTION_LISTENER_MESSAGE,
+        },
+        {
+          selector: SWALLOWED_REASON_SELECTOR,
+          message: SWALLOWED_REASON_MESSAGE,
         },
       ],
     },
@@ -461,6 +592,10 @@ module.exports = defineConfig([
             "name (two iOS captures are both image.jpg; ADR 0186), two picks of one picture share " +
             "a preview read from its bytes (ADR 0187), and a list keyed by either hands one row " +
             "and its preview to the other.",
+        },
+        {
+          selector: ENTER_KEYDOWN_FOCUS_SELECTOR,
+          message: ENTER_KEYDOWN_FOCUS_MESSAGE,
         },
       ],
     },

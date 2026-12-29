@@ -33,6 +33,7 @@ import {
   tokenValue,
   type TranslationStub,
   withTheme,
+  expectToken,
 } from '../../../../core/services/testing';
 
 function goalOf(overrides: Partial<Goal> = {}): Goal {
@@ -461,9 +462,9 @@ describe('GoalProgressCardComponent, through its own template', () => {
           card({ contributedAmount: state.contributedAmount });
           settleAnimations(document);
           const label = `${theme} ${state.name} bar`;
+          expectToken(part('.mdc-linear-progress__bar-inner'), state.token, label, 'border-top-color');
           const indicator = getComputedStyle(part('.mdc-linear-progress__bar-inner')).borderTopColor;
           painted.set(state.name, indicator);
-          expect(indicator).withContext(label).toBe(tokenValue(state.token));
           expect(ratio(channels(indicator).rgb, paintedBackground(part('.mdc-linear-progress__buffer-bar'))))
             .withContext(`${label} on its track`)
             .toBeGreaterThanOrEqual(3);

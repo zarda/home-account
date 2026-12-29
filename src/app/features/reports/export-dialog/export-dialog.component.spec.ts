@@ -32,6 +32,7 @@ import {
   expectStacked,
   readDialogActions,
   stackedLook,
+  expectActionWordsHeld,
 } from '../../../core/services/testing';
 
 describe('ExportDialogComponent', () => {
@@ -686,6 +687,28 @@ describe('ExportDialogComponent, opened over no transactions', () => {
       }
     );
   });
+
+  for (const locale of ['ja', 'tc'] as const) {
+    it(`holds its stroked Cancel and its Export to their words in ${locale}, in the runner's own CJK face: on one line of the row above 480px, and stacked in a 320px window`, async () => {
+      await render(locale);
+      await readDialogActions(
+        ExportDialogComponent,
+        {
+          data: {
+            transactions: [],
+            categories: [],
+            dateRange: { start: new Date(2024, 5, 1), end: new Date(2024, 5, 30) },
+            currency: 'USD',
+          },
+        },
+        container => {
+          expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+          expect(actionRowLook(container).buttons[0].text).toBe(catalogTranslator(locale, { strict: true })('common.cancel'));
+          expectActionWordsHeld(container, `Export, ${locale}`);
+        }
+      );
+    });
+  }
 
   it('holds its way out to a stroked button beside the filled primary, while it exports too', async () => {
     await render('en');

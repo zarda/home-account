@@ -15,12 +15,14 @@
   border-style: dashed;
   --mat-button-outlined-outline-color: var(--border-strong);
   background: var(--surface-subtle);
-  @apply hover:border-brand;
   border-radius: var(--radius-md);
   transition: all 0.2s ease;
 
-  &:hover {
-    background-color: color-mix(in srgb, var(--color-primary) 10%, var(--surface-subtle));
+  @media (hover: hover) {
+    &:hover {
+      @apply border-brand;
+      background-color: color-mix(in srgb, var(--color-primary) 10%, var(--surface-subtle));
+    }
   }
 
   mat-icon {
@@ -33,9 +35,11 @@
     font-weight: 500;
   }
 
-  &:hover mat-icon,
-  &:hover span {
-    color: var(--color-primary-text);
+  @media (hover: hover) {
+    &:hover mat-icon,
+    &:hover span {
+      color: var(--color-primary-text);
+    }
   }
 }
 
@@ -60,8 +64,10 @@
     background: var(--surface-card);
     @apply shadow-md;
 
-    &:hover {
-      background: var(--surface-muted);
+    @media (hover: hover) {
+      &:hover {
+        background: var(--surface-muted);
+      }
     }
   }
 
@@ -178,9 +184,11 @@
   @include edge.tinted-edge(var(--color-primary), 40%);
   transition: all 0.2s ease;
 
-  &:hover {
-    background-color: var(--surface-suggestion-hover);
-    transform: scale(1.02);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--surface-suggestion-hover);
+      transform: scale(1.02);
+    }
   }
 
   &:focus-visible {

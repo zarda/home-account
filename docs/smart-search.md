@@ -151,6 +151,25 @@ purpose: a recent search replays as a substring match, which is useful for
 "starbucks" and useless for an interpreted sentence. Interpreted searches get
 their own memory instead — below.
 
+A keyword search hides rows on the device, with a typo pass that runs only
+when no row answers exactly and is read over the whole loaded window. A
+row *View* names can therefore answer the search alone and be left out
+once the window holds a row that answers exactly; *View* looks again after
+it has jumped to the row, and clears the search then
+([routes.md](routes.md#tx-action-date-and-showall),
+[ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+
+The window of rows the list pages through is capped at 100 rows shown,
+not 100 rows fetched, so a search that lists a few rows drops none it has
+read: on an account past the cap a search with no dates once lost its
+newest matches as the list paged down for the oldest. Once it lists a
+row, the list reads at most ten pages past the first for one search, 300
+rows from the newest; while a page is still owed the header's count ends
+in `+`, and older matches are reached by setting dates. A search that
+lists no row is not held to that: it reads on to the end of the account,
+where the empty state says nothing matched
+([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+
 ## The search history
 
 Every interpreted search is stored automatically as a per-user record at
@@ -255,6 +274,12 @@ than a copy. The description line returns after a refresh.
   scope — ids and day keys, no transaction copies. It lives in your own user
   document tree, is validated by a closed-field security rule
   (`firestore.rules`, `searchAnswers`), and is yours to delete at any time.
+  The scope's category id is held to 64 characters there
+  (`SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH`), and may be empty or absent. A
+  question scoped to a category whose id is longer, which only a restored
+  backup can bring, is answered and not stored; a record already stored
+  with such an id is still refreshed when its question is asked again
+  ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).
 - Replaying, refreshing or re-applying a stored record is entirely local: no
   model call, and no `ai_assist_used` analytics event — that event measures
   cloud usage, and a replay has none. A separate `search_history_used` event

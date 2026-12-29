@@ -307,7 +307,7 @@ describe('TranslationService', () => {
 
   describe('syncFromDatabase', () => {
     it('should sync valid locale', async () => {
-      let promise = service.setLocale('en');
+      let promise: Promise<unknown> = service.setLocale('en');
       httpMock.expectOne('/assets/i18n/en.json').flush(mockTranslations);
       await promise;
 
@@ -355,6 +355,61 @@ describe('TranslationService', () => {
       expect(service.t('word')).withContext('the catalog').toBe(word);
       expect(document.documentElement.lang).withContext('<html lang>').toBe(lang);
     }
+
+    describe('what a request answers about its own catalog', () => {
+      it('answers that its catalog arrived when nothing overtook it', async () => {
+        const asked = service.setLocale('ja');
+        httpMock.expectOne(url('ja')).flush(JA);
+
+        expect(await asked).toBeTrue();
+      });
+
+      it('answers that its catalog arrived when a sync overtook it, with the page in the language of the sync', async () => {
+        const asked = service.setLocale('ja');
+        const ja = httpMock.expectOne(url('ja'));
+        const sync = service.syncFromDatabase('en');
+        const en = httpMock.expectOne(url('en'));
+
+        ja.flush(JA);
+        await settle();
+        en.flush(EN);
+        await sync;
+
+        expect(await asked).withContext('the overtaken request, of its own catalog').toBeTrue();
+        expectOnScreen('en', 'English', 'en');
+      });
+
+      it('answers that its catalog failed when it fell back to the default language', async () => {
+        spyOn(console, 'error');
+        const asked = service.setLocale('ja');
+        httpMock.expectOne(url('ja')).error(new ProgressEvent('error'));
+        await settle();
+        httpMock.expectOne(url('en')).flush(EN);
+
+        expect(await asked).toBeFalse();
+        expectOnScreen('en', 'English', 'en');
+      });
+
+      it('answers that its catalog failed when it failed after being overtaken', async () => {
+        spyOn(console, 'error');
+        const asked = service.setLocale('ja');
+        const ja = httpMock.expectOne(url('ja'));
+        const sync = service.syncFromDatabase('en');
+        httpMock.expectOne(url('en')).flush(EN);
+        await sync;
+        ja.error(new ProgressEvent('error'));
+
+        expect(await asked).toBeFalse();
+      });
+
+      it('answers that the default language failed', async () => {
+        spyOn(console, 'error');
+        const asked = service.setLocale('en');
+        httpMock.expectOne(url('en')).error(new ProgressEvent('error'));
+
+        expect(await asked).toBeFalse();
+      });
+    });
 
     it('asks for English when a Japanese browser syncs to it, and ends in English when en.json lands first', async () => {
       browserSays('ja-JP');
@@ -594,6 +649,106 @@ describe('TranslationService', () => {
 
     it('ends in English when three overlapping requests land tc, ja, en', async () => {
       await threeRequests(['tc', 'ja', 'en']);
+    });
+
+    describe('three overlapping requests of which the newest fails, as it stands today (ADR 0227, the kept catalog undecided)', () => {
+      interface Three {
+        calls: Promise<void>[];
+        settled: boolean[];
+        requests: Record<'ja' | 'tc' | 'en', ReturnType<HttpTestingController['expectOne']>>;
+      }
+
+      /** Japanese, then Traditional Chinese, then English, asked with nothing on screen and none answered. */
+      function askThree(): Three {
+        spyOn(console, 'error');
+        const settled = [false, false, false];
+        const calls = (['ja', 'tc', 'en'] as const).map((locale, at) =>
+          service.setLocale(locale).then(() => { settled[at] = true; })
+        );
+        return {
+          calls,
+          settled,
+          requests: {
+            ja: httpMock.expectOne(url('ja')),
+            tc: httpMock.expectOne(url('tc')),
+            en: httpMock.expectOne(url('en'))
+          }
+        };
+      }
+
+      const LANDED_BEFORE = [
+        [['ja', 'tc'], 'tc', '繁體中文', 'zh-Hant'],
+        [['tc', 'ja'], 'ja', '日本語', 'ja'],
+      ] as const;
+
+      for (const [order, kept, word, lang] of LANDED_BEFORE) {
+        it(`keeps ${kept}, the catalog that landed last, when ${order.join(' then ')} land before English fails, whichever was asked for last`, async () => {
+          const { calls, settled, requests } = askThree();
+          const bodies = { ja: JA, tc: TC };
+
+          for (const locale of order) {
+            requests[locale].flush(bodies[locale]);
+            await settle();
+          }
+          expect(service.isLoaded()).withContext('a catalog applied before the newest request settled').toBeFalse();
+          expect(settled).withContext('calls resolved before the newest request settled').toEqual([false, false, false]);
+
+          requests.en.error(new ProgressEvent('error'));
+          await Promise.all(calls);
+
+          expectOnScreen(kept, word, lang);
+          expect(service.requestedLocale()).withContext('the language last asked for, put back to the one shown').toBe(kept);
+        });
+      }
+
+      it('resolves the newest call with no catalog applied when English fails first, then shows the first of the older two to land and not the second', async () => {
+        const { calls, settled, requests } = askThree();
+
+        requests.en.error(new ProgressEvent('error'));
+        await calls[2];
+
+        expect(settled[2]).withContext('the newest call, which is what init() waits on').toBeTrue();
+        expect(service.isLoaded()).withContext('a catalog applied as the newest call resolved').toBeFalse();
+        expect(service.t('word')).withContext('what the page reads with no catalog: the key').toBe('word');
+        expect(service.requestedLocale()).withContext('the language last asked for, put back to the default').toBe('en');
+        expect(settled.slice(0, 2)).withContext('the two older calls, their catalogs still out').toEqual([false, false]);
+
+        requests.tc.flush(TC);
+        await settle();
+        expectOnScreen('tc', '繁體中文', 'zh-Hant');
+        expect(service.requestedLocale()).withContext('the language last asked for, once a catalog is shown').toBe('tc');
+
+        requests.ja.flush(JA);
+        await Promise.all(calls);
+        expectOnScreen('tc', '繁體中文', 'zh-Hant');
+        expect(service.requestedLocale()).toBe('tc');
+      });
+
+      it('asks for English again when the newest of three is Traditional Chinese and fails, and ends in English whatever the two older requests bring', async () => {
+        spyOn(console, 'error');
+        const calls = [service.setLocale('ja'), service.setLocale('en'), service.setLocale('tc')];
+        const ja = httpMock.expectOne(url('ja'));
+        const staleEn = httpMock.expectOne(url('en'));
+        const tc = httpMock.expectOne(url('tc'));
+
+        ja.flush(JA);
+        await settle();
+        tc.error(new ProgressEvent('error'));
+        await settle();
+        const fallback = httpMock.expectOne(url('en'));
+        expect(service.isLoaded()).withContext('a catalog applied while the fallback is out').toBeFalse();
+        expect(service.requestedLocale()).withContext('the language asked for while the fallback is out').toBe('en');
+
+        staleEn.flush({ word: 'stale English' });
+        await settle();
+        expect(service.isLoaded()).withContext('the overtaken English request, applied').toBeFalse();
+
+        fallback.flush(EN);
+        await Promise.all(calls);
+
+        expectOnScreen('en', 'English', 'en');
+        expect(service.requestedLocale()).withContext('the language last asked for').toBe('en');
+      });
     });
 
     it('makes one request and changes <html lang> once for a lone choice', async () => {

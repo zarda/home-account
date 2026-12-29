@@ -9,9 +9,9 @@ import {
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
-import { failingListener } from './testing/failing-listener';
+import { answeredByServer, failingListener } from './testing/failing-listener';
 import { SavedSearch } from '../../models';
-import { expectHeldThroughALateStop } from './testing/held-read';
+import { expectHeldUntilTheServerAnswers } from './testing/held-read';
 
 const PATH = 'users/user123/savedSearches';
 
@@ -35,13 +35,13 @@ describe('SearchHistoryService', () => {
   });
 
   function seed(searches: SavedSearch[]): void {
-    mockFirestoreService.subscribeToCollection.and.returnValue(of(searches));
+    mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of(searches)));
     service.loadSearches().subscribe();
   }
 
   beforeEach(() => {
     mockFirestoreService = jasmine.createSpyObj('FirestoreService', [
-      'subscribeToCollection',
+      'subscribeToCollectionAnswers',
       'addDocument',
       'updateDocument',
       'deleteDocument',
@@ -55,7 +55,7 @@ describe('SearchHistoryService', () => {
       userId: userIdSpy
     });
 
-    mockFirestoreService.subscribeToCollection.and.returnValue(of([]));
+    mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([])));
     mockFirestoreService.addDocument.and.returnValue(Promise.resolve('new-search-id'));
     mockFirestoreService.updateDocument.and.returnValue(Promise.resolve());
     mockFirestoreService.deleteDocument.and.returnValue(Promise.resolve());
@@ -122,7 +122,7 @@ describe('SearchHistoryService', () => {
 
     it('orders the query by lastUsedAt descending', () => {
       seed([]);
-      const options = mockFirestoreService.subscribeToCollection.calls.mostRecent().args[1];
+      const options = mockFirestoreService.subscribeToCollectionAnswers.calls.mostRecent().args[1];
       expect(options?.orderBy).toEqual([{ field: 'lastUsedAt', direction: 'desc' }]);
     });
 
@@ -170,7 +170,7 @@ describe('SearchHistoryService', () => {
             entry('s1', 'coffee', { pinned: true, label: 'Coffee runs' }),
             entry('s2', 'gym', {}, 1),
           ]);
-        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
         const heard = {
           next: jasmine.createSpy('next'),
           error: jasmine.createSpy('error'),
@@ -205,7 +205,7 @@ describe('SearchHistoryService', () => {
       const published = (service as unknown as { allSearches: { set(value: SavedSearch[]): void } }).allSearches;
       spyOn(published, 'set').and.throwError(fault);
       const live = failingListener([entry('s1', 'coffee')]);
-      mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
       const heard = {
         next: jasmine.createSpy('next'),
         error: jasmine.createSpy('error'),
@@ -228,7 +228,7 @@ describe('SearchHistoryService', () => {
       });
       const first = failingListener([entry('s1', 'coffee')]);
       const second = failingListener([entry('s2', 'gym'), entry('s1', 'coffee', {}, 1)]);
-      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValues(first.answers, second.answers);
       const before = ear();
       service.loadSearches().subscribe(before);
       first.fail(failure('aborted'));
@@ -238,7 +238,7 @@ describe('SearchHistoryService', () => {
       const again = ear();
       service.loadSearches().subscribe(again);
 
-      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(mockFirestoreService.subscribeToCollectionAnswers).withContext('listeners opened').toHaveBeenCalledTimes(2);
       expect(again.next).withContext('the second call emitted').toHaveBeenCalledTimes(1);
       expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
       expect(service.recentSearches().map(s => s.id))
@@ -468,8 +468,8 @@ describe('SearchHistoryService', () => {
 
   describe('a read held through a late stop', () => {
     it('keeps the saved searches, marks them stale and takes newer ones from a refresh', () => {
-      const told = expectHeldThroughALateStop<SavedSearch, SavedSearch[]>({
-        listener: mockFirestoreService.subscribeToCollection,
+      const told = expectHeldUntilTheServerAnswers<SavedSearch, SavedSearch[]>({
+        listener: mockFirestoreService.subscribeToCollectionAnswers,
         read: () => service.loadSearches(),
         first: [entry('s1', 'coffee', { pinned: true })],
         newer: [entry('s2', 'rent', { pinned: true }), entry('s1', 'coffee', { pinned: true }, 1)],

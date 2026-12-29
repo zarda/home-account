@@ -108,7 +108,7 @@ describe('overflow guard: the theme toggle', () => {
         { code: 'ja', name: 'Japanese', nativeName: '日本語' },
       ],
     });
-    mockTranslationService.setLocale.and.returnValue(Promise.resolve());
+    mockTranslationService.setLocale.and.returnValue(Promise.resolve(true));
     mockTranslationService.t.and.callFake((key: string) => {
       const labels = THEME_LABELS[locale];
       if (key === 'settings.themeLight') return labels.light;
@@ -453,7 +453,7 @@ describe('overflow guard: profile-settings grid tracks (#450)', () => {
       requestedLocale: signal('en'),
       languages: [{ code: 'en', name: 'English', nativeName: 'English' }],
     });
-    mockTranslationService.setLocale.and.returnValue(Promise.resolve());
+    mockTranslationService.setLocale.and.returnValue(Promise.resolve(true));
     mockTranslationService.t.and.callFake((key: string) => key);
 
     const mockThemeService = jasmine.createSpyObj('ThemeService', ['setTheme'], { theme: signal('light') });

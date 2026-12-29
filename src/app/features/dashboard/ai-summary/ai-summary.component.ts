@@ -46,7 +46,13 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
-import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+} from '../../../shared/utils/focus-when-rendered';
+import { swallowed } from '../../../core/utils/swallowed.utils';
 
 /** What a summary was written without, because the page could not read it. */
 type LeftOut = 'goals' | 'budgets' | 'goalsAndBudgets';
@@ -121,6 +127,17 @@ export class AiSummaryComponent {
   /** The same of the budgets. */
   budgetsNotRead = input(false);
   /**
+   * The page's budgets read is out and nothing has answered it yet (#675).
+   * No summary is asked for meanwhile: the budgets are in the prompt and in
+   * the cache key, so one written from the period's rows alone was written
+   * again a moment later, once the budgets arrived. The page lowers this
+   * however the read ends, with an answer, a failure or a refusal, and the
+   * summary is then asked for once, with `budgetsNotRead` saying whether it
+   * leaves the budgets out. It is a wait for a read to end and never for
+   * budgets to exist: a summary without them is still written.
+   */
+  budgetsFirstReadOut = input(false);
+  /**
    * Whether a read the summary leaves out stands failed, so the note's Retry
    * has something to reopen; false while the retried read is out.
    */
@@ -155,6 +172,13 @@ export class AiSummaryComponent {
 
   /** Up from a press of the note's Retry until the reads it reopened have landed. */
   private awaitingRetry = signal(false);
+
+  /**
+   * The hold the note's last Retry made, for the landing of its reads to
+   * end: it knows whether focus on the heading is still the hold's or the
+   * reader's own.
+   */
+  private hold: FocusHold | null = null;
 
   /**
    * Bumped by every load. A generation captures it before its first await and
@@ -225,12 +249,19 @@ export class AiSummaryComponent {
    */
   private categoriesReady = computed(() => this.categoryService.categories().length > 0);
 
+  /**
+   * The card draws its spinner: a summary is being written, or there are
+   * rows enough for one and it waits for the budgets' first read to end
+   * (budgetsFirstReadOut), so the card is not blank for that moment.
+   */
+  readonly writing = computed(() => this.isLoading() || (this.hasEnoughData() && this.budgetsFirstReadOut()));
+
   constructor() {
     effect(() => {
       const txns = this.transactions();
       const period = this.period();
       const key = this.cacheKey();
-      const ready = this.isAvailable() && this.categoriesReady();
+      const ready = this.isAvailable() && this.categoriesReady() && !this.budgetsFirstReadOut();
 
       untracked(() => {
         if (txns.length >= 3 && ready) {
@@ -244,10 +275,12 @@ export class AiSummaryComponent {
       if (this.leftOutNote() !== null && !this.canRetryLeftOut()) return;
       untracked(() => {
         this.awaitingRetry.set(false);
+        const held = this.hold;
+        this.hold = null;
         focusWhenRendered(
           this.focus,
           ['.left-out-note .load-failed-landing', '.refresh-btn:not(:disabled)', TITLE],
-          { onlyIfDropped: true, from: this.host.nativeElement.querySelector(TITLE) }
+          { onlyIfDropped: true, held }
         );
       });
     });
@@ -261,10 +294,11 @@ export class AiSummaryComponent {
    * again if one failed again; else, the note gone, to the card's first
    * control, refresh, or stays on the heading while refresh is disabled over
    * a summary being written again. Focus the reader has put anywhere else
-   * stays there.
+   * stays there, and so does focus the reader put on the heading themselves
+   * or came back to it with.
    */
   retryLeftOutReads(): void {
-    focusWhenRendered(this.focus, TITLE, { onlyIfDropped: true });
+    this.hold = holdFocusWhenRendered(this.focus, TITLE, this.hold, { scrollTo: true });
     this.retryLeftOut.emit();
     this.awaitingRetry.set(true);
   }
@@ -444,7 +478,8 @@ export class AiSummaryComponent {
           return { summary: parsed.summary, advice: parsed.advice };
         }
       }
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a cache that cannot be read or parsed counts as no cache');
     }
     return null;
   }
@@ -457,7 +492,8 @@ export class AiSummaryComponent {
         advice,
         timestamp: Date.now()
       }));
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a refused write, a full quota say, only costs asking for the summary again');
     }
   }
 
@@ -465,7 +501,8 @@ export class AiSummaryComponent {
   private clearCache(key: string): void {
     try {
       sessionStorage.removeItem(key);
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a session store that refuses the removal cannot be read for the entry either');
     }
   }
 

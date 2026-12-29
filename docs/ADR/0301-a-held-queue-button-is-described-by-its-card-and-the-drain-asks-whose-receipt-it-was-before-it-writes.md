@@ -251,6 +251,9 @@ its id and skipped (0015), so nothing is written twice.
   owner stays signed in for.
 - **A hand-back that throws is taken for a failure**, as 0292 lists. There
   are now more hand-backs for it to happen to.
+  *Closed by
+  [0306](0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  every hand-back goes through one helper, which logs a throw and stops.*
 - **An owner who leaves while the `completed` mark is being written keeps
   the mark and is told nothing.** The rows are theirs and in their ledger;
   the notice that would have said so is not raised later.
@@ -258,6 +261,18 @@ its id and skipped (0015), so nothing is written twice.
   each call to the ledger, not inside it. An account that changes while
   `addTransaction` is on its way is met by that call's own session and
   rules, not by the drain.
+  *2026-12-29, read again for #710:* `addTransaction` takes the
+  account's id before its awaits and composes the row with it, and
+  `userTransactionsPath` reads the session again at the write. An
+  account that changes between the two sends the first account's row to
+  the second's path, and the rules refuse it, `txCreateValid` asking
+  that the row's `userId` be the path's: `firestore-rules.smoke.spec.ts`,
+  *rejects writing another user's id into an owned document*, holds that
+  on the emulators. A photo goes to the path of the id taken first,
+  which `storage.rules` let only that account write
+  (`storage.service.smoke.spec.ts`). No unit case stages the change
+  inside the call: it could only hold the two reads apart, which is what
+  stays open, and what follows from them is already held.
 - **The owner is compared by id with the session's signal.** A sign-out
   and sign-in of the same account between two checks reads as the owner
   never having left.
@@ -269,6 +284,11 @@ its id and skipped (0015), so nothing is written twice.
 - **The buttons' cases run over a stand-in queue**, whose counts the case
   sets. No case holds a real queue in one of the nine standings. The
   browser run below read four of them over the page's real queue.
+  *Narrowed by
+  [0306](0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md):
+  `ai-settings-page.queue.spec.ts` reads both buttons over the real queue
+  in five standings; a closed queue and a running sync are still set on
+  the stand-in.*
 - **No device was used.**
 
 ## Browser run

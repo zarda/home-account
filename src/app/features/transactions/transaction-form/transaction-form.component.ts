@@ -26,6 +26,7 @@ import {
   RECEIPT_ATTACH_FAILED,
   GOAL_LINK_INVALID,
   SPLIT_REFUSED,
+  SaveLandedError,
 } from '../../../core/services/transaction.service';
 import { GoalService } from '../../../core/services/goal.service';
 import { ReceiptQuotaService } from '../../../core/services/receipt-quota.service';
@@ -89,7 +90,7 @@ import {
   MAX_RECEIPTS_PER_TRANSACTION,
 } from '../../../core/services/storage.service';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
-import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
+import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { splitRemainder } from '../../../core/utils/split-purchase.utils';
@@ -261,6 +262,14 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * user then filled in by hand.
    */
   private filledByScan = false;
+  /**
+   * The category the stored row holds: the one the form opened on, then the
+   * one each update that landed left there. A save can land its update and
+   * fail its split, which leaves the form open over a row whose category is
+   * no longer the one in `data`; the next save's split is asked whether it
+   * recalculates all the update owed against this one.
+   */
+  private storedCategoryId = this.data.transaction?.categoryId;
   /** The queued image the scan ran against; discarding it clears filledByScan. */
   private scannedReceipt: { file: File; preview: string } | null = null;
   /**
@@ -898,6 +907,17 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * lands after the form was closed some other way says nothing more: offline
    * the write waits, Cancel has already said it will be saved, and by the
    * time it lands the reader may be on any page.
+   *
+   * *Couldn't save the transaction* is said only of a write that did not
+   * land. A write that landed while its budget step failed closes the form
+   * as saved (`madeOr`), and the notice says the budgets were not updated.
+   * A split that follows an edit recalculates the stored row's category and
+   * its parts', and only for an expense. So when its budget step is made,
+   * what the edit's own failed step owed is owed no longer, unless the edit
+   * moved the row out of a category, whose budgets no split reads again, or
+   * left it income. On an edit, a split that fails after the update has
+   * landed is named as the split, and the form stays open on the saved edit,
+   * as it does when the split is refused.
    */
   async onSubmit(): Promise<void> {
     if (this.form.invalid || this.isSubmitting()) return;
@@ -910,6 +930,8 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
 
     this.issued.set(false);
     this.isSubmitting.set(true);
+    const owed = { budgets: false };
+    let splitting = false;
 
     try {
       const formValue = this.form.value;
@@ -954,11 +976,19 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       let savedId: string | undefined;
       if (this.data.mode === 'add') {
         if (splitParts.length) {
-          [savedId] = await this.transactionService.addSplitTransaction(transactionData, splitParts);
+          [savedId] = await this.madeOr(
+            this.transactionService.addSplitTransaction(transactionData, splitParts),
+            owed,
+            id => [id]
+          );
         } else {
-          savedId = await this.transactionService.addTransaction(transactionData, {
-            onIssued: () => this.issued.set(true),
-          });
+          savedId = await this.madeOr(
+            this.transactionService.addTransaction(transactionData, {
+              onIssued: () => this.issued.set(true),
+            }),
+            owed,
+            id => id
+          );
         }
         this.analytics.trackTransactionAdd({
           method: this.filledByScan ? 'receipt_scan' : 'manual',
@@ -995,24 +1025,34 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
           return;
         }
         const queued: { shares?: Promise<boolean> } = {};
-        await this.transactionService.updateTransaction(txId, transactionData, {
-          onIssued: () => {
-            this.issued.set(true);
-            if (!this.pwa.isOnline()) queued.shares = this.applyShares(txId, 'share');
-          },
-        });
+        const categoryBefore = this.storedCategoryId;
+        await this.madeOr(
+          this.transactionService.updateTransaction(txId, transactionData, {
+            onIssued: () => {
+              this.issued.set(true);
+              if (!this.pwa.isOnline()) queued.shares = this.applyShares(txId, 'share');
+            },
+          }),
+          owed,
+          () => undefined
+        );
+        this.storedCategoryId = formValue.categoryId;
         this.pendingReceipts.update(list => list.filter(pending => !sent.includes(pending)));
         this.receiptsLanded.update(count => count + sent.length);
         if (!(await (queued.shares ?? this.applyShares(txId, 'share')))) {
           return;
         }
         if (splitParts.length) {
-          await this.transactionService.splitTransaction(txId, splitParts);
+          splitting = true;
+          const afterSplit = { budgets: false };
+          await this.madeOr(this.transactionService.splitTransaction(txId, splitParts), afterSplit, () => []);
+          const splitCovers = formValue.type === 'expense' && formValue.categoryId === categoryBefore;
+          owed.budgets = afterSplit.budgets || (owed.budgets && !splitCovers);
         }
       }
 
       this.dialogRef.close(true);
-      if (!this.closedUnsaved) this.saySaved(transactionData.description ?? '', savedId);
+      if (!this.closedUnsaved) this.saySaved(transactionData.description ?? '', savedId, owed.budgets);
     } catch (error) {
       if (error instanceof Error && error.message === RECEIPT_IMAGE_LIMIT_ERROR) {
         this.openLimitDialog();
@@ -1022,12 +1062,34 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         this.notifications.error(this.translationService.t('transactions.goalLinkInvalid'));
       } else if (error instanceof Error && error.message === SPLIT_REFUSED) {
         this.notifications.error(this.translationService.t('transactions.splitFailed'));
+      } else if (splitting) {
+        console.error('[TransactionForm] Split failed after the edit was saved:', error);
+        this.notifications.error(this.translationService.t('transactions.splitFailed'));
       } else {
         console.error('[TransactionForm] Save failed:', error);
-        this.notifications.error(this.translationService.t('common.error'));
+        this.notifications.error(this.translationService.t('transactions.saveFailed'));
       }
     } finally {
       this.isSubmitting.set(false);
+    }
+  }
+
+  /**
+   * What `write` answers, or what `landed` makes of the row's id when the
+   * write landed and only the budget step after it failed (SaveLandedError).
+   * That write is a save made: the form goes on as after any save and
+   * closes, since a second press of Save on an add would write a second row,
+   * and `owed.budgets` has the notice say what was not brought up to date.
+   * Any other rejection is passed on.
+   */
+  private async madeOr<T>(write: Promise<T>, owed: { budgets: boolean }, landed: (id: string) => T): Promise<T> {
+    try {
+      return await write;
+    } catch (error) {
+      if (!(error instanceof SaveLandedError)) throw error;
+      console.warn('[TransactionForm] Saved, with its budgets not recalculated:', error);
+      owed.budgets = true;
+      return landed(error.id);
     }
   }
 
@@ -1047,15 +1109,20 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * announced is the words shown and a sentence after them that names the
    * action, since the action's button is not part of what a screen reader is
    * read, as a deleted row's notice names its Undo.
+   *
+   * A save that landed while its budget step failed (`budgetsOwed`) is said
+   * the same way, with a sentence after the name for what was not brought up
+   * to date, and stays a sentence longer.
    */
-  private saySaved(description: string, id: string | undefined): void {
+  private saySaved(description: string, id: string | undefined, budgetsOwed = false): void {
     const t = (key: string, params?: Record<string, string | number>) => this.translationService.t(key, params);
-    const message = t(this.data.mode === 'add' ? 'transactions.added' : 'transactions.saved', {
+    const saved = t(this.data.mode === 'add' ? 'transactions.added' : 'transactions.saved', {
       description: quotedTransactionName(description, t),
     });
+    const message = budgetsOwed ? joinSentences(t, saved, t('transactions.budgetsNotUpdated')) : saved;
     const view = t('common.view');
     const notice = this.notifications.withAction(message, view, {
-      durationMs: NOTIFICATION_DURATION_MS.success,
+      durationMs: NOTIFICATION_DURATION_MS.success + (budgetsOwed ? NOTICE_MS_PER_EXTRA_SENTENCE : 0),
       announcement: joinSentences(t, message, t('transactions.savedActionOpens', { action: view })),
     });
     notice.onAction(() => {
@@ -1764,7 +1831,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       this.storedReceipts.update(list => list.filter(entry => entry.slot !== stored.slot));
       this.notifications.success(this.translationService.t('receiptImages.removed'));
     } catch {
-      this.notifications.error(this.translationService.t('common.error'));
+      this.notifications.error(this.translationService.t('receiptImages.removeFailed'));
     } finally {
       this.busyStoredSlot.set(null);
     }

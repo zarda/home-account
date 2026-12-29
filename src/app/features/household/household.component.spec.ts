@@ -779,7 +779,7 @@ describe('HouseholdComponent', () => {
 
         expect(said()).withContext('the alert is the one that was there').toBe(alert);
         expect(button()).toBeNull();
-        expect(wordsOf(said())).toBe('household.unavailable common.reopenApp');
+        expect(wordsOf(said())).withContext('the two sentences, joined by the catalog\'s stop').toBe('household.unavailable. common.reopenApp');
         expect(said()?.getAttribute('tabindex')).toBe('-1');
         expect(said()?.classList).toContain('load-failed-landing');
         expect(client.reload).not.toHaveBeenCalled();
@@ -832,8 +832,8 @@ describe('HouseholdComponent', () => {
 
       for (const [locale, word, sentence] of [
         ['en', 'Reload page', "Your household couldn't be loaded. Close the app and open it again."],
-        ['ja', 'ページを再読み込み', '世帯を読み込めませんでした。 アプリを閉じて、もう一度開いてください。'],
-        ['tc', '重新載入頁面', '無法載入家庭。 請關閉應用程式後再重新開啟。'],
+        ['ja', 'ページを再読み込み', '世帯を読み込めませんでした。アプリを閉じて、もう一度開いてください。'],
+        ['tc', '重新載入頁面', '無法載入家庭。請關閉應用程式後再重新開啟。'],
       ] as const) {
         it(`names the reload in the catalog's words: ${locale}`, () => {
           renderUnavailable(locale);
@@ -984,7 +984,7 @@ describe('HouseholdComponent', () => {
           clientGoes();
 
           expect(button()).toBeNull();
-          expect(wordsOf(said())).toBe(`${sentence} ${reopen}`);
+          expect(wordsOf(said())).toBe(`${sentence}${locale === 'en' ? ' ' : ''}${reopen}`);
         });
       }
 
@@ -1126,6 +1126,136 @@ describe('HouseholdComponent', () => {
 
         expect(button()).not.toBeNull();
         expect(document.activeElement).toBe(document.body);
+      });
+
+      it('moves nothing when the first load fails with focus inside the page, on its heading', async () => {
+        const title = element().querySelector<HTMLElement>('h1')!;
+        title.focus();
+        expect(document.activeElement).withContext('focus before').toBe(title);
+
+        const focused = spyOn(HTMLElement.prototype, 'focus').and.callThrough();
+
+        failMemberships();
+        await settleFocus();
+        await settleFocus();
+
+        expect(button()).withContext('the Retry, drawn').not.toBeNull();
+        expect(document.activeElement).withContext('focus, where the reader stood').toBe(title);
+        expect(focused).withContext('any focus made from code').not.toHaveBeenCalled();
+      });
+
+      describe('a retry that ends on not loaded on this device', () => {
+        const notLoaded = (): HTMLElement | null => element().querySelector<HTMLElement>('.household-not-loaded app-empty-state');
+
+        async function retryInto(): Promise<void> {
+          retryStartsClean();
+          failMemberships();
+          render();
+          const retry = button() as HTMLButtonElement;
+          retry.focus();
+          retry.click();
+          await settleFocus();
+          expect(document.activeElement).withContext('focus, while the connection is out').toBe(element().querySelector('h1'));
+        }
+
+        it('lands focus on the notice, a region named by its title that is no tab stop', async () => {
+          await retryInto();
+
+          status.set('notLoaded');
+          await settleFocus();
+
+          expect(notLoaded()).withContext('the notice').not.toBeNull();
+          expect(notLoaded()?.getAttribute('tabindex')).toBe('-1');
+          expect(notLoaded()?.getAttribute('role')).toBe('region');
+          expect(notLoaded()?.getAttribute('aria-label')).toBe('household.notLoadedTitle');
+          expect(document.activeElement).toBe(notLoaded());
+        });
+
+        it("goes on waiting, and lands on the household's own view once the connection brings it", async () => {
+          await retryInto();
+          status.set('notLoaded');
+          await settleFocus();
+
+          showMember(HOUSEHOLD);
+          await settleFocus();
+
+          expect(document.activeElement).toBe(overviewTitle());
+        });
+
+        it('leaves a reader who went elsewhere and came back to the heading on it', async () => {
+          const elsewhere = document.body.appendChild(document.createElement('button'));
+          try {
+            await retryInto();
+            const title = element().querySelector<HTMLElement>('h1')!;
+            elsewhere.focus();
+            title.focus();
+
+            status.set('notLoaded');
+            await settleFocus();
+
+            expect(document.activeElement).toBe(title);
+          } finally {
+            elsewhere.remove();
+          }
+        });
+
+        it('moves nothing for a retry pressed with focus held elsewhere', async () => {
+          const elsewhere = document.body.appendChild(document.createElement('button'));
+          try {
+            retryStartsClean();
+            failMemberships();
+            render();
+            elsewhere.focus();
+            button()?.click();
+            await settleFocus();
+
+            status.set('notLoaded');
+            await settleFocus();
+
+            expect(document.activeElement).toBe(elsewhere);
+          } finally {
+            elsewhere.remove();
+          }
+        });
+
+        it('lands nothing there for a switch, which keeps focus on the switcher', async () => {
+          showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+          online.set(false);
+          choose('Flat 4B');
+          await settleRoute();
+          const before = document.activeElement;
+
+          status.set('notLoaded');
+          await settleFocus();
+
+          expect(notLoaded()).withContext('the notice').not.toBeNull();
+          expect(document.activeElement).withContext('focus, where the switch left it').toBe(before);
+          expect(document.activeElement).not.toBe(notLoaded());
+        });
+      });
+
+      it('leaves a reader who went elsewhere and came back to the heading on it when the retried connection brings the household', async () => {
+        const elsewhere = document.body.appendChild(document.createElement('button'));
+        try {
+          retryStartsClean();
+          failMemberships();
+          render();
+          const retry = button() as HTMLButtonElement;
+          retry.focus();
+          retry.click();
+          await settleFocus();
+          const title = element().querySelector<HTMLElement>('h1')!;
+          expect(document.activeElement).withContext('focus, while the connection is out').toBe(title);
+          elsewhere.focus();
+          title.focus();
+
+          showMember(HOUSEHOLD);
+          await settleFocus();
+
+          expect(document.activeElement).toBe(title);
+        } finally {
+          elsewhere.remove();
+        }
       });
 
       it('lands once on the retry that came back, when the retry of a read that failed by itself fails again', async () => {

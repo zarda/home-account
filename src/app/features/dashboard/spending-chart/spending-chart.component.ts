@@ -15,15 +15,13 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { ReadableOnPipe } from '../../../shared/pipes/readable-on.pipe';
 import { categoryDisplayName } from '../../../core/utils/category-display.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 interface CategoryTotal {
   categoryId: string;
   total: number;
   count: number;
 }
-
-/** Numbers each instance's card heading, which names its canvas, so two on one page name their own. */
-let nextTitleId = 0;
 
 @Component({
   selector: 'app-spending-chart',
@@ -51,7 +49,7 @@ export class SpendingChartComponent {
   chartType = 'doughnut' as const;
 
   /** The id of the card heading, which names its canvas (`role="img"`, `aria-labelledby`). */
-  readonly titleId = `spending-chart-title-${nextTitleId++}`;
+  readonly titleId = uniqueElementId('spending-chart-title');
 
   chartOptions = computed((): ChartConfiguration<'doughnut'>['options'] => {
     const palette = this.chartTheme.palette();

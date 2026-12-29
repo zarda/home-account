@@ -138,7 +138,7 @@ export class InsightSnapshotService {
       .hold('InsightSnapshot', 'snapshots', () => {
         const signedIn = this.authService.userId();
         if (!signedIn) throw new Error('User not authenticated');
-        return this.firestoreService.subscribeToCollection<InsightSnapshot>(this.path(signedIn), {
+        return this.firestoreService.subscribeToCollectionAnswers<InsightSnapshot>(this.path(signedIn), {
           orderBy: [{ field: 'monthKey', direction: 'desc' }],
         });
       })

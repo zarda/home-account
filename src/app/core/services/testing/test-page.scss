@@ -1,3 +1,14 @@
 body {
   overflow-y: scroll;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  .reduced-motion *,
+  .reduced-motion *::before,
+  .reduced-motion *::after {
+    transition-duration: 0s !important;
+  }
+}

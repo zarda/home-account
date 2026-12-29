@@ -9,16 +9,17 @@ import {
 import { FirestoreService } from './firestore.service';
 import { AuthService } from './auth.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
-import { failingListener } from './testing/failing-listener';
+import { answeredByServer, failingListener } from './testing/failing-listener';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { createTransaction, createUser } from './testing/test-data';
 import {
   AggregateAnswer,
   SEARCH_ANSWER_SCHEMA_VERSION,
+  SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH,
   SearchAnswerRecord,
   SearchRecord,
 } from '../../models';
-import { expectHeldThroughALateStop } from './testing/held-read';
+import { expectHeldUntilTheServerAnswers } from './testing/held-read';
 
 silenceFirebaseWarnings();
 
@@ -65,13 +66,13 @@ describe('SearchAnswerHistoryService', () => {
   });
 
   const seed = async (records: SearchAnswerRecord[]): Promise<void> => {
-    mockFirestoreService.subscribeToCollection.and.returnValue(of(records));
+    mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of(records)));
     await firstValueFrom(service.loadAnswers());
   };
 
   beforeEach(() => {
     mockFirestoreService = jasmine.createSpyObj('FirestoreService', [
-      'subscribeToCollection',
+      'subscribeToCollectionAnswers',
       'addDocument',
       'updateDocument',
       'deleteDocument',
@@ -88,7 +89,7 @@ describe('SearchAnswerHistoryService', () => {
       currentUser: currentUserSpy,
     });
 
-    mockFirestoreService.subscribeToCollection.and.returnValue(of([]));
+    mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([])));
     mockFirestoreService.addDocument.and.returnValue(Promise.resolve('new-answer-id'));
     mockFirestoreService.updateDocument.and.returnValue(Promise.resolve());
     mockFirestoreService.deleteDocument.and.returnValue(Promise.resolve());
@@ -112,7 +113,7 @@ describe('SearchAnswerHistoryService', () => {
   describe('loadAnswers', () => {
     it('orders by recency and feeds the answers signal', async () => {
       await seed([stored('a-1', 2_000), stored('a-2', 1_000)]);
-      expect(mockFirestoreService.subscribeToCollection).toHaveBeenCalledWith(PATH, {
+      expect(mockFirestoreService.subscribeToCollectionAnswers).toHaveBeenCalledWith(PATH, {
         orderBy: [{ field: 'lastUsedAt', direction: 'desc' }],
       });
       expect(service.answers().map(a => a.id)).toEqual(['a-1', 'a-2']);
@@ -155,7 +156,7 @@ describe('SearchAnswerHistoryService', () => {
         const live = code === 'unavailable'
           ? failingListener<SearchRecord>()
           : failingListener<SearchRecord>([stored('a-1', 2_000, { pinned: true }), stored('a-2', 1_000)]);
-        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
         const heard = {
           next: jasmine.createSpy('next'),
           error: jasmine.createSpy('error'),
@@ -188,7 +189,7 @@ describe('SearchAnswerHistoryService', () => {
         const live = failed
           ? failingListener<SearchRecord>()
           : failingListener<SearchRecord>([stored('a-1', 2_000)]);
-        mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+        mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
         const read: boolean[] = [];
         service.loadAnswers().subscribe({ complete: () => read.push(service.lastStopFailed) });
         const shown = service.answers();
@@ -204,7 +205,7 @@ describe('SearchAnswerHistoryService', () => {
     it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
       const first = failingListener<SearchRecord>();
       const second = failingListener([stored('a-1', 2_000)]);
-      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValues(first.answers, second.answers);
       const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };
       service.loadAnswers().subscribe({ complete: () => read.first.push(service.lastStopFailed) });
       service.loadAnswers().subscribe({ complete: () => read.second.push(service.lastStopFailed) });
@@ -221,7 +222,7 @@ describe('SearchAnswerHistoryService', () => {
 
     it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
       const live = failingListener([null as unknown as SearchAnswerRecord]);
-      mockFirestoreService.subscribeToCollection.and.returnValue(live.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValue(live.answers);
       const heard = {
         next: jasmine.createSpy('next'),
         error: jasmine.createSpy('error'),
@@ -244,7 +245,7 @@ describe('SearchAnswerHistoryService', () => {
       });
       const first = failingListener([stored('a-1', 2_000)]);
       const second = failingListener([stored('a-2', 3_000), stored('a-1', 2_000)]);
-      mockFirestoreService.subscribeToCollection.and.returnValues(first.stream, second.stream);
+      mockFirestoreService.subscribeToCollectionAnswers.and.returnValues(first.answers, second.answers);
       const before = ear();
       service.loadAnswers().subscribe(before);
       first.fail(failure('aborted'));
@@ -254,7 +255,7 @@ describe('SearchAnswerHistoryService', () => {
       const again = ear();
       service.loadAnswers().subscribe(again);
 
-      expect(mockFirestoreService.subscribeToCollection).withContext('listeners opened').toHaveBeenCalledTimes(2);
+      expect(mockFirestoreService.subscribeToCollectionAnswers).withContext('listeners opened').toHaveBeenCalledTimes(2);
       expect(again.next).withContext('the second call emitted').toHaveBeenCalledTimes(1);
       expect(again.complete).withContext('the second stream completed').not.toHaveBeenCalled();
       expect(service.answers().map(a => a.id))
@@ -390,6 +391,54 @@ describe('SearchAnswerHistoryService', () => {
       await service.recordAnswer('a brand new question', { operation: 'sum', limit: 3 }, sumAnswer());
 
       expect(mockFirestoreService.deleteDocument).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a scope whose category id is longer than the rules store (#693)", () => {
+    const AT_THE_BOUND = 'c'.repeat(SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH);
+    const PAST_IT = `${AT_THE_BOUND}c`;
+
+    it('holds the bound the rules hold a stored scope to, 64 characters', () => {
+      expect(SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH).toBe(64);
+    });
+
+    it('stores an answer and a filter whose category id stands at the bound', async () => {
+      await service.recordAnswer('how much on food', { operation: 'sum', limit: 3 }, sumAnswer({
+        scope: { ...sumAnswer().scope, categoryId: AT_THE_BOUND },
+      }));
+      await service.recordFilter('food last month', { ...sumAnswer().scope, categoryId: AT_THE_BOUND });
+
+      expect(mockFirestoreService.addDocument.calls.allArgs().map(([, fields]) => (fields as { scope: { categoryId: string } }).scope.categoryId))
+        .toEqual([AT_THE_BOUND, AT_THE_BOUND]);
+    });
+
+    it('sends no answer and no filter whose category id is a character longer, which the rules would refuse', async () => {
+      await service.recordAnswer('how much on food', { operation: 'sum', limit: 3 }, sumAnswer({
+        scope: { ...sumAnswer().scope, categoryId: PAST_IT },
+      }));
+      await service.recordFilter('food last month', { ...sumAnswer().scope, categoryId: PAST_IT });
+
+      expect(mockFirestoreService.addDocument).not.toHaveBeenCalled();
+    });
+
+    it('refreshes an answer and a filter already stored with a longer category id, an update the rules allow', async () => {
+      const scope = { startDate: '2026-08-01', endDate: '2026-08-31', categoryId: PAST_IT };
+      await seed([
+        stored('a-1', 1_000, { query: 'how much on food', scope }),
+        { ...stored('f-1', 1_000, { query: 'food last month', scope }), kind: 'filter' } as never,
+      ]);
+
+      await service.recordAnswer('how much on food', { operation: 'sum', limit: 3 }, sumAnswer({
+        value: 500,
+        scope: { ...sumAnswer().scope, categoryId: PAST_IT },
+      }));
+      await service.recordFilter('food last month', { ...sumAnswer().scope, categoryId: PAST_IT });
+
+      expect(mockFirestoreService.addDocument).not.toHaveBeenCalled();
+      expect(mockFirestoreService.updateDocument.calls.allArgs()).toEqual([
+        [`${PATH}/a-1`, jasmine.objectContaining({ value: 500, computedAt: NOW, lastUsedAt: NOW })],
+        [`${PATH}/f-1`, { lastUsedAt: NOW }],
+      ]);
     });
   });
 
@@ -574,8 +623,8 @@ describe('SearchAnswerHistoryService', () => {
     it('clears the cached answers so they cannot flash for the next account', async () => {
       TestBed.resetTestingModule();
       const userId = signal<string | null>('user-1');
-      const firestore = jasmine.createSpyObj('FirestoreService', ['subscribeToCollection']);
-      firestore.subscribeToCollection.and.returnValue(of([stored('a-1', 1_000)]));
+      const firestore = jasmine.createSpyObj('FirestoreService', ['subscribeToCollectionAnswers']);
+      firestore.subscribeToCollectionAnswers.and.returnValue(answeredByServer(of([stored('a-1', 1_000)])));
       TestBed.configureTestingModule({
         providers: [
           SearchAnswerHistoryService,
@@ -698,8 +747,8 @@ describe('SearchAnswerHistoryService', () => {
 
   describe('a read held through a late stop', () => {
     it('keeps the saved answers, marks them stale and takes newer ones from a refresh', () => {
-      const told = expectHeldThroughALateStop<SearchRecord, SearchRecord[]>({
-        listener: mockFirestoreService.subscribeToCollection,
+      const told = expectHeldUntilTheServerAnswers<SearchRecord, SearchRecord[]>({
+        listener: mockFirestoreService.subscribeToCollectionAnswers,
         read: () => service.loadAnswers(),
         first: [stored('a', 1_000)],
         newer: [stored('b', 2_000), stored('a', 1_000)],

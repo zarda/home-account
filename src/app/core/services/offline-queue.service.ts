@@ -3,6 +3,7 @@ import { openDB, DBSchema, IDBPDatabase } from 'idb';
 import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
+import { QueueSyncNoticeService } from './queue-sync-notice.service';
 import { newSeed, opaqueRowId } from '../utils/opaque-id.utils';
 
 /**
@@ -57,6 +58,15 @@ export interface QueuedImage {
    * entry the previous build queued, whose rows keep that build's ids.
    */
   rowSeed?: string;
+  /**
+   * How many of this receipt's rows are in the ledger, as the last try that
+   * wrote it down knew: the drain passes the count with a `failed` mark, or
+   * with a hand-back after rows landed, and it only ever grows. Absent until a
+   * try lands a row and on an entry an earlier build queued, which read as
+   * none. A later try that never reaches the ledger, because its read threw
+   * or found nothing, has no other way to know that part of the receipt is in.
+   */
+  landed?: number;
 }
 
 export interface SyncLogEntry {
@@ -130,6 +140,7 @@ export class OfflineQueueService implements OnDestroy {
   private pwaService = inject(PwaService);
   private authService = inject(AuthService);
   private aiStrategy = inject(AIStrategyService);
+  private syncNotice = inject(QueueSyncNoticeService);
 
   private db: IDBPDatabase<OfflineQueueDB> | null = null;
   private syncInProgress = false;
@@ -344,10 +355,27 @@ export class OfflineQueueService implements OnDestroy {
   private setupListeners(): void {
     this.onlineHandler = () => {
       if (this.aiStrategy.preferences().autoSync && this.pwaService.isOnline() && this.hasPendingItems()) {
-        this.syncQueue();
+        void this.syncOnReconnect();
       }
     };
     window.addEventListener('online', this.onlineHandler);
+  }
+
+  /**
+   * The sync a returning connection starts, and the notice for what it found:
+   * how many receipts are out of tries and whether it broke off, through
+   * `QueueSyncNoticeService.afterReconnect`. Nothing but the sync's own answer
+   * is awaited, so the notice is up as soon as the receipts are handed over and
+   * before any of them can be read. Where the account changed while the sync
+   * ran nothing is said: the counts were made for the account that left.
+   * `syncQueue()` itself raises nothing, since a caller that asks by hand
+   * reports for itself.
+   */
+  private async syncOnReconnect(): Promise<void> {
+    const account = this.currentUserId();
+    const outcome = await this.syncQueue();
+    if (account !== this.currentUserId()) return;
+    this.syncNotice.afterReconnect(outcome, MAX_RETRY_COUNT);
   }
 
   /**
@@ -439,8 +467,21 @@ export class OfflineQueueService implements OnDestroy {
    * the record is already gone (a queue drained mid-write is the normal way
    * that happens) — a caller told the status has changed, and silently doing
    * nothing about it looks identical to success.
+   *
+   * A write handed a reason charges the entry a try, whatever the reason
+   * holds: an empty one is charged like any other and stored as `Unknown
+   * error`, so a failure whose error carried no message cannot be handed over
+   * past `MAX_RETRY_COUNT`. Only a write with no reason at all charges none.
+   *
+   * `landed`, when given, is how many of the receipt's rows the caller knows
+   * to be in the ledger; the entry keeps the larger of it and what it held.
+   *
+   * The answer is about the write alone. The recount of the badge that
+   * follows it is caught and logged here: once the `put` has landed the
+   * status did change, and a throw from the recount would tell the caller it
+   * had not.
    */
-  async updateImageStatus(id: string, status: QueueStatus, error?: string): Promise<boolean> {
+  async updateImageStatus(id: string, status: QueueStatus, error?: string, landed?: number): Promise<boolean> {
     if (!this.db) {
       console.warn('[OfflineQueue] Status write dropped: the database is closed', id, status);
       return false;
@@ -453,12 +494,15 @@ export class OfflineQueueService implements OnDestroy {
     }
 
     image.status = status;
-    if (error) {
-      image.lastError = error;
+    if (error !== undefined) {
+      image.lastError = error || 'Unknown error';
       image.retryCount += 1;
     }
+    if (landed !== undefined && landed > (image.landed ?? 0)) image.landed = landed;
     await this.db.put('pending-images', image);
-    await this.updatePendingCount();
+    await this.updatePendingCount().catch(recountError => {
+      console.error('[OfflineQueue] Failed to recount pending items:', recountError);
+    });
     return true;
   }
 
@@ -482,11 +526,14 @@ export class OfflineQueueService implements OnDestroy {
    * it. An entry marked before the sync broke off is handed over too, since
    * nothing else would read it before the next launch.
    *
+   * `partly` is how many of the `failed` entries hold a `landed` count above
+   * zero, so have rows in the ledger; it is left out when there are none.
+   *
    * `brokeOff` is true when a queue read or write threw and ended the sync
    * before every entry was gone through; the counts hold what it had done by
    * then. The call never rejects, so this is the only way a caller learns of it.
    */
-  async syncQueue(): Promise<{ sent: number; failed: number; brokeOff: boolean }> {
+  async syncQueue(): Promise<{ sent: number; failed: number; brokeOff: boolean; partly?: number }> {
     if (this.syncInProgress || !this.pwaService.isOnline() || !this.currentUserId()) {
       return { sent: 0, failed: 0, brokeOff: false };
     }
@@ -499,6 +546,7 @@ export class OfflineQueueService implements OnDestroy {
 
     const handOver: string[] = [];
     let failed = 0;
+    let partly = 0;
     let brokeOff = false;
 
     try {
@@ -517,6 +565,7 @@ export class OfflineQueueService implements OnDestroy {
         if (image.retryCount >= MAX_RETRY_COUNT) {
           await this.updateImageStatus(image.id, 'failed', 'Max retries exceeded');
           failed++;
+          if ((image.landed ?? 0) > 0) partly++;
           await this.logSync('item_failed', image.id, 'Max retries exceeded');
         } else {
           await this.updateImageStatus(image.id, 'processing');
@@ -547,7 +596,9 @@ export class OfflineQueueService implements OnDestroy {
     for (const id of handOver) {
       window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id } }));
     }
-    return { sent: handOver.length, failed, brokeOff };
+    return partly > 0
+      ? { sent: handOver.length, failed, brokeOff, partly }
+      : { sent: handOver.length, failed, brokeOff };
   }
 
   /**

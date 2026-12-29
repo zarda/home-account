@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { Timestamp } from '@angular/fire/firestore';
 import { Chart } from 'chart.js';
 
 import { SpendingAnalysisComponent } from './spending-analysis.component';
+import { ChartDataTableComponent } from '../../../shared/components/chart-data-table/chart-data-table.component';
 import { provideAppCharts } from '../../../core/config/chart.config';
 import { Transaction, Category } from '../../../models';
 import { CurrencyService } from '../../../core/services/currency.service';
@@ -17,6 +19,7 @@ import {
   accessibleName,
   catalogTranslationStub,
   catalogTranslator,
+  createTranslationStub,
   expectPainted,
   headingOutline,
   provideNoMotion,
@@ -590,6 +593,7 @@ describe('SpendingAnalysisComponent', () => {
     for (const [currency, income, expense] of [
       ['USD', '$4,584.01', '$120.50'],
       ['JPY', '¥4,584', '¥121'],
+      ['KWD', 'KWD\u00a04,584.010', 'KWD\u00a0120.500'],
     ] as const) {
       it(`prints the figure its table prints for the same point, in ${currency}`, () => {
         spyOn(mockCurrencyService, 'formatCurrency').and.callFake((amount: number, code: string) =>
@@ -910,6 +914,86 @@ describe('SpendingAnalysisComponent', () => {
       expect(rowHeads()).toEqual(labels);
       expect(heads()).toEqual(['Date', 'Income', 'Total Expenses']);
       expect(bodyRows().every(cells => cells.length === 2)).toBeTrue();
+    });
+
+    it('hands its table rows only while the table is open', async () => {
+      await render('en', monthTransactions(), monthRange);
+      const child = renderFixture.debugElement.query(By.directive(ChartDataTableComponent)).componentInstance as ChartDataTableComponent;
+      const toggle = host().querySelector('app-chart-data-table button') as HTMLButtonElement;
+
+      expect(child.rows().length).withContext('open').toBe(3);
+
+      toggle.click();
+      renderFixture.detectChanges();
+      expect(child.rows()).withContext('closed').toEqual([]);
+
+      toggle.click();
+      renderFixture.detectChanges();
+      expect(rowHeads().length).withContext('opened again').toBe(3);
+    });
+
+    it('follows a change of language while the table is open: its button, its caption, its region and its heads turn to the new words, and its rows stay', async () => {
+      const locale = signal<SupportedLocale>('en');
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [SpendingAnalysisComponent],
+        providers: [
+          provideAppCharts(),
+          { provide: CurrencyService, useValue: mockCurrencyService },
+          {
+            provide: TranslationService,
+            useValue: {
+              ...createTranslationStub({
+                t: (key, params) => catalogTranslator(locale())(key, params),
+                currentLocale: locale,
+              }),
+              getIntlLocale: () => INTL_LOCALES[locale()],
+            },
+          },
+          provideNoMotion()
+        ]
+      }).compileComponents();
+      renderFixture = TestBed.createComponent(SpendingAnalysisComponent);
+      instance = renderFixture.componentInstance;
+      instance.transactions = monthTransactions();
+      instance.categories = mockCategories;
+      instance.dateRange = monthRange;
+      document.body.appendChild(host());
+      try {
+        renderFixture.detectChanges();
+        const toggle = host().querySelector('app-chart-data-table button') as HTMLButtonElement;
+        toggle.click();
+        renderFixture.detectChanges();
+        const opened = table();
+        const figures = bodyRows();
+        const seen: string[][] = [];
+
+        for (const next of ['en', 'ja', 'tc'] as const) {
+          locale.set(next);
+          renderFixture.detectChanges();
+          const t = catalogTranslator(next, { strict: true });
+          const caption = t('reports.incomeVsExpensesTrend');
+
+          expect(table()).withContext(`${next}: the table stays open, the one that was opened`).toBe(opened);
+          expect(toggle.textContent?.trim()).withContext(`${next}: the button`).toBe(t('common.hideTable'));
+          expect(table().caption?.textContent?.trim()).withContext(`${next}: the caption`).toBe(caption);
+          expect(host().querySelector('app-chart-data-table [hidden]')?.textContent?.trim())
+            .withContext(`${next}: the region's name`)
+            .toBe(t('common.tableScrollArea', { name: caption }));
+          expect(heads())
+            .withContext(`${next}: the column heads`)
+            .toEqual([t('common.month'), t('common.income'), t('common.totalExpenses'), t('reports.savingsRate')]);
+          expect(rowHeads()).withContext(`${next}: the row heads, the axis's own labels`).toEqual(instance.chartData().labels as string[]);
+          expect(bodyRows()).withContext(`${next}: the figures`).toEqual(figures);
+          seen.push([toggle.textContent!.trim(), ...heads().map(head => head ?? ''), ...rowHeads().map(head => head ?? '')]);
+        }
+
+        expect(seen[1]).withContext('ja reads apart from en').not.toEqual(seen[0]);
+        expect(seen[2]).withContext('tc reads apart from ja').not.toEqual(seen[1]);
+        expect(seen[1].slice(5)).withContext("the months' labels follow the language too").not.toEqual(seen[0].slice(5));
+      } finally {
+        host().remove();
+      }
     });
 
     it('has a row for each month at month granularity, headed Month, with the savings-rate column the chart draws', async () => {

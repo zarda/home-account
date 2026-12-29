@@ -654,10 +654,17 @@ high contrast. The button carries no `aria-expanded` on this tree
   hatched, densely and sparsely, in light and dark high contrast; the
   tile against the ratio was not read beyond them, so it is drawn as it
   was.
+  *Closed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  the tile is drawn in the device's pixels and scaled back to its CSS
+  size.*
 - **The tile's corners.** The lines end in butt caps, which can leave a
   half-pixel notch where a tile's corner meets the next; square caps
   would close it. The seam case reads each row's share of painted pixels
   and would not catch a notch that small.
+  *Closed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  the lines end in square caps, and a case reads each corner's pixel.*
 - **The fallback with no 2D context** returns, for the sparse hatch with
   no tint, the opaque line colour, where clear would be closer to the
   hollow look.
@@ -666,6 +673,10 @@ high contrast. The button carries no `aria-expanded` on this tree
   year's income is three sides. A bar shorter than 4px has its edge
   clamped by Chart.js to half its height and shows as a solid sliver of
   the edge colour; a zero draws nothing, as before.
+  *Closed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  last year's bars set `borderSkipped: false`. The sliver of a bar under
+  4px stands.*
 - **A line's legend swatch shows its dash and not its point shape.**
   Without `usePointStyle` the legend has no point; with it, it would lose
   the dash.
@@ -686,12 +697,21 @@ high contrast. The button carries no `aria-expanded` on this tree
   own call, and cases read the two side by side in dollars and in yen.*
 - **The box and the table are both named by the caption**, so a screen
   reader that enters a long table's region may hear the name twice.
+  *Closed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  the region is named by its own sentence, the caption's words and that
+  it is a table that scrolls.*
 - **The header row is not sticky.** In a 200-row table the column heads
   scroll away with the rows; a screen reader still reads each cell with
   its heads.
+  *Closed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md).*
 - **The id counter is written four times**, once in each component that
   makes an id, and Monthly Comparison's description uses the fixed
   `monthly-details-title` beside a per-instance name id.
+  *Narrowed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+  one helper numbers the ids; the fixed `monthly-details-title` stays.*
 - **The keys are modelled.** The Enter and Space cases go through
   `pressKey`, which dispatches the keydown and, as the browser does,
   presses a button the key was not cancelled on. Real keys, and a real
@@ -699,6 +719,8 @@ high contrast. The button carries no `aria-expanded` on this tree
   read them on Forecast.
 - **No case changes the language while a table is open** on Spending
   Analysis; the heads are held in each language from a fresh render.
+  *Closed by
+  [0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md).*
 - **The emulator lane reads the tables, not the cues.**
   `phone-rows.smoke.spec.ts` (`61707616`) opens Spending Analysis's and
   the Forecast's tables by their buttons on `/reports`, each with a row

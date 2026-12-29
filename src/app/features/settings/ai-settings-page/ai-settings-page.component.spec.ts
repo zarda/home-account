@@ -48,6 +48,7 @@ import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
 import { PageArrivalService } from '../../../core/services/page-arrival.service';
+import { saveFailed } from '../../../core/services/testing/save-failed';
 
 @Component({
   standalone: true,
@@ -56,7 +57,6 @@ import { PageArrivalService } from '../../../core/services/page-arrival.service'
 })
 class PlainCardHostComponent {}
 
-const saveFailed = (setting: string): string => `Couldn't save “${setting}” to your account.`;
 
 describe('AiSettingsPageComponent', () => {
   let component: AiSettingsPageComponent;
@@ -155,7 +155,7 @@ describe('AiSettingsPageComponent', () => {
     tagMemoryMock.ensureLoaded.and.resolveTo(undefined);
     tagMemoryMock.clear.and.resolveTo(undefined);
 
-    authServiceMock = jasmine.createSpyObj('AuthService', ['currentUser', 'updateUserPreferences']);
+    authServiceMock = jasmine.createSpyObj('AuthService', ['currentUser', 'updateUserPreferences', 'updatePreferenceFields']);
     authServiceMock.currentUser.and.returnValue({
       preferences: {
         baseCurrency: 'USD',
@@ -167,6 +167,7 @@ describe('AiSettingsPageComponent', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a partial user: the page reads only its preferences
     } as any);
     authServiceMock.updateUserPreferences.and.returnValue(Promise.resolve());
+    authServiceMock.updatePreferenceFields.and.returnValue(Promise.resolve());
 
     announcerMock = jasmine.createSpyObj('AnnouncerService', ['announce']);
 
@@ -421,6 +422,20 @@ describe('AiSettingsPageComponent', () => {
       expect(subtitle.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left, 0);
     });
 
+    it('sets its first card and every section straight under the page, with no wrapper of no class between them and the header', () => {
+      const page = host().querySelector<HTMLElement>('.ai-settings-page');
+      const header = page?.querySelector(':scope > app-page-header');
+      expect(header).withContext('the page header, a child of the page').not.toBeNull();
+      expect(header?.nextElementSibling?.classList.contains('status-card'))
+        .withContext('the status card, the block after the header')
+        .toBeTrue();
+      const bare = Array.from(page?.children ?? []).filter(child => child.tagName === 'DIV' && child.classList.length === 0);
+      expect(bare.length).withContext('children of the page that are a div of no class').toBe(0);
+      expect(page?.querySelectorAll(':scope > section.settings-section').length)
+        .withContext('the sections, children of the page')
+        .toBeGreaterThan(0);
+    });
+
     it("computes a card title's line height as a plain card's does", () => {
       const slot = document.createElement('div');
       document.body.appendChild(slot);
@@ -435,9 +450,13 @@ describe('AiSettingsPageComponent', () => {
         expect(expected).withContext("a plain card's title is Material's").toBe('28px');
         const titles = Array.from(host().querySelectorAll<HTMLElement>('.mat-mdc-card-title'));
         expect(titles.length).withContext('the cards titled').toBeGreaterThan(0);
-        for (const title of titles) {
-          expect(getComputedStyle(title).lineHeight).withContext(`"${title.textContent?.trim()}"`).toBe(expected);
-        }
+        withAppCascade(() => {
+          for (const title of titles) {
+            expect(getComputedStyle(title).lineHeight)
+              .withContext(`"${title.textContent?.trim()}", with the global sheet where the app has it`)
+              .toBe(expected);
+          }
+        });
       } finally {
         plain.destroy();
         slot.remove();
@@ -787,6 +806,16 @@ describe('AiSettingsPageComponent', () => {
 
         expect(offlineQueueServiceMock.syncQueue).toHaveBeenCalledTimes(1);
         expectNoNotice();
+      });
+
+      it('says one receipt out of tries in the English singular', async () => {
+        offlineQueueServiceMock.syncQueue.and.resolveTo({ sent: 0, failed: 1, brokeOff: false });
+
+        await renderWithQueue(3, false).componentInstance.syncQueue();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith(
+          "1 queued receipt couldn't be imported after 3 tries. Scan it again.", { durationMs: 7000 },
+        );
       });
 
       it('says the out-of-tries sentences alone as an error, timed for both', async () => {
@@ -2133,6 +2162,29 @@ describe('AiSettingsPageComponent', () => {
             expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
           });
 
+          it('forgets what one account\'s overlap left once that account has no write out, though another account\'s write never settles', async () => {
+            signedInAs('user-a');
+            const answers = holdWrites();
+            field().set('their-key');
+            void blur();
+
+            signedInAs('user-b');
+            providerKeysStored.set({});
+            field().set('new-key');
+            const first = blur();
+            answers[1].land();
+            await first;
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+            notifications.success.calls.reset();
+
+            providerKeysStored.set({ [provider]: 'written-elsewhere' });
+            const changed = blur();
+            answers[2].land();
+            await changed;
+
+            expect(notifications.success.calls.allArgs()).toEqual([[`${name} API key saved`]]);
+          });
+
           it('raises no error for a save refused after the account has changed', async () => {
             signedInAs('user-a');
             const answers = holdWrites();
@@ -2249,14 +2301,15 @@ describe('AiSettingsPageComponent', () => {
       expect(one.nativeElement.querySelector('.provider-preferences-grid')).toBeNull();
     });
 
-    it('saves the chosen translation provider', async () => {
+    it('saves the chosen translation provider as its own field of the provider map, and writes no whole map', async () => {
       component.llmProviderPreferences.translation = 'claude';
 
       await component.onProviderPreferenceChange('translation', { value: 'claude' } as MatSelectChange);
 
-      expect(authServiceMock.updateUserPreferences).toHaveBeenCalledWith({
-        llmProviderPreferences: jasmine.objectContaining({ translation: 'claude' }),
-      });
+      expect(authServiceMock.updatePreferenceFields.calls.allArgs()).toEqual([
+        ['llmProviderPreferences', { translation: { set: 'claude' } }],
+      ]);
+      expect(authServiceMock.updateUserPreferences).not.toHaveBeenCalled();
     });
 
     it('never hands a select the shared defaults to write into', () => {
@@ -2285,7 +2338,7 @@ describe('AiSettingsPageComponent', () => {
 
       await component.clearTagMemory();
 
-      expect(notifications.error).toHaveBeenCalled();
+      expect(notifications.error.calls.allArgs()).toEqual([['aiPage.tagMemoryClearFailed']]);
       expect(component.clearingTagMemory()).toBeFalse();
     });
   });
@@ -2677,11 +2730,30 @@ describe('AiSettingsPageComponent', () => {
 
       await component.clearCategoryMemory();
 
-      expect(notifications.error).toHaveBeenCalledWith('common.error');
+      expect(notifications.error.calls.allArgs()).toEqual([['aiPage.categoryMemoryClearFailed']]);
       expect(component.clearingCategoryMemory())
         .withContext('the flag after a rejected clear, which left raised would freeze the button for the session')
         .toBeFalse();
     });
+  });
+
+  describe('a memory clear that fails, in words that name what was not cleared', () => {
+    for (const [locale, categories, tags] of [
+      ['en', "Couldn't clear the remembered categories.", "Couldn't clear the remembered tags."],
+      ['ja', '記憶したカテゴリを消去できませんでした。', '記憶したタグを消去できませんでした。'],
+      ['tc', '無法清除記住的類別。', '無法清除記住的標籤。'],
+    ] as const) {
+      it(`says each from the catalog, in ${locale}`, async () => {
+        spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator(locale, { strict: true }));
+        categoryMemoryMock.clear.and.rejectWith(new Error('denied'));
+        tagMemoryMock.clear.and.rejectWith(new Error('denied'));
+
+        await component.clearCategoryMemory();
+        await component.clearTagMemory();
+
+        expect(notifications.error.calls.allArgs()).toEqual([[categories], [tags]]);
+      });
+    }
   });
 
   describe("the two memory clears, which show together in the same words, so each is named by its card's title for what it forgets (real template)", () => {
@@ -2798,7 +2870,7 @@ describe('AiSettingsPageComponent', () => {
   describe('saving a preference', () => {
     it('surfaces a rejected preference write rather than failing silently', async () => {
       spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en', { strict: true }));
-      authServiceMock.updateUserPreferences.and.rejectWith(new Error('offline'));
+      authServiceMock.updatePreferenceFields.and.rejectWith(new Error('offline'));
 
       await component.onProviderPreferenceChange('translation', { value: 'claude', source: {} } as MatSelectChange);
 
@@ -3084,6 +3156,7 @@ describe('AiSettingsPageComponent', () => {
         spyOn(TestBed.inject(TranslationService), 't').and.callFake(catalogTranslator('en', { strict: true }));
         cloudLLMProviderMock.isProviderAvailable.and.returnValue(true);
         authServiceMock.updateUserPreferences.and.rejectWith(new Error('offline'));
+        authServiceMock.updatePreferenceFields.and.rejectWith(new Error('offline'));
         const page = TestBed.createComponent(AiSettingsPageComponent);
         page.detectChanges();
         const field = page.debugElement
@@ -3130,16 +3203,26 @@ describe('AiSettingsPageComponent', () => {
       authServiceMock.currentUser.and.returnValue({ preferences } as any);
     }
 
-    /** The next save waits; one that lands is merged into the account as AuthService merges it, the patch's own objects with it. */
+    /**
+     * The next save waits, whichever door it goes through; one that lands is
+     * merged into the account as AuthService merges it: a preference patch
+     * with its own objects, a provider field into a copy of the stored map.
+     */
     function holdSave(): { land: () => void; refuse: () => void } {
       let land: () => void = () => undefined;
       let refuse: () => void = () => undefined;
-      authServiceMock.updateUserPreferences.and.callFake(patch => new Promise<void>((resolve, reject) => {
+      const held = (merge: () => void): Promise<void> => new Promise<void>((resolve, reject) => {
         land = () => {
-          accountHolds(patch as Record<string, unknown>);
+          merge();
           resolve();
         };
         refuse = () => reject(new Error('offline'));
+      });
+      authServiceMock.updateUserPreferences.and.callFake(patch => held(() => accountHolds(patch as Record<string, unknown>)));
+      authServiceMock.updatePreferenceFields.and.callFake((key, fields) => held(() => {
+        const map = { ...(preferences[key] as Record<string, unknown>) };
+        for (const [field, write] of Object.entries(fields as Record<string, { set: unknown }>)) map[field] = write.set;
+        accountHolds({ [key]: map });
       }));
       return { land: () => land(), refuse: () => refuse() };
     }
@@ -3195,11 +3278,10 @@ describe('AiSettingsPageComponent', () => {
 
         holdSave();
         pick('settings.searchProvider', 'claude');
-        expect(authServiceMock.updateUserPreferences.calls.mostRecent().args[0]).toEqual({
-          llmProviderPreferences: jasmine.objectContaining({
-            translation: stored, search: 'claude', categorization: 'openrouter',
-          }),
-        });
+        expect(authServiceMock.updatePreferenceFields.calls.mostRecent().args)
+          .withContext('the next save: its own field and no other')
+          .toEqual(['llmProviderPreferences', { search: { set: 'claude' } }]);
+        expect(authServiceMock.updateUserPreferences).withContext('a save of the whole map').not.toHaveBeenCalled();
       });
 
       it(`puts the insights detail and its hint back to the account's when the refusal arrives ${moment}`, async () => {
@@ -3222,5 +3304,110 @@ describe('AiSettingsPageComponent', () => {
           .toBe(`aiPage.ragLevelDescription_${stored}`);
       });
     }
+
+    it('writes a second select\'s pick as its own field while the first one\'s save is out, so a first pick the account refuses is not carried to it by the second', async () => {
+      const first = holdSave();
+      pick('settings.categorizationProvider', 'claude');
+      const second = holdSave();
+      pick('settings.searchProvider', 'openrouter');
+
+      expect(authServiceMock.updatePreferenceFields.calls.allArgs())
+        .withContext('the two saves, a field each')
+        .toEqual([
+          ['llmProviderPreferences', { categorization: { set: 'claude' } }],
+          ['llmProviderPreferences', { search: { set: 'openrouter' } }],
+        ]);
+
+      first.refuse();
+      second.land();
+      await settle();
+
+      expect(preferences['llmProviderPreferences'])
+        .withContext('the map the account holds: the second pick, and the first select as stored')
+        .toEqual({ ...DEFAULT_LLM_PROVIDER_PREFERENCES, translation: 'openai', search: 'openrouter' });
+      expect(select('settings.categorizationProvider').value)
+        .withContext('the refused select, back at the stored provider')
+        .toBe(DEFAULT_LLM_PROVIDER_PREFERENCES.categorization);
+      expect(select('settings.searchProvider').value).withContext('the select whose save landed').toBe('openrouter');
+    });
+
+    describe('two picks on one select, both saves out at once', () => {
+      const ORDERS = [
+        ['while the second is still out, which then lands', 'refused-then-landed', 'claude'],
+        ['late, after the second has landed', 'landed-then-refused', 'claude'],
+        ['and the second is refused after it', 'both-refused', 'openai'],
+      ] as const;
+
+      for (const [when, order, shown] of ORDERS) {
+        it(`shows ${shown === 'claude' ? 'the second pick, which the account took' : "the account's provider"} when the first is refused ${when}`, async () => {
+          const first = holdSave();
+          pick('settings.translationProvider', 'openrouter');
+          await settle();
+          const second = holdSave();
+          pick('settings.translationProvider', 'claude');
+          await settle();
+
+          if (order === 'landed-then-refused') second.land();
+          first.refuse();
+          await settle();
+          expect(select('settings.translationProvider').value)
+            .withContext('the select once the first refusal is in')
+            .toBe('claude');
+          if (order === 'refused-then-landed') second.land();
+          if (order === 'both-refused') second.refuse();
+          await settle();
+
+          const translation = select('settings.translationProvider');
+          expect(translation.value).withContext("the select's value").toBe(shown);
+          expect(translation.triggerValue).withContext('the words it shows').toContain(component.providerName(shown));
+          expect(page.componentInstance.llmProviderPreferences.translation).withContext('the field behind it').toBe(shown);
+          expect((preferences['llmProviderPreferences'] as Record<string, unknown>)['translation'])
+            .withContext('what the account holds')
+            .toBe(shown);
+          expect(notifications.error.calls.count())
+            .withContext('error notices, one for each refused save')
+            .toBe(order === 'both-refused' ? 2 : 1);
+        });
+      }
+
+      it('shows the second detail level, which the account then takes, when the first is refused while the second is still out', async () => {
+        const first = holdSave();
+        pick('aiPage.ragLevelLabel', 'deep');
+        await settle();
+        const second = holdSave();
+        pick('aiPage.ragLevelLabel', 'light');
+        await settle();
+
+        first.refuse();
+        await settle();
+        expect(select('aiPage.ragLevelLabel').value).withContext('the select once the first refusal is in').toBe('light');
+        second.land();
+        await settle();
+
+        expect(select('aiPage.ragLevelLabel').value).withContext("the select's value").toBe('light');
+        expect(page.componentInstance.ragInsightsLevel()).toBe('light');
+        expect(preferences['ragInsightsLevel']).withContext('what the account holds').toBe('light');
+      });
+
+      it('shows the second detail level, which the account took, when the first is refused late', async () => {
+        const first = holdSave();
+        pick('aiPage.ragLevelLabel', 'deep');
+        await settle();
+        const second = holdSave();
+        pick('aiPage.ragLevelLabel', 'light');
+        await settle();
+
+        second.land();
+        first.refuse();
+        await settle();
+
+        const level = select('aiPage.ragLevelLabel');
+        expect(level.value).withContext("the select's value").toBe('light');
+        expect(page.componentInstance.ragInsightsLevel()).toBe('light');
+        expect((page.nativeElement as HTMLElement).querySelector('.rag-level-hint')?.textContent?.trim())
+          .toBe('aiPage.ragLevelDescription_light');
+        expect(notifications.error.calls.count()).withContext('error notices').toBe(1);
+      });
+    });
   });
 });

@@ -229,8 +229,13 @@ the page lands the reader itself, which `PageArrivalService.landsItself()`
 answers for as long as a page that claimed its arrival is shown, the claim
 itself being spent as the arrival is handled; and when the reader has
 scrolled since the navigation ended, by a `wheel` or a `touchmove` on the
-document. A scroll by a key in that one render is not heard, and is
-undone. A hand-off to the wizard already open at `/import/file` is a
+document or by a key that scrolls a page: an arrow up or down, Page Up,
+Page Down, Home, End or Space. A key pressed in a field, on a button, or
+on a combobox, a listbox, a menu or a tab, which keep those keys for
+themselves, or with Ctrl or Alt held, is not a scroll, and neither is Enter;
+Page Up and Page Down pressed on a button or a tab are one, since neither
+keeps them
+([ADR 0308](ADR/0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md)). A hand-off to the wizard already open at `/import/file` is a
 navigation too (`onSameUrlNavigation: 'reload'`), and the wizard puts the
 scroller at its top itself once the review step has opened. The wizard
 takes a result only from a navigation whose trigger is `'imperative'`,
@@ -396,6 +401,13 @@ dashboard follows either while open and strips both.
 
   A `tx` followed in place may name a row the list does not show
   ([ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)).
+  The window is first waited for: a save refreshes it as it lands, View
+  can be pressed inside that refresh, and a window read then is the one
+  from before the save. `TransactionWindowService.settled()` answers once
+  no reset, refresh or jump is out, and the landing waits on it before its
+  first look and again after each read of its own, which a newer read may
+  have replaced unanswered. A transaction that is gone is said so before
+  any of that.
   A date the window does not hold is jumped to; one it holds is refreshed
   first, since a row just saved is not in the window until its refresh
   lands. If the row is still not listed, a filter is set, and the filters
@@ -411,14 +423,36 @@ dashboard follows either while open and strips both.
   a range the reader picked with nothing beside it reads the same words
   ([ADR 0271](ADR/0271-view-says-the-dates-were-widened-when-only-dates-were-set.md)).
   A row the
-  filters let through is missing for another reason, such as a day with
-  more rows than the window holds: its date is jumped to, and nothing is
-  cleared or said. Nor is anything while the refresh or the jump has failed,
-  with no filter set, or for a row already listed. The landing parked for
-  the cleared filters waits for a set with no filter in it; any other set
-  that reaches the page first means the filters have been changed since,
-  and the id is let go, so no form opens later under filters the reader
-  chose. None of those notices, `import.linkedTransactionGone` and
+  filters let through, or one missing with no filter set, is missing for
+  another reason, such as a day with more rows than the window holds, the
+  window's edge falling inside it: its date is jumped to, and nothing is
+  cleared or said. That jump is made with a filter set and with none, and
+  on the pass after a clear; a date already jumped to is not jumped to
+  twice, unless that jump was replaced before it landed, the date sort
+  flipped, and the window that settled does not hold the date. After it the row is looked for once more, and the filters are
+  cleared if it came in unlisted: a row that answers the search by its typo
+  pass alone is let through while the window lacks it, and left out once
+  the jump brings it in beside a row that answers exactly, since the typo
+  pass is read over the whole window. Nothing is cleared, jumped to or
+  said while the refresh or the jump has failed, or for a row already
+  listed.
+
+  The landing parked for the cleared filters waits for a set with no
+  filter in it, and never lands on a set that holds one. The panel takes
+  the cleared set at the next render, and one of its own timers can fire
+  first: the search box and the amount boxes commit what was typed 250 ms
+  after the last key, and send the old filters with it. The landing stays
+  parked through such a set, for the cleared one the panel sends next. It
+  is let go when another set is handed to the panel in the cleared one's
+  place, an insight chip or filters from another page, which the page
+  knows by no longer holding the cleared set it parked with: no empty set
+  follows then, and no form opens later under filters the reader chose.
+  The cleared set lets the id go as the second pass begins; a search the
+  reader commits while that pass still reads the window is applied, and
+  the pass, finding a filter set when its reads are over, scrolls to
+  nothing and opens nothing
+  ([ADR 0310](ADR/0310-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
+  None of those notices, `import.linkedTransactionGone` and
   `transactions.viewFailed` among them, is raised while a delete waits on its
   Undo, since a notice in the Undo's place makes the delete real: the sentence
   is announced in the live region instead, the failure's assertively, as an
@@ -502,6 +536,9 @@ history or reaches a reload
   pressed with motion on, and the six section links with Back.
   `transaction-overflow.smoke.spec.ts` makes View's move on `/transactions`
   under a filter that hides the row and under the month the page opens on,
-  and goes Back once. `app.smoke.spec.ts` walks the routes and checks
+  reading that the row stands in view afterwards; it saves a row's own
+  form, presses View on the notice that raises and goes Back once, reading
+  the options the router was given; and it renames a row out of the search
+  in force and presses View inside that save's refresh. `app.smoke.spec.ts` walks the routes and checks
   `page_title` on each.
 - Journeys 148 to 151 in [e2e.md](e2e.md).

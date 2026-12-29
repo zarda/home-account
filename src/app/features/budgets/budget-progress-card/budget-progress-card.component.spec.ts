@@ -20,6 +20,10 @@ import {
   styleRules,
   tokenValue,
   withTheme,
+  PALETTES,
+  expectEdgeFirmInHighContrast,
+  inPalette,
+  withAppCascade,
 } from '../../../core/services/testing';
 
 describe('BudgetProgressCardComponent', () => {
@@ -275,6 +279,23 @@ describe('BudgetProgressCardComponent', () => {
             .toEqual(channels(tokenValue('--mat-sys-surface-container-low')).rgb);
         });
       }
+    });
+
+    it("draws one edge under high contrast, the card's own border, at 3:1 on the card and 1px thick, with Material's edge left off", () => {
+      render();
+      const card = part('.budget-card');
+      withAppCascade(() => {
+        expectEdgeFirmInHighContrast(card, 'border-top-color', "the budget card's border", '--border-primary');
+        for (const { name, classes } of PALETTES.filter(palette => palette.classes.includes('high-contrast'))) {
+          inPalette(classes, () => {
+            const material = getComputedStyle(card, '::after');
+            expect(channels(material.borderTopColor).alpha)
+              .withContext(`${name}: Material's own edge, which the card opts out of`)
+              .toBe(0);
+            expect(getComputedStyle(card).borderTopStyle).withContext(`${name}: the border's style`).toBe('solid');
+          });
+        }
+      });
     });
 
     it('reads the percentage and the alert of every severity at AA or better, in both themes', () => {

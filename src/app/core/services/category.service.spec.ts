@@ -14,7 +14,7 @@ import { failingListener } from './testing/failing-listener';
 import { createCategory, createCategoryHierarchy } from './testing/test-data';
 import { findSerializationIssues } from '../utils/firestore-value.utils';
 import { Category, DEFAULT_EXPENSE_GROUPS, DEFAULT_INCOME_GROUPS } from '../../models';
-import { expectHeldThroughALateStop } from './testing/held-read';
+import { expectHeldUntilTheServerAnswers } from './testing/held-read';
 
 describe('CategoryService', () => {
   let service: CategoryService;
@@ -528,7 +528,7 @@ describe('CategoryService', () => {
       const emitted = firstEmission();
 
       expect(emitted).toEqual([]);
-      expect(mockFirestore.subscribeToCollectionSpy.calls.length).toBe(0);
+      expect(mockFirestore.subscribeToCollectionAnswersSpy.calls.length).toBe(0);
     });
 
     it('merges the stored categories over the built-ins and caches the result', () => {
@@ -565,8 +565,8 @@ describe('CategoryService', () => {
 
       firstEmission();
 
-      expect(mockFirestore.subscribeToCollectionSpy.calls[0].args[0]).toBe(path);
-      expect(mockFirestore.subscribeToCollectionSpy.calls[0].args[1])
+      expect(mockFirestore.subscribeToCollectionAnswersSpy.calls[0].args[0]).toBe(path);
+      expect(mockFirestore.subscribeToCollectionAnswersSpy.calls[0].args[1])
         .toEqual({ orderBy: [{ field: 'order', direction: 'asc' }] });
     });
   });
@@ -610,7 +610,7 @@ describe('CategoryService', () => {
     for (const code of ['unavailable', 'aborted', 'permission-denied']) {
       it(`a listener that fails ${code === 'unavailable' ? 'before' : 'after'} its answer completes quietly: ${code}`, async () => {
         const live = code === 'unavailable' ? failingListener<Category>() : failingListener([stored]);
-        spyOn(mockFirestore, 'subscribeToCollection').and.returnValue(live.stream);
+        spyOn(mockFirestore, 'subscribeToCollectionAnswers').and.returnValue(live.answers);
         const heard = subscribe();
         const shown = service.categories();
         expect(shown.some(c => c.id === 'custom-1'))
@@ -636,7 +636,7 @@ describe('CategoryService', () => {
     for (const [code, failed] of [['unavailable', true], ['aborted', false], ['permission-denied', false]] as const) {
       it(`says, inside the subscriber's own complete, whether the stop was a failure: ${code}`, () => {
         const live = failed ? failingListener<Category>() : failingListener([stored]);
-        spyOn(mockFirestore, 'subscribeToCollection').and.returnValue(live.stream);
+        spyOn(mockFirestore, 'subscribeToCollectionAnswers').and.returnValue(live.answers);
         const read: boolean[] = [];
         service.loadCategories().subscribe({ complete: () => read.push(service.lastStopFailed) });
         const shown = service.categories();
@@ -652,7 +652,7 @@ describe('CategoryService', () => {
     it('lets each of two callers read its own stop: the first a failure, the second an abort', () => {
       const first = failingListener<Category>();
       const second = failingListener([stored]);
-      spyOn(mockFirestore, 'subscribeToCollection').and.returnValues(first.stream, second.stream);
+      spyOn(mockFirestore, 'subscribeToCollectionAnswers').and.returnValues(first.answers, second.answers);
       const read: { first: boolean[]; second: boolean[] } = { first: [], second: [] };
       service.loadCategories().subscribe({ complete: () => read.first.push(service.lastStopFailed) });
       service.loadCategories().subscribe({ complete: () => read.second.push(service.lastStopFailed) });
@@ -669,7 +669,7 @@ describe('CategoryService', () => {
 
     it('a fault in its own projection still reaches the subscriber, as a defect and not a stopped read', async () => {
       const live = failingListener(null as unknown as Category[]);
-      spyOn(mockFirestore, 'subscribeToCollection').and.returnValue(live.stream);
+      spyOn(mockFirestore, 'subscribeToCollectionAnswers').and.returnValue(live.answers);
 
       const heard = subscribe();
       await settle();
@@ -683,8 +683,8 @@ describe('CategoryService', () => {
       const added = createCategory({ id: 'custom-2', name: 'Garden', order: 10000 });
       const first = failingListener([stored]);
       const second = failingListener([stored, added]);
-      const opens = spyOn(mockFirestore, 'subscribeToCollection')
-        .and.returnValues(first.stream, second.stream);
+      const opens = spyOn(mockFirestore, 'subscribeToCollectionAnswers')
+        .and.returnValues(first.answers, second.answers);
       const before = subscribe();
       first.fail(failure('aborted'));
       await settle();
@@ -775,8 +775,8 @@ describe('CategoryService', () => {
 
   describe('a read held through a late stop', () => {
     it('keeps the categories, marks them stale and takes newer ones from a refresh', () => {
-      const told = expectHeldThroughALateStop<Category, Category[]>({
-        listener: spyOn(mockFirestore, 'subscribeToCollection'),
+      const told = expectHeldUntilTheServerAnswers<Category, Category[]>({
+        listener: spyOn(mockFirestore, 'subscribeToCollectionAnswers'),
         read: () => service.loadCategories(),
         first: [createCategory({ id: 'custom-1', name: 'Hobbies', order: 9999 })],
         newer: [createCategory({ id: 'custom-1', name: 'Hobbies', order: 9999 }), createCategory({ id: 'custom-2', name: 'Pets', order: 10000 })],

@@ -6,6 +6,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import {
   accessibleName,
   provideNoMotion,
+  actionButtonKind,
   actionRowLook,
   expectNotStacked,
   expectSharedRow,
@@ -227,15 +228,6 @@ describe('OnboardingDialogComponent', () => {
   });
 
   describe('one filled button a step (real template)', () => {
-    const kindOf = (button: HTMLElement): string =>
-      button.classList.contains('mat-mdc-unelevated-button')
-        ? 'filled'
-        : button.classList.contains('mat-mdc-outlined-button')
-          ? 'stroked'
-          : button.classList.contains('mat-mdc-button')
-            ? 'text'
-            : 'other';
-
     const buttons = (): HTMLButtonElement[] =>
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.mat-mdc-button-base'));
 
@@ -245,12 +237,12 @@ describe('OnboardingDialogComponent', () => {
         const name = ['next-action', 'done-action', 'back-action', 'skip-action', 'start-add', 'start-scan'].find(c =>
           button.classList.contains(c)
         );
-        if (name) found[name] = kindOf(button);
+        if (name) found[name] = actionButtonKind(button);
       }
       return found;
     };
 
-    const filled = (): string[] => buttons().filter(button => kindOf(button) === 'filled').map(button => button.className);
+    const filled = (): string[] => buttons().filter(button => actionButtonKind(button) === 'filled').map(button => button.className);
 
     function goTo(step: number): void {
       while (component.step() < step) component.next();

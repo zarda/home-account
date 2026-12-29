@@ -29,6 +29,7 @@ import {
   styleRules,
   summarizeViolations,
   withTheme,
+  needsMotion,
 } from '../../../core/services/testing';
 import { dialogSize } from '../../../core/config/dialog.config';
 
@@ -224,18 +225,166 @@ describe('HeaderComponent', () => {
       });
     }
 
+    for (const key of ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'End', 'Home', ' ']) {
+      it(`leaves the page where a reader's own press of ${key === ' ' ? 'Space' : key} scrolled it in between`, () => {
+        const el = arriveWith();
+
+        el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(300);
+      });
+    }
+
+    for (const [name, init] of [
+      ['the Enter that followed the link', { key: 'Enter' }],
+      ['a Tab', { key: 'Tab' }],
+      ['a letter', { key: 'j' }],
+      ['an arrow down with Alt held, which opens a choice and scrolls no page', { key: 'ArrowDown', altKey: true }],
+      ['Home with Alt held, the browser\'s own', { key: 'Home', altKey: true }],
+      ['Home with Ctrl held', { key: 'Home', ctrlKey: true }],
+    ] as const) {
+      it(`still resets after ${name}, which scrolls nothing`, () => {
+        const el = arriveWith();
+
+        el.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(0);
+      });
+    }
+
+    for (const tag of ['input', 'textarea', 'select']) {
+      it(`still resets after an arrow or a Space pressed in a ${tag}, which moves a caret or a choice and no page`, () => {
+        const el = arriveWith();
+        const field = el.appendChild(document.createElement(tag));
+
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(0);
+      });
+    }
+
+    it('still resets after an arrow or a Space pressed in editable content, which moves a caret there', () => {
+      const el = arriveWith();
+      const editable = el.appendChild(document.createElement('div'));
+      editable.setAttribute('contenteditable', 'true');
+      const inside = editable.appendChild(document.createElement('span'));
+
+      inside.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      inside.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      el.scrollTop = 300;
+      TestBed.tick();
+
+      expect(el.scrollTop).toBe(0);
+    });
+
+    it('hears a scrolling key in content that is marked as not editable', () => {
+      const el = arriveWith();
+      const fixed = el.appendChild(document.createElement('div'));
+      fixed.setAttribute('contenteditable', 'false');
+
+      fixed.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
+      el.scrollTop = 300;
+      TestBed.tick();
+
+      expect(el.scrollTop).toBe(300);
+    });
+
+    for (const [name, tag, role] of [
+      ['a button, which Space presses', 'button', null],
+      ['a combobox, whose arrows change its choice', 'div', 'combobox'],
+      ['a listbox, whose arrows move its option', 'div', 'listbox'],
+      ['a menu, whose arrows move its item', 'div', 'menu'],
+      ['a menu item', 'div', 'menuitem'],
+      ['a checked menu item', 'div', 'menuitemradio'],
+      ['a tab, whose arrows change the tab', 'div', 'tab'],
+    ] as const) {
+      it(`still resets after an arrow, an End or a Space pressed on ${name}`, () => {
+        const el = arriveWith();
+        const widget = el.appendChild(document.createElement(tag));
+        if (role) widget.setAttribute('role', role);
+        const inside = widget.appendChild(document.createElement('span'));
+
+        widget.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        inside.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        inside.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(0);
+      });
+    }
+
+    for (const [name, tag, role] of [
+      ['a button', 'button', null],
+      ['a tab', 'div', 'tab'],
+    ] as const) {
+      for (const key of ['PageDown', 'PageUp']) {
+        it(`hears ${key} pressed on ${name}, which keeps Space and the arrows and leaves that key to the page`, () => {
+          const el = arriveWith();
+          const widget = el.appendChild(document.createElement(tag));
+          if (role) widget.setAttribute('role', role);
+          const inside = widget.appendChild(document.createElement('span'));
+
+          inside.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+          el.scrollTop = 300;
+          TestBed.tick();
+
+          expect(el.scrollTop).toBe(300);
+        });
+      }
+    }
+
+    for (const [name, tag, role] of [
+      ['a field', 'input', null],
+      ['a listbox, whose Page Down moves its option', 'div', 'listbox'],
+      ['a menu item, a button inside a menu', 'button', 'menuitem'],
+      ['a combobox drawn as a button', 'button', 'combobox'],
+    ] as const) {
+      it(`still resets after Page Down pressed on ${name}`, () => {
+        const el = arriveWith();
+        const widget = el.appendChild(document.createElement(tag));
+        if (role) widget.setAttribute('role', role);
+
+        widget.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(0);
+      });
+    }
+
+    for (const [name, tag] of [['a heading that took the arrival\'s focus', 'h1'], ['a link', 'a']] as const) {
+      it(`hears a scrolling key pressed on ${name}`, () => {
+        const el = arriveWith();
+        const plain = el.appendChild(document.createElement(tag));
+
+        plain.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        el.scrollTop = 300;
+        TestBed.tick();
+
+        expect(el.scrollTop).toBe(300);
+      });
+    }
+
     it("stops listening for the reader's scroll once the render has run, and when the header goes first", () => {
       const removed = spyOn(document, 'removeEventListener').and.callThrough();
       const types = (): string[] => removed.calls.allArgs().map(([type]) => type);
 
       arriveWith();
       TestBed.tick();
-      expect(types()).withContext('after the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
+      expect(types()).withContext('after the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove', 'keydown']));
 
       routerEvents.next(new NavigationEnd(2, '/reports', '/reports'));
       removed.calls.reset();
       fixture.destroy();
-      expect(types()).withContext('destroyed before the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove']));
+      expect(types()).withContext('destroyed before the render').toEqual(jasmine.arrayContaining(['wheel', 'touchmove', 'keydown']));
     });
   });
 
@@ -545,6 +694,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
 
     for (const [name, selector, words] of TOOLTIPPED) {
       it(`keeps the tooltip of ${name} shut while the header slides back, and opens it below its button once the slide has ended, the button answering a hit test at its centre`, async () => {
+        needsMotion();
         const button = control(selector);
         expect(heldShut()).withContext('the three tooltips disabled, the header away').toEqual([true, true, true]);
 
@@ -578,13 +728,14 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it("opens the tooltip below its button under the app's reduced-motion class, whose 0.01ms slide still comes to rest", async () => {
+      needsMotion();
       const root = document.documentElement;
       root.classList.add('reduced-motion');
       try {
         const button = control('.palette-button');
-        expect(parseFloat(getComputedStyle(host()).transitionDuration))
-          .withContext("the host's transition, in seconds, under the reduced-motion class")
-          .toBeLessThan(0.001);
+        const seconds = parseFloat(getComputedStyle(host()).transitionDuration);
+        expect(seconds).withContext("the host's transition, in seconds, under the reduced-motion class").toBeLessThan(0.001);
+        expect(seconds).withContext("the host's transition, in seconds: the app's 0.01ms, a slide that still runs").toBeGreaterThan(0);
 
         focus(button);
         await afterTwoFrames();
@@ -599,6 +750,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it("stays shut for a dispatched transitionend that is not the header's own slide: one from inside the header, for transform or for opacity, or the host's for another property, while the header is away and while it slides back", async () => {
+      needsMotion();
       const button = control('.menu-button');
       const ripple = button.querySelector('.mat-mdc-button-persistent-ripple') as HTMLElement;
       const end = (target: Element, propertyName: string) =>
@@ -625,6 +777,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('stays shut when the header leaves again before its slide back has ended, through the end of the slide that takes it away', async () => {
+      needsMotion();
       const slidesEnded: string[] = [];
       host().addEventListener('transitionend', event => {
         if (event.target === host()) slidesEnded.push(event.propertyName);
@@ -644,6 +797,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('stays shut when the slide that took the header away ends, by a dispatched transitionend, after focus has asked for the header back and before the render that brings it back, as when the app coalesces the change detection an event starts', async () => {
+      needsMotion();
       fixture.autoDetectChanges(false);
       const button = control('.menu-button');
 
@@ -663,6 +817,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('opens the tooltip below its button when the slide back is cancelled without ending, its transition taken off the host half-way, and no transitionend comes', async () => {
+      needsMotion();
       const heard: string[] = [];
       for (const type of ['transitionend', 'transitioncancel'] as const) {
         host().addEventListener(type, event => {
@@ -685,6 +840,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('stays shut when a return interrupts the slide that takes the header away: the cancel of that slide is heard with the slide back already running, and rests nothing', async () => {
+      needsMotion();
       const button = control('.menu-button');
       focus(button);
       await endSlide();
@@ -716,6 +872,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it("stays shut for a dispatched transitioncancel that is not the header's own slide, with no slide for the host to report: one from inside the header, for transform or for opacity, or the host's for another property; the host's own for transform then rests it", async () => {
+      needsMotion();
       const button = control('.menu-button');
       const ripple = button.querySelector('.mat-mdc-button-persistent-ripple') as HTMLElement;
       const cancel = (target: Element, propertyName: string) =>
@@ -737,6 +894,7 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
     });
 
     it('stays shut for a cancel heard while the header leaves again, the one of the slide back it interrupts and a dispatched one with no slide for the host to report', async () => {
+      needsMotion();
       const cancelled: string[] = [];
       host().addEventListener('transitioncancel', event => {
         if (event.target === host()) cancelled.push(event.propertyName);

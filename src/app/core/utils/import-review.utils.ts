@@ -449,6 +449,25 @@ export function joinSentences(
 }
 
 /**
+ * The first of two sentences as joinSentences leaves it, with the stop and
+ * the space that go before `next`, for a template that draws the second in
+ * an element of its own: the two then read as joinSentences would have
+ * written them. A failed state's alert on a gone client in the native app
+ * says what could not be loaded and then to open the app again, and the
+ * first of those carries no stop of its own in some catalogs, so the two
+ * were read out as one run of words. `lead` alone when nothing follows it.
+ */
+export function sentenceLead(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  lead: string,
+  next: string,
+): string {
+  if (!lead || !next) return lead;
+  const joined = joinSentences(t, lead, next);
+  return joined.slice(0, joined.length - next.length);
+}
+
+/**
  * Where a sentence ends: at a full-width stop wherever it stands, since
  * Japanese and Chinese put no space after one, and at a Latin stop only
  * before whitespace or the end, so the dots inside a figure or a dotted

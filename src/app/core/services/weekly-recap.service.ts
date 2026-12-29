@@ -27,6 +27,7 @@ import {
   effectiveRagLevel,
   weeklyRecapEnabled,
 } from '../../models';
+import { swallowed } from '../utils/swallowed.utils';
 
 /** Where a composition, or a narrative, has got to. */
 export type RecapStatus = 'idle' | 'loading' | 'ready' | 'failed';
@@ -333,7 +334,8 @@ export class WeeklyRecapService {
     try {
       localStorage.setItem(
         weeklyRecapStorageKeys(userId).narrative, JSON.stringify({ key, text }));
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a refused write costs one request next visit, never the narrative');
     }
   }
 

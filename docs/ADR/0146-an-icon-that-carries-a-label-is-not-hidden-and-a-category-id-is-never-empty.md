@@ -138,6 +138,12 @@ amount flag on the import review card
 (`transaction-preview-table.component.html`) has the same shape and the same
 defect and is fixed with them.
 
+*2026-12-29: superseded for the card's amount flag at rest by
+[0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
+it is a hidden mark again, inside the amount button, whose name now says its
+sentence. Beside an open amount field it is still the named image this
+record made it.*
+
 **The issue's rules line numbers label budgets and recurring the wrong way
 round.** It reads "recurring rules (`:145`, `:160`) and budgets (`:307`,
 `:323`)"; `:145`/`:160` are budgets and `:307`/`:323` are recurring. The fix

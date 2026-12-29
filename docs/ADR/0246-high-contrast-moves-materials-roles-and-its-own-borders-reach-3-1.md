@@ -665,18 +665,33 @@ tree being `main`.
 - **The divider helper reads colour only.** It does not read that a
   border has a width or that a box is 1px tall, and it drops alpha. A
   divider that lost its width would pass.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  `edgeWidth` reads the line's thickness, held at 1px or more in
+  every palette. It still drops alpha.*
 - **Two opt-out cards are held only through the generic host.** The
   budget progress card and import history set the property and draw
   `--border-primary`, which the gate scores; no case in their own specs
   reads their one edge. `high-contrast.spec.ts`'s own-border card stands
   for them.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  each card's own spec reads its one edge.*
 - **The camera screen's two boxes** in `--mat-sys-outline-variant` firm
   with the role and are read by no case.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  the camera's spec reads both in every palette.*
 - **The self-test row *no edge row is also scored or exempt under the
   same name* checks scored pairs only.** Two edge rows share a name with
   `EXEMPT` rows by design, and the title says more than the row checks.
   No self-test runs the production table against a regressed value, and
   the edge count is a second report line, not summed into the first.
+  *Narrowed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  the self-test runs the production table over the stylesheet and
+  over each border put back to its plain value. The title and the second
+  report line are as they were.*
 - **`contrast:check` reads declared values.** It cannot score a pair
   painted in Material's roles; those are held by the cases above, not by
   the gate.

@@ -52,7 +52,12 @@ import { withAppCascade } from './core/services/testing/app-cascade';
         <mat-card-content>Outlined</mat-card-content>
       </mat-card>
       <mat-card class="own-border">
-        <mat-card-content>Own border</mat-card-content>
+        <mat-card-content>
+          Own border
+          <mat-card class="nested">
+            <mat-card-content>Nested</mat-card-content>
+          </mat-card>
+        </mat-card-content>
       </mat-card>
       <mat-progress-bar class="page-bar" mode="determinate" [value]="40" />
       <div class="buttons">
@@ -93,6 +98,13 @@ const MATERIAL_DISABLED_OUTLINE = 'color-mix(in srgb, var(--mat-sys-on-surface) 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 const HIGH_CONTRAST = PALETTES.filter(({ classes }) => classes.includes('high-contrast'));
 const PLAIN = PALETTES.filter(({ classes }) => !classes.includes('high-contrast'));
+
+/** The rules of one kind in the global stylesheet, top level only. */
+function styleRulesOfKind<T extends CSSRule>(kind: abstract new (...args: never[]) => T): T[] {
+  const link = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'))
+    .find(node => new URL(node.href).pathname.endsWith('/styles.css'));
+  return Array.from(link?.sheet?.cssRules ?? []).filter((rule): rule is T => rule instanceof kind);
+}
 
 describe('high contrast, over Material', () => {
   let fixture: ComponentFixture<HighContrastHostComponent>;
@@ -154,6 +166,35 @@ describe('high contrast, over Material', () => {
         });
       }
     });
+  });
+
+  it('keeps the edge of a card nested in one that opts out, since the opt-out is its own card\'s and is not inherited', () => {
+    withAppCascade(() => {
+      for (const { name, classes } of HIGH_CONTRAST) {
+        inPalette(classes, () => {
+          expect(after(el('.own-border')).borderTopColor)
+            .withContext(`${name}: the card that opts out`)
+            .toBe(TRANSPARENT);
+          const edge = after(el('.nested'));
+          expect(edge.borderTopStyle).withContext(`${name}: the nested card's edge, its style`).toBe('solid');
+          expectFirm(edge.borderTopColor, "the nested card's edge", name);
+          expect(edge.borderTopColor)
+            .withContext(`${name}: the nested card's edge, the elevated card's`)
+            .toBe(after(el('.elevated')).borderTopColor);
+          expect(getComputedStyle(el('.nested')).getPropertyValue('--high-contrast-card-edge'))
+            .withContext(`${name}: the opt-out, as the nested card reads it`)
+            .toBe('');
+        });
+      }
+    });
+  });
+
+  it('registers the opt-out as a property that does not inherit and has no value of its own, so the edge falls back to --border-primary', () => {
+    const registered = styleRulesOfKind(CSSPropertyRule).filter(rule => rule.name === '--high-contrast-card-edge');
+    expect(registered.length).withContext('one @property rule for it in the global sheet').toBe(1);
+    expect(registered[0]?.inherits).withContext('inherits').toBeFalse();
+    expect(registered[0]?.syntax).withContext('any value, so none is its initial one').toBe('*');
+    expect(registered[0]?.initialValue ?? null).withContext('no initial value').toBeNull();
   });
 
   it("firms an outlined card's border, Material's outline-variant hairline", () => {

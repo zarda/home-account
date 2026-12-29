@@ -383,8 +383,21 @@ describe('HouseholdSetupComponent', () => {
       expect(row.querySelector('button.invite-decline')).not.toBeNull();
     });
 
-    it('names each invite’s buttons by its household, and describes them by nothing that repeats the household', () => {
+    it('names each invite’s buttons by its household and its inviter, and describes them by nothing that repeats either', () => {
       receivedInvites.set([invite()]);
+      render();
+
+      const row = inviteRows()[0];
+      const name = JSON.stringify({ name: 'The Lins', inviter: 'Alex Lin' });
+      for (const [selector, key] of [['button.invite-accept', 'acceptNamedFrom'], ['button.invite-decline', 'declineNamedFrom']]) {
+        const control = row.querySelector(selector);
+        expect(control?.getAttribute('aria-label')).withContext(selector).toBe(`household.setup.${key}:${name}`);
+        expect(control?.hasAttribute('aria-describedby')).withContext(selector).toBeFalse();
+      }
+    });
+
+    it('names the buttons of an invite whose inviter gave no name by its household alone', () => {
+      receivedInvites.set([invite({ inviterName: '  ' })]);
       render();
 
       const row = inviteRows()[0];
@@ -415,6 +428,7 @@ describe('HouseholdSetupComponent', () => {
           receivedInvites.set([invite(), invite({ householdId: 'h2', householdName: 'Flat 4B', inviterName: 'Sam' })]);
           renderIn(l);
           const households = ['The Lins', 'Flat 4B'];
+          const inviters = ['Alex Lin', 'Sam'];
           expect(inviteRows().length).withContext('both invites').toBe(2);
 
           inviteRows().forEach((row, i) => {
@@ -429,9 +443,20 @@ describe('HouseholdSetupComponent', () => {
               expect(accessibleDescription(control!))
                 .withContext(`"${name}" is described by nothing that repeats ${households[i]}`)
                 .toBe('');
-              expect(name).toBe(strict(`household.setup.${key}Named`, { name: households[i] }));
+              expect(name).toBe(strict(`household.setup.${key}NamedFrom`, { name: households[i], inviter: inviters[i] }));
+              expect(name).withContext(`"${name}" names ${inviters[i]}`).toContain(inviters[i]);
             }
           });
+        });
+
+        it(`tells two invites from households of one name apart by their inviters, on Accept and on Decline, in ${l}`, () => {
+          receivedInvites.set([invite(), invite({ householdId: 'h2', inviterName: 'Sam' })]);
+          renderIn(l);
+
+          for (const selector of ['button.invite-accept', 'button.invite-decline']) {
+            const names = inviteRows().map(row => accessibleName(row.querySelector<HTMLButtonElement>(selector)!));
+            expect(new Set(names).size).withContext(names.join(' | ')).toBe(2);
+          }
         });
       }
     });

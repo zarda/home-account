@@ -36,6 +36,7 @@ import {
   remindersEnabled,
   weeklyRecapEnabled,
 } from '../../models';
+import { swallowed } from '../utils/swallowed.utils';
 
 /** Where this device records what it has already raised, per account. */
 export function reminderSentStorageKey(userId: string): string {
@@ -67,7 +68,8 @@ export function clearReminderDeviceState(userId: string): void {
   try {
     localStorage.removeItem(reminderSentStorageKey(userId));
     localStorage.removeItem(reminderLanguageStorageKey(userId));
-  } catch {
+  } catch (error) {
+    swallowed(error, 'a store that refuses removal refuses reads too, so a later session has nothing to act on');
   }
 }
 
@@ -269,7 +271,8 @@ export class ReminderService {
   private writeBookedLanguage(userId: string, language: string): void {
     try {
       localStorage.setItem(reminderLanguageStorageKey(userId), language);
-    } catch {
+    } catch (error) {
+      swallowed(error, 'a refused write costs a second booking at the next start, in the same words');
     }
   }
 
@@ -357,7 +360,8 @@ export class ReminderService {
     try {
       const cancelled = await this.prunePending(new Set());
       if (userId) this.forgetDelivered(userId, cancelled);
-    } catch {
+    } catch (error) {
+      swallowed(error, 'reminders are a convenience: an absent plugin or a refused cancel must never surface');
     }
   }
 
@@ -787,7 +791,8 @@ export class ReminderService {
         );
         this.forgetDelivered(userId, cancelled);
       }
-    } catch {
+    } catch (error) {
+      swallowed(error, 'reminders are a convenience: an absent plugin or a refused call must never surface');
     }
   }
 
@@ -930,7 +935,8 @@ export class ReminderService {
   private writeSentLog(userId: string, log: Record<string, number>): void {
     try {
       localStorage.setItem(reminderSentStorageKey(userId), JSON.stringify(log));
-    } catch {
+    } catch (error) {
+      swallowed(error, 'private mode and a full quota throw here, at the cost of at most one repeat in a later session');
     }
   }
 

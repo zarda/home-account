@@ -34,7 +34,13 @@ import { EmptyStateComponent } from '../../../shared/components/empty-state/empt
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
 import { NotificationService } from '../../../core/services/notification.service';
-import { FocusContext, focusWhenRendered, pageHeadingOf } from '../../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+  pageHeadingOf,
+} from '../../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../../core/config/dialog.config';
 
 @Component({
@@ -106,7 +112,6 @@ export class CategoryManagerComponent implements OnInit {
       if (!leaving || this.filteredCategories.some(category => category.id === leaving.id)) return;
       untracked(() => this.focusPastDeleted(leaving.index));
     });
-    this.destroyRef.onDestroy(() => this.heldWatch?.abort());
   }
 
   /**
@@ -157,17 +162,11 @@ export class CategoryManagerComponent implements OnInit {
   }
 
   /**
-   * What focus was stood on as Retry was pressed, for the landing after the
-   * read to move it on from: null when Retry was not pressed, or the manager
+   * The hold the last Retry made (holdFocusWhenRendered), for the landing
+   * after the read to end: null when Retry was not pressed, or the manager
    * is drawn in no panel and on no page.
    */
-  private heldOn: HTMLElement | null = null;
-
-  /**
-   * Ends the watch for focus leaving what is held (holdFocusOnPanelHeader):
-   * null when nothing is watched.
-   */
-  private heldWatch: AbortController | null = null;
+  private hold: FocusHold | null = null;
 
   /**
    * Stands focus on the header of the panel the manager is drawn in as the
@@ -182,54 +181,37 @@ export class CategoryManagerComponent implements OnInit {
    *
    * The header is a tab stop, as a page's heading is not, so a reader who
    * tabs away while the read is out can come back to it, and focus found on
-   * it at the landing would be taken for the hold and moved. The header is
-   * therefore let go the first time focus leaves it: whoever is on it after
-   * that chose it, and stays. Standing focus on it leaves nothing, so the
-   * hold does not end itself; a window that loses focus leaves the header
-   * the document's active element, and is not taken for the reader leaving.
-   * The watch ends there, as the landing is queued, at the next Retry and
-   * with the component.
+   * it at the landing would be taken for the hold and moved. The hold keeps
+   * whose focus it is, as every page's now does: it is let go the first
+   * time focus leaves the header, and never stands where the press held
+   * focus elsewhere, so whoever is on the header by their own doing stays.
    */
   private holdFocusOnPanelHeader(): void {
     const { host } = this.focus;
     const header = host.closest('mat-expansion-panel')?.querySelector<HTMLElement>('mat-expansion-panel-header');
     const held = header ?? pageHeadingOf(host);
-    this.heldWatch?.abort();
-    this.heldWatch = null;
-    this.heldOn = held;
-    if (!held) return;
-    const watch = new AbortController();
-    this.heldWatch = watch;
-    held.addEventListener(
-      'focusout',
-      event => {
-        if (event.target !== held || held.ownerDocument.activeElement === held) return;
-        if (this.heldOn === held) this.heldOn = null;
-        watch.abort();
-      },
-      { signal: watch.signal }
-    );
-    focusWhenRendered(this.focus, held, { onlyIfDropped: true, preventScroll: true });
+    this.hold?.release();
+    this.hold = held && holdFocusWhenRendered(this.focus, held);
   }
 
   /**
    * Once the read a Retry opened has landed, focus, held on the panel's
    * header meanwhile, goes to the first row's menu button; with no row, to the
    * empty state's Add category; and to the Retry again if the read failed
-   * again. Focus the reader has put anywhere else stays there. The header
-   * held is let go as the landing is queued, so no later landing moves focus
-   * from it, and a header the reader left meanwhile was let go already: one
-   * who came back to it is left on it.
+   * again. Focus the reader has put anywhere else stays there. The hold is
+   * let go as the landing is queued, so no later landing moves focus from
+   * the header, and a header the reader left meanwhile was let go already:
+   * one who came back to it is left on it. A landing out of view is focused
+   * where it stands while the place the Retry was pressed from is still in
+   * view.
    */
   private focusAfterRetry(): void {
-    const from = this.heldOn;
-    this.heldOn = null;
-    this.heldWatch?.abort();
-    this.heldWatch = null;
+    const held = this.hold;
+    this.hold = null;
     focusWhenRendered(
       this.focus,
       ['.categories-list button[aria-haspopup="menu"]', 'app-empty-state button', '.load-failed-landing'],
-      { onlyIfDropped: true, from }
+      { onlyIfDropped: true, held }
     );
   }
 

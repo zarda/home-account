@@ -113,6 +113,7 @@ describe('Add affordance (transactions header FAB + bottom nav)', () => {
       reset: jasmine.createSpy('reset').and.resolveTo(undefined),
       refresh: jasmine.createSpy('refresh').and.resolveTo(undefined),
       jumpTo: jasmine.createSpy('jumpTo').and.resolveTo(undefined),
+      settled: jasmine.createSpy('settled').and.resolveTo(undefined),
       isInLoadedRange: jasmine.createSpy('isInLoadedRange').and.returnValue(true),
       requestScrollTo: jasmine.createSpy('requestScrollTo'),
     };

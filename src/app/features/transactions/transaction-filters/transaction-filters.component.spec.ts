@@ -50,6 +50,8 @@ import {
   summarizeViolations,
   tokenValue,
   withTheme,
+  insideEndPast,
+  scrollToInlineEnd,
 } from '../../../core/services/testing';
 
 describe('TransactionFiltersComponent', () => {
@@ -2356,8 +2358,9 @@ describe('TransactionFiltersComponent', () => {
      * Lays the card out `width` px wide in Verdana, and gives back the row, Custom and the row's end
      * padding. Karma serves no web font, so each case compares boxes it reads, never a width in px.
      */
-    const layOutRow = (width: number) => {
+    const layOutRow = (width: number, dir: 'ltr' | 'rtl' = 'ltr') => {
       const host = fixture.nativeElement as HTMLElement;
+      host.dir = dir;
       Object.assign(host.style, { display: 'block', width: `${width}px` });
       pinFieldFace();
       const row = host.querySelector<HTMLElement>('.quick-filters')!;
@@ -2365,35 +2368,35 @@ describe('TransactionFiltersComponent', () => {
       return { host, row, custom, endPadding: parseFloat(getComputedStyle(row).paddingInlineEnd) };
     };
 
-    /** How far the row's inside runs past Custom's end edge and its own end padding, px. */
-    const pastCustom = ({ row, custom, endPadding }: ReturnType<typeof layOutRow>) => {
-      const insideEnd = row.getBoundingClientRect().left + row.clientLeft + row.clientWidth;
-      return insideEnd - custom.getBoundingClientRect().right - endPadding;
-    };
+    /** How far the row's inside runs past Custom's end edge and its own end padding, px, by the row's direction. */
+    const pastCustom = ({ row, custom, endPadding }: ReturnType<typeof layOutRow>) => insideEndPast(row, custom) - endPadding;
 
-    it('scrolls nothing in the narrowest card that holds every quick filter', () => {
-      const WIDE_PX = 1200;
-      const laid = layOutRow(WIDE_PX);
-      const spare = pastCustom(laid);
-      expect(spare).withContext(`room after Custom in a ${WIDE_PX}px card, which this case takes away`).toBeGreaterThan(1);
+    for (const dir of ['ltr', 'rtl'] as const) {
+      it(`scrolls nothing in the narrowest card that holds every quick filter, read ${dir}`, () => {
+        const WIDE_PX = 1200;
+        const laid = layOutRow(WIDE_PX, dir);
+        const spare = pastCustom(laid);
+        expect(spare).withContext(`room after Custom in a ${WIDE_PX}px card, which this case takes away`).toBeGreaterThan(1);
 
-      laid.host.style.width = `${WIDE_PX - Math.floor(spare)}px`;
+        laid.host.style.width = `${WIDE_PX - Math.floor(spare)}px`;
 
-      const left = pastCustom(laid);
-      expect(left).withContext('room after Custom, none short').toBeGreaterThanOrEqual(0);
-      expect(left).withContext('room after Custom, under a pixel').toBeLessThan(1);
-      expect(laid.row.scrollWidth).withContext('the row: scrollWidth against clientWidth').toBe(laid.row.clientWidth);
-    });
+        const left = pastCustom(laid);
+        expect(left).withContext('room after Custom, none short').toBeGreaterThanOrEqual(0);
+        expect(left).withContext('room after Custom, under a pixel').toBeLessThan(1);
+        expect(laid.row.scrollWidth).withContext('the row: scrollWidth against clientWidth').toBe(laid.row.clientWidth);
+      });
 
-    it("ends its scroll at Custom's end edge in the 280px card a 320px window leaves", () => {
-      const laid = layOutRow(280);
-      expect(laid.row.scrollWidth).withContext('the row, wider than its card leaves it').toBeGreaterThan(laid.row.clientWidth);
+      it(`ends its scroll at Custom's end edge in the 280px card a 320px window leaves, read ${dir}`, () => {
+        const laid = layOutRow(280, dir);
+        expect(getComputedStyle(laid.row).direction).withContext("the row's direction").toBe(dir);
+        expect(laid.row.scrollWidth).withContext('the row, wider than its card leaves it').toBeGreaterThan(laid.row.clientWidth);
 
-      laid.row.scrollLeft = laid.row.scrollWidth;
+        const moved = scrollToInlineEnd(laid.row);
 
-      expect(laid.row.scrollLeft).withContext('the row, scrolled to its end').toBeGreaterThan(0);
-      expect(Math.abs(pastCustom(laid))).withContext("the row's inside past Custom at the end of its scroll, px").toBeLessThanOrEqual(1);
-    });
+        expect(moved).withContext('the row, scrolled to its end').toBeGreaterThan(0);
+        expect(Math.abs(pastCustom(laid))).withContext("the row's inside past Custom at the end of its scroll, px").toBeLessThanOrEqual(1);
+      });
+    }
 
     it("keeps the panel's own From and To calendars' hosts displayed, while the row takes its three out of its line", () => {
       component.expanded.set(true);

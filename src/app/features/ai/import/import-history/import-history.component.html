@@ -43,7 +43,7 @@
             <mat-icon mat-card-avatar [class]="getStatusClass(item.status)">
               {{ getStatusIcon(item.status) }}
             </mat-icon>
-            <h2 mat-card-title>{{ item.fileName }}</h2>
+            <h2 mat-card-title>{{ recordName(item) }}</h2>
             <mat-card-subtitle>
               {{ formatDay(item.importedAt) }} <span class="imported-time">{{ formatTimeOfDay(item.importedAt) }}</span>
             </mat-card-subtitle>
@@ -59,13 +59,13 @@
                 <div class="stat income">
                   <span class="label">{{ 'common.income' | translate }}</span>
                   @for (line of totalLines(item, 'income'); track $index) {
-                    <span class="value" appFitText>{{ line }}</span>
+                    <span class="value" appFitText="lines">{{ line }}</span>
                   }
                 </div>
                 <div class="stat expense">
                   <span class="label">{{ 'common.expense' | translate }}</span>
                   @for (line of totalLines(item, 'expenses'); track $index) {
-                    <span class="value" appFitText>{{ line }}</span>
+                    <span class="value" appFitText="lines">{{ line }}</span>
                   }
                 </div>
                 @if (item.duplicatesSkipped > 0) {
@@ -150,7 +150,7 @@
               <button
                 mat-button
                 (click)="openTransaction(item.transactionIds![0])"
-                [attr.aria-label]="'import.viewTransactionFrom' | translate: { name: item.fileName, date: formatDate(item.importedAt) }"
+                [attr.aria-label]="'import.viewTransactionFrom' | translate: { name: recordName(item), date: formatDate(item.importedAt) }"
               >
                 <mat-icon>open_in_new</mat-icon>
                 {{ 'import.viewTransaction' | translate }}
@@ -161,7 +161,7 @@
                 [matMenuTriggerFor]="txMenu"
                 [attr.aria-label]="
                   'import.viewTransactionsFrom'
-                    | translate: { count: item.transactionIds!.length, name: item.fileName, date: formatDate(item.importedAt) }
+                    | translate: { count: item.transactionIds!.length, name: recordName(item), date: formatDate(item.importedAt) }
                 "
               >
                 <mat-icon>open_in_new</mat-icon>
@@ -180,7 +180,7 @@
               color="warn"
               class="record-delete"
               (click)="deleteHistory(item)"
-              [attr.aria-label]="'import.deleteFromHistory' | translate: { name: item.fileName, date: formatDate(item.importedAt) }"
+              [attr.aria-label]="'import.deleteFromHistory' | translate: { name: recordName(item), date: formatDate(item.importedAt) }"
             >
               <mat-icon>delete</mat-icon>
               {{ 'common.delete' | translate }}

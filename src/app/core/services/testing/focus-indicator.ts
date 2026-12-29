@@ -339,6 +339,124 @@ function cutBy(from: Element, box: DOMRectReadOnly): string[] {
   return cut;
 }
 
+/** A box with one radius a corner, as a rounded clip or a rounded line is read. */
+export interface RoundedBox {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  /** Top left, top right, bottom right, bottom left, px. */
+  readonly radii: readonly [number, number, number, number];
+}
+
+/** Whether `point` lies inside `box`, its rounded corners counted, with half a pixel's grace. */
+function insideRounded(box: RoundedBox, x: number, y: number): boolean {
+  const grace = 0.5;
+  if (x < box.left - grace || x > box.right + grace || y < box.top - grace || y > box.bottom + grace) return false;
+  const centres: readonly [number, number, boolean, boolean][] = [
+    [box.left + box.radii[0], box.top + box.radii[0], x < box.left + box.radii[0], y < box.top + box.radii[0]],
+    [box.right - box.radii[1], box.top + box.radii[1], x > box.right - box.radii[1], y < box.top + box.radii[1]],
+    [box.right - box.radii[2], box.bottom - box.radii[2], x > box.right - box.radii[2], y > box.bottom - box.radii[2]],
+    [box.left + box.radii[3], box.bottom - box.radii[3], x < box.left + box.radii[3], y > box.bottom - box.radii[3]],
+  ];
+  return centres.every(([cx, cy, pastX, pastY], corner) => {
+    if (!pastX || !pastY) return true;
+    return Math.hypot(x - cx, y - cy) <= box.radii[corner] + grace;
+  });
+}
+
+/**
+ * Which corners of `inner`'s rounded outline `outer`'s rounded edge cuts:
+ * 'top left', 'top right', 'bottom right', 'bottom left'. Each corner of the
+ * inner box is walked along its arc, a square corner being the one point,
+ * and is cut when any point of it falls outside the outer box. Two boxes
+ * that hold each other as rectangles can still part here: a square line in a
+ * round clip loses its corners.
+ */
+export function cornersCut(outer: RoundedBox, inner: RoundedBox): string[] {
+  const names = ['top left', 'top right', 'bottom right', 'bottom left'];
+  const centres: readonly [number, number, number][] = [
+    [inner.left + inner.radii[0], inner.top + inner.radii[0], Math.PI],
+    [inner.right - inner.radii[1], inner.top + inner.radii[1], 1.5 * Math.PI],
+    [inner.right - inner.radii[2], inner.bottom - inner.radii[2], 0],
+    [inner.left + inner.radii[3], inner.bottom - inner.radii[3], 0.5 * Math.PI],
+  ];
+  return names.filter((_, corner) => {
+    const [cx, cy, from] = centres[corner];
+    const radius = inner.radii[corner];
+    for (let step = 0; step <= 8; step += 1) {
+      const angle = from + (step / 8) * 0.5 * Math.PI;
+      if (!insideRounded(outer, cx + radius * Math.cos(angle), cy + radius * Math.sin(angle))) return true;
+    }
+    return false;
+  });
+}
+
+/**
+ * A box's four radii as the browser draws them: the computed values, less
+ * `inset` for an edge inside a border, then scaled down together where two
+ * that share a side are longer than the side, as CSS scales them. A radius
+ * wider than half a short box is computed whole and drawn smaller.
+ */
+function radiiOf(style: CSSStyleDeclaration, width: number, height: number, inset = 0): [number, number, number, number] {
+  const read = (value: string) => Math.max(0, parseFloat(value) - inset);
+  const radii: [number, number, number, number] = [
+    read(style.borderTopLeftRadius),
+    read(style.borderTopRightRadius),
+    read(style.borderBottomRightRadius),
+    read(style.borderBottomLeftRadius),
+  ];
+  const fit = (side: number, first: number, second: number) => (first + second > side && first + second > 0 ? side / (first + second) : 1);
+  const scale = Math.min(
+    fit(width, radii[0], radii[1]),
+    fit(width, radii[3], radii[2]),
+    fit(height, radii[0], radii[3]),
+    fit(height, radii[1], radii[2])
+  );
+  return [radii[0] * scale, radii[1] * scale, radii[2] * scale, radii[3] * scale];
+}
+
+/**
+ * The corners of `indicator`'s line that a rounded ancestor cuts, each as
+ * the ancestor's tag and classes and the corner's name. `clippersOf` reads
+ * boxes, and a box held by a clipping ancestor's box can still lose a corner
+ * to that ancestor's rounding (a button toggle group, an expansion panel).
+ * The same ancestors are read as there, each at its padding edge with its
+ * corner radius less its border, against the line's outer edge with the
+ * line's own corner. Read it with the control focused as a key press
+ * focuses it. Radii given in percent are read as pixels, which no control
+ * read here uses.
+ */
+export function indicatorCornersCutBy(indicator: Element): string[] {
+  const before = getComputedStyle(indicator, '::before');
+  const line = lineBoxOf(indicator, parseFloat(before.marginTop));
+  const inner: RoundedBox = { left: line.left, top: line.top, right: line.right, bottom: line.bottom, radii: radiiOf(before, line.width, line.height) };
+  const placedThrough = new Set<Element>();
+  for (let node: Element | null = indicator; node && node !== document.body; node = containingBlockOf(node)) {
+    placedThrough.add(node);
+  }
+  const cut: string[] = [];
+  for (let node: Element | null = indicator; node && node !== document.body; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    const clips =
+      placedThrough.has(node) &&
+      (!(style.overflowX === 'visible' && style.overflowY === 'visible') || /\b(paint|strict|content)\b/.test(style.contain));
+    if (!clips) continue;
+    const rect = node.getBoundingClientRect();
+    const outer: RoundedBox = {
+      left: rect.left + node.clientLeft,
+      top: rect.top + node.clientTop,
+      right: rect.left + node.clientLeft + node.clientWidth,
+      bottom: rect.top + node.clientTop + node.clientHeight,
+      radii: radiiOf(style, node.clientWidth, node.clientHeight, node.clientLeft),
+    };
+    for (const corner of cornersCut(outer, inner)) {
+      cut.push(`${node.tagName.toLowerCase()}.${Array.from(node.classList).join('.')}: ${corner}`);
+    }
+  }
+  return cut;
+}
+
 /** What `expectIndicatorInEveryPalette` holds an indicator to, past the design every control shares. */
 export interface IndicatorExpectation {
   /** The token the indicator is drawn in where it is not drawn in its element's own colour (a held button's). */

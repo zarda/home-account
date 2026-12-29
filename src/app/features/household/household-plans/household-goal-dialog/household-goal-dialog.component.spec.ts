@@ -24,6 +24,8 @@ import {
   expectStacked,
   readDialogActions,
   stackedLook,
+  expectActionWordsHeld,
+  catalogTranslator,
 } from '../../../../core/services/testing';
 import { HouseholdGoal } from '../../../../models';
 import {
@@ -376,6 +378,17 @@ describe('HouseholdGoalDialogComponent', () => {
       expectStacked(stackedLook(container), 'the household goal');
     });
   });
+
+  for (const locale of ['ja', 'tc'] as const) {
+    it(`holds its stroked Cancel and its primary to their words in ${locale}, in the runner's own CJK face: on one line of the row above 480px, and stacked in a 320px window`, async () => {
+      TestBed.overrideProvider(TranslationService, { useValue: catalogTranslationStub(locale) });
+      await readDialogActions(HouseholdGoalDialogComponent, { data: { currency: 'USD', save } }, container => {
+        expect(actionRowLook(container).buttons.map(button => button.kind)).toEqual(['stroked', 'filled']);
+        expect(actionRowLook(container).buttons[0].text).toBe(catalogTranslator(locale, { strict: true })('common.cancel'));
+        expectActionWordsHeld(container, `the household goal, ${locale}`);
+      });
+    });
+  }
 
   it('its way out is a stroked button beside the filled primary', async () => {
     await readDialogActions(HouseholdGoalDialogComponent, { data: { currency: 'USD', save } }, container => {

@@ -217,6 +217,8 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
   it('reads the rows without opening a listener', async () => {
     const listener = spyOn(TestBed.inject(FirestoreService), 'subscribeToCollection')
       .and.callThrough();
+    const heldListener = spyOn(TestBed.inject(FirestoreService), 'subscribeToCollectionAnswers')
+      .and.callThrough();
 
     const answer = await service.replayAggregate(
       'sum',
@@ -226,6 +228,7 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
 
     expect(answer.value).toBe(1694);
     expect(listener).not.toHaveBeenCalled();
+    expect(heldListener).not.toHaveBeenCalled();
   }, 30000);
 
   it('ranks a tie among parents at the limit by category id', async () => {
@@ -309,6 +312,8 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
       ];
       const listener = spyOn(TestBed.inject(FirestoreService), 'subscribeToCollection')
         .and.callThrough();
+      const heldListener = spyOn(TestBed.inject(FirestoreService), 'subscribeToCollectionAnswers')
+        .and.callThrough();
 
       try {
         await setDoc(doc(firestore, childPath()), customChild());
@@ -328,6 +333,7 @@ describe('NlSearchService goal and budget scope, ties and the cold category cata
           { categoryId: 'transport', total: 5 }
         ]);
         expect(listener).not.toHaveBeenCalled();
+        expect(heldListener).not.toHaveBeenCalled();
       } finally {
         await Promise.all([
           deleteDoc(doc(firestore, childPath())).catch(() => undefined),

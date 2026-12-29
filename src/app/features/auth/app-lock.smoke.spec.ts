@@ -43,7 +43,17 @@ import {
 import { WIDGET_SNAPSHOT_PLUGIN, WidgetSnapshotPlugin } from '../../core/plugins/widget-snapshot.plugin';
 import { APP_LOCK_STORAGE_PREFIX } from '../../core/utils/app-lock.utils';
 import { DEFAULT_USER_PREFERENCES } from '../../models';
-import { MockAuthService, createMockUser, provideNoMotion } from '../../core/services/testing';
+import { ThemeService } from '../../core/services/theme.service';
+import {
+  AUDIT_SCHEMES,
+  MockAuthService,
+  createMockUser,
+  expectPageHeadingsInOrder,
+  provideNoMotion,
+  runAxe,
+  unexpectedViolations,
+  withScheme,
+} from '../../core/services/testing';
 import { silenceFirebaseWarnings } from '../../core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from '../../core/services/testing/provider-keys';
 
@@ -270,6 +280,40 @@ describe('App lock biometric door (emulator smoke test)', () => {
       expect(typeof reason).withContext('a reason string is passed to the prompt').toBe('string');
       expect(reason).withContext('a non-empty reason').toBeTruthy();
       expect(TestBed.inject(Router).url).toBe('/lock');
+
+      harness.fixture.destroy();
+    },
+    SPEC_TIMEOUT
+  );
+
+  it(
+    'passes axe on the lock screen the guard opened, in both schemes, its headings in order (#621)',
+    async () => {
+      authenticateSpy.and.rejectWith(Object.assign(new Error('cancelled'), { code: 'cancelled' }));
+
+      const harness = await openLockedScreen();
+      await waitFor(
+        'the cancelled prompt to settle',
+        () => !isDisabled('button.biometric-button'),
+        () => harness.detectChanges()
+      );
+      const screen = harness.routeNativeElement;
+      if (!screen) throw new Error('No routed element to audit for /lock');
+      expect(screen.querySelector('.app-lock')).withContext('the lock screen, as the routed page').not.toBeNull();
+
+      for (const scheme of AUDIT_SCHEMES) {
+        await withScheme(TestBed.inject(ThemeService), scheme, async () => {
+          await new Promise(resolve => setTimeout(resolve));
+          harness.detectChanges();
+
+          const results = await runAxe(screen);
+
+          expect(unexpectedViolations(results, '/lock'))
+            .withContext(`axe-core (wcag2a, wcag2aa) violations on /lock in the ${scheme} scheme`)
+            .toEqual([]);
+        });
+      }
+      await expectPageHeadingsInOrder(screen, '/lock');
 
       harness.fixture.destroy();
     },

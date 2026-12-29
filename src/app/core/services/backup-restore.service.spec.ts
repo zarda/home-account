@@ -7,7 +7,7 @@ import {
   UNSUPPORTED_BACKUP_VERSION,
 } from './backup-restore.service';
 import { ExportData } from './export.service';
-import { TransactionService } from './transaction.service';
+import { SaveLandedError, TransactionService } from './transaction.service';
 import { CategoryService } from './category.service';
 import { BudgetService } from './budget.service';
 import { INVALID_FREQUENCY_ERROR, RecurringService } from './recurring.service';
@@ -782,6 +782,20 @@ describe('BackupRestoreService', () => {
       }));
 
       expect(order).toEqual(['createBudget', 'recalculate']);
+    });
+
+    it('counts a budget restored when its write landed and only the recalculation of its spent amount failed', async () => {
+      budgets.createBudget.and.rejectWith(new SaveLandedError('b-1', { cause: new Error('expenses could not be read') }));
+      spyOn(console, 'warn');
+
+      const summary = await service.restore(backup({
+        budgets: [{ id: 'b-1', categoryId: 'food_restaurants', name: 'Food', amount: 300,
+          currency: 'USD', period: 'monthly', startDate: ts('2026-06-01'), spent: 0,
+          isActive: true, alertThreshold: 80 } as Budget],
+      }));
+
+      expect(summary.budgets).withContext('budgets restored').toBe(1);
+      expect(summary.skipped).withContext('skipped').toEqual([]);
     });
 
     it('counts only the expense rows it actually wrote', async () => {

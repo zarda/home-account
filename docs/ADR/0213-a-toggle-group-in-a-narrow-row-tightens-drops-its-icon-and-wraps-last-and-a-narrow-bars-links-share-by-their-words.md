@@ -177,6 +177,12 @@ not a media query, so the spec can lay the bar out at the width it promises.
   axis only. The change was dropped.
 - **Three groups are left alone:** the transaction form's, the recurring
   form's and the contribute dialog's. Nothing was read failing there.
+  *2026-12-29: one is left. Since
+  [0266](0266-an-unsized-glyph-takes-its-size-from-the-root.md)
+  the contribute dialog's group takes the narrow rule under 15rem, and
+  the transaction form's type row has a narrow rule of its own under the
+  same width. The recurring form's has none, and nothing has been read
+  failing there (#645).*
 
 ## Known gaps
 

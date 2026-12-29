@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { MatTooltip } from '@angular/material/tooltip';
+import { FocusMonitor } from '@angular/cdk/a11y';
 
 import { CategorySuggestionComponent } from './category-suggestion.component';
 import { CATEGORY_FALLBACK_COLOR, Category, CategorySource } from '../../../../models';
@@ -21,6 +23,9 @@ import {
   withScheme,
   withTheme,
   provideNoMotion,
+  accessibleDescription,
+  accessibleName,
+  pressKey,
 } from '../../../../core/services/testing';
 import { CategorySurface, Rgb, categoryGlyphColor } from '../../../../core/utils/color-contrast.utils';
 
@@ -589,6 +594,9 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
   const name = () => (fixture.nativeElement.querySelector('.category-name') as HTMLElement).textContent?.trim();
   const icon = () => fixture.nativeElement.querySelector('.category-icon') as HTMLElement;
   const dot = () => fixture.nativeElement.querySelector('.confidence-dot') as HTMLElement;
+  const chip = () => fixture.nativeElement.querySelector('.category-button') as HTMLButtonElement;
+  /** The dot's sentence as a screen reader has it: the description of the category button. */
+  const sentenceSaid = () => accessibleDescription(chip());
   const label = () => fixture.nativeElement.querySelector('.mdc-button__label') as HTMLElement;
   const caret = () => fixture.nativeElement.querySelector('.dropdown-icon') as HTMLElement;
 
@@ -648,12 +656,12 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
 
     expect(dot().classList.contains('high-confidence')).toBeTrue();
     expect(dot().classList.contains('low-confidence')).toBeFalse();
-    expect(dot().getAttribute('aria-label')).toBe('import.categorySuggested');
+    expect(sentenceSaid()).toBe('import.categorySuggested');
 
     fixture.componentRef.setInput('source', 'reviewer');
     fixture.detectChanges();
 
-    expect(dot().getAttribute('aria-label')).toBe('import.categoryByYou');
+    expect(sentenceSaid()).toBe('import.categoryByYou');
   });
 
   for (const locale of ['en', 'ja', 'tc'] as const) {
@@ -666,11 +674,79 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
       fixture.componentRef.setInput('source', 'model');
       fixture.detectChanges();
 
-      const sentence = dot().getAttribute('aria-label');
+      const sentence = sentenceSaid();
       expect(sentence).toBe(t('import.categoryFromModel'));
+      expect(accessibleName(chip())).withContext('the button, still named by the category it shows').toBe('Food & Dining');
       expect(sentence).not.toMatch(/[0-9０-９%％]/);
     });
   }
+
+  it('hides the dot, a 10px mark no key reaches, from a screen reader, and says its sentence once, as the description of the button beside it', () => {
+    expect(dot().getAttribute('aria-hidden')).toBe('true');
+    expect(dot().hasAttribute('role')).withContext('no image role on a hidden mark').toBeFalse();
+    expect(dot().hasAttribute('aria-label')).toBeFalse();
+    expect(dot().hasAttribute('tabindex')).withContext('no tab stop a row').toBeFalse();
+    expect(sentenceSaid()).toBe('import.categoryUnresolved');
+    expect(chip().hasAttribute('aria-label')).withContext('the name, left to the words the button shows').toBeFalse();
+  });
+
+  describe("the dot's sentence, for a reader who comes by keyboard", () => {
+    const surfaces = () => Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-tooltip-surface'));
+    const tip = () => fixture.debugElement.query(By.css('.confidence-dot')).injector.get(MatTooltip);
+
+    async function until(done: () => boolean): Promise<void> {
+      const deadline = Date.now() + 2000;
+      while (!done() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+    }
+
+    afterEach(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      document.querySelectorAll('.cdk-overlay-container').forEach(container => container.replaceChildren());
+    });
+
+    it('opens when a focus that draws an indicator reaches the category button, and closes when focus leaves it', async () => {
+      const sentence = tip();
+      expect(sentence._isTooltipVisible()).withContext('closed before the keyboard arrives').toBeFalse();
+
+      TestBed.inject(FocusMonitor).focusVia(chip(), 'keyboard');
+      expect(chip().matches(':focus-visible')).withContext('the focus indicator shows').toBeTrue();
+      await until(() => sentence._isTooltipVisible());
+      fixture.detectChanges();
+
+      expect(sentence._isTooltipVisible()).withContext('the sentence, open').toBeTrue();
+      expect(surfaces().map(surface => surface.textContent?.trim())).toEqual(['import.categoryUnresolved']);
+
+      chip().blur();
+      await until(() => !sentence._isTooltipVisible());
+
+      expect(sentence._isTooltipVisible()).withContext('the sentence, closed').toBeFalse();
+    });
+
+    it('closes on Escape, focus staying on the button', async () => {
+      const sentence = tip();
+      TestBed.inject(FocusMonitor).focusVia(chip(), 'keyboard');
+      await until(() => sentence._isTooltipVisible());
+      expect(sentence._isTooltipVisible()).withContext('precondition: open').toBeTrue();
+
+      pressKey(chip(), 'Escape', { legacyKeyCode: true });
+      await until(() => !sentence._isTooltipVisible());
+
+      expect(sentence._isTooltipVisible()).toBeFalse();
+      expect(document.activeElement).toBe(chip());
+    });
+
+    it('stays shut for a focus that draws no indicator, as a tap leaves one', async () => {
+      const sentence = tip();
+      const noIndicator: FocusOptions = { focusVisible: false };
+
+      TestBed.inject(FocusMonitor).focusVia(chip(), 'touch', noIndicator);
+      await fixture.whenStable();
+      for (let i = 0; i < 10; i++) await new Promise(resolve => setTimeout(resolve, 10));
+
+      expect(sentence._isTooltipVisible()).toBeFalse();
+      expect(surfaces()).toEqual([]);
+    });
+  });
 
   it('draws each confidence level\'s dot in its token at 3:1 or better on an unchecked, a checked and a flagged card, in both themes', () => {
     const host = fixture.nativeElement as HTMLElement;

@@ -26,8 +26,10 @@
   cursor: pointer;
   transition: background-color 0.2s ease, color 0.2s ease;
 
-  &:hover {
-    background: var(--surface-subtle);
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface-subtle);
+    }
   }
 
   &.selected {

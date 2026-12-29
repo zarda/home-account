@@ -21,6 +21,7 @@ import {
   tokenValue,
   withTheme,
 } from './painted-contrast';
+import { needsMotion } from './no-motion';
 
 /**
  * A component whose stylesheet goes through emulated encapsulation, so the
@@ -140,6 +141,7 @@ describe('painted-contrast', () => {
     });
 
     it('reads the colour a running transition will rest on', () => {
+      needsMotion();
       const el = box('background-color: #ffffff; transition: background-color 60s linear');
       expect(paintedBackground(el)).toEqual([255, 255, 255]);
       el.style.backgroundColor = '#000000';
@@ -485,6 +487,7 @@ describe('painted-contrast', () => {
     });
 
     it('reads the colour a running transition will rest on before it compares it with the token', () => {
+      needsMotion();
       const card = box('background-color: #ffffff');
       const text = box('color: #ffffff; transition: color 60s linear', card);
       text.textContent = 'Words';
@@ -561,6 +564,7 @@ describe('painted-contrast', () => {
     });
 
     it('expectToken reads a border caught mid-transition at the colour it rests on', () => {
+      needsMotion();
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
           const rest = tokenValue('--border-primary', 'border-top-color');
@@ -583,16 +587,23 @@ describe('painted-contrast', () => {
       }
     });
 
-    it('computedAs reads a raw colour as the browser computes it, once motion settles', () => {
+    it('computedAs reads a raw colour as the browser computes it', () => {
       const mix = 'color-mix(in srgb, var(--color-accent) 20%, transparent)';
-      const body = document.body;
       for (const theme of ['light', 'dark'] as const) {
         withTheme(theme, () => {
           const edge = box(`border-top: 2px solid ${mix}`);
           const read = computedAs(mix, 'border-top-color');
           expect(read).withContext(`${theme}: a mix with transparent, kept in its own space`).toMatch(/^color\(srgb /);
           expect(read).withContext(`${theme}: the mix, as an edge drawn in it computes`).toBe(getComputedStyle(edge).borderTopColor);
+        });
+      }
+    });
 
+    it('computedAs reads the colour a probe takes from the page once the page\'s own transition has settled', () => {
+      needsMotion();
+      const body = document.body;
+      for (const theme of ['light', 'dark'] as const) {
+        withTheme(theme, () => {
           body.style.setProperty('transition', 'color 60s linear');
           try {
             expect(getComputedStyle(body).color).withContext(`${theme}: the page's colour before it moves`).not.toBe('rgb(255, 0, 0)');
@@ -607,6 +618,9 @@ describe('painted-contrast', () => {
           } finally {
             body.style.removeProperty('transition');
             body.style.removeProperty('color');
+            expect(getComputedStyle(body).color)
+              .withContext(`${theme}: the page's colour put back and read, so the next theme's transition starts from it`)
+              .not.toBe('rgb(255, 0, 0)');
           }
         });
       }

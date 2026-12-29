@@ -404,16 +404,27 @@ the notice and the no-PIN alert together.
   save lands. It holds for the app lock's switch and timeout, the currency,
   the date format, the provider selects and the insights detail, until the
   page is opened again.
+  *Closed by
+  [0307](0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
+  each of those controls counts its picks, and only the newest puts it
+  back.*
 - **The provider map is saved whole.** A pick on a second select, made while
   the first one's save is out, carries the first pick with it. If the first
   is refused and the second lands, the account holds the first pick while
   its select has gone back.
+  *Closed by
+  [0307](0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
+  each select writes its own field of the map.*
 - **After a refused *Remove PIN* a screen reader is given two alerts**: the
   notice, announced assertively, and the page's no-PIN warning, whose role
   is `alert`. Neither was heard on a screen reader.
 - **The two memory clears on the AI page still say *Error***, and so do the
   sites outside Settings: the budgets page and its form, the transaction
   form, the receipt images and the global error handler.
+  *Narrowed by
+  [0307](0307-only-the-newest-pick-puts-a-control-back-a-provider-is-saved-by-itself-a-failed-catalog-saves-no-language-and-a-new-undo-length-applies-from-the-pick.md):
+  nine of them name what failed; the global error handler, which has no
+  action to name, keeps the one word.*
 - **The *Reduce motion* case that pins the look reads the switch alone.** Its
   stand-in moves only the high-contrast signal, so it does not hold that the
   motion setting itself stays applied.

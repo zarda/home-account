@@ -265,6 +265,10 @@ that mends nothing.
 - **The list's alert in the native app reads two sentences with no stop
   between them:** *Couldn't load transactions Close the app and open it
   again.* The first has no terminal mark of its own.
+  *Closed by
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  the first sentence is drawn as `joinSentences` leaves it, with the
+  catalog's stop, at all five sites that draw the pair.*
 - **In the native app `app-load-failed` removes the button under focus**
   when the client goes while the state is up. The sentence becomes the
   landing, and nothing moves focus to it at that moment.

@@ -670,9 +670,17 @@ database again; the top-level 4.16.0 sets the handler once.
 - **A refusal is read on signals.** The smoke case shuts Firestore down; a
   sign-out under an open page, and every code other than `aborted`, are held
   over fakes in the unit specs. Goals feed no card.
+  *Narrowed by
+  [0312](0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md):
+  a session ended under the open dashboard, every listener refused
+  `permission-denied`, is driven on the emulators.*
 - **The pass-over is written at each read.** `listenerStopped`,
   `keepsWhatItShowed` and the four reads the run met each test a refusal or
   `aborted` in their own words; a read added later copies it or does not.
+  *Narrowed by
+  [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
+  the share controls' memberships read and the ledger's categories watch
+  ask `readFailed`.*
 - **Not driven under a shutdown in a browser:** saved searches, stored
   answers, the three form dialogs, `/household`, `/data`, `/settings` and
   `/ai`; a period other than This Month; a refusal instead of a shutdown; a

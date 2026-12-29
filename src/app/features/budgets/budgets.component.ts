@@ -43,7 +43,13 @@ import { TabStripScrollDirective } from '../../shared/directives/tab-strip-scrol
 import { AccessibilityService } from '../../core/services/accessibility.service';
 import { readFailed } from '../../core/utils/firebase-error.utils';
 import { tabIndexFromParam } from '../../core/utils/tab-query-param.utils';
-import { FocusContext, focusWhenRendered } from '../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+  holdsFocus,
+} from '../../shared/utils/focus-when-rendered';
 import { dialogSize } from '../../core/config/dialog.config';
 
 /** The tab strip's sections, in the order the template lays them out. */
@@ -202,7 +208,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
     const strip = this.tabStrip();
     if (strip) {
       const group = this.tabStripElement()?.nativeElement ?? null;
-      const leavesBody = index !== strip.selectedIndex && !this.focusIsOnATab() && this.focusIsIn(group);
+      const leavesBody = index !== strip.selectedIndex && !this.focusIsOnATab() && holdsFocus(group);
       strip.selectedIndex = index;
       if (this.focusIsOnATab()) strip.focusTab(index);
       if (leavesBody) {
@@ -219,12 +225,6 @@ export class BudgetsComponent implements OnInit, OnDestroy {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-  }
-
-  /** Whether focus is on `region` or inside it. */
-  private focusIsIn(region: Element | null): boolean {
-    const active = this.document.activeElement;
-    return !!region && !!active && region.contains(active);
   }
 
   /** Whether focus is on a tab of this page's strip, not on a tab of any other strip. */
@@ -287,19 +287,30 @@ export class BudgetsComponent implements OnInit, OnDestroy {
    * is not scrolled to it. Focus the reader holds anywhere else stays there.
    */
   private holdFocusOnHeading(): void {
-    focusWhenRendered(this.focus, PAGE_HEADING, { onlyIfDropped: true, preventScroll: true });
+    this.hold = holdFocusWhenRendered(this.focus, PAGE_HEADING, this.hold);
   }
+
+  /**
+   * The hold the last Retry made, for the landing of its read to end
+   * (focusAfterRetry): it knows whether focus on the heading is still the
+   * hold's or the reader's own, and where the press was made.
+   */
+  private hold: FocusHold | null = null;
 
   /**
    * Once the read a Retry opened has landed, focus, held on the page's
    * heading meanwhile, goes to the first card's menu button; with no budget,
    * to the empty state's Add Budget; and to the Retry again if the read
-   * failed again. Focus the reader has put anywhere else stays there.
+   * failed again. Focus the reader has put anywhere else stays there. Focus on the heading
+   * moves on only while it is the hold's: a reader who went to the heading
+   * themselves, or left it and came back, stays. A landing out of view is
+   * focused where it stands, the page left with the reader, while the place
+   * the Retry was pressed from is still in view.
    */
   private focusAfterRetry(): void {
     focusWhenRendered(this.focus, ['.budget-grid .menu-btn', 'app-empty-state button', '.load-failed-landing'], {
       onlyIfDropped: true,
-      from: this.focus.host.querySelector(PAGE_HEADING),
+      held: this.hold,
     });
   }
 
@@ -344,7 +355,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
           this.notifications.success(this.translationService.t('budget.deleted', { name: budget.name }));
         } catch (error) {
           console.error('[Budgets] Delete failed:', error);
-          this.notifications.error(this.translationService.t('common.error'));
+          this.notifications.error(this.translationService.t('budget.deleteFailed', { name: budget.name }));
         }
       }
     });

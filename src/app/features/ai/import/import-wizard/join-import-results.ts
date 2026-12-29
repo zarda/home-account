@@ -4,6 +4,7 @@ import {
   ImagePositionMetadata,
   ImportResult,
   MultiImageMetadata,
+  namedByImages,
 } from '../../../../models';
 import { nextImportRowId } from '../../../../core/utils/import-row-id.utils';
 
@@ -116,9 +117,7 @@ export function joinImportResults(held: ImportResult, arrived: ImportResult): Im
 
   return {
     ...held,
-    fileName: heldFiles.length > 0 && sourceFiles.length > 1
-      ? `${sourceFiles.length} images (${sourceFiles[0].name}, ...)`
-      : held.fileName,
+    ...(heldFiles.length > 0 && sourceFiles.length > 1 ? namedByImages(sourceFiles) : {}),
     fileSize: held.fileSize + arrived.fileSize,
     transactions: [...held.transactions, ...arrivedRows],
     warnings: [...held.warnings, ...arrived.warnings],

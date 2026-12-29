@@ -27,6 +27,7 @@ import { LocaleNumberPipe } from '../../../shared/pipes/locale-number.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { addMonths, monthKey, parseMonthKey } from '../../../core/utils/transaction-date.utils';
 import { diagonalHatch } from '../../../core/utils/chart-pattern.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 interface MonthlyComparison {
   month: string;
@@ -42,9 +43,6 @@ interface MonthlyComparison {
   yoyIncomeChange: number | null;
   yoyExpenseChange: number | null;
 }
-
-/** Numbers each instance's chart's card heading, which names its canvas, so two on one page name their own. */
-let nextChartTitleId = 0;
 
 @Component({
   selector: 'app-monthly-comparison',
@@ -127,7 +125,7 @@ export class MonthlyComparisonComponent {
   chartType = 'bar' as const;
 
   /** The id of the chart's card heading, which names its canvas (`role="img"`, `aria-labelledby`). */
-  readonly chartTitleId = `monthly-comparison-chart-title-${nextChartTitleId++}`;
+  readonly chartTitleId = uniqueElementId('monthly-comparison-chart-title');
 
   /** Mobile drops the Trend column so the table fits without a 500px scroll. */
   private isMobile = toSignal(
@@ -151,8 +149,9 @@ export class MonthlyComparisonComponent {
   });
 
   /**
-   * The base currency's symbol for the chart's axis ticks and tooltips, or
-   * its code where the currency has none.
+   * The base currency's symbol for the chart's axis ticks, or its code where
+   * the currency has none. The axis keeps this short form; a tooltip prints
+   * the figure whole, as Monthly Details does.
    */
   private getCurrencySymbol(): string {
     const info = this.currencyService.getCurrencyInfo(this._currency());
@@ -170,6 +169,7 @@ export class MonthlyComparisonComponent {
   /** Chart options as computed signal to prevent re-renders */
   chartOptions = computed((): ChartConfiguration<'bar'>['options'] => {
     const symbol = this.getCurrencySymbol();
+    const currency = this._currency();
     const axis = this.chartTheme.axis();
     const palette = this.chartTheme.palette();
     return {
@@ -186,9 +186,18 @@ export class MonthlyComparisonComponent {
           titleFont: { family: palette.fontFamily },
           bodyFont: { family: palette.fontFamily },
           callbacks: {
+            /**
+             * A bar of this year reads as its month's cell in Monthly
+             * Details does, through `CurrencyService.formatCurrency`, so the
+             * two never disagree on the grouping or a currency's decimal
+             * places: the yen has none, the Kuwaiti dinar three. A bar of
+             * last year has no cell to match, since the table gives last
+             * year only as a percent of change; it goes through the same
+             * format.
+             */
             label: (context) => {
               const value = context.parsed.y ?? 0;
-              return `${context.dataset.label}: ${symbol}${this.localeFormat.formatNumber(value, '1.2-2')}`;
+              return `${context.dataset.label}: ${this.currencyService.formatCurrency(value, currency)}`;
             },
           },
         },
@@ -347,7 +356,9 @@ export class MonthlyComparisonComponent {
    * bars filled and last year's hollow inside a 2px edge, and the kind by
    * hatch, income plain and expenses hatched, densely over a tint this year
    * and sparsely over nothing last year. The legend draws each swatch from
-   * the same fill and edge.
+   * the same fill and edge. Last year's bars are edged on every side
+   * (`borderSkipped: false`): Chart.js leaves the side on the axis undrawn,
+   * which a filled bar hides and a hollow one shows as three sides.
    */
   chartData = computed((): ChartData<'bar'> => {
     const data = this.monthlyData();
@@ -383,6 +394,7 @@ export class MonthlyComparisonComponent {
           backgroundColor: 'transparent',
           borderColor: palette.incomeEdge,
           borderWidth: 2,
+          borderSkipped: false,
           maxBarThickness: 32,
         },
         {
@@ -391,6 +403,7 @@ export class MonthlyComparisonComponent {
           backgroundColor: diagonalHatch(palette.expenseEdge, { density: 'sparse' }),
           borderColor: palette.expenseEdge,
           borderWidth: 2,
+          borderSkipped: false,
           maxBarThickness: 32,
         }
       );

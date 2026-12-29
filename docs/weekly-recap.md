@@ -100,6 +100,10 @@ stays out while a *Retry* is held open and is back once the read answers.
 The bills line is also left out while the bills' first read is out, beside
 the spinner on Upcoming Bills
 ([ADR 0282](ADR/0282-upcoming-bills-waits-for-its-first-answer-and-a-cards-spinner-says-what-is-loading.md)).
+The budgets line is left out the same way while the budgets' first read is
+out (`recapBudgetsNotRead`), so the recap never says every budget is on
+track before one was read; `app.smoke.spec.ts` holds the read back over the
+emulators and reads the line arrive with the answer ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 Budgets another page left held are counted as they are.
 `weekly-recap.component.spec.ts` holds *leaves the budgets line out while
 the budgets are not read, and brings it back once they are* and its twin

@@ -45,7 +45,8 @@
       <app-chart-data-table
         [caption]="'reports.forecast' | translate"
         [columns]="tableColumns()"
-        [rows]="tableRows()"
+        [rows]="shownTableRows()"
+        [(open)]="tableOpen"
       />
 
       @if (bucketDays() > 1) {

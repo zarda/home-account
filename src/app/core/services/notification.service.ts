@@ -1,7 +1,8 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
+import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
 
@@ -30,6 +31,13 @@ const ACTION_NOTICE_HEIGHT = '--action-notice-height';
  * with high contrast on.
  */
 const NOTICE_CLEARANCE_PX = 8;
+
+/**
+ * The class a notice carries while it is lifted clear of an open dialog's
+ * action row: by it, styles.scss lets a press through the notice's pane, which
+ * the lift stretches over the row, and leaves the notice its own.
+ */
+const CLEAR_OF_ACTIONS = 'notice-clear-of-actions';
 
 /**
  * The keys that, pressed alone, say nothing of where the reader has gone: one
@@ -144,11 +152,16 @@ export class NotificationService {
   private zone = inject(NgZone);
   private document = inject(DOCUMENT);
   private overlay = inject(OverlayContainer);
+  private dialogs = inject(MatDialog);
 
   /** The notice with an action opened last, whose mark the body carries until it goes. */
   private marking: object | null = null;
 
-  /** What takes each notice with an action still up off the page: its focus listener and its mark. */
+  /**
+   * What takes each notice still up off the page: for one with an action its
+   * focus listener and its mark, and for one lifted clear of a dialog's
+   * action row its lift.
+   */
   private readonly ends = new Set<() => void>();
 
   /**
@@ -260,6 +273,7 @@ export class NotificationService {
       panelClass: 'snackbar-info',
       politeness: 'off',
     });
+    this.standClearOfActions(ref);
     this.announcer.announce(options?.announcement || message, 'polite');
 
     const element = ref.containerInstance._elementRef.nativeElement;
@@ -511,12 +525,98 @@ export class NotificationService {
     return null;
   }
 
+  /**
+   * Keeps a notice raised while a dialog is open clear of that dialog's
+   * action row. A notice stands at the window's foot, and so does the row of
+   * a dialog as tall as its panel's cap, a form on a phone above all: the
+   * notice that says a save failed stood over the Cancel and the submit the
+   * reader needed next, for all its length. Where the notice, in its own
+   * place, would overlap the row or end less than NOTICE_CLEARANCE_PX above
+   * it, its bottom margin is written so that it ends that far above the row,
+   * over the dialog's content, as it stands above the bottom nav over a
+   * page's; and it carries CLEAR_OF_ACTIONS, since the margin is inside the
+   * notice's pane and the pane would take the row's presses.
+   *
+   * The dialog is the topmost one still open: one already closing, as a form
+   * is when its save lands and says so, lifts nothing. With none open the
+   * notice is not looked at. The row is the dialog's last
+   * `mat-dialog-actions` with a box, found again at each look, and the
+   * notice's own place is worked out from its pane's foot, its stylesheet
+   * margin and its laid-out height, not from its box, which Material scales
+   * as the notice comes in.
+   *
+   * It is placed as the notice and the dialog are first laid out and each
+   * time either changes size, by one observer outside Angular, so before the
+   * frame it is first painted in; and once more when it has opened, for a
+   * page that draws no frames. It goes back to its own place as the dialog
+   * starts to close, and stops being watched as it leaves or the app goes.
+   *
+   * A dialog can close over another still open, as a confirmation does over
+   * the form that asked it. The notice is then placed for that one, the
+   * topmost left open that is not one of `closing`, at once and from then
+   * on: back in its own place it stood over the form's row.
+   */
+  private standClearOfActions(ref: MatSnackBarRef<unknown>, closing: MatDialogRef<unknown>[] = []): void {
+    const dialog = this.dialogs.openDialogs
+      .filter(open => open.getState() === MatDialogState.OPEN && !closing.includes(open))
+      .pop();
+    const surface = dialog ? this.document.getElementById(dialog.id) : null;
+    if (!dialog || !surface) return;
+    const element: HTMLElement = ref.containerInstance._elementRef.nativeElement;
+    let watched = true;
+    const place = (): void => {
+      element.classList.remove(CLEAR_OF_ACTIONS);
+      element.style.removeProperty('margin-bottom');
+      const pane = element.parentElement;
+      const row = Array.from(surface.querySelectorAll<HTMLElement>('.mat-mdc-dialog-actions'))
+        .filter(actions => actions.offsetHeight > 0)
+        .pop();
+      if (!watched || !pane || !row || element.offsetHeight === 0) return;
+      const under = row.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      const foot = pane.getBoundingClientRect().bottom;
+      const bottom = foot - parseFloat(getComputedStyle(element).marginBottom);
+      if (
+        bottom + NOTICE_CLEARANCE_PX <= under.top ||
+        bottom - element.offsetHeight >= under.bottom ||
+        box.right <= under.left ||
+        box.left >= under.right
+      ) {
+        return;
+      }
+      element.style.marginBottom = `${foot - under.top + NOTICE_CLEARANCE_PX}px`;
+      element.classList.add(CLEAR_OF_ACTIONS);
+    };
+    const sizing = this.zone.runOutsideAngular(() => new ResizeObserver(place));
+    sizing.observe(element);
+    sizing.observe(surface);
+    const end = (): void => {
+      if (!watched) return;
+      watched = false;
+      this.ends.delete(end);
+      sizing.disconnect();
+      place();
+    };
+    this.ends.add(end);
+    ref.afterOpened().subscribe(() => {
+      if (watched) place();
+    });
+    dialog.beforeClosed().subscribe(() => {
+      if (!watched) return;
+      end();
+      this.standClearOfActions(ref, [...closing, dialog]);
+    });
+    ref.afterDismissed().subscribe(end);
+    if (closing.length > 0) place();
+  }
+
   private show(message: string, tone: NotificationTone, options?: NotificationOptions): void {
     if (!message) return;
-    this.snackBar.open(message, this.translation.t('common.close'), {
+    const ref = this.snackBar.open(message, this.translation.t('common.close'), {
       duration: options?.durationMs ?? NOTIFICATION_DURATION_MS[tone],
       panelClass: `snackbar-${tone}`,
     });
+    this.standClearOfActions(ref);
     this.announcer.announce(message, tone === 'error' ? 'assertive' : 'polite');
   }
 }

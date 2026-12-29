@@ -165,11 +165,14 @@ const UNQUOTED_URL = /\burl\([^)'"\n]*\)/iy;
  * (`url(a\(b.png)`) leaves statements() waiting on no paren. A `url(` inside
  * a comment is comment: the comment still ends where it closes, and a `)`
  * past that end is never reached for, so a declaration between the two is
- * read. One pass decides both, so neither can blank the other's end. (Copied
- * from check-motion.mjs, which copied it from check-direction.mjs — each gate
+ * read. One pass decides both, so neither can blank the other's end.
+ * `blankAddress: false` steps past the address the same way and keeps its
+ * bytes: scanStylesheet() cuts what it reports from that mask, at the offsets
+ * it read in this one, so a finding shows the address the source holds.
+ * (Copied from check-motion.mjs, which copied it from check-direction.mjs — each gate
  * script stays runnable on its own.)
  */
-export function maskComments(source) {
+export function maskComments(source, { blankAddress = true } = {}) {
   const out = source.split('');
   let i = 0;
   let state = 'code';
@@ -184,7 +187,7 @@ export function maskComments(source) {
         const url = UNQUOTED_URL.exec(source);
         if (url !== null) {
           const close = i + url[0].length - 1;
-          for (let k = i + 4; k < close; k += 1) out[k] = ' ';
+          if (blankAddress) for (let k = i + 4; k < close; k += 1) out[k] = ' ';
           i = close + 1;
           continue;
         }
@@ -757,12 +760,18 @@ export function inHeldFrame(preludes, held) {
  * Every resting fade in a stylesheet: an `opacity` between 0 and 1, or an
  * `@apply` of an opacity utility, outside a state that ends. A keyframe ends
  * unless its animation holds it. Each hit names the selectors above it.
+ * What is read comes from the mask that blanks an unquoted `url(…)`'s
+ * address; what is reported, the statement and the selectors above it, is
+ * cut at the same offsets from the mask that keeps it.
  */
 export function scanStylesheet(source) {
   const masked = maskComments(source);
+  const shown = maskComments(source, { blankAddress: false });
+  const written = (statement) => shown.slice(statement.start, statement.start + statement.text.length).replace(/\s+/g, ' ');
   const lineAt = lineIndex(masked);
   const parent = new Map();
   const prelude = new Map();
+  const named = new Map();
   const hits = [];
   const list = statements(masked);
   const held = heldFrames(list);
@@ -771,6 +780,7 @@ export function scanStylesheet(source) {
     if (statement.terminator === '{') {
       parent.set(statement.opens, statement.block);
       prelude.set(statement.opens, statement.text.replace(/\s+/g, ' '));
+      named.set(statement.opens, written(statement));
       continue;
     }
     const fades = [];
@@ -778,14 +788,18 @@ export function scanStylesheet(source) {
       fades.push(...utilityFades(statement.text).map((hit) => hit.text));
     } else {
       const declaration = /^opacity\s*:([\s\S]*)$/i.exec(statement.text);
-      if (declaration !== null && isFade(fadeOf(declaration[1]))) fades.push(statement.text.replace(/\s+/g, ' '));
+      if (declaration !== null && isFade(fadeOf(declaration[1]))) fades.push(written(statement));
     }
     if (fades.length === 0) continue;
 
     const chain = [];
-    for (let block = statement.block; block !== 0; block = parent.get(block)) chain.unshift(prelude.get(block));
+    const where = [];
+    for (let block = statement.block; block !== 0; block = parent.get(block)) {
+      chain.unshift(prelude.get(block));
+      where.unshift(named.get(block));
+    }
     if (!inHeldFrame(chain, held) && inPassingState(chain)) continue;
-    for (const text of fades) hits.push({ line: lineAt(statement.start), text, where: chain.join(' ') });
+    for (const text of fades) hits.push({ line: lineAt(statement.start), text, where: where.join(' ') });
   }
   return hits;
 }
@@ -1317,6 +1331,37 @@ function selfTest() {
     'nor does an escaped paren in its address',
     scanStylesheet('.a { background: url(a\\(b.png); }\n.b { opacity: 0.5; }').map((h) => `${h.line} ${h.text}`),
     ['2 opacity: 0.5']
+  );
+  check(
+    'nor does an upper-case URL(',
+    scanStylesheet('.a { background: URL(//cdn.x.test/a.png); opacity: 0.4; }\n.b { opacity: 0.5; }').map((h) => `${h.line} ${h.text}`),
+    ['1 opacity: 0.4', '2 opacity: 0.5']
+  );
+  check(
+    "a quoted url's // was never a comment, and a ) in its address ends nothing",
+    scanStylesheet(
+      '.a { background: url("//x.test/a(1).png"); opacity: 0.4; }\n.b { opacity: 1; } // was opacity: 0.5\n.c { opacity: 0.6; }'
+    ).map((h) => `${h.line} ${h.text}`),
+    ['1 opacity: 0.4', '3 opacity: 0.6']
+  );
+  check(
+    "the statement a hit reports and the rules it names keep an unquoted url()'s address, their comments still blanked",
+    scanStylesheet(
+      '@supports (mask: url(//x.test/m.svg)) { /* was url(//y.test/m.svg) */\n  .a { opacity: 0.5 /* url(//z.test) */ ; }\n}'
+    ).map((h) => `${h.line} ${h.text} in ${h.where}`),
+    ['2 opacity: 0.5 in @supports (mask: url(//x.test/m.svg)) .a']
+  );
+  check(
+    'an address kept for the report is still no declaration and no comment',
+    scanStylesheet('.a { background: url(/img/opacity:0.5;x.png); }\n.b { background: url(//x.test/a.png); opacity: 0.5; }').map(
+      (h) => `${h.line} ${h.text}`
+    ),
+    ['2 opacity: 0.5']
+  );
+  check(
+    'the mask that keeps an address blanks what the other blanks, the address aside',
+    [maskComments('a url(//x/y) /* c */ b // d'), maskComments('a url(//x/y) /* c */ b // d', { blankAddress: false })],
+    ['a url(     )         b     ', 'a url(//x/y)         b     ']
   );
   check(
     'an unclosed url( in a comment does not reach past its line',

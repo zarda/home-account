@@ -1,4 +1,4 @@
-import { AfterViewInit, Directive, ElementRef, NgZone, OnDestroy, inject } from '@angular/core';
+import { AfterViewInit, Directive, ElementRef, NgZone, OnDestroy, inject, input } from '@angular/core';
 
 import { FitTextRegistry, FitTextTarget } from './fit-text.registry';
 
@@ -16,6 +16,14 @@ import { FitTextRegistry, FitTextTarget } from './fit-text.registry';
  * which is nearly always, so the nowrap has to come from the cascade.
  *
  *     <span class="amount" appFitText>{{ formatAmount() }}</span>
+ *
+ * Given a name, the attribute groups its host with the others under the same
+ * parent that give the same name, and the group reads at one size, the one
+ * its longest line needs:
+ *
+ *     @for (line of lines(); track $index) {
+ *       <span class="value" appFitText="lines">{{ line }}</span>
+ *     }
  */
 @Directive({
   selector: '[appFitText]',
@@ -30,6 +38,13 @@ export class FitTextDirective implements FitTextTarget, AfterViewInit, OnDestroy
   private static readonly FLOOR_PX = 12;
 
   readonly host: HTMLElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  /** The attribute's value: the group's name, or '' on a host fitted alone. */
+  readonly groupName = input('', { alias: 'appFitText' });
+
+  get group(): string {
+    return this.groupName();
+  }
 
   private readonly registry = inject(FitTextRegistry);
   private readonly zone = inject(NgZone);

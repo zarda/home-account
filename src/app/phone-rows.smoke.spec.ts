@@ -45,15 +45,8 @@
 import { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MediaMatcher } from '@angular/cdk/layout';
-import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { MatDialog } from '@angular/material/dialog';
-import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
 import {
-  getFirestore,
-  connectFirestoreEmulator,
   collection,
   addDoc,
   doc,
@@ -61,24 +54,16 @@ import {
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
-import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
 import { BehaviorSubject } from 'rxjs';
 import { Chart } from 'chart.js';
-import { routes } from './app.routes';
-import { provideAppCharts } from './core/config/chart.config';
-import { provideAppDatepicker } from './core/config/datepicker.config';
-import { provideAppDialogs } from './core/config/dialog.config';
 import { AccessibilityService } from './core/services/accessibility.service';
-import { AuthService } from './core/services/auth.service';
 import { BudgetService } from './core/services/budget.service';
-import { CurrencyService } from './core/services/currency.service';
 import { HouseholdService } from './core/services/household.service';
 import { ThemeService } from './core/services/theme.service';
 import { TranslationService } from './core/services/translation.service';
 import { addDays } from './core/utils/transaction-date.utils';
 import {
   FakeMediaMatcher,
-  MockAuthService,
   PALETTES,
   accessibleName,
   afterTwoFrames,
@@ -86,8 +71,6 @@ import {
   brokenWords,
   catalogTranslator,
   channels,
-  closeEveryDialog,
-  createMockUser,
   expectGlyphSquare,
   expectIconHeld,
   expectLabelWhole,
@@ -100,14 +83,19 @@ import {
   paintedBackground,
   pinToggleFace,
   pressKey,
-  provideNoMotion,
   ratio,
   rulesUnder,
   settleAnimations,
   textLines,
-  underRule
+  underRule,
+  EmulatorPage,
+  bringEmulatorPageOnline,
+  keepRatesCached,
+  leaveEmulatorPage,
+  tabLabelled,
+  waitOnPage
 } from './core/services/testing';
-import { DEFAULT_USER_PREFERENCES, FONT_SCALES } from './models';
+import { FONT_SCALES } from './models';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
 import { stripProviderKeys } from './core/services/testing/provider-keys';
 
@@ -116,9 +104,8 @@ stripProviderKeys();
 
 describe('toggle rows at a phone width, on their real pages (emulator smoke test)', () => {
   keepTheThemeWhereFound();
+  keepRatesCached();
 
-  const AUTH_URL = 'http://127.0.0.1:9099';
-  const RATES_CACHE_KEY = 'home-account.exchangeRates';
   const CASE_TIMEOUT = 60000;
   /**
    * The page's width: with Reports' 16px phone padding a side it leaves the
@@ -134,20 +121,12 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
   const PANE_WIDTH = 320;
 
   /** The case's own client, deleted after it whether it passed or not. */
-  let caseApp: FirebaseApp | undefined;
+  let caseClient: EmulatorPage | undefined;
   /** The case's routed page, destroyed after it whether it passed or not. */
   let harness: RouterTestingHarness | undefined;
 
-  async function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      harness?.detectChanges();
-      if (predicate()) return;
-      if (Date.now() > deadline) {
-        throw new Error(`Timed out waiting for: ${label}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, 100));
-    }
+  function waitFor(label: string, predicate: () => boolean, timeoutMs = 15000): Promise<void> {
+    return waitOnPage(label, predicate, () => harness?.detectChanges(), timeoutMs);
   }
 
   /**
@@ -158,18 +137,8 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
    * are providers a case adds of its own, a window's width among them.
    */
   async function bringOnline(name: string, extra: Provider[] = []): Promise<{ firestore: Firestore; uid: string }> {
-    const app = initializeApp(
-      { apiKey: 'fake-api-key', projectId: 'demo-home-account', storageBucket: 'demo-home-account.appspot.com' },
-      `phone-rows-${name}-${Date.now()}`
-    );
-    caseApp = app;
-    const auth = getAuth(app);
-    connectAuthEmulator(auth, AUTH_URL, { disableWarnings: true });
-    const firestore = getFirestore(app);
-    connectFirestoreEmulator(firestore, '127.0.0.1', 8080);
-    const storage = getStorage(app);
-    connectStorageEmulator(storage, '127.0.0.1', 9199);
-    const uid = (await signInAnonymously(auth)).user.uid;
+    caseClient = await bringEmulatorPageOnline(`phone-rows-${name}`, extra);
+    const { firestore, uid } = caseClient;
 
     for (const [id, type] of [['rows-spent', 'expense'], ['rows-earned', 'income']] as const) {
       await setDoc(doc(firestore, `users/${uid}/categories/${id}`), {
@@ -198,26 +167,6 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
       });
     }
 
-    const mockAuth = new MockAuthService();
-    mockAuth.setMockUser(createMockUser(uid, {
-      preferences: { ...DEFAULT_USER_PREFERENCES, onboardingCompleted: true }
-    }));
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        provideNoMotion(),
-        provideHttpClient(),
-        provideAppDatepicker(),
-        provideAppCharts(),
-        provideAppDialogs(),
-        { provide: Firestore, useValue: firestore },
-        { provide: Auth, useValue: auth },
-        { provide: Storage, useValue: storage },
-        { provide: AuthService, useValue: mockAuth },
-        ...extra
-      ],
-      teardown: { destroyAfterEach: false }
-    });
     harness = await RouterTestingHarness.create();
     return { firestore, uid };
   }
@@ -362,33 +311,12 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
     await underRule(rule, content ? [content] : [], "Reports' phone rule for its tab content", fn);
   }
 
-  beforeAll(() => {
-    localStorage.setItem(
-      RATES_CACHE_KEY,
-      JSON.stringify({ rates: { USD: 1, EUR: 0.9, JPY: 150 }, lastUpdatedMs: Date.now() })
-    );
-  });
-
-  afterAll(() => {
-    localStorage.removeItem(RATES_CACHE_KEY);
-  });
-
   afterEach(async () => {
-    const app = caseApp;
+    const client = caseClient;
     const page = harness;
-    caseApp = undefined;
+    caseClient = undefined;
     harness = undefined;
-    try {
-      if (page) {
-        if (TestBed.inject(MatDialog).openDialogs.length > 0) await closeEveryDialog();
-        await TestBed.inject(CurrencyService).ensureRatesLoaded();
-        page.fixture.destroy();
-        await new Promise(resolve => setTimeout(resolve, 300));
-      }
-    } finally {
-      if (app) await deleteApp(app).catch(() => undefined);
-      await new Promise(resolve => setTimeout(resolve));
-    }
+    await leaveEmulatorPage(client, page);
   }, 20000);
 
   it(
@@ -431,8 +359,7 @@ describe('toggle rows at a phone width, on their real pages (emulator smoke test
         await expectEveryLabelInItsSegment("Reports' Expense/Income pair", 'app-category-breakdown .type-toggle', 'mat-button-toggle-group', 'one line');
       });
 
-      const tabs = Array.from(page.querySelectorAll<HTMLElement>('.mdc-tab'));
-      tabs[tabs.length - 1].click();
+      tabLabelled(page, 'Forecast').click();
       await waitFor("the Forecast's horizon, once the seeded rule is drawn", () =>
         !!document.querySelector('app-forecast .horizon-toggle mat-button-toggle'));
       await atPhonePadding('app-forecast', async () => {

@@ -46,6 +46,10 @@ import {
   tokenValue,
   withTheme,
   expectStandsAtShellEdge,
+  withAppCascade,
+  PALETTES,
+  expectEdgeFirmInHighContrast,
+  inPalette,
 } from '../../../../core/services/testing';
 
 /**
@@ -683,6 +687,48 @@ describe('ImportHistoryComponent transaction shortcut', () => {
     });
   }
 
+  const countedNames = {
+    en: '3 images (first.jpg and others)',
+    ja: '画像3枚（first.jpg ほか）',
+    tc: '3 張圖片（first.jpg 等）',
+  } as const;
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    it(`heads a record made from several images by its count, in the catalog's words, and names its buttons by the same, in ${locale}`, () => {
+      const t = catalogTranslator(locale, { strict: true });
+      const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+      translation.t.and.callFake(catalogTranslator(locale));
+      const at = (millis: number) => ({ toDate: () => new Date(millis) }) as Timestamp;
+      render([{
+        ...baseRecord, id: 'import1', source: 'image', fileType: 'receipt_image',
+        fileName: 'first.jpg', imageCount: 3, importedAt: at(Date.UTC(2024, 0, 1)), transactionIds: ['tx-1'],
+      }]);
+
+      const name = t('import.imagesRecordName', { count: 3, name: 'first.jpg' });
+      expect(name).withContext('pinned').toBe(countedNames[locale]);
+      const card = fixture.nativeElement.querySelector('mat-card.history-item') as HTMLElement;
+      expect(card.querySelector('h2')?.textContent?.trim()).toBe(name);
+      const buttons = Array.from(card.querySelectorAll<HTMLButtonElement>('mat-card-actions button'));
+      expect(buttons.map(accessibleName)).toEqual([
+        t('import.viewTransactionFrom', { name, date: '2024-01-01 00:00' }),
+        t('import.deleteFromHistory', { name, date: '2024-01-01 00:00' }),
+      ]);
+    });
+  }
+
+  it('heads a record stored before the count was kept by the name it was stored under, in every language', () => {
+    const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
+    translation.t.and.callFake(catalogTranslator('ja'));
+    render([
+      { ...baseRecord, id: 'import1', fileName: '3 images' },
+      { ...baseRecord, id: 'import2', fileName: '2 images (a.png, ...)' },
+      { ...baseRecord, id: 'import3', fileName: 'one.jpg', imageCount: 1 },
+    ]);
+
+    const heads = Array.from(fixture.nativeElement.querySelectorAll('mat-card.history-item h2') as NodeListOf<HTMLElement>)
+      .map(h => h.textContent?.trim());
+    expect(heads).toEqual(['3 images', '2 images (a.png, ...)', 'one.jpg']);
+  });
+
   /**
    * A record that created several transactions opens them from a menu, and
    * its trigger shows how many. Two receipts that each made two transactions
@@ -988,7 +1034,23 @@ describe('ImportHistoryComponent, colours as painted', () => {
     }
   });
 
-  it("keeps each record's name in its own look on the h2 that carries it: Material's card title beside an avatar, in --text-primary, breaking anywhere, in both themes", () => {
+  it("draws one edge under high contrast, the card's own border, at 3:1 on the card and 1px thick, with Material's edge left off", () => {
+    const card = cards()[0];
+    withAppCascade(() => {
+      expectEdgeFirmInHighContrast(card, 'border-top-color', "a record's border", '--border-primary');
+      for (const { name, classes } of PALETTES.filter(palette => palette.classes.includes('high-contrast'))) {
+        inPalette(classes, () => {
+          const material = getComputedStyle(card, '::after');
+          expect(channels(material.borderTopColor).alpha)
+            .withContext(`${name}: Material's own edge, which the card opts out of`)
+            .toBe(0);
+          expect(getComputedStyle(card).borderTopStyle).withContext(`${name}: the border's style`).toBe('solid');
+        });
+      }
+    });
+  });
+
+  it("keeps each record's name in its own look on the h2 that carries it: Material's card title, on a plain card's line height beside its avatar, in --text-primary, breaking anywhere, in both themes", () => {
     const titles = cards().map(card => card.querySelector('.mat-mdc-card-title') as HTMLElement);
     expect(titles.length).withContext('a name on each of the three records').toBe(3);
     for (const theme of THEMES) {
@@ -999,7 +1061,11 @@ describe('ImportHistoryComponent, colours as painted', () => {
           const at = `${theme} ${title.textContent?.trim()}`;
           expect(style.fontSize).withContext(`${at}: size`).toBe(tokenValue('--mat-sys-title-large-size', 'font-size'));
           expect(style.fontWeight).withContext(`${at}: weight`).toBe(tokenValue('--mat-sys-title-large-weight', 'font-weight'));
-          expect(style.lineHeight).withContext(`${at}: line height, Material's own beside an avatar`).toBe('normal');
+          withAppCascade(() => {
+            expect(getComputedStyle(title).lineHeight)
+              .withContext(`${at}: line height, a plain card's, where Material's rule beside an avatar gives normal`)
+              .toBe(tokenValue('--mat-sys-title-large-line-height', 'line-height'));
+          });
           expect(style.margin).withContext(`${at}: margin`).toBe('0px');
           expect(style.color).withContext(`${at}: colour`).toBe(tokenValue('--text-primary'));
           expect(style.overflowWrap)
@@ -1871,7 +1937,7 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
     }, FULL_SWEEP_TIMEOUT_MS);
   }
 
-  it('fits each currency of a side carrying two as its own figure, each on one line inside its box, the card not scrolling sideways down to the narrowest a 320px screen gives, as the card narrows', () => {
+  it('fits each currency of a side carrying two, each on one line inside its box, the card not scrolling sideways down to the narrowest a 320px screen gives, as the card narrows', () => {
     historyService.getImportHistory.and.returnValue(of([{
       ...record,
       totalsByCurrency: [
@@ -1893,6 +1959,32 @@ describe("ImportHistoryComponent, a record's signed totals as the card narrows a
       ]);
 
     holdEveryFigure('two currencies', card, figures);
+  }, FULL_SWEEP_TIMEOUT_MS);
+
+  it("reads the two currencies of a side at one size, the size its longer line needs, when only the shorter line's pass runs", () => {
+    historyService.getImportHistory.and.returnValue(of([{
+      ...record,
+      totalsByCurrency: [
+        { currency: 'USD', income: 12, expenses: 9 },
+        { currency: 'JPY', income: 123456789, expenses: 98765432 },
+      ],
+    }]));
+    const card = renderIn('en');
+    const figures = figuresOf(card);
+    let shrunkAt: number | null = null;
+
+    for (let cardWidth = WIDEST_CARD_SWEPT; cardWidth >= NARROWEST_SCREEN_CARD_PX; cardWidth -= STEP) {
+      host!.style.width = `${cardWidth}px`;
+      for (const side of ['income', 'expense'] as const) {
+        const [short, long] = figures.filter(figure => figure.name.startsWith(side)).map(figure => figure.value);
+        fit(short);
+        const sizes = [short, long].map(value => parseFloat(getComputedStyle(value).fontSize));
+        expect(sizes[0]).withContext(`${side} at ${cardWidth}px: the short line at the long line's size`).toBe(sizes[1]);
+        if (long.style.fontSize && sizes[1] > FLOOR_PX) shrunkAt ??= cardWidth;
+      }
+    }
+
+    expect(shrunkAt).withContext('a width where the long line was fitted above the floor, and the short one with it').not.toBeNull();
   }, FULL_SWEEP_TIMEOUT_MS);
 });
 

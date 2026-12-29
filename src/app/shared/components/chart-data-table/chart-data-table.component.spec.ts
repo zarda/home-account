@@ -11,6 +11,7 @@ import {
   axeOptions,
   catalogTranslationStub,
   catalogTranslator,
+  colourChannels,
   pressKey,
   provideNoMotion,
   runRefusingSkips,
@@ -194,18 +195,56 @@ describe('ChartDataTableComponent', () => {
     expect(firstProjection.childElementCount).toBe(0);
   });
 
-  it('makes a table taller than its box a tab stop and a region named by the caption', async () => {
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    const t = catalogTranslator(locale, { strict: true });
+
+    it(`makes a table taller than its box a tab stop and a region with a name of its own in ${locale}, apart from the table's caption`, async () => {
+      create({ locale, rows: rowsOf(200) });
+      button().click();
+      render();
+      await afterTwoFrames();
+
+      const box = scroller();
+      const named = host().querySelector(`#${box.getAttribute('aria-labelledby')}`) as HTMLElement;
+      expect(box.scrollHeight).withContext('200 rows overflow the box').toBeGreaterThan(box.clientHeight);
+      expect(box.getAttribute('tabindex')).toBe('0');
+      expect(box.getAttribute('role')).toBe('region');
+      expect(accessibleName(box)).withContext("the region's name").toBe(t('common.tableScrollArea', { name: CAPTION }));
+      expect(accessibleName(box)).withContext('holds the chart\'s name').toContain(CAPTION);
+      expect(table()!.caption!.textContent?.trim()).withContext("the table's name, its caption").toBe(CAPTION);
+      expect(accessibleName(box)).withContext('the two are not the same words').not.toBe(table()!.caption!.textContent?.trim());
+      expect(named.hidden).withContext("the name's element is read through the region alone").toBeTrue();
+      expect(box.contains(named)).withContext('and stands outside what the region scrolls').toBeFalse();
+      expect(button().getAttribute('aria-controls')).toBe(box.id);
+    });
+  }
+
+  it('keeps the column heads at the top of a long table that is scrolled, over an opaque ground and with their line', async () => {
     create({ rows: rowsOf(200) });
     button().click();
     render();
     await afterTwoFrames();
-
     const box = scroller();
-    expect(box.scrollHeight).withContext('200 rows overflow the box').toBeGreaterThan(box.clientHeight);
-    expect(box.getAttribute('tabindex')).toBe('0');
-    expect(box.getAttribute('role')).toBe('region');
-    expect(box.getAttribute('aria-labelledby')).toBe(table()!.caption!.id);
-    expect(accessibleName(box)).toBe(CAPTION);
+    const heads = () => Array.from(table()!.querySelectorAll<HTMLElement>('thead th'));
+    const lastRow = table()!.querySelector('tbody tr:last-child') as HTMLElement;
+
+    box.scrollTop = box.scrollHeight;
+
+    expect(box.scrollTop).withContext('scrolled to the last row').toBeGreaterThan(1000);
+    expect(lastRow.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.getBoundingClientRect().bottom + 1);
+    for (const head of heads()) {
+      const style = getComputedStyle(head);
+      expect(Math.abs(head.getBoundingClientRect().top - box.getBoundingClientRect().top))
+        .withContext(`${head.textContent}: at the top of the box`)
+        .toBeLessThanOrEqual(1);
+      expect(colourChannels(style.backgroundColor)[3]).withContext(`${head.textContent}: an opaque ground`).toBe(255);
+      expect(parseFloat(style.borderBlockEndWidth)).withContext(`${head.textContent}: its line`).toBeGreaterThanOrEqual(1);
+    }
+    const head = heads()[1];
+    const middle = head.getBoundingClientRect();
+    expect(head.contains(document.elementFromPoint(middle.left + middle.width / 2, middle.top + middle.height / 2)))
+      .withContext('the head is in front of the row scrolled under it')
+      .toBeTrue();
   });
 
   it('leaves a short table that fits its box out of the tab order and unnamed', async () => {

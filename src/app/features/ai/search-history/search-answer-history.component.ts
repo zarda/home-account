@@ -44,7 +44,12 @@ import { LoadingSpinnerComponent } from '../../../shared/components/loading-spin
 import { NlAnswerCardComponent } from '../../../shared/components/nl-answer-card/nl-answer-card.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
-import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
+import {
+  FocusContext,
+  FocusHold,
+  focusWhenRendered,
+  holdFocusWhenRendered,
+} from '../../../shared/utils/focus-when-rendered';
 
 /** The heading focus stands on while the read a Retry opened is out. */
 const PAGE_HEADING = 'h1.page-title';
@@ -188,20 +193,31 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
    * there.
    */
   private holdFocusOnHeading(): void {
-    focusWhenRendered(this.focus, PAGE_HEADING, { onlyIfDropped: true, preventScroll: true });
+    this.hold = holdFocusWhenRendered(this.focus, PAGE_HEADING, this.hold);
   }
+
+  /**
+   * The hold the last Retry made, for the landing of its read to end
+   * (focusAfterRetry): it knows whether focus on the heading is still the
+   * hold's or the reader's own, and where the press was made.
+   */
+  private hold: FocusHold | null = null;
 
   /**
    * Once the read a Retry opened has landed, focus, held on the page's
    * heading meanwhile, goes to the first row's own button; with no answer, to
    * the empty state's Open Smart Search; and to the Retry again if the read
-   * failed again. Focus the reader has put anywhere else stays there.
+   * failed again. Focus the reader has put anywhere else stays there. Focus on the heading
+   * moves on only while it is the hold's: a reader who went to the heading
+   * themselves, or left it and came back, stays. A landing out of view is
+   * focused where it stands, the page left with the reader, while the place
+   * the Retry was pressed from is still in view.
    */
   private focusAfterRetry(): void {
     focusWhenRendered(
       this.focus,
       ['.history-list .history-open', 'app-empty-state button', 'app-empty-state', '.load-failed-landing'],
-      { onlyIfDropped: true, from: this.focus.host.querySelector(PAGE_HEADING) }
+      { onlyIfDropped: true, held: this.hold }
     );
   }
 

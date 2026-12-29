@@ -565,6 +565,10 @@ and 4.36, 5.73 and 5.31 under high contrast.
   rule* in its title is held by the count, and by the helper's own throw
   when the counts differ; a rule that copied with different text would
   pass.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  `firstRuleApart` compares each rule's text, and the helper throws
+  on the first that differs.*
 - **The sign-in card's spec keeps its own helper.** `inTheAppSheetOrder`
   in `login.component.spec.ts` (0202) moves Material's card sheet after
   the global one. It reads the same order by another route, and was not
@@ -576,6 +580,10 @@ and 4.36, 5.73 and 5.31 under high contrast.
   weight was applied to every rule this wave added or rewrote, and to the
   class it retired; the rest of `src/styles.scss` was not read rule by
   rule against Material's sheets.
+  *Closed by
+  [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md):
+  `global-material-ties.spec.ts` reads the sheet's eighteen one-class
+  rules over a Material selector in both sheet orders, and found no tie.*
 - **`.mat-elevation-soft`**, a one-class `box-shadow: var(--shadow-sm)`
   rule, is still in `src/styles.scss`, used by no template. On a
   `mat-card` it would tie Material's shadow as `.elevation-card` did. It

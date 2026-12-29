@@ -100,15 +100,28 @@ export interface Transaction {
 }
 
 /**
+ * U+2060 WORD JOINER, which no line may break beside. Written here and not
+ * read from `money-display.utils.ts`, which reads this folder: its own spec
+ * holds the two to one character.
+ */
+const SIGN_JOINER = '\u2060';
+
+/**
  * A row's amount with its sign: + for income, - otherwise. The row's amount
  * on screen, its button's name and the transactions list's select checkbox
  * all read it from here, so none of them can disagree with another.
+ *
+ * A WORD JOINER stands between the sign and the figure, as `signedFigure`
+ * puts one after a total's sign: UAX-14 allows a break between a sign and a
+ * currency symbol, so a narrow row could strand the sign on one line and
+ * read the amount under it as its opposite. The joiner has no width and no
+ * speech, so the figure looks and is read as it was.
  */
 export function signedAmountText(
   transaction: Pick<Transaction, 'type' | 'amount' | 'currency'>,
   format: (amount: number, currency: string) => string
 ): string {
-  return `${transaction.type === 'income' ? '+' : '-'}${format(transaction.amount, transaction.currency)}`;
+  return `${transaction.type === 'income' ? '+' : '-'}${SIGN_JOINER}${format(transaction.amount, transaction.currency)}`;
 }
 
 type ReceiptFields = Pick<Transaction, 'receiptUrl' | 'receiptUrls' | 'receiptCount'>;
