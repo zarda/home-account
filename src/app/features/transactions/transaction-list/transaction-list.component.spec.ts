@@ -3130,6 +3130,63 @@ describe('TransactionListComponent desktop sort headers', () => {
       expect(described(button)).withContext(`the description of sortable column ${index + 1}`).toEqual(['transactions.sortBy']);
     }
   });
+
+  describe('what a header says of the order the rows are in', () => {
+    type Column = 'date' | 'description' | 'amount';
+    let asked: string[];
+
+    beforeEach(() => {
+      asked = [];
+      fixture.componentInstance.dateSortChange.subscribe(direction => asked.push(direction));
+    });
+
+    const header = (column: Column): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`th.col-${column}`)!;
+    const says = (column: Column): string | null => header(column).getAttribute('aria-sort');
+
+    function press(column: Column): void {
+      header(column).querySelector<HTMLElement>('.mat-sort-header-container')!.click();
+      fixture.detectChanges();
+    }
+
+    it('reads descending on the Date header as the list opens', () => {
+      expect(says('date')).toBe('descending');
+    });
+
+    it('turns the Date header from descending to ascending and back, press by press: none is never said over rows in date order', () => {
+      const said: (string | null)[] = [];
+      for (let presses = 0; presses < 4; presses++) {
+        press('date');
+        said.push(says('date'));
+      }
+
+      expect(said).withContext("the Date header's aria-sort after each press").toEqual(['ascending', 'descending', 'ascending', 'descending']);
+      expect(asked).withContext('the date order asked of the page').toEqual(['asc', 'desc', 'asc', 'desc']);
+    });
+
+    for (const column of ['description', 'amount'] as const) {
+      it(`gives the order back to the Date header, descending, when the third press on ${column} clears its sort`, () => {
+        press(column);
+        expect([says(column), says('date')]).withContext('after one press').toEqual(['ascending', 'none']);
+        press(column);
+        expect([says(column), says('date')]).withContext('after two').toEqual(['descending', 'none']);
+        expect(asked).withContext('the date order asked while the column sorts').toEqual([]);
+
+        press(column);
+
+        expect([says(column), says('date')]).withContext('after the third, the rows in date order again').toEqual(['none', 'descending']);
+        expect(asked).withContext('the date order asked of the page').toEqual(['desc']);
+      });
+    }
+
+    it('starts a column again from ascending after its sort was cleared', () => {
+      for (let presses = 0; presses < 3; presses++) press('description');
+
+      press('description');
+
+      expect([says('description'), says('date')]).toEqual(['ascending', 'none']);
+    });
+  });
 });
 
 describe('TransactionListComponent desktop hit boxes', () => {

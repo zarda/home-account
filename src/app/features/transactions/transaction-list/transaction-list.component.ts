@@ -20,7 +20,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { MatTableModule } from '@angular/material/table';
-import { MatSortModule, Sort } from '@angular/material/sort';
+import { MatSort, MatSortModule, Sort } from '@angular/material/sort';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
@@ -432,6 +432,7 @@ export class TransactionListComponent {
    * when the window holds the complete result set.
    */
   private sortActive = signal<string>('date');
+  private sorter = viewChild(MatSort);
   private clientSortDirection = signal<'asc' | 'desc'>('desc');
 
   sortedTransactions = computed(() => {
@@ -537,7 +538,22 @@ export class TransactionListComponent {
     });
   }
 
+  /**
+   * A column's third press clears its sort, and the rows go back to date
+   * order, newest first. The table is told so as well, so that the Date
+   * header says descending again: left to itself it kept the cleared column
+   * as its active one and every header read none over rows in date order.
+   * Telling it raises this handler again with the date sort, which asks the
+   * page for that order. The Date header itself never clears
+   * (`disableClear`): its first press from descending would have said none
+   * over rows still newest first.
+   */
   onSortChange(sort: Sort): void {
+    const sorter = this.sorter();
+    if (!sort.direction && sorter) {
+      sorter.sort({ id: 'date', start: 'desc', disableClear: true });
+      return;
+    }
     if (!sort.direction || sort.active === 'date') {
       this.sortActive.set('date');
       this.dateSortChange.emit((sort.direction || 'desc') as WindowSortDirection);
