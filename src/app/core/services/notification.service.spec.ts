@@ -1841,6 +1841,28 @@ describe("NotificationService: a notice raised over an open dialog's action row"
     expect(notice().style.marginBottom).withContext('the lift written on the notice').toBe('');
   });
 
+  it('stands clear of the row of the dialog left open under the one it followed, once that one closes, and in its own place when the last has closed', async () => {
+    const resting = await restingGap();
+    const under = await openDialog(2000);
+    const over = await openDialog(2000);
+    service.error('Could not save');
+    await shown();
+
+    over.close();
+    await shown();
+
+    expect(document.querySelectorAll('.mat-mdc-dialog-actions').length).withContext('the action rows still open').toBe(1);
+    expectClearOfTheRow();
+
+    under.close();
+    await shown();
+
+    expect(window.innerHeight - notice().getBoundingClientRect().bottom)
+      .withContext("the notice's bottom, px from the window's, with no dialog left")
+      .toBeCloseTo(resting, 0);
+    expect(notice().style.marginBottom).withContext('the lift written on the notice').toBe('');
+  });
+
   it('follows the row when the dialog grows under it', async () => {
     const ref = await openDialog(20);
     service.error('Could not save');

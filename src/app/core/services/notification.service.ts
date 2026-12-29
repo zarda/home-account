@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { MatDialog, MatDialogState } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
@@ -550,9 +550,16 @@ export class NotificationService {
    * frame it is first painted in; and once more when it has opened, for a
    * page that draws no frames. It goes back to its own place as the dialog
    * starts to close, and stops being watched as it leaves or the app goes.
+   *
+   * A dialog can close over another still open, as a confirmation does over
+   * the form that asked it. The notice is then placed for that one, the
+   * topmost left open that is not one of `closing`, at once and from then
+   * on: back in its own place it stood over the form's row.
    */
-  private standClearOfActions(ref: MatSnackBarRef<unknown>): void {
-    const dialog = this.dialogs.openDialogs.filter(open => open.getState() === MatDialogState.OPEN).pop();
+  private standClearOfActions(ref: MatSnackBarRef<unknown>, closing: MatDialogRef<unknown>[] = []): void {
+    const dialog = this.dialogs.openDialogs
+      .filter(open => open.getState() === MatDialogState.OPEN && !closing.includes(open))
+      .pop();
     const surface = dialog ? this.document.getElementById(dialog.id) : null;
     if (!dialog || !surface) return;
     const element: HTMLElement = ref.containerInstance._elementRef.nativeElement;
@@ -594,8 +601,13 @@ export class NotificationService {
     ref.afterOpened().subscribe(() => {
       if (watched) place();
     });
-    dialog.beforeClosed().subscribe(end);
+    dialog.beforeClosed().subscribe(() => {
+      if (!watched) return;
+      end();
+      this.standClearOfActions(ref, [...closing, dialog]);
+    });
     ref.afterDismissed().subscribe(end);
+    if (closing.length > 0) place();
   }
 
   private show(message: string, tone: NotificationTone, options?: NotificationOptions): void {
