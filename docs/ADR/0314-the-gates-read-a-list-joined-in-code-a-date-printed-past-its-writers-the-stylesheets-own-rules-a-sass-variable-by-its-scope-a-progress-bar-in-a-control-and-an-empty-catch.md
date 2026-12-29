@@ -366,9 +366,11 @@ keeping one at the same offsets. Each gained the quoted-url and upper-case
   same selector is in a stylesheet. No finding in the tree.
 - **`busy:check`** (`scripts/check-busy-list.mjs`, in CI's static job)
   holds `BUSY_BUTTONS` in `src/app/core/services/testing/busy-control.ts`
-  to the 19 `aria-busy` bindings in 13 files, counted in four spellings
-  (`[attr.aria-busy]`, `[aria-busy]`, `[ariaBusy]` and the interpolated
-  `attr.aria-busy="{{ … }}"`; the tree writes only the first). A binding with no
+  to the 19 `aria-busy` bindings in 13 files, counted in five spellings
+  (`[attr.aria-busy]`, `[aria-busy]`, `[ariaBusy]`, an interpolated
+  `aria-busy="{{ … }}"`, `ariaBusy="{{ … }}"` or `attr.aria-busy="{{ … }}"`,
+  and a `@HostBinding` of any of the three names; the tree writes only the
+  first). A binding with no
   row, a row with no binding, a control listed twice, and a *filled, stays
   enabled* row whose sibling spec never calls `expectBusyArcSeen` each
   fail. The list now names the stale line's Refresh button.
@@ -404,7 +406,7 @@ the line squared the case fails at all four controls. No rule changed.
 | `check-comments.mjs` | 137 | 155 |
 | `check-analytics-registry.mjs` | 40 | 53 |
 | `check-hover.mjs` | 65 | 82 |
-| `check-busy-list.mjs` | none | 27 |
+| `check-busy-list.mjs` | none | 34 |
 
 Each new case that holds a rule was seen to fail before the change it
 came with, or under a mutation of the line it holds; the cases that passed

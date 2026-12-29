@@ -14,9 +14,11 @@
  *
  * Four things fail:
  *   - `unlisted`: a file binds `aria-busy` more times than the list has rows
- *     for it. A control given the binding joins the list. Four spellings
- *     count: `[attr.aria-busy]`, `[aria-busy]`, `[ariaBusy]` and the
- *     interpolated `attr.aria-busy="{{ … }}"`.
+ *     for it. A control given the binding joins the list. Five spellings
+ *     count: `[attr.aria-busy]`, `[aria-busy]`, `[ariaBusy]`, an
+ *     interpolated value (`aria-busy="{{ … }}"`, `ariaBusy="{{ … }}"` or
+ *     `attr.aria-busy="{{ … }}"`, which Angular binds like the bracketed
+ *     ones) and a `@HostBinding` of any of the three names.
  *   - `stale`: the list has more rows for a file than the file has
  *     bindings, or names a file that is not there.
  *   - `repeated`: two rows name the same control of the same file.
@@ -51,7 +53,8 @@ import { join, sep } from 'node:path';
 const SOURCE_DIR = 'src/app';
 const LIST_FILE = 'src/app/core/services/testing/busy-control.ts';
 const STANDINGS = ['filled, stays enabled', 'filled, disabled', 'not filled'];
-const BINDING = /\[attr\.aria-busy\]|\[aria-busy\]|\[ariaBusy\]|\battr\.aria-busy\s*=\s*["']\{\{/g;
+const BINDING =
+  /\[attr\.aria-busy\]|\[aria-busy\]|\[ariaBusy\]|\bHostBinding\s*\(\s*['"`](?:attr\.aria-busy|aria-busy|ariaBusy)['"`]|\b(?:attr\.)?(?:aria-busy|ariaBusy)\s*=\s*(?:"[^"]*\{\{|'[^']*\{\{)/g;
 const ROW = /\{\s*markup:\s*'([^']+)',\s*control:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"),\s*standing:\s*'([^']+)',?\s*\}/g;
 const ARC_CASE = /\bexpectBusyArcSeen\s*\(/;
 
@@ -232,6 +235,13 @@ function selfTest() {
   check('a property binding of the ARIA property', bindingsIn('a.component.html', '<button [ariaBusy]="busy()">Save</button>'), 1);
   check('an interpolated attribute binding', bindingsIn('a.component.html', '<button attr.aria-busy="{{ busy() }}">Save</button>'), 1);
   check('a host binding of the ARIA property', bindingsIn('a.component.ts', "host: { '[ariaBusy]': 'busy()' }"), 1);
+  check('an interpolated attribute of the plain name', bindingsIn('a.component.html', '<button aria-busy="{{ busy() }}">Save</button>'), 1);
+  check('an interpolated ARIA property', bindingsIn('a.component.html', "<button ariaBusy='{{ busy() }}'>Save</button>"), 1);
+  check('an interpolation after other text of the value', bindingsIn('a.component.html', '<button aria-busy="{{ busy() }}" attr.aria-busy="is{{ busy() }}">Save</button>'), 2);
+  check('an interpolation in the attribute after a plain one', bindingsIn('a.component.html', '<div aria-busy="true" title="{{ name() }}"></div>'), 0);
+  check('a HostBinding of the attribute', bindingsIn('a.directive.ts', "@HostBinding('attr.aria-busy') busy = 'true';"), 1);
+  check('a HostBinding of the ARIA property', bindingsIn('a.directive.ts', '@HostBinding("ariaBusy") get busy() { return this.waiting(); }'), 1);
+  check('a HostBinding of another attribute', bindingsIn('a.directive.ts', "@HostBinding('attr.aria-label') label = 'Save';"), 0);
   check(
     'a string that ends in an escaped backslash closes where it ends',
     bindingsIn('a.component.ts', "const sep = '\\\\';\n/** `[attr.aria-busy]` in a block after it */\nconst b = '[attr.aria-busy]';"),
