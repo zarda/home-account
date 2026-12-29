@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { FocusMonitor } from '@angular/cdk/a11y';
@@ -16,6 +16,7 @@ import { TransactionWindowService } from '../../../core/services/transaction-win
 import { CurrencyService } from '../../../core/services/currency.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
+import { CategoryService } from '../../../core/services/category.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
@@ -35,6 +36,8 @@ import { ShareDialogComponent, ShareDialogData } from '../sharing/share-dialog.c
 import { MAX_BULK_SHARE, Transaction } from '../../../models';
 import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
+  MockAuthService,
+  MockFirestoreService,
   PALETTES,
   accessibleName,
   atExtraLarge,
@@ -5673,5 +5676,123 @@ describe('TransactionListComponent an empty list, in the words a reader sees (re
     fixture.componentRef.setInput('accountHasRows', true);
     fixture.detectChanges();
     expect(shown('app-empty-state h2')).toBe(say('transactions.noTransactions'));
+  });
+});
+
+/**
+ * The list as the page draws it: the rows its own window shows, in a box that scrolls and is taller
+ * than a handful of rows.
+ */
+@Component({
+  standalone: true,
+  imports: [TransactionListComponent],
+  template: `
+    <div class="searched-box" style="height: 600px; overflow-y: auto;">
+      <app-transaction-list [transactions]="source.visibleWindow()" />
+    </div>
+  `,
+})
+class SearchedListHost {
+  readonly source = inject(TransactionWindowService);
+}
+
+describe('TransactionListComponent a search over an account longer than the window (real window)', () => {
+  const PATH = 'users/test-user-123/transactions';
+  const NAMED = [0, 10, 20, 130, 135, 140];
+  let fixture: ComponentFixture<SearchedListHost>;
+  let source: TransactionWindowService;
+  let firestore: MockFirestoreService;
+  let seeded: Transaction[];
+
+  beforeEach(async () => {
+    const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
+    currency.amountInBase.and.callFake((t: { amount: number }) => t.amount);
+    currency.formatCurrency.and.callFake((a: number, c: string) => `${c} ${a}`);
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRelativeDate']);
+    dateFormat.formatDate.and.returnValue('date');
+    dateFormat.formatRelativeDate.and.returnValue('rel');
+    const categoryHelper = jasmine.createSpyObj('CategoryHelperService', [
+      'getCategoryName', 'getCategoryIcon', 'getCategoryColor',
+    ]);
+    categoryHelper.getCategoryName.and.returnValue('Cat');
+    categoryHelper.getCategoryIcon.and.returnValue('icon');
+    categoryHelper.getCategoryColor.and.returnValue('#000');
+
+    await TestBed.configureTestingModule({
+      imports: [SearchedListHost],
+      providers: [
+        TransactionWindowService,
+        { provide: FirestoreService, useClass: MockFirestoreService },
+        { provide: AuthService, useClass: MockAuthService },
+        { provide: CategoryService, useValue: { categories: signal([]) } },
+        { provide: CurrencyService, useValue: currency },
+        { provide: DateFormatService, useValue: dateFormat },
+        { provide: CategoryHelperService, useValue: categoryHelper },
+        { provide: TranslationService, useValue: { t: (key: string) => key } },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
+        provideNoMotion(),
+      ],
+    }).compileComponents();
+
+    firestore = TestBed.inject(FirestoreService) as unknown as MockFirestoreService;
+    (TestBed.inject(AuthService) as unknown as MockAuthService).setAuthenticated(true);
+    const newest = new Date(2026, 5, 30, 12).getTime();
+    seeded = Array.from({ length: 147 }, (_, i) =>
+      createTransaction({
+        id: `txn-${String(i).padStart(4, '0')}`,
+        date: Timestamp.fromMillis(newest - i * 60 * 60 * 1000),
+        amount: 10 + i,
+        description: NAMED.includes(i) ? 'Grocery run' : `row ${i}`,
+      })
+    );
+    firestore.setMockCollection(PATH, seeded);
+    source = TestBed.inject(TransactionWindowService);
+    source.retryBaseDelayMs = 0;
+
+    fixture = TestBed.createComponent(SearchedListHost);
+    document.body.appendChild(fixture.nativeElement);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    fixture.nativeElement.remove();
+  });
+
+  /** Renders, and lets the list page, until twenty turns in a row have asked the server for nothing. */
+  async function untilNoPageIsAsked(): Promise<void> {
+    let asked = -1;
+    let quiet = 0;
+    for (let turn = 0; turn < 400 && quiet < 20; turn++) {
+      fixture.detectChanges();
+      TestBed.tick();
+      await new Promise<void>(resolve => setTimeout(resolve));
+      const now = firestore.getPageSpy.calls.length;
+      quiet = now === asked ? quiet + 1 : 0;
+      asked = now;
+    }
+    expect(quiet).withContext('turns in a row with no page asked').toBe(20);
+  }
+
+  const page = (): HTMLElement => fixture.nativeElement;
+  const shownIds = (): (string | undefined)[] =>
+    Array.from(page().querySelectorAll<HTMLElement>('[data-tx-id]'), row => row.dataset['txId']);
+
+  it('lists every match of a search with no dates, the three newest with the three oldest, and owes no page at either edge', async () => {
+    await source.reset({ searchQuery: 'Grocery run' });
+    await untilNoPageIsAsked();
+
+    const box = page().querySelector<HTMLElement>('.searched-box')!;
+    expect(box.scrollHeight).withContext('the list, px, inside its 600px box: nothing to scroll').toBeLessThanOrEqual(box.clientHeight);
+    expect(shownIds()).withContext('the rows drawn').toEqual(NAMED.map(i => seeded[i].id));
+    expect(source.reachedStart()).withContext('the window holds the newest row').toBeTrue();
+    expect(source.reachedEnd()).withContext('the window holds the oldest row').toBeTrue();
+  });
+
+  it('asks the server for each page of the account once: no page is dropped and read again', async () => {
+    await source.reset({ searchQuery: 'Grocery run' });
+    await untilNoPageIsAsked();
+
+    expect(firestore.getPageSpy.calls.length).withContext('pages read: the first 50 rows and four of 25').toBe(5);
   });
 });

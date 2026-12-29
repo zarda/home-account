@@ -14,11 +14,20 @@ export type WindowSortDirection = 'asc' | 'desc';
 export type WindowLoadError = 'initial' | 'prev' | 'next';
 
 /**
- * The window is capped at MAX_WINDOW rows. A fetch may briefly grow it to
- * MAX_WINDOW + BATCH_SIZE; crossing that threshold is what "confirms" the
- * scroll direction, and only then is a batch discarded from the opposite end.
- * A single direction flip therefore never refetches rows that were just
- * dropped, and drops always happen well outside the viewport.
+ * The window is capped at MAX_WINDOW rows the list shows: the rows left once
+ * the client-only filters have run (visibleWindow). A fetch may briefly grow
+ * it to MAX_WINDOW + BATCH_SIZE of them; crossing that threshold is what
+ * "confirms" the scroll direction, and only then are rows discarded from the
+ * opposite end. A single direction flip therefore never refetches rows that
+ * were just dropped, and drops always happen well outside the viewport.
+ *
+ * The cap counted fetched rows once. Under a search that matched a few rows
+ * of an account past the cap, the list stayed shorter than its scroller with
+ * both edges in reach, each page at one edge dropped rows at the other, the
+ * list asked for them back, and the two went on until the list's own fetch
+ * cap stopped them wherever they stood: matches the window had held were
+ * gone, with nothing on screen to scroll for them. With no client-only
+ * filter the two counts are one.
  */
 export const MAX_WINDOW = 100;
 export const BATCH_SIZE = 25;
@@ -251,21 +260,12 @@ export class TransactionWindowService {
         this.items = [...this.items, ...page.items];
         this.snaps = [...this.snaps, ...(page.snapshots as PageCursor[])];
         if (page.items.length < BATCH_SIZE) this.reachedEnd.set(true);
-        if (this.items.length >= TRIM_THRESHOLD) {
-          const excess = this.items.length - MAX_WINDOW;
-          this.items = this.items.slice(excess);
-          this.snaps = this.snaps.slice(excess);
-          this.reachedStart.set(false);
-        }
+        if (this.dropPast(TRIM_THRESHOLD, 'head')) this.reachedStart.set(false);
       } else {
         this.items = [...page.items, ...this.items];
         this.snaps = [...(page.snapshots as PageCursor[]), ...this.snaps];
         if (page.items.length < BATCH_SIZE) this.reachedStart.set(true);
-        if (this.items.length >= TRIM_THRESHOLD) {
-          this.items = this.items.slice(0, MAX_WINDOW);
-          this.snaps = this.snaps.slice(0, MAX_WINDOW);
-          this.reachedEnd.set(false);
-        }
+        if (this.dropPast(TRIM_THRESHOLD, 'tail')) this.reachedEnd.set(false);
       }
 
       this.publish();
@@ -329,11 +329,7 @@ export class TransactionWindowService {
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
         this.reachedEnd.set(page.items.length < requested);
-        if (this.items.length > MAX_WINDOW) {
-          this.items = this.items.slice(0, MAX_WINDOW);
-          this.snaps = this.snaps.slice(0, MAX_WINDOW);
-          this.reachedEnd.set(false);
-        }
+        if (this.dropPast(MAX_WINDOW + 1, 'tail')) this.reachedEnd.set(false);
       }
       this.publishCount(read);
       this.publish();
@@ -427,6 +423,31 @@ export class TransactionWindowService {
 
     if (t > hi) return desc ? this.reachedStart() : this.reachedEnd();
     if (t < lo) return desc ? this.reachedEnd() : this.reachedStart();
+    return true;
+  }
+
+  /**
+   * Cuts the window back to MAX_WINDOW rows the list shows once it holds
+   * `threshold` of them or more, dropping from `end`, and says whether it
+   * cut. The cut falls beside the last shown row kept, so every fetched row
+   * between two shown rows stays and the cursors still stand on the
+   * window's own first and last rows.
+   */
+  private dropPast(threshold: number, end: 'head' | 'tail'): boolean {
+    const shown = applyClientTransactionFilters(this.items, this.filters(), {
+      categoryNames: this.categoryNames()
+    });
+    if (shown.length < threshold) return false;
+
+    if (end === 'head') {
+      const from = this.items.indexOf(shown[shown.length - MAX_WINDOW]);
+      this.items = this.items.slice(from);
+      this.snaps = this.snaps.slice(from);
+    } else {
+      const to = this.items.indexOf(shown[MAX_WINDOW - 1]) + 1;
+      this.items = this.items.slice(0, to);
+      this.snaps = this.snaps.slice(0, to);
+    }
     return true;
   }
 

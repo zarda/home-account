@@ -905,4 +905,77 @@ describe('TransactionWindowService', () => {
       expect(service.visibleWindow().length).toBe(55);
     });
   });
+
+  describe('the cap under a client-only filter, counted in the rows the list shows', () => {
+    /** `count` rows, newest first, the ones at `named` called Grocery run. */
+    function seedWithMatchesAt(count: number, named: number[]): Transaction[] {
+      const seeded = seedTransactions(count).map((row, i) =>
+        named.includes(i) ? { ...row, description: 'Grocery run' } : row
+      );
+      mockFirestore.setMockCollection(PATH, seeded);
+      return seeded;
+    }
+
+    it('drops no row while a search shows fewer than the cap: 147 rows paged to their end are all held, and the six that match all shown', async () => {
+      const named = [0, 10, 20, 130, 135, 140];
+      const seeded = seedWithMatchesAt(147, named);
+      await service.reset({ searchQuery: 'Grocery run' });
+
+      while (!service.reachedEnd()) await service.fetchNext();
+
+      expect(service.visibleWindow().map(row => row.id))
+        .withContext('the rows the list shows')
+        .toEqual(named.map(i => seeded[i].id));
+      expect(service.window().length).withContext('the rows held').toBe(147);
+      expect(service.reachedStart()).withContext('the window still starts at the newest row').toBeTrue();
+      expect(await service.fetchPrev()).withContext('rows a page above would add').toBe(0);
+    });
+
+    it('drops from the head once the shown rows pass the cap by a batch, beside the first shown row it keeps', async () => {
+      const even = Array.from({ length: 200 }, (_, i) => i * 2);
+      const seeded = seedWithMatchesAt(400, even);
+      await service.reset({ searchQuery: 'Grocery run' });
+
+      while (service.reachedStart()) await service.fetchNext();
+
+      const shown = service.visibleWindow();
+      expect(shown.length).withContext('the rows the list shows').toBe(MAX_WINDOW);
+      expect(shown[0].id).withContext('the first shown row, a batch of matches on').toBe(seeded[BATCH_SIZE * 2].id);
+      expect(service.window()[0].id).withContext('the first row held is the first shown').toBe(shown[0].id);
+      expect(service.window().length).withContext('the rows held, every one between two shown').toBe(MAX_WINDOW * 2);
+
+      expect(await service.fetchPrev()).withContext('the page above the first shown row').toBe(BATCH_SIZE);
+      expect(service.window()[0].id).toBe(seeded[BATCH_SIZE].id);
+    });
+
+    it('drops from the tail on the way back up, beside the last shown row it keeps', async () => {
+      const even = Array.from({ length: 200 }, (_, i) => i * 2);
+      const seeded = seedWithMatchesAt(400, even);
+      await service.reset({ searchQuery: 'Grocery run' });
+      while (service.reachedStart()) await service.fetchNext();
+      const lastHeld = service.window().at(-1)!.id;
+
+      while (service.window().at(-1)!.id === lastHeld) await service.fetchPrev();
+
+      const shown = service.visibleWindow();
+      expect(shown.length).withContext('the rows the list shows').toBe(MAX_WINDOW);
+      expect(service.window().at(-1)!.id).withContext('the last row held is the last shown').toBe(shown.at(-1)!.id);
+      expect(service.reachedEnd()).withContext('rows are owed below again').toBeFalse();
+      expect(service.window()[0].id).withContext('the first row held').toBe(seeded[0].id);
+    });
+
+    it('re-reads a window not at its start by the rows it shows: a refresh keeps the cap of them', async () => {
+      const even = Array.from({ length: 200 }, (_, i) => i * 2);
+      seedWithMatchesAt(400, even);
+      await service.reset({ searchQuery: 'Grocery run' });
+      while (service.reachedStart()) await service.fetchNext();
+      const first = service.window()[0].id;
+
+      await service.refresh();
+
+      expect(service.window()[0].id).withContext('the first row held').toBe(first);
+      expect(service.visibleWindow().length).withContext('the rows the list shows').toBe(MAX_WINDOW);
+      expect(service.reachedEnd()).toBeFalse();
+    });
+  });
 });
