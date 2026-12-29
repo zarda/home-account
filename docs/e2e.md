@@ -22269,7 +22269,10 @@ Traditional Chinese; the words are the catalog's and unchanged. Until
 2026-12-29 steps 1 and 2 said four digits: a PIN is six (`PIN_LENGTH` in
 `pin-hash.utils.ts`, each field's `maxlength` and the hint under the
 first), and with four in both fields *Save PIN* stays disabled and Enter
-does nothing, as a run of that day read.
+does nothing, as a run of that day read. That run, on the tree at
+`3c84d1e4`, also read what the first left: Enter in the first field once
+the two match, in English and Japanese, and the form in Japanese and
+Traditional Chinese ([The runs on record](#the-runs-on-record)).
 
 **What stays in the specs, and why.** `security-settings.component.spec.ts`
 holds the submit over the real template, the button's `type`, a submit
@@ -29726,6 +29729,55 @@ application code changed. Torn down after the last reading: the origin cleared
 from a static page, the 4300 server, both sets of emulators and the probes'
 static server on 4399 stopped, the sessions file and the logs deleted, and
 both ports checks printing nothing.
+
+**2026-12-29, the readings owed to the follow-up lists, in the desktop
+browser pane.** The tree at `3c84d1e4`, the auth, firestore and storage
+emulators and the app on port 4300 started from this checkout, both seeds
+run, the audit's with `--detected-recurring` alone, Alex signed in by the
+session record. The pane was hidden throughout and the frame probe read 0
+frames, so every reading is of the DOM, the model and computed styles after
+a flush with the animations finished, with the frames a capture forced, in
+English and light unless a row says otherwise. Each row is a line one of
+the lists left unread.
+
+| Line | Result |
+|---|---|
+| #693, journey 213 from a second client | Holds, from a second tab of the origin, which is not a second device: tab A deleted *Expansion pack* with the recalculation rejected once and kept its record; tab B's load of `/transactions` cleared the record and stored a spent of 32.5, with no notice in either tab and no second recalculation from A, whose `/budgets` card read *$32.50 / $50.00* with no reload |
+| #683, journey 197's card radius | Holds at 375 by 812 and 1440 by 900 in dark, dark high contrast and light high contrast: 16 page states and 81 boxes at 16px in each of the six sweeps, the stat cards inside Patterns' insight cards at 12px; the import's three summary cards at 375, 16px in light and in dark high contrast; the sign-in card, 24px in four palettes at both widths. The history card's `::after` edge was not read |
+| #683, a form field's suffix at 320px and Extra large | Holds on Add Transaction, Record a contribution and Create Goal: each toggle suffix 44 by 40, the text suffix *USD* 40px unclipped, no suffix past its field and no field past its surface. No form of the three holds a bare glyph suffix |
+| #671, `scrollable-region-focusable` on three forms | Holds at 320 by 640: Create Goal, Create Budget and Add Category each 0 violations, 0 incomplete and 1 pass, on axe-core 4.13.0 run with that rule alone |
+| #671, a notice in Japanese and Traditional Chinese on a phone | Holds at 375 by 812: a surface 359px wide, 8px from the left edge and 72px above the window's foot, 48 to 88px tall, its close button 40px high inside it. At 320 by 640 and Extra large a 98-character URL takes six lines, 184px, in en, ja and tc, as the list says |
+| #671, pattern history at panels of 640, 648 and 660px | Holds in ja and tc at Extra large: the title and the count each on one line, the header 48px |
+| #671, the period's calendar in a window under 640px high | Holds as the list states it: at 1024 by 560 it opens under its button; at 1024 by 440 it is pushed up 60px, whole inside the window, and covers the button. The transaction filters' *Custom* range was not read |
+| #645 and #673, the shortcuts dialog and the receipt viewer at a phone's width | Hold at 320 by 640, at text size 1 and at Extra large: nothing past either surface, every button 40px high, the viewer's *Next image* reading *Receipt image 2 of 5* and Escape closing the viewer alone. The shortcuts opened by a dispatched `?`, which the pane's key tool cannot send |
+| #673, the receipt limit's dialog | Its box holds at 320 by 640 at both text sizes, by a door that is diagnostic-grade: with no provider the form draws no photo input, so three pictures were handed to the open form's own handler from the console. The seed holds 198 of 200, and the dialog said every image was used with two still free: fixed on the branch after the reading, and not read again |
+| #685, twenty saves at 596px | 20 of 20 out of view: focus on the row's button 3 s after each *Save Changes*, never on `body`. The twenty in view are still owed |
+| #680, `.extra-remove` under the corrected probes | Holds at 375 by 812 for a tag chip's remove on the review card: a 28 by 20 box under a 40 by 40 `::after`, P3 and P4 passing. A location chip's and the currency note's were not read |
+| #678, [journey 188](#188-enter-saves-the-pin) in Japanese and Traditional Chinese, and Enter in the first field | Holds: the form's words, its error and its notices in both, Enter saving from the first field in en and ja and from the confirm field in tc. The journey's steps said four digits where the form takes six: corrected after the reading |
+| #678, Back after each step of journey 190 | Holds for steps 1, 2 and 4: one step back to `/dashboard` each time, on the same document, *View* in place adding no entry. Step 4's second form was opened by the page's own method, which is diagnostic-grade |
+| #675, a refused Retry and the period's Retry | Hold on [journey 181](#181-the-dashboards-cards)'s stand-in: a Retry refused again brings the sentence back with focus on *Retry* and no notice, and the period's Retry opens the rules, the budgets and both period reads again. The weekly recap was off in this seed |
+| #708, journey 229 at 375 in dark, in ja and tc | Holds for the three cards: each sentence in an alert, focus on the card's heading while its read is out and on *Retry* when it fails. The Traditional Chinese failed sentence named recent transactions otherwise than its heading: fixed on the branch after the reading. The AI card and the period were not read |
+| #710, journey 236 after its fix | Holds: a Shift+Tab made while the categories' read is held keeps its place when the 91 rows land. Journey 238's fix was not read |
+
+Not judgeable in this pane, and still owed: #693's journeys 213 to 220 in
+view, 214, 216 and 217 with a provider that answers, 219 with a screen
+reader, 220 in WebKit and Firefox, and a native read of the ja and tc
+words; #683's not-loaded note, which draws only offline, the header's
+cancelled slide and the native app's words; #685's tooltip after a
+cancelled return and a finger's tap; #680's form scan, which needs a
+provider, and #600; #678's Smart Search and slowed key read, a password
+manager and a finger's tap on a notice; #671's window under 360px that is
+not a handset, and the opener's tint. Judgeable on the emulators and not
+read in this pass: #685's journey 207 with photos; #680's journeys 109,
+111, 112, 122 and 127 step by step, and the wrapper's edge on a desktop;
+#678's hand-offs to `/import/file`; #675's summary note and journeys 182
+to 186; #710's journey 238; #671's glyph rules, Transactions' totals line
+and journey 173's leftovers at 375px.
+
+No application code changed during the pass. Torn down after the last
+reading: the origin cleared from a static page, the 4300 server, the
+emulators and the probes' static server on 4399 stopped, the sessions file
+and the logs deleted, and both ports checks printing nothing.
 
 ## Evidence
 
