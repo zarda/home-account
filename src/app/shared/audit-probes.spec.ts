@@ -300,6 +300,80 @@ class StripHost {}
 class BarHost {}
 
 /**
+ * A card that clips and does not scroll, 110px of it shown round four
+ * buttons 44px wide: the third is cut in half by the card's edge and the
+ * fourth lies wholly past it, where no scroll brings either back.
+ */
+@Component({
+  template: `
+    <div class="probe-stage">
+      <div class="cell">
+        <div id="probe-card" [style.overflow]="overflow()">
+          <button class="plain" id="probe-card-a" type="button" aria-label="Edit"></button>
+          <button class="plain" id="probe-card-b" type="button" aria-label="Copy"></button>
+          <button class="plain" id="probe-card-c" type="button" aria-label="Share"></button>
+          <button class="plain" id="probe-card-d" type="button" aria-label="Delete"></button>
+        </div>
+      </div>
+    </div>
+  `,
+  styles: `${FIXTURE_STYLES}
+    #probe-card {
+      display: flex;
+      flex: none;
+      width: 110px;
+      scrollbar-width: none;
+    }
+    #probe-card button.plain {
+      width: 44px;
+      height: 44px;
+    }
+  `,
+})
+class CardHost {
+  readonly overflow = signal('hidden');
+}
+
+/**
+ * A box that clips, 100px by 60px, and one button 44px square placed past
+ * its right edge: by `position: fixed`, or by `position: absolute` against
+ * the cell round the box. With `holds`, the box is itself the containing
+ * block (a transform for the fixed button, a position for the absolute
+ * one), and so clips the button it would otherwise let through.
+ */
+@Component({
+  template: `
+    <div class="probe-stage">
+      <div class="cell">
+        <div id="probe-clip" [style.transform]="placed() === 'fixed' && holds() ? 'translateX(0)' : null"
+             [style.position]="placed() === 'absolute' && holds() ? 'relative' : null">
+          <button class="plain" id="probe-placed" type="button" aria-label="Help"
+                  [style.position]="placed()"></button>
+        </div>
+      </div>
+    </div>
+  `,
+  styles: `${FIXTURE_STYLES}
+    #probe-clip {
+      flex: none;
+      width: 100px;
+      height: 60px;
+      overflow: hidden;
+    }
+    .probe-stage #probe-placed {
+      top: 70px;
+      left: 220px;
+      width: 44px;
+      height: 44px;
+    }
+  `,
+})
+class PlacedHost {
+  readonly placed = signal<'fixed' | 'absolute'>('fixed');
+  readonly holds = signal(false);
+}
+
+/**
  * A phone row's shape, by its classes alone: a row that clips, the drawer
  * of swipe actions standing 144px past its edge until a swipe brings it in,
  * and the surface with the row's own words. With `wide`, the surface holds
@@ -516,6 +590,127 @@ describe('the audit probes P3 and P4 over what a press can reach', () => {
         + 'min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0;';
       document.getElementById('probe-bar')?.append(second);
       expect(rowFor(run(p4Source), '#probe-bar-button | #probe-bar-second')).toBeDefined();
+    });
+  });
+
+  describe('in a card that clips and does not scroll', () => {
+    let fixture: ComponentFixture<CardHost>;
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(CardHost);
+      fixture.detectChanges();
+    });
+
+    it('P3 lists a control the card cuts in half, 44px though it is, and fails it', () => {
+      const row = rowFor(run(p3Source), '#probe-card-c');
+      const reading = readingOf(row);
+      expect(row).withContext('a row, though the control misses no floor').toBeDefined();
+      expect(reading['area']).toBe('44×44');
+      expect(reading['shown']).toBe('22×44');
+      expect(reading['cutOff']).toBeTrue();
+      expect(reading['under']).toBeNull();
+      expect(row?.verdict).toBe('fail');
+    });
+
+    it('P3 lists a control wholly past the card’s edge as cut off, not as scrolled out, and the summary fails', () => {
+      const rows = run(p3Source);
+      const row = rowFor(rows, '#probe-card-d');
+      const reading = readingOf(row);
+      expect(reading['shown']).toBeNull();
+      expect(reading['cutOff']).toBeTrue();
+      expect(reading['hits']).toBe('0/0');
+      expect(row?.verdict).toBe('fail');
+      expect(rowFor(rows, '#probe-card-a')).withContext('a control the card shows whole has no row').toBeUndefined();
+      const summary = rowFor(rows, '(summary)');
+      expect(readingOf(summary)['cutOff']).toBe(2);
+      expect(readingOf(summary)['scrolledOut']).toBe(0);
+      expect(readingOf(summary)['under40']).toBe(0);
+      expect(readingOf(summary)['covered']).toBe(0);
+      expect(summary?.verdict).toBe('fail');
+    });
+
+    it('P3 reads the same card under overflow: clip the same way', () => {
+      fixture.componentInstance.overflow.set('clip');
+      fixture.detectChanges();
+      const summary = rowFor(run(p3Source), '(summary)');
+      expect(readingOf(summary)['cutOff']).toBe(2);
+      expect(summary?.verdict).toBe('fail');
+    });
+
+    it('P3 reads the same card as scrolled, and passes, once the card scrolls', () => {
+      fixture.componentInstance.overflow.set('auto');
+      fixture.detectChanges();
+      const rows = run(p3Source);
+      const summary = rowFor(rows, '(summary)');
+      expect(readingOf(summary)['cutOff']).toBe(0);
+      expect(readingOf(summary)['scrolledOut']).toBe(1);
+      expect(rowFor(rows, '#probe-card-c')).toBeUndefined();
+      expect(summary?.verdict).toBe('pass');
+    });
+
+    it('P4 counts both as cut off, leaves the one with no part shown out of its pairs, and counts none scrolled out', () => {
+      const summary = readingOf(rowFor(run(p4Source), '(summary)'));
+      expect(summary['cutOff']).toBe(2);
+      expect(summary['scrolledOut']).toBe(0);
+      expect(summary['targets']).withContext('the three with a part shown').toBe(3);
+    });
+  });
+
+  describe('round a control placed out of the flow', () => {
+    let fixture: ComponentFixture<PlacedHost>;
+
+    const read = (placed: 'fixed' | 'absolute', holds: boolean): { row: ProbeRow | undefined; cutOff: unknown } => {
+      fixture.componentInstance.placed.set(placed);
+      fixture.componentInstance.holds.set(holds);
+      fixture.detectChanges();
+      const rows = run(p3Source);
+      return { row: rowFor(rows, '#probe-placed'), cutOff: readingOf(rowFor(rows, '(summary)'))['cutOff'] };
+    };
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(PlacedHost);
+      fixture.detectChanges();
+    });
+
+    it('the browser shows the fixed button past the box that clips its parent', () => {
+      const box = document.getElementById('probe-placed')!.getBoundingClientRect();
+      const clip = document.getElementById('probe-clip')!.getBoundingClientRect();
+      expect(box.left).toBeGreaterThan(clip.right);
+      expect(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)?.id).toBe('probe-placed');
+    });
+
+    it('P3 cuts a fixed control to no ancestor that does not contain it', () => {
+      const { row, cutOff } = read('fixed', false);
+      expect(row).withContext('44px square and wholly shown, so no row').toBeUndefined();
+      expect(cutOff).toBe(0);
+    });
+
+    it('P3 cuts a fixed control to an ancestor whose transform contains it', () => {
+      const { row, cutOff } = read('fixed', true);
+      expect(readingOf(row)['shown']).toBeNull();
+      expect(readingOf(row)['cutOff']).toBeTrue();
+      expect(cutOff).toBe(1);
+    });
+
+    it('P3 cuts an absolute control to no ancestor inside its containing block', () => {
+      const { row, cutOff } = read('absolute', false);
+      expect(row).toBeUndefined();
+      expect(cutOff).toBe(0);
+    });
+
+    it('P3 cuts an absolute control to the positioned ancestor that contains it', () => {
+      const { row, cutOff } = read('absolute', true);
+      expect(readingOf(row)['shown']).toBeNull();
+      expect(readingOf(row)['cutOff']).toBeTrue();
+      expect(cutOff).toBe(1);
+    });
+
+    it('P4 leaves out no fixed control for a clip that does not contain it', () => {
+      fixture.componentInstance.placed.set('fixed');
+      fixture.detectChanges();
+      const summary = readingOf(rowFor(run(p4Source), '(summary)'));
+      expect(summary['targets']).toBe(1);
+      expect(summary['cutOff']).toBe(0);
     });
   });
 

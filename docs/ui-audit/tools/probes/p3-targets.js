@@ -12,14 +12,22 @@
  * row, and a button whose own box is under the floor reads as information
  * with the note that its row takes the press. A span and an
  * `::after` are first cut to every ancestor whose overflow clips them, since
- * a press outside that clip never reaches them. A control whose joined area
+ * a press outside that clip never reaches them. An ancestor clips a box only
+ * where it contains it: a `position: fixed` box is cut by no ancestor but
+ * one whose transform, perspective, filter, `contain` or `will-change` makes
+ * it the containing block, and a `position: absolute` box by none inside its
+ * containing block. A control whose joined area
  * is under 40px on a side fails the house floor, and under 24px WCAG 2.5.8's
  * as well; one whose own box is under 40px but whose span or `::after` holds
  * the area to it reads as information, with both sizes. The area is then cut
  * to every ancestor whose overflow clips the control, a strip that scrolls
  * or a dialog's body, and the part left is what the page shows of it
  * (`shown`): the floor is read from the whole area, the points from that
- * part. Five points of it (its centre and 1px inside each edge's middle) are
+ * part. Where the ancestor that cuts it does not scroll on that axis
+ * (`overflow: hidden` or `clip`, or an `auto` or `scroll` that holds no
+ * more than it shows), by more than 1px, no scroll brings the rest back:
+ * the control is cut off, is always listed with `cutOff`, and fails,
+ * whatever its size and whether part of it or none is shown. Five points of it (its centre and 1px inside each edge's middle) are
  * asked `elementFromPoint`: a point that lands on another control of the same
  * layer is a press the control does not get, and fails it whatever its size;
  * a point that lands on another layer (an overlay pane or its backdrop over
@@ -30,7 +38,8 @@
  * `position: fixed` box that spans the window one way and takes under half
  * of it the other: the header and the bottom bar. A control with no part
  * shown is asked no point, all five read as unseen, and is counted as
- * scrolled out. A link inside a line of text is WCAG's inline
+ * scrolled out where a scroller holds it, and as cut off where a clip that
+ * does not scroll does. A link inside a line of text is WCAG's inline
  * exception and reads as information, counted apart from the floor's. A dialog still opening or closing is
  * refused, and running animations are finished first. Rows { probe, route,
  * selector, reading, verdict }, the last one the summary.
@@ -79,19 +88,31 @@
     };
     return m.right > m.left && m.bottom > m.top ? m : null;
   };
-  const clipped = (b, from) => {
+  const clipped = (b, from, placed = 'static', cut = null) => {
+    const scrolls = (v) => v === 'auto' || v === 'scroll';
     for (let a = from; a && b && a !== document.documentElement; a = a.parentElement) {
       const s = getComputedStyle(a);
       if (s.display === 'inline' || s.display === 'contents') continue;
+      const holds = s.transform !== 'none' || s.perspective !== 'none' || s.filter !== 'none'
+        || /paint|layout|strict|content/.test(s.contain) || /transform|perspective|filter/.test(s.willChange);
+      if (placed === 'fixed' && !holds) continue;
+      if (placed === 'absolute' && !holds && s.position === 'static') continue;
+      placed = s.position;
       const onX = s.overflowX !== 'visible';
       const onY = s.overflowY !== 'visible';
       if (!onX && !onY) continue;
       const r = a.getBoundingClientRect();
       const left = r.left + a.clientLeft;
       const top = r.top + a.clientTop;
+      const right = left + a.clientWidth;
+      const bottom = top + a.clientHeight;
+      const lostX = onX && (b.left < left - 1 || b.right > right + 1);
+      const lostY = onY && (b.top < top - 1 || b.bottom > bottom + 1);
+      if (cut && lostX && !(scrolls(s.overflowX) && a.scrollWidth > a.clientWidth)) cut.off = true;
+      if (cut && lostY && !(scrolls(s.overflowY) && a.scrollHeight > a.clientHeight)) cut.off = true;
       b = meet(b, {
-        left: onX ? left : -Infinity, right: onX ? left + a.clientWidth : Infinity,
-        top: onY ? top : -Infinity, bottom: onY ? top + a.clientHeight : Infinity,
+        left: onX ? left : -Infinity, right: onX ? right : Infinity,
+        top: onY ? top : -Infinity, bottom: onY ? bottom : Infinity,
       });
     }
     return b;
@@ -120,7 +141,7 @@
     if (el.matches('input') && el.parentElement) spans.push(...el.parentElement.querySelectorAll(':scope > [class*="touch-target"]'));
     return spans
       .filter((s) => getComputedStyle(s).display !== 'none')
-      .map((s) => clipped(box(s.getBoundingClientRect()), s.parentElement))
+      .map((s) => clipped(box(s.getBoundingClientRect()), s.parentElement, getComputedStyle(s).position))
       .filter((b) => b && b.right > b.left && b.bottom > b.top)
       .reduce((all, b) => join(b, all), null);
   };
@@ -161,6 +182,7 @@
   let underOverlay = 0;
   let underBar = 0;
   let scrolledOut = 0;
+  let cutOff = 0;
   let inlineLinks = 0;
   for (const el of document.querySelectorAll(CONTROLS)) {
     if (el.closest('[aria-hidden="true"], [inert]')) continue;
@@ -178,7 +200,9 @@
     const area = join(join(join(join(box(r), span), after), field), rowBox);
     const w = area.right - area.left;
     const h = area.bottom - area.top;
-    const shown = clipped(area, (wrapper ?? el).parentElement);
+    const cut = {};
+    const shown = clipped(area, (wrapper ?? el).parentElement, getComputedStyle(wrapper ?? el).position, cut);
+    const lost = !!cut.off;
     const cx = shown ? (shown.left + shown.right) / 2 : 0;
     const cy = shown ? (shown.top + shown.bottom) / 2 : 0;
     const points = shown
@@ -207,12 +231,13 @@
     }
     if (overlaid) underOverlay++;
     if (barred) underBar++;
-    if (!shown) scrolledOut++;
+    if (lost) cutOff++;
+    if (!shown && !lost) scrolledOut++;
     const small = Math.min(w, h);
     const floor = small < 24 ? 24 : small < 40 ? 40 : null;
     const held = !floor && !wrapper && Math.min(r.width, r.height) < 40;
     const byRow = !floor && !!row && Math.min(r.width, r.height) < 40;
-    if (!floor && !others.length && !held && !byRow) continue;
+    if (!floor && !others.length && !held && !byRow && !lost) continue;
     const exempt = inline(el) && !others.length;
     if (floor === 24 && !exempt) under24++;
     if (floor && !exempt) under40++;
@@ -224,13 +249,14 @@
       name: (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40),
       box: size(box(r)), span: size(span), after: size(after), field: size(field), row: size(rowBox), area: size(area), shown: size(shown),
       under: floor,
+      ...(lost ? { cutOff: true } : {}),
       ...(held ? { note: 'box under the floor; its span or ::after holds the area' } : {}),
       ...(byRow ? { note: 'box under the floor; its row takes the press' } : {}),
       hits: `${hits}/${shown ? points.length - unseen : 0}`, unseen, underOverlay: overlaid, underBar: barred, inField, inRow, takenBy: [...new Set(others)],
       disabled: el.matches(':disabled, [aria-disabled="true"]'),
-    }, (floor || others.length) && !exempt ? 'fail' : 'info');
+    }, lost || ((floor || others.length) && !exempt) ? 'fail' : 'info');
   }
 
-  add('(summary)', { targets, under40, under24, covered, heldBySpan, heldByRow, inlineLinks, underOverlay, underBar, scrolledOut, width: window.innerWidth }, under40 || covered ? 'fail' : 'pass');
+  add('(summary)', { targets, under40, under24, covered, heldBySpan, heldByRow, inlineLinks, underOverlay, underBar, scrolledOut, cutOff, width: window.innerWidth }, under40 || covered || cutOff ? 'fail' : 'pass');
   return rows;
 })()

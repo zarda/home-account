@@ -6,7 +6,9 @@
  * for its `.row-activate` button), cut as P3 cuts it to every ancestor
  * whose overflow clips the control, so a control in a strip that scrolls is
  * read by the part the strip shows and one scrolled wholly out is left out
- * and counted, then every pair of
+ * and counted; a control a clip that does not scroll cuts, in part or
+ * wholly, is counted apart as cut off (P3 lists and fails it) and left out
+ * only where no part shows; then every pair of
  * controls whose shown parts meet, neither inside the other nor one the other's
  * label. A pair in two layers (an overlay pane over the page, two panes, or
  * a fixed bar and what is under it, the bar being P3's)
@@ -67,19 +69,31 @@
     };
     return m.right > m.left && m.bottom > m.top ? m : null;
   };
-  const clipped = (b, from) => {
+  const clipped = (b, from, placed = 'static', cut = null) => {
+    const scrolls = (v) => v === 'auto' || v === 'scroll';
     for (let a = from; a && b && a !== document.documentElement; a = a.parentElement) {
       const s = getComputedStyle(a);
       if (s.display === 'inline' || s.display === 'contents') continue;
+      const holds = s.transform !== 'none' || s.perspective !== 'none' || s.filter !== 'none'
+        || /paint|layout|strict|content/.test(s.contain) || /transform|perspective|filter/.test(s.willChange);
+      if (placed === 'fixed' && !holds) continue;
+      if (placed === 'absolute' && !holds && s.position === 'static') continue;
+      placed = s.position;
       const onX = s.overflowX !== 'visible';
       const onY = s.overflowY !== 'visible';
       if (!onX && !onY) continue;
       const r = a.getBoundingClientRect();
       const left = r.left + a.clientLeft;
       const top = r.top + a.clientTop;
+      const right = left + a.clientWidth;
+      const bottom = top + a.clientHeight;
+      const lostX = onX && (b.left < left - 1 || b.right > right + 1);
+      const lostY = onY && (b.top < top - 1 || b.bottom > bottom + 1);
+      if (cut && lostX && !(scrolls(s.overflowX) && a.scrollWidth > a.clientWidth)) cut.off = true;
+      if (cut && lostY && !(scrolls(s.overflowY) && a.scrollHeight > a.clientHeight)) cut.off = true;
       b = meet(b, {
-        left: onX ? left : -Infinity, right: onX ? left + a.clientWidth : Infinity,
-        top: onY ? top : -Infinity, bottom: onY ? top + a.clientHeight : Infinity,
+        left: onX ? left : -Infinity, right: onX ? right : Infinity,
+        top: onY ? top : -Infinity, bottom: onY ? bottom : Infinity,
       });
     }
     return b;
@@ -108,7 +122,7 @@
     if (el.matches('input') && el.parentElement) spans.push(...el.parentElement.querySelectorAll(':scope > [class*="touch-target"]'));
     return spans
       .filter((s) => getComputedStyle(s).display !== 'none')
-      .map((s) => clipped(box(s.getBoundingClientRect()), s.parentElement))
+      .map((s) => clipped(box(s.getBoundingClientRect()), s.parentElement, getComputedStyle(s).position))
       .filter((b) => b && b.right > b.left && b.bottom > b.top)
       .reduce((all, b) => join(b, all), null);
   };
@@ -151,6 +165,7 @@
   const targets = [];
   let shortEdges = 0;
   let scrolledOut = 0;
+  let cutOff = 0;
   for (const el of document.querySelectorAll(CONTROLS)) {
     if (el.closest('[aria-hidden="true"], [inert]')) continue;
     if (!el.checkVisibility({ visibilityProperty: true })) continue;
@@ -159,8 +174,10 @@
     const row = fieldWrapper(el) ? null : rowOf(el);
     const wrapper = fieldWrapper(el) ?? row;
     const area = join(join(join(box(r), touchSpans(el)), afterBox(el, r)), wrapper ? box(wrapper.getBoundingClientRect()) : null);
-    const shown = clipped(area, (wrapper ?? el).parentElement);
-    if (!shown) { scrolledOut++; continue; }
+    const cut = {};
+    const shown = clipped(area, (wrapper ?? el).parentElement, getComputedStyle(wrapper ?? el).position, cut);
+    if (cut.off) cutOff++;
+    if (!shown) { if (!cut.off) scrolledOut++; continue; }
     const edge = edges(el, shown, wrapper);
     if (edge.reached < edge.asked) shortEdges++;
     targets.push({ el, area, shown, edges: `${edge.reached}/${edge.asked}`, layer: layer(el), field: field(el), row });
@@ -194,6 +211,6 @@
     }
   }
 
-  add('(summary)', { targets: targets.length, overlapping: pairs, shortEdges, scrolledOut, listed: Math.min(pairs, 60), width: window.innerWidth }, pairs ? 'fail' : 'pass');
+  add('(summary)', { targets: targets.length, overlapping: pairs, shortEdges, scrolledOut, cutOff, listed: Math.min(pairs, 60), width: window.innerWidth }, pairs ? 'fail' : 'pass');
   return rows;
 })()
