@@ -69,7 +69,7 @@ function pageProviders(firestore: ReturnType<typeof getFirestore>, userId: () =>
       },
     },
     { provide: StorageService, useValue: {} },
-    { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
+    { provide: MatDialog, useValue: { openDialogs: [], open: () => ({ afterClosed: () => of(true) }) } },
     { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
   ];
 }

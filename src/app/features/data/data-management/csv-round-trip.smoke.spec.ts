@@ -181,7 +181,7 @@ describe('CSV round trip through the data-management door (emulator smoke test)'
         { provide: BackupRestoreService, useValue: jasmine.createSpyObj('BackupRestoreService', ['parse', 'describe', 'restore']) },
         { provide: AccountDeletionService, useValue: jasmine.createSpyObj('AccountDeletionService', ['deleteAccount']) },
         { provide: ReceiptQuotaService, useValue: receiptQuota },
-        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
+        { provide: MatDialog, useValue: { openDialogs: [], open: () => ({ afterClosed: () => of(true) }) } },
       ],
     });
 

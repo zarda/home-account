@@ -156,7 +156,7 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
         },
         { provide: AIImportService, useValue: {} },
         { provide: ReceiptToNoteService, useValue: {} },
-        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(false) }) } },
+        { provide: MatDialog, useValue: { openDialogs: [], open: () => ({ afterClosed: () => of(false) }) } },
         {
           provide: MatDialogRef,
           useValue: { close: () => undefined, afterClosed: () => of(undefined) }
