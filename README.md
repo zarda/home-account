@@ -29,6 +29,7 @@ This project demonstrates modern Angular development practices with a focus on:
 - **Camera Capture** - Take photos directly from the app for receipt scanning
 - **Dark Mode** - Light/dark/system theme support
 - **Multi-language** - English, Traditional Chinese, Japanese
+- **An introduction for visitors** - A signed-out browser at the site's bare address is shown a static page at `/welcome/`, in the three languages, that says what the app does before the sign-in card — see [docs/landing.md](docs/landing.md)
 - **Usage statistics** - Included in the free plan; premium accounts can turn it off. Only which screens are opened and which features are used are recorded; never amounts, merchants, categories, notes or anything you typed — see [docs/analytics.md](docs/analytics.md)
 - **PWA Support** - Install to the home screen on iOS/Android; a receipt photographed without a connection waits in an on-device queue and is processed when the connection returns
 
@@ -208,6 +209,8 @@ because they belong to `deploy-web` and never run here.
 | `npm run comments:check` | Verify, after the script's `--self-test`, that no code file git tracks, nor an untracked one git would track, carries a comment but JSDoc on a declaration, a Swift `///` run above one, or a directive a tool reads, given with its reason: each file is read by its own language's parser, never by a pattern over raw text, so a `//` in a string or a URL is text, and a gitignored file is never read. Over the whole tree, old comments included. Nothing is frozen ([docs/code-comments.md](docs/code-comments.md)) |
 | `npm run lint-guards:check` | Verify the ESLint import and syntax bans still resolve for the files they were written for, an import ban's named imports included — the analytics ban died once by being silently replaced |
 | `npm run i18n:check` | Verify every literal translation key resolves in all locales, no template hard-codes an aria-label, alt text or visible English sentence or joins a translated fragment to a value by a comma, no code joins two sentences with a literal stop, no code falls back to an English `Unknown`, `Other` or `User` a reader would see, and the iOS widget's string tables equal the catalogs and are wired into the build, with no display literal of its own in its Swift ([docs/i18n.md](docs/i18n.md)) |
+| `npm run landing:check` | Render the introduction's three pages in memory and hold them to their rules: the same keys in every language, headings, each picture's alt text and true size, no request to another origin, the three sign-in links, weight, contrast and wording ([docs/landing.md](docs/landing.md)) |
+| `npm run landing:served` | After a build, ask the Hosting emulator which addresses answer the introduction, the robots file and the sitemap, and which still answer the app |
 | `npm run analytics:check` | Verify, after the script's `--self-test`, that docs/analytics.md matches the tracked events and routes; that every parameter the taxonomy — the typed object `src/app/core/config/analytics-events.ts` exports — declares has a row in the Parameter values table, listing exactly the values declared for it, and a place in the console's custom-dimension list; that every declared value is written as a quoted literal by something its event's senders import; and that no template, an `.html` file or an inline `template:`, makes a tracking call. A testing helper is neither a call site nor a place a value is written ([docs/analytics.md](docs/analytics.md)) |
 | `npm run prompts:check` | Verify every registered prompt reaches every provider and is documented |
 | `npm run indexes:check` | Verify firestore.indexes.json covers every transaction filter combination |
@@ -273,6 +276,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs five lanes side by side on ever
 | Doc | Contents |
 |-----|----------|
 | [docs/analytics.md](docs/analytics.md) | GA4 event taxonomy, tagging registry, consent, privacy boundary, console setup |
+| [docs/landing.md](docs/landing.md) | The introduction at `/welcome/`: its addresses, who is sent there, its files, how to change the words and retake the pictures, and its checks |
 | [docs/prompts.md](docs/prompts.md) | The prompt registry, how prompts are written, and what the consistency check can and cannot see |
 | [docs/ai-models.md](docs/ai-models.md) | The model catalog and its defaults, how a stored choice outranks them, and the procedure for retiring a model |
 | [docs/insights.md](docs/insights.md) | Spending-pattern detectors, monthly snapshots, card contract, privacy boundary |

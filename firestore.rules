@@ -1671,6 +1671,40 @@ service cloud.firestore {
       allow create, update: if false;
     }
 
+    // The introduction's own count of visits from browsers that send an
+    // opt-out (Global Privacy Control or Do Not Track), which are not sent to
+    // Google Analytics. The page is served to people with no account, so the
+    // writer is not signed in, and the rule is the whole of what such a
+    // client may do: raise one language's count by one, on the document named
+    // for the current UTC day (year-month-day, no leading zeros). A count
+    // starts at 1. No other field, no other day, no step but one, no delete,
+    // and no read by any client: the figures are read in the console. Rules
+    // cannot limit how often a client writes, so the count is a rough one.
+    function tallyDay() {
+      return string(request.time.year()) + '-' + string(request.time.month())
+        + '-' + string(request.time.day());
+    }
+
+    function tallyStep(before, lang) {
+      return request.resource.data.get(lang, 0) is int
+        && (request.resource.data.get(lang, 0) == before.get(lang, 0)
+            || request.resource.data.get(lang, 0) == before.get(lang, 0) + 1);
+    }
+
+    function tallyRaisedByOne(before) {
+      return request.resource.data.keys().hasOnly(['en', 'ja', 'tc'])
+        && request.resource.data.diff(before).affectedKeys().size() == 1
+        && tallyStep(before, 'en')
+        && tallyStep(before, 'ja')
+        && tallyStep(before, 'tc');
+    }
+
+    match /landingTally/{day} {
+      allow read, delete: if false;
+      allow create: if day == tallyDay() && tallyRaisedByOne({});
+      allow update: if day == tallyDay() && tallyRaisedByOne(resource.data);
+    }
+
     // Deny all other access by default
     match /{document=**} {
       allow read, write: if false;

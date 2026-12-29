@@ -52,6 +52,10 @@
           </div>
         }
       </button>
+
+      @if (introduction(); as address) {
+        <a class="introduction" [href]="address">{{ 'auth.whatIsThis' | translate }}</a>
+      }
     </mat-card-content>
 
     <mat-card-footer class="text-center text-fg-muted text-xs p-4">

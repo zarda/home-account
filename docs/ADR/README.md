@@ -8,7 +8,7 @@ reverse — why a thing is the way it is, not how to use it.
 | [0001](0001-tiered-rag-levels.md) | Tiered RAG levels for AI insights | Accepted | 2026-07-22 |
 | [0002](0002-insights-and-monthly-snapshots.md) | Spending-pattern insights and monthly snapshots | Accepted; snapshot-deletion gap closed by 0018, #48 conversion gap by 0020 | 2026-07-26 |
 | [0003](0003-analytics-consent-and-taxonomy.md) | Opt-in analytics: consent gate and event taxonomy | Accepted; consent model superseded by 0004; taxonomy format superseded by 0206 | 2026-07-27 |
-| [0004](0004-tier-gated-analytics.md) | Usage statistics are part of the free tier | Accepted; amended by 0291 | 2026-07-27 |
+| [0004](0004-tier-gated-analytics.md) | Usage statistics are part of the free tier | Accepted; amended by 0291; amended by 0305: the introduction, a signed-out surface, is measured | 2026-07-27 |
 | [0005](0005-prompt-registry-and-provider-parity.md) | One prompt registry, and a contract the providers must satisfy | Accepted; amended by 0208 | 2026-07-27 |
 | [0006](0006-multi-image-receipt-storage.md) | Receipt images are addressed by slot; removal tombstones, never renames | Accepted; concurrent-edit gap closed by 0007; quota gap narrowed by 0094; id shape superseded by 0173 | 2026-07-29 |
 | [0007](0007-transactional-receipt-edits.md) | Receipt slot edits commit through Firestore transactions; storage deletes stay first | Accepted; closes a gap of 0006; failed-sweep gap narrowed by 0204 | 2026-07-30 |
@@ -370,3 +370,5 @@ body. It fails when either row leaves the other out. It reads only those two
 phrasings, so a closure written any other way is kept on both rows by hand.
 It skips code, so a record that quotes a closure as an example puts the
 quote in a code span.
+| [0304](0304-a-visitor-who-is-not-signed-in-is-shown-an-introduction-three-static-pages-beside-the-app.md) | A visitor who is not signed in is shown an introduction: three static pages beside the app | Accepted; keeps 0077: the pages deploy with Hosting and no filter changed; measured as 0305 records | 2026-12-28 |
+| [0305](0305-the-introduction-is-measured-in-the-background-and-a-browser-that-opts-out-is-counted-apart.md) | The introduction is measured in the background, and a browser that opts out is counted apart | Accepted; amends 0004: a signed-out surface is measured, the introduction alone, with no notice, and the EU and UK exposure is recorded as accepted; keeps 0004's tiers in the app and 0206's typed taxonomy, which `sign_up` joins | 2026-12-28 |

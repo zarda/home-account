@@ -384,6 +384,8 @@ export class AuthService {
     }
   }
 
+  private createdProfileFor: string | null = null;
+
   /**
    * The `lastLoginAt` bump on a profile that already exists is not awaited:
    * offline it settles only on reconnect, and awaiting it hung session restore
@@ -410,7 +412,23 @@ export class AuthService {
     }
 
     await setDoc(userRef, newUser);
+    this.createdProfileFor = firebaseUser.uid;
     return { id: firebaseUser.uid, ...newUser };
+  }
+
+  /**
+   * Whether this page wrote the account its profile, answered true once.
+   *
+   * The sign-in page asks after a sign-in resolves, to report a new account.
+   * The pop-up's result and the auth-state listener race to write the
+   * profile, so the mark is left by whichever of them wrote it and read by
+   * the one caller afterwards. It is taken as it is read: an account that
+   * signs out and in again on the same page is not new the second time.
+   */
+  takeCreatedProfile(uid: string): boolean {
+    if (this.createdProfileFor !== uid) return false;
+    this.createdProfileFor = null;
+    return true;
   }
 
   /**

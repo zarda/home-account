@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent } from '@angular/core';
-import { LoginComponent } from './login.component';
+import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent, signal } from '@angular/core';
+import { INTRODUCTION_SERVED, LoginComponent } from './login.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { AuthService } from '../../../core/services/auth.service';
+import { AnalyticsService } from '../../../core/services/analytics.service';
 import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
   PALETTES,
@@ -674,5 +675,114 @@ describe('LoginComponent', () => {
         });
       }
     });
+  });
+});
+
+describe('LoginComponent, the link to the introduction', () => {
+  function build(hosted: boolean, locale: SupportedLocale): HTMLElement {
+    const translation = {
+      t: (key: string) => key,
+      currentLocale: signal<SupportedLocale>(locale),
+    };
+    TestBed.configureTestingModule({
+      imports: [LoginComponent],
+      providers: [
+        { provide: AuthService, useValue: { signInWithGoogle: () => Promise.resolve() } },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: TranslationService, useValue: translation },
+        { provide: INTRODUCTION_SERVED, useValue: hosted },
+        provideNoMotion(),
+      ],
+    });
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const link = (card: HTMLElement) => card.querySelector<HTMLAnchorElement>('a.introduction');
+
+  it('links to the English page for an English reader', () => {
+    const anchor = link(build(true, 'en'));
+    expect(anchor?.getAttribute('href')).toBe('/welcome/');
+    expect(anchor?.textContent?.trim()).toBe('auth.whatIsThis');
+  });
+
+  it('links to the Japanese page for a Japanese reader', () => {
+    expect(link(build(true, 'ja'))?.getAttribute('href')).toBe('/welcome/ja/');
+  });
+
+  it('links to the Traditional Chinese page for a Chinese reader', () => {
+    expect(link(build(true, 'tc'))?.getAttribute('href')).toBe('/welcome/zh-hant/');
+  });
+
+  it('is a link the browser follows itself, outside the router', () => {
+    const anchor = link(build(true, 'en'));
+    expect(anchor?.hasAttribute('routerLink')).toBeFalse();
+    expect(anchor?.getAttribute('target')).toBeNull();
+  });
+
+  it('is at least 48 pixels tall', () => {
+    const card = build(true, 'en');
+    document.body.appendChild(card);
+    try {
+      expect(link(card)!.getBoundingClientRect().height).toBeGreaterThanOrEqual(48);
+    } finally {
+      card.remove();
+    }
+  });
+
+  it('is left out where no introduction is served', () => {
+    const card = build(false, 'en');
+    expect(link(card)).toBeNull();
+    expect(card.querySelector('.google-btn')).not.toBeNull();
+  });
+});
+
+describe('LoginComponent, a first sign-in', () => {
+  function build(created: boolean): { component: LoginComponent; trackSignUp: jasmine.Spy; asked: jasmine.Spy } {
+    const trackSignUp = jasmine.createSpy('trackSignUp');
+    const asked = jasmine.createSpy('takeCreatedProfile').and.returnValue(created);
+    TestBed.configureTestingModule({
+      imports: [LoginComponent],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            signInWithGoogle: () => Promise.resolve({ id: 'user-9' }),
+            takeCreatedProfile: asked,
+          },
+        },
+        { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+        { provide: TranslationService, useValue: { t: (key: string) => key } },
+        { provide: AnalyticsService, useValue: { trackSignUp } },
+        provideNoMotion(),
+      ],
+    });
+    const component = TestBed.createComponent(LoginComponent).componentInstance;
+    return { component, trackSignUp, asked };
+  }
+
+  it('reports a sign-up when the sign-in made the account its profile', async () => {
+    const { component, trackSignUp, asked } = build(true);
+    await component.signInWithGoogle();
+
+    expect(asked).toHaveBeenCalledOnceWith('user-9');
+    expect(trackSignUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports nothing when the account already had a profile', async () => {
+    const { component, trackSignUp } = build(false);
+    await component.signInWithGoogle();
+
+    expect(trackSignUp).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing when the sign-in fails', async () => {
+    const { component, trackSignUp, asked } = build(true);
+    TestBed.inject(AuthService).signInWithGoogle = () => Promise.reject({ code: 'auth/popup-blocked' });
+    await component.signInWithGoogle();
+
+    expect(asked).not.toHaveBeenCalled();
+    expect(trackSignUp).not.toHaveBeenCalled();
   });
 });

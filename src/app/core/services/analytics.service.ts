@@ -65,6 +65,8 @@ export class AnalyticsService {
    * sat in the queue is dropped instead of arming analytics after the fact.
    */
   private consentGeneration = 0;
+  private consentApplied = false;
+  private signUpHeldFor: string | null = null;
   private consentChain: Promise<void> = Promise.resolve();
 
   /**
@@ -147,6 +149,25 @@ export class AnalyticsService {
     this.send('budget_create', {});
   }
 
+  /**
+   * A sign-in made the account its profile: the account is new.
+   *
+   * The sign-in page reports it the moment the sign-in resolves, which is
+   * before the consent effect has switched collection on for the account, and
+   * an event handed to a transport that is not yet enabled is dropped. So a
+   * report that arrives early is held under the account it was made for, and
+   * applyConsent() sends it once collection is on for that account. It is
+   * forgotten when collection is switched off, and when the account signed in
+   * by then is another one.
+   */
+  trackSignUp(): void {
+    if (this.consentApplied) {
+      this.send('sign_up', {});
+    } else {
+      this.signUpHeldFor = this.auth?.currentUser?.()?.id ?? null;
+    }
+  }
+
   /** The dashboard budget-alert banner became visible. */
   trackBudgetExceededViewed(params: AnalyticsEventParams<'budget_exceeded_viewed'>): void {
     this.send('budget_exceeded_viewed', params);
@@ -227,8 +248,16 @@ export class AnalyticsService {
         if (generation !== this.consentGeneration) {
           return;
         }
+        this.consentApplied = true;
         this.startScreenTracking();
+        const heldFor = this.signUpHeldFor;
+        this.signUpHeldFor = null;
+        if (heldFor !== null && heldFor === this.auth?.currentUser?.()?.id) {
+          this.send('sign_up', {});
+        }
       } else {
+        this.consentApplied = false;
+        this.signUpHeldFor = null;
         this.stopScreenTracking();
         await this.resolveTransport().setEnabled(false);
       }

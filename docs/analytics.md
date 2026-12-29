@@ -24,7 +24,8 @@ off is a premium entitlement.
 |---|---|---|
 | Free (no subscription record) | Always on | Shown on, disabled, with the reason |
 | Premium | The stored preference, absent meaning off | Interactive |
-| Signed out | Never | Not reachable |
+| Signed out, in the app | Never | Not reachable |
+| The introduction at `/welcome/`, which has no account | On, in the background, unless the browser sends an opt-out signal | None, and no notice on the page ([The introduction](#the-introduction)) |
 
 `enableUsageAnalytics` on the Firestore user document holds the premium choice.
 On the free tier it is **not read at all**, so a `false` left behind by a lapsed
@@ -54,6 +55,41 @@ today there is no alternative to point an EU or UK user at. Making the free tier
 opt-in for those regions — or shipping premium — is what closes this, and until
 one of them happens the exposure is real. See
 [ADR/0004](ADR/0004-tier-gated-analytics.md).
+
+## The introduction
+
+The page a signed-out visitor is shown ([landing.md](landing.md)) is
+measured by its own small script, `landing/analytics.js`, not by
+`AnalyticsService`: it is a static page with no account and no Angular.
+The decision, and the regional exposure it accepts, is
+[ADR 0305](ADR/0305-the-introduction-is-measured-in-the-background-and-a-browser-that-opts-out-is-counted-apart.md).
+
+- **What is sent.** Google's tag is appended after the page has loaded,
+  with `ad_storage`, `ad_user_data` and `ad_personalization` denied and
+  Google signals and ad personalisation off, as in the app. The page view
+  carries the page's origin and path and the `utm_` parameters of its
+  query, nothing else of it. A press of a sign-in link sends the event
+  `landing_cta`, with `placement` (one of `header`, `hero`, `closing`) and
+  `lang` (one of `en`, `ja`, `tc`).
+- **What is not in the taxonomy.** `landing_cta` is the page's event and
+  is not declared in `analytics-events.ts`, which is the app's; the lists
+  it sends from are in the script and held by `landing-analytics.spec.ts`.
+- **A browser that opts out.** With Global Privacy Control on, or Do Not
+  Track set, no tag is loaded and nothing goes to Google. One request
+  raises the day's count for the page's language in the Firestore
+  collection `landingTally`, once per tab, with no cookie, identifier or
+  referrer. The document is named for the UTC day, as `2026-12-28`
+  without leading zeros, and holds `en`, `ja` and `tc`. No client can read
+  it; read it in the Firebase console. It is a rough count: a script can
+  inflate it.
+- **Following a visitor into the app.** The page and the app share an
+  origin and a property, so the session that read the introduction is the
+  session that signs in. A new account is the app's `sign_up` event
+  ([Event registry](#event-registry)). A funnel from the page's view
+  through `landing_cta` to `sign_up` is built in the console.
+- **Console entries.** `placement` and `lang` are event-scoped custom
+  dimensions to add by hand, and `sign_up` is to be marked a key event.
+  Neither is checked by `analytics:check`, which reads the app's taxonomy.
 
 ## Privacy: what leaves the device
 
@@ -123,6 +159,7 @@ single-key shortcuts are switched on or off, arrive in 26.11.187
 | `transaction_search` | A search was committed on the transaction list and recorded as new. | `has_filters` | `src/app/features/transactions/transaction-filters/transaction-filters.component.ts` | 1.16.91 |
 | `receipt_import` | A receipt attempt reached a terminal outcome: camera, wizard (receipt kind only) and the in-form scan. Statement screenshots and the offline queue drain are excluded. | `outcome`, `path`, `engine`, `provider`, `failure`, `duration` | `src/app/core/services/receipt-attempt.service.ts` | 1.16.91 |
 | `receipt_confirm` | A receipt's review was confirmed; it reports how many of its reader's type flags landed and how many were flipped, even when none were. Either the import wizard confirmed a batch holding a receipt and read its record back (the camera's hand-off, the transaction form's multi-receipt review, or the wizard's own receipt photos), once per confirm round, a partial one included, and one whose every row failed, which reports `none` and `none`, with the type counts the record kept for the rows that landed; or the transaction form saved a new transaction its scan filled, counted off that one row. A batch with no receipt, a refused confirm, a failed read-back, a manual or edited form save and a discarded or failed scan send nothing. | `path`, `engine`, `type_flagged`, `type_flipped` | `src/app/features/ai/import/import-wizard/import-wizard.component.ts`, `src/app/features/transactions/transaction-form/transaction-form.component.ts` | 26.10.180 |
+| `sign_up` | A sign-in from the sign-in page wrote the account its profile, so the account is new. Sent once collection is on for it. A sign-in to an account that already has a profile, a session restored at launch and a failed sign-in send nothing. | — | `src/app/features/auth/login/login.component.ts` | 26.12.210 |
 | `budget_create` | A budget was created from the budgets page. | — | `src/app/features/budgets/budget-form/budget-form.component.ts` | 1.16.91 |
 | `budget_exceeded_viewed` | The dashboard budget-alert banner became visible, once per appearance. | `severity` | `src/app/features/dashboard/budget-alert-banner/budget-alert-banner.component.ts` | 1.16.91 |
 | `report_view` | A report tab was shown, including the one the page opens on. | `report_type` | `src/app/features/reports/reports.component.ts` | 1.16.91 |
