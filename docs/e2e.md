@@ -13082,13 +13082,13 @@ then `sessionStorage.getItem('e2e.109.left')`.
    [innerWidth, document.documentElement.scrollWidth, rows];
    ```
 
-   **Pass:** `[375, 375, [['grid', 129, true, true, true], ['grid', 129, true, true, true]]]`:
+   **Pass:** `[375, 375, [['grid', 161, true, true, true], ['grid', 161, true, true, true]]]`:
    the page is 375px wide; under a list narrower than 400px each photo row is
    a grid that puts its menu button, which holds *Move up* and *Move down*
    where two arrows stood
    ([ADR 0261](ADR/0261-a-photos-moves-sit-in-a-row-menu-and-the-upload-areas-hover-looks-are-a-mouses.md)),
    and its remove button under the name, in the
-   order Tab reaches them, which keeps a 129px column; the name fits it, its
+   order Tab reaches them, which keeps a 161px column; the name fits it, its
    `scrollWidth` its `clientWidth`, and so do its size and type, the column's
    `scrollWidth` its own `clientWidth`. The column used to be 51px, the name
    broke over four lines, and its size and type ran past the column's edge,
@@ -13097,15 +13097,23 @@ then `sessionStorage.getItem('e2e.109.left')`.
    layout the observer holds. **Pass:** each row `'flex'`, and `false` last,
    its menu button beside the name. Clear the width.
 
-   A read of 2026-12-20, over the row menu, with two photos picked under
-   the name `image.jpg` in place of the two shared ones, gave
-   `[375, 375, [['grid', 161, true, true, true], ['grid', 161, true, true, true]]]`:
-   the column 161px where the runs on record read 129, and every other
-   value as the pass has it. The two widths were not told apart.
+   The runs on record before 2026-12-20 read 129 here, and this step said
+   so until 2026-12-29. The read of 2026-12-20, over the row menu, with
+   two photos picked under the name `image.jpg` in place of the two shared
+   ones, gave the 161 above and every other value as the pass has it.
+   The 32px between them is the gutter the wizard dropped below 600px,
+   16px a side
+   ([ADR 0200](ADR/0200-on-a-phone-the-review-card-gives-its-rows-the-cards-width-photos-stand-together-above-other-files-and-the-upload-area-hands-focus-on-only-when-it-held-focus.md)),
+   as journey 122's fourth step reads it, a grid of `40px 161px 40px`
+   where it was `40px 129px 40px`. Counted again from the stylesheets on
+   2026-12-29 (#680): 375px less the pane's 8px scrollbar, the page's
+   16px a side, and the upload area's 2px border and 20px padding a side
+   is a list 291px wide; less a row's 1px border and 12px padding a
+   side, its two 40px columns and its two 12px gaps, 161px.
 
    The name's line count depends on the font, and the pass never counts
    lines: the pane draws the name in PT Sans at 14px, where
-   `e2e-109-shared.png` is 120px and takes one line of its 129px column,
+   `e2e-109-shared.png` is 120px and takes one line of its 161px column,
    and Karma's pinned Verdana breaks the same name in two. The column's
    width does not depend on the font. The dropzone's spec holds a floor
    under it at its own host's width, in *gives a multi-image row's name a
@@ -18366,7 +18374,9 @@ cascade it.
    the two share a line.
 
 Not read: the receipt viewer (`viewer`, 720px), the shortcuts dialog and the
-recurring form opened from Insights.
+recurring form opened from Insights. The recurring form has since been
+read, to add, to edit and from a pattern, at its 500px cap, in journey 179;
+the other two stand unread (#645).
 
 ### 140. One page frame
 
@@ -20675,7 +20685,9 @@ card in light and dark, the pins, the ringed tick in the phone list and
 the table, and Monthly Comparison in light and dark high contrast. On
 2026-12-21 the reading in view that #673 asks for, of journeys 175 to
 180, was attempted and not made: the window that holds the pane was not
-on screen, so it is still owed.
+on screen. It was made on 2026-12-23, over tree `c328c1ba`, and each of
+the six journeys carries it below as *A reading in view*; nothing of it
+is owed (#673).
 
 **The second reading, on the evening of 2026-12-14,** was of the code
 tree at `c34843e2`, after the fixes to the donate card and the nested
@@ -20941,8 +20953,10 @@ the confirm of step 6 stand on their one reading.
 6. **The built app's border, and the Forecast row, at 320 by 640.**
    **Pass:** `mat-card.forecast-card` reads `border-top-width` 0px, its
    classes `mat-mdc-card mdc-card forecast-card` with no
-   `elevation-card`, a 12px radius and Material's shadow; `.forecast-header`
-   is 216.0px wide in its 248px card. The confirm dialog stacks, 240px
+   `elevation-card`, a 16px radius and Material's shadow; `.forecast-header`
+   is 216.0px wide in its 248px card. The first two readings met 12px
+   here, before PR #682 gave every `mat-card` the one `--radius-card`
+   ([ADR 0264](ADR/0264-every-card-draws-one-corner-carried-by-one-token.md)). The confirm dialog stacks, 240px
    wide, at x 0. At 1024 by 768 the confirms keep their centred pair:
    *Delete Transaction* 59.1px from the start and 59 from the end, sign
    out 92.6 and 92.6, and delete all, typed, 89 and 89.
