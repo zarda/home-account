@@ -581,6 +581,14 @@ body.bottom-nav-shown .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
   pointer-events: none;
 }
 
+.mat-mdc-snack-bar-container.notice-clear-of-actions {
+  pointer-events: auto;
+}
+
+.cdk-overlay-pane:has(> .mat-mdc-snack-bar-container.notice-clear-of-actions) {
+  pointer-events: none;
+}
+
 body.action-notice-shown .main-container.with-bottom-nav {
   padding-bottom: calc(var(--action-notice-height, 48px) + 8px);
 }

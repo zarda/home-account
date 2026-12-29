@@ -1,11 +1,13 @@
-import { Component, EnvironmentInjector, NgZone, createEnvironmentInjector } from '@angular/core';
+import { Component, EnvironmentInjector, NgZone, createEnvironmentInjector, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarRef, TextOnlySnackBar } from '@angular/material/snack-bar';
 import { ActionNotice, NotificationService } from './notification.service';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
-import { provideNoMotion, styleRules } from './testing';
+import { afterTwoFrames, provideNoMotion, styleRules } from './testing';
 
 describe('NotificationService', () => {
   let service: NotificationService;
@@ -1696,5 +1698,179 @@ describe('NotificationService: a notice with an action', () => {
     expect(lifts.map(rule => rule.selectorText))
       .withContext('the rules that lift the notice')
       .toEqual(['body.bottom-nav-shown .mat-mdc-snack-bar-container']);
+  });
+});
+
+@Component({
+  selector: 'app-notice-tall-dialog',
+  imports: [MatDialogModule, MatButtonModule],
+  template: `
+    <h2 mat-dialog-title>Add Transaction</h2>
+    <mat-dialog-content><div class="tall" [style.height.px]="height()">form</div></mat-dialog-content>
+    <mat-dialog-actions>
+      <button mat-button type="button" class="cancel">Cancel</button>
+      <button mat-flat-button type="button" class="save">Add Transaction</button>
+    </mat-dialog-actions>
+  `,
+})
+class NoticeTallDialogComponent {
+  height = signal(inject<{ height: number }>(MAT_DIALOG_DATA).height);
+}
+
+describe("NotificationService: a notice raised over an open dialog's action row", () => {
+  let service: NotificationService;
+  let snackBar: MatSnackBar;
+  let dialog: MatDialog;
+  let fixture: ComponentFixture<NoticeHostComponent>;
+
+  beforeEach(() => {
+    const translation = jasmine.createSpyObj('TranslationService', ['t']);
+    translation.t.and.callFake((key: string) => `t:${key}`);
+    TestBed.configureTestingModule({
+      providers: [
+        provideNoMotion(),
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        { provide: TranslationService, useValue: translation },
+      ],
+    });
+    service = TestBed.inject(NotificationService);
+    snackBar = TestBed.inject(MatSnackBar);
+    dialog = TestBed.inject(MatDialog);
+    fixture = TestBed.createComponent(NoticeHostComponent);
+  });
+
+  afterEach(async () => {
+    document.body.classList.remove('bottom-nav-shown');
+    snackBar.dismiss();
+    dialog.closeAll();
+    await shown();
+  });
+
+  /**
+   * Two renders, each with the frames a size observer reports in. It does not wait for the app to
+   * be stable: a notice with a length keeps a timer out for all of it.
+   */
+  async function shown(): Promise<void> {
+    for (let pass = 0; pass < 2; pass++) {
+      fixture.detectChanges();
+      TestBed.tick();
+      await afterTwoFrames();
+    }
+  }
+
+  /** A dialog whose content is `height` px tall: taller than the window, it stands at the panel's cap. */
+  async function openDialog(height: number): Promise<MatDialogRef<NoticeTallDialogComponent>> {
+    const ref = dialog.open(NoticeTallDialogComponent, { data: { height } });
+    await shown();
+    return ref;
+  }
+
+  const notice = (): HTMLElement => {
+    const all = document.querySelectorAll<HTMLElement>('.mat-mdc-snack-bar-container');
+    return all[all.length - 1];
+  };
+  const row = (): HTMLElement => document.querySelector<HTMLElement>('.mat-mdc-dialog-actions')!;
+
+  /** What a press at the middle of `control` lands on. */
+  function pressedAt(control: HTMLElement): Element | null {
+    const box = control.getBoundingClientRect();
+    return document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+  }
+
+  /** The notice ends 8px above the row, and a press at the middle of each of the row's buttons lands on it. */
+  function expectClearOfTheRow(): void {
+    expect(row().getBoundingClientRect().top - notice().getBoundingClientRect().bottom)
+      .withContext("from the notice's bottom to the action row's top, px")
+      .toBeCloseTo(8, 0);
+    for (const name of ['cancel', 'save']) {
+      const button = row().querySelector<HTMLElement>(`.${name}`)!;
+      expect(button.contains(pressedAt(button))).withContext(`a press at the middle of ${name} lands on it`).toBeTrue();
+    }
+    const close = notice().querySelector<HTMLElement>('button')!;
+    expect(close.contains(pressedAt(close))).withContext("a press at the middle of the notice's own button lands on it").toBeTrue();
+  }
+
+  /** Where the notice stands with no dialog open: its bottom, px from the window's. */
+  async function restingGap(): Promise<number> {
+    service.error('Could not save');
+    await shown();
+    const gap = window.innerHeight - notice().getBoundingClientRect().bottom;
+    snackBar.dismiss();
+    await shown();
+    return gap;
+  }
+
+  for (const [where, mark] of [['off a phone', false], ["with the phone's bottom bar shown", true]] as const) {
+    it(`stands 8px above the action row of a dialog at the panel's cap, ${where}, and leaves the row's buttons to a press`, async () => {
+      if (mark) document.body.classList.add('bottom-nav-shown');
+      await openDialog(2000);
+      const under = row().getBoundingClientRect();
+
+      service.error('Could not save');
+      await shown();
+
+      expect(window.innerHeight - under.top)
+        .withContext("the premise: the row's top stands above where the notice would end, px from the window's bottom")
+        .toBeGreaterThan(mark ? 72 : 8);
+      expectClearOfTheRow();
+    });
+  }
+
+  it('lifts a notice with an action the same way', async () => {
+    await openDialog(2000);
+
+    service.withAction('Added Lunch', 'View');
+    await shown();
+
+    expectClearOfTheRow();
+  });
+
+  it('goes back to its own place as the dialog closes under it', async () => {
+    const resting = await restingGap();
+    const ref = await openDialog(2000);
+    service.error('Could not save');
+    await shown();
+    expectClearOfTheRow();
+
+    ref.close();
+    await shown();
+
+    expect(window.innerHeight - notice().getBoundingClientRect().bottom)
+      .withContext("the notice's bottom, px from the window's")
+      .toBeCloseTo(resting, 0);
+    expect(notice().style.marginBottom).withContext('the lift written on the notice').toBe('');
+  });
+
+  it('follows the row when the dialog grows under it', async () => {
+    const ref = await openDialog(20);
+    service.error('Could not save');
+    await shown();
+    expect(notice().style.marginBottom).withContext('over a short dialog, whose row it does not reach, no lift').toBe('');
+
+    ref.componentInstance.height.set(2000);
+    await shown();
+
+    expectClearOfTheRow();
+  });
+
+  it('is not lifted by a dialog that is already closing as it is raised, as a save that closes its form is', async () => {
+    const resting = await restingGap();
+    const ref = await openDialog(2000);
+    spyOn(ref, 'getState').and.returnValue(MatDialogState.CLOSING);
+
+    service.success('Saved');
+    await shown();
+
+    expect(window.innerHeight - notice().getBoundingClientRect().bottom)
+      .withContext("the notice's bottom, px from the window's")
+      .toBeCloseTo(resting, 0);
+  });
+
+  it('stands where it always did with no dialog open', async () => {
+    service.error('Could not save');
+    await shown();
+
+    expect(notice().style.marginBottom).withContext('the lift written on the notice').toBe('');
+    expect(notice().classList.contains('notice-clear-of-actions')).toBeFalse();
   });
 });
