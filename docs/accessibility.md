@@ -1978,7 +1978,7 @@ component keeps its focus context in a field named `focus` and a hook reads
 `focusWhenRendered`. The rule sits in the list every block of
 `eslint.config.js` over the app's `.ts` files takes, and
 `scripts/check-lint-guards.mjs` holds it in all four, its self-test passing
-181 cases ([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Upcoming Bills focuses a bill row from a render hook through a
+185 cases ([ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)). Upcoming Bills focuses a bill row from a render hook through a
 method, which the rule does not read, and stays outside the helper by
 decision: the row is `tabindex="-1"`, which a held key cannot press, and
 moving it would need focus options and a callback the helper does not take

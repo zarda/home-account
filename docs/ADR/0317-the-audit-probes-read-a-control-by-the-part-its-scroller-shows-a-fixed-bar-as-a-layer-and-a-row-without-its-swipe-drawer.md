@@ -229,7 +229,12 @@ targets counted.
 
 - **Not read in a browser.** Each correction rests on its fixtures. The
   pages the issues name, and #690's P4 reading of the phone rows, are
-  still to be read with these files.
+  still to be read with these files. *2026-12-29:* journey 253 ran P1 to
+  P4 that day over the app's pages on the emulators, at 375 by 812 and at
+  320 by 800 in light, in a hidden pane: a control under the bar, one cut
+  off by a clip, an open dialog, and the drawers left out read as this
+  record says. Not read: the probes at 1440, the dark theme, and anything
+  as painted.
 - **A bar is geometry.** The navigation drawer is 280px wide and as tall
   as the window. On a phone, 280 of 375, it takes over half the width,
   so it is no bar and no overlay pane, and the page under it is still one

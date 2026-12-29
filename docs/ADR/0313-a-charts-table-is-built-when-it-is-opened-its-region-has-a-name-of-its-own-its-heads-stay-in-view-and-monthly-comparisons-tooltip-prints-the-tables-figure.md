@@ -264,7 +264,10 @@ one pixel wider than that and in one eight narrower.
 - **The tile was not looked at on a dense screen.** Karma runs at a ratio
   of 1; the cases stub the ratio and read pixels on a canvas scaled as
   Chart.js scales its own. No screenshot at a ratio of 2 or 3 was read
-  after the change.
+  after the change. *2026-12-29:* journey 251's step 3 read the hollow
+  bars at a ratio of 2, from the canvas's pixels and a capture: 2px on
+  four sides and the stripes unbroken into the corners. No second ratio
+  was had to compare them across.
 - **The heads' ground is the elevated card's.** Both tables stand in one.
   A table placed on another ground would show the card's colour behind its
   heads.
@@ -289,4 +292,11 @@ one pixel wider than that and in one eight narrower.
 - **DejaVu Sans's case is pending on the Mac that ran it.** The runner
   draws it.
 - **No tooltip, hatch or sticky head was read in a browser** for this
-  record.
+  record. *2026-12-29:* journey 251 read all three that day on the
+  emulators, in a hidden pane that draws no frames: the tooltip in yen,
+  in dollars in three languages and in a three-decimal currency against
+  the table's cells, the hatch at a ratio of 2, and the heads at the
+  region's top after a scroll, with the table open through a change to
+  Japanese and to Traditional Chinese over the real catalogs. Not read: a
+  tooltip under a real pointer, the dark theme at 1440, a second ratio,
+  and anything in view.

@@ -981,10 +981,11 @@ Each job below had a copy in some spec, and each has one helper now
 [ADR 0194](ADR/0194-one-painted-contrast-helper-and-one-focus-hand-off-a-card-is-scored-part-by-part-and-no-page-skips-a-heading-level.md),
 [ADR 0205](ADR/0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md),
 [ADR 0315](ADR/0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)).
-The first forty rows reach a spec through the barrel's `index.ts`;
+The first forty-three rows reach a spec through the barrel's `index.ts`,
+all but `keepTheTitleWhereFound`, which is imported from `page-title.ts`;
 `silenceFirebaseWarnings` and `firstSilencing` are imported from their own file, the page guard by
 the test main alone, `withEveryCardShown` lives beside the card it serves,
-and the last two are app code. A new case uses them; a local copy is a
+and the last three are app code. A new case uses them; a local copy is a
 second copy. None of the test-only files ships a class: Tailwind's `content`
 in `tailwind.config.js` leaves out every spec, every `*.testing.ts` helper,
 the whole `core/services/testing/` folder and the test main, so a class a

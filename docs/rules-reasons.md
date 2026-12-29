@@ -165,6 +165,14 @@ What the rules refuse is held by `firestore-rules.smoke.spec.ts` and
 | `userUpdateValid` | A `householdId` left from before the index may only be removed. A subscription may not be touched at all; the clause asks only whether the write changes it, so a profile that carries one in whatever shape stays writable for the rest. |
 | `feedbackCreateValid` | A closed set, a category of three, a message of 1 to 2000 characters. |
 
+## The introduction's tally
+
+| Block | Why |
+|---|---|
+| `tallyDay` | The current UTC day as year-month-day with no leading zeros, from the request's own time. A write names that document or none, so no client can raise another day's count. |
+| `tallyStep` | One language's count is an integer that stays as it was or goes up by one. A count not there yet reads as 0, so it starts at 1. |
+| `tallyRaisedByOne` | The document holds `en`, `ja` and `tc` and nothing else, and the write changes exactly one of them, by one step. The writer is a visitor with no account, so this is the whole of what an unsigned client may do. Rules cannot limit how often a client writes, so the count is a rough one. [ADR 0305](ADR/0305-the-introduction-is-measured-in-the-background-and-a-browser-that-opts-out-is-counted-apart.md). |
+
 ## The `match` blocks of `firestore.rules`
 
 | Block | Why |
@@ -186,6 +194,7 @@ What the rules refuse is held by `firestore-rules.smoke.spec.ts` and
 | `households/…/budgets`, `goals` | Made and edited by any live member, deleted by the maker or the owner, read in the live generation. |
 | `households/…/goals/…/contributions` | Written once and never changed. Deleted by its author at any time, by the owner, by a live member once the goal is gone as the commit leaves it (a goal's delete cannot reach its subcollection, so the same commit deletes them), or by a live member when it is already gone. |
 | `/householdInvites` | Written only by the invite callable through the Admin SDK: a client that could write one could name any generation and any account. Either party reads or deletes one. The callable's `inviteQuotas` and `mailBudget` have no block; the default refusal is their rule. |
+| `/landingTally/{day}` | The introduction's own count of visits from browsers that send an opt-out (Global Privacy Control or Do Not Track), which are not sent to Google Analytics. It is the one block a client that is not signed in may write: a create or an update of the current UTC day's document that raises one language's count by one. No client reads or deletes it; the figures are read in the console. ADR 0305. |
 | `/{document=**}` | Everything not named is refused. |
 
 ## `storage.rules`

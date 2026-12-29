@@ -131,7 +131,7 @@ loads and Material's theme: the gate compiles it with Sass (`sass`, a
 devDependency `package.json` declares at the version the build compiles
 with), with the load paths the build uses (`node_modules` and
 `angular.json`'s `includePaths`), in a second or two, and holds the class
-selectors of its rules to a second sorted record, `OWN`, 80 of them, by the
+selectors of its rules to a second sorted record, `OWN`, 81 of them, by the
 same three rules. A class the stylesheet writes a rule for that the layer
 ships too fails, since the two rules would meet on one class. The compiled
 stylesheet must ask Tailwind for `base`, `components` and `utilities`, once

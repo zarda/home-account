@@ -162,8 +162,8 @@ motion* and *lets the case run on a page that does not*.
 - **The lane in CI.** A second full unit run a push, for a setting the
   first page does not answer; 0201 and 0247 kept the forced-colours lane
   local for the same reason.
-- **Failing the 19.** A lane that is red by design is read by nobody.
-- **Taking the query's rules out of the CSSOM for the 19**, so they run
+- **Failing the 20.** A lane that is red by design is read by nobody.
+- **Taking the query's rules out of the CSSOM for the 20**, so they run
   as on a page that answers `no-preference`. Six component
   stylesheets hold a rule under the query, added as each component first
   renders; a helper would have to follow them.

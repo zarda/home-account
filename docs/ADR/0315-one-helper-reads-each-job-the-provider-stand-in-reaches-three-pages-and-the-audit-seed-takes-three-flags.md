@@ -301,7 +301,11 @@ coordinates without `--maps-link`.
   the emulator. No page was opened on them, and journey 212's third
   reading and the edit form of a split at 1.15 are still owed.
   *2026-12-29:* e2e.md's set-up now names the three flags, and journey
-  250 is where the rows are opened; it has not been driven.
+  253 is where the rows are opened. It was driven that day, in a hidden
+  pane that draws no frames: steps 6 to 8 opened the page on the three
+  flags' rows, step 6 being journey 212's third reading and step 7 the
+  edit form of a split's part at 1.15. Neither is owed now; what those
+  steps met is in the journey's record.
 - **Smoke files on their own set-up** keep their own pauses:
   `page-states`, the first describe of `app.smoke`, `routes-arrival`,
   `failed-reads`, `shortcuts`, `app-lock`, `import-wizard.smoke` and the

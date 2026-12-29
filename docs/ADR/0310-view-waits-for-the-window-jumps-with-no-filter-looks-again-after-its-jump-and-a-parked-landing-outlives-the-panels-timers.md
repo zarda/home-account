@@ -325,8 +325,11 @@ length is still not read.
   the reader has moved the list, is anchored and nothing more; a key
   pressed in the form *View* opened is not a key on the list and lets go of
   nothing; and the case reads a prepended page alone, in a box of its own,
-  not the appended page that trims. No browser has read the landing since
-  the change.
+  not the appended page that trims. *2026-12-29:* journey 248's second
+  reading, on the tree with the held landing in, read its steps 6 and 5
+  again at 1440 by 900 and step 6 at 375 by 812: the row ended in view
+  under one form. The pane was hidden and drew no frames, so the scroll
+  was read by where it stood, not seen.
 - **The transaction form still has no unsaved-change check and does not
   close on Escape,** *View* stays on its notice three seconds, and a
   finger tap on it is unread, as #678 lists them.

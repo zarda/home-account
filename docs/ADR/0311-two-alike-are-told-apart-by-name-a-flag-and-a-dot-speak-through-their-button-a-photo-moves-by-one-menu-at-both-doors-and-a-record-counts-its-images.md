@@ -364,4 +364,9 @@ whose longest line went grows back.
 - **Not read in a browser, and not heard on a screen reader.** The dot's
   description after the button's name, the list's count, the camera's menu
   on a phone, and the group's one size in Traditional Chinese at 1024px are
-  held by specs alone.
+  held by specs alone. *2026-12-29:* journey 249 read the first two that
+  day, at 1440 by 900 in a hidden pane, with the camera door's *Move*
+  buttons in a desktop browser and the group's one size at 375 and at 320
+  in English. Still unread: the camera's menu on a phone, the group in
+  Traditional Chinese at 1024px, and every one of them on a screen
+  reader.

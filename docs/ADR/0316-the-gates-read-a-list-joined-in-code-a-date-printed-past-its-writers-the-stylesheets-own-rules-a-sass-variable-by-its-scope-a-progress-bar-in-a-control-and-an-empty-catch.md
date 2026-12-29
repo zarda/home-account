@@ -76,7 +76,7 @@ controls: the spinner rules read the same three.
 
 Extends the gate of
 [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
-by five shapes, and holds the list
+by six shapes, and holds the list
 [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)
 added to the sources with a gate of its own.
 
@@ -177,7 +177,7 @@ added to the sources with a gate of its own.
   values, and a missing comma was reported at the next token's line.
 - **The hover gate and the busy list.** `hover:check`, which
   [0314](0314-a-hover-look-stands-under-a-hovering-pointer-in-every-stylesheet-a-dialogs-cap-has-a-floor-and-gives-a-keyboard-no-inset-and-a-nested-card-keeps-its-edge.md)
-  added, did not read five shapes a hover look can be written in. The
+  added, did not read six shapes a hover look can be written in. The
   list of busy controls
   [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md)
   added was kept by hand and said eighteen: the stale line's Refresh
@@ -293,7 +293,8 @@ reason. `--print-baseline` prints the map. No call site was rewritten.
 
 - **The second record.** The gate compiles `src/styles.scss` with Sass,
   with the load paths the build uses, reads the class tokens of its rules
-  and holds them to `OWN`, 80 of them, by the rules the layer's record is
+  and holds them to `OWN`, 81 of them (80 when this was written;
+  `notice-clear-of-actions` joined on 2026-12-29), by the rules the layer's record is
   held by. A class the stylesheet writes a rule for that the layer ships
   too fails.
 - **The directives.** The compiled stylesheet must ask Tailwind for
@@ -403,7 +404,7 @@ the line squared the case fails at all four controls. No rule changed.
 | `check-stylesheet.mjs` | 27 | 41 |
 | `check-opacity.mjs` | 153 | 158 |
 | `check-font-size.mjs` | 148 | 153 |
-| `check-comments.mjs` | 137 | 155 |
+| `check-comments.mjs` | 137 | 156 |
 | `check-analytics-registry.mjs` | 40 | 53 |
 | `check-hover.mjs` | 65 | 82 |
 | `check-busy-list.mjs` | none | 34 |

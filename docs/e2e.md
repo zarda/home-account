@@ -24882,7 +24882,7 @@ branch's probe, with the real clicks of step 3; nothing rests on paint.
   18px high, under its 24px floor. The height was fixed on the branch
   after that reading
   ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md));
-  it is to be read again in the second run.
+  it has not been read in a browser since the fix.
 - **Step 5.** `/household` at 1024, 375 and 320: four rows, none with a
   button. At 320 and text size 1.3 P3 read the period selector's *Year*
   toggle, 50 by 42, as covered by the calendar button: the toggles are
@@ -27746,7 +27746,7 @@ wrapper on `NotificationService` logs each notice and how long it is given.
    whole sentence is on screen with no ellipsis, inside the window, above
    the bottom bar.
 
-The run of 2026-12-29, on the tree at `efbefe9b`, read the seven steps as
+The run of 2026-12-29, on the tree at `b6a5cdfe`, read the seven steps as
 written, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
 directory checked for the server and for the emulators, the bundle naming
@@ -27859,7 +27859,7 @@ while a flag is up. A wrapper on `NotificationService` logs each notice.
 10. **At 375 wide, light and dark.** Steps 7 and 9. **Pass:** each notice
     whole, inside the window.
 
-The run of 2026-12-29, on the tree at `efbefe9b`, read the ten steps,
+The run of 2026-12-29, on the tree at `b6a5cdfe`, read the ten steps,
 steps 5 and 8 as they are now written, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
 directory checked for the server and for the emulators, the bundle naming
@@ -27897,7 +27897,7 @@ the branch after this reading: a notice raised over an open dialog now ends
 8px above that dialog's action row
 ([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md)).
 This run did not read the fix. The second run of 2026-12-29, on the tree
-at `14b6e7f2`, read step 9 again at 375 by 812, without frames: the notice
+at `e7ef67c5`, read step 9 again at 375 by 812, without frames: the notice
 stood at 8 to 367 across and 602.4 to 650.4 down, the action row's top at
 658.4, 8px between them, *Cancel* at 671.4 to 711.4 and *Add Transaction*
 at 719.4 to 759.4 each answering a hit test at its centre and two corners,
@@ -27979,7 +27979,7 @@ the read out and after the landing.
 9. **At 375 wide**, steps 4 and 5, the phone header present. **Pass:** the
    same, a landing under the header counted as out of view.
 
-The run of 2026-12-29, on the tree at `efbefe9b`, read steps 1 to 7 and 9,
+The run of 2026-12-29, on the tree at `b6a5cdfe`, read steps 1 to 7 and 9,
 steps 1, 2, 5 and 6 as they are now written, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
 directory checked for the server and for the emulators, the bundle naming
@@ -28076,7 +28076,7 @@ that has answered. The server out of reach is the page's own client,
    of its words, in light, dark and both high-contrast palettes, and is
    the size it was, at 1440 and at 375.
 
-The run of 2026-12-29, on the tree at `efbefe9b`, read the nine steps,
+The run of 2026-12-29, on the tree at `b6a5cdfe`, read the nine steps,
 step 7 as it is now written, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
 directory checked for the server and for the emulators, the bundle naming
@@ -28165,7 +28165,7 @@ kept.
 7. **At 375 wide**, steps 1 and 4. **Pass:** the same, the row clear of
    the header and the bottom bar.
 
-The run of 2026-12-29, on the tree at `efbefe9b`, read steps 1, 2, 4, 5
+The run of 2026-12-29, on the tree at `b6a5cdfe`, read steps 1, 2, 4, 5
 and 7, step 5 as it is now written, and step 6 in part, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
 directory checked for the server and for the emulators, the bundle naming
@@ -28206,7 +28206,7 @@ view was not told here. A unit case with frames then showed the same end,
 the row 891px from the middle of its box, and it was fixed on the branch
 after this reading: the list asks for the scroll again when an anchor's
 write ends it. This run did not read the fix. The second run of
-2026-12-29, on the tree at `14b6e7f2`, read steps 6 and 5 again at 1440 by
+2026-12-29, on the tree at `e7ef67c5`, read steps 6 and 5 again at 1440 by
 900 in light, without frames: a full load of `/transactions?tx=` for the
 year-old *Rent payment* stood 1254px down at six seconds and 2439px down at
 ten, the row at 458 to 506 of 900 under one form, the spinner gone and the
@@ -28301,7 +28301,7 @@ are joined into one row, and an item's own low confidence flags nothing.
     sends the whole summary to the sanitizer's branch, which renders no
     markdown, and is not this step's.
 
-The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+The run of 2026-12-29, on the tree at `e7ef67c5`, the second of that day,
 read the ten steps, step 9 in part, at 1440 by 900 in light, with steps 9
 and 10 at 375 too, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
@@ -28312,7 +28312,8 @@ forced a frame for ([In a hidden pane](#in-a-hidden-pane)).
 The seed was both scripts with `--detected-recurring` alone.
 
 Steps 1 to 6 read as written over the two staged receipts, *J246 coffee*
-and *J246 bagel*: *Split amount off J246 coffee*, the notes box *Items,
+and *J246 bagel*, named, as the images are, for the number this journey
+had when it was run, 246: *Split amount off J246 coffee*, the notes box *Items,
 details, or notes for J246 bagel* behind a button that shows *Notes* and
 is named *Notes for J246 bagel*; the flagged amount one tab stop, a button
 named *Double-check this amount — no printed total was read, so it is
@@ -28420,7 +28421,7 @@ header's count of transactions is read before and after each delete.
    leaves it before the reload. **Pass:** the cards read as before; no
    notice, no stale line and no failed state is drawn at any moment.
 
-The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+The run of 2026-12-29, on the tree at `e7ef67c5`, the second of that day,
 read the nine steps, step 1 at both sizes and the rest at 1440 by 900 in
 light, step 2 by a scripted press, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
@@ -28461,7 +28462,7 @@ fixed on the branch after the reading: the date header turns between
 descending and ascending, one press each way, and a column whose sort
 its third press clears hands the order back to the date header
 ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
-Step 6 says one press now. It is to be read again in the second run.
+Step 6 says one press now. It has not been read in a browser since the fix.
 
 Not read: anything in view; the dark theme; steps 2 to 9 at 375 wide;
 step 2's sentence in Japanese and Traditional Chinese but from the
@@ -28525,7 +28526,7 @@ tooltip is the chart's own, made active as that journey makes it.
    scrolls inside its region and the page does not scroll sideways; the
    heads stay.
 
-The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+The run of 2026-12-29, on the tree at `e7ef67c5`, the second of that day,
 read the six steps at 1440 by 900 in light and step 6 at 375 by 812 in
 light and dark, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
@@ -28621,7 +28622,7 @@ a card nested in a card that sets its edge drew its parent's edge.
    scroll sideways; shut, the figures are hidden with the panel's
    content.
 
-The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+The run of 2026-12-29, on the tree at `e7ef67c5`, the second of that day,
 read the seven steps in light, steps 1, 2 and 4 to 6 at 375 by 812, step
 3 at 1440 by 900 and step 7 at 320 by 800, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
@@ -28727,7 +28728,7 @@ pasted whole into the console and its summary and rows read.
    maps link, and no row named *Hardware store run*, *Grocery run* or
    *Power bill* is listed.
 
-The run of 2026-12-29, on the tree at `14b6e7f2`, the second of that day,
+The run of 2026-12-29, on the tree at `e7ef67c5`, the second of that day,
 read the nine steps in light, the probes at 375 by 812 and at 320 by 800
 and the seeded rows at 1440 by 900 and at 375, in the desktop browser pane against the auth, firestore and storage
 emulators, the app served on port 4300 from this checkout with the working
@@ -28768,7 +28769,7 @@ was fixed on the branch after the reading: the window's cap counts the
 rows the list shows, so a search that shows a few rows drops none it has
 read
 ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
-It is to be read again in the second run.
+It has not been read in a browser since the fix.
 
 Step 6 is the third reading [journey 212](#212-the-rows-tap-square) owed:
 a dispatched click on the link opened no form. P3 listed the link, 403×18
@@ -28776,7 +28777,7 @@ with 122×18 shown inside the row's strip, under its 24px floor and its
 right-hand point taken where the strip's tag indicator stands, and failed
 it; P4 listed no pair. The height was fixed on the branch after the
 reading, the link standing 24px in a row and in the table with its row
-no taller (ADR 0320); it is to be read again in the second run.
+no taller (ADR 0320); it has not been read in a browser since the fix.
 
 Not read: anything in view; the dark theme; the probes at 1440; step 9 in
 the page, the session of that seed having been ended by
@@ -29562,7 +29563,7 @@ already up during the hold, each shot of the second session being taken
 about 0.6 s after the lift.
 
 **2026-12-29, journeys 244 to 248, in the desktop browser pane.** The tree
-at `efbefe9b`, the auth, firestore and storage emulators and the app on
+at `b6a5cdfe`, the auth, firestore and storage emulators and the app on
 port 4300 started from this checkout, both seeds run, the audit's with
 `--detected-recurring` alone, Alex signed in by the session record. The
 pane was hidden throughout, so every reading is of the DOM, the model and
@@ -29571,10 +29572,10 @@ the stand-ins' logs, at 1440 by 900 and at 375 by 812.
 | Journey | Result |
 |---|---|
 | [244](#244-a-half-landed-queue-and-a-reconnect) | Seven steps read as written, in three languages, light and dark at 375 |
-| [245](#245-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed) | Ten steps read; step 5 now holds both catalogs and step 8 keeps its rejection up through the save. At 375 a failed save's notice stood over the open form's buttons: fixed on the branch after the reading, to be read again in the second run |
+| [245](#245-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed) | Ten steps read; step 5 now holds both catalogs and step 8 keeps its rejection up through the save. At 375 a failed save's notice stood over the open form's buttons: fixed on the branch after the reading, and read again in the second run |
 | [246](#246-a-landing-that-leaves-the-page-with-its-reader) | Steps 1 to 7 and 9 read; steps 1, 2, 5 and 6 rewritten to a staging that reaches what they name. Step 8 not read: it needs the pane in view |
 | [247](#247-the-stale-line-and-the-cards-that-wait-for-a-first-read) | Nine steps read, the edges in light, dark and both high-contrast palettes at both widths; step 7 now arms its provider before the dashboard is opened and counts a generation's two requests |
-| [248](#248-view-through-a-window-that-is-still-reading) | Steps 1, 2, 4, 5 and 7 read, step 5 in the order the page takes; step 3 on a scripted staging alone; step 6 read at 375, and at 1440 its row ended out of view in the hidden pane: fixed on the branch after the reading, to be read again in the second run |
+| [248](#248-view-through-a-window-that-is-still-reading) | Steps 1, 2, 4, 5 and 7 read, step 5 in the order the page takes; step 3 on a scripted staging alone; step 6 read at 375, and at 1440 its row ended out of view in the hidden pane: fixed on the branch after the reading, and read again in the second run |
 
 No application code changed. Torn down after the last reading: the origin
 cleared from a static page, the pane's tab closed, the 4300 server and the
@@ -29582,7 +29583,7 @@ emulators stopped, the sessions file and the logs deleted, and both ports
 checks printing nothing.
 
 **2026-12-29, journeys 249 to 253, in the desktop browser pane.** The tree
-at `14b6e7f2`, the auth, firestore and storage emulators and the app on
+at `e7ef67c5`, the auth, firestore and storage emulators and the app on
 port 4300 started from this checkout, both seeds run, the audit's with
 `--detected-recurring` alone for journeys 249 to 252 and, on emulators
 started afresh, with all four flags for journey 253, Alex signed in by the
@@ -29598,10 +29599,10 @@ view under its form at 1440.
 | Journey | Result |
 |---|---|
 | [249](#249-two-alike-told-apart-a-flag-and-a-dot-through-their-buttons-and-a-record-that-counts-its-images) | Ten steps read, step 9 short of its wrap; the staged answer is now two receipts, step 8 names where the invite stands and its inviter's full name, and step 10 its plain tag |
-| [250](#250-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard) | Nine steps read, step 2 by a scripted press since the pane's key tool ends the Undo window before its key; step 6 pressed the header twice. The date header's first press read `aria-sort` `none` over a list still in date order: fixed on the branch after the reading, to be read again in the second run |
+| [250](#250-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard) | Nine steps read, step 2 by a scripted press since the pane's key tool ends the Undo window before its key; step 6 pressed the header twice. The date header's first press read `aria-sort` `none` over a list still in date order: fixed on the branch after the reading, and not read in a browser since |
 | [251](#251-monthly-comparisons-tooltip-its-hollow-bars-and-a-tables-heads) | Six steps read, the bars from the canvas at a ratio of 2 alone; KWD has a rate |
 | [252](#252-a-touch-screens-hover-a-dialog-under-a-keyboard-and-a-nested-cards-edge) | Seven steps read, step 5 on two of the six cards; steps 2, 3, 5 and 7 now say what the page holds. Step 4's figures rest on the 44px inset |
-| [253](#253-the-probes-read-in-a-page-and-the-seeds-three-flags) | Nine steps read; step 7's form is one part of a split, not three parts. Step 8 met a defect: a search with no dates on an account past the window's 100 rows listed only the oldest matches. The maps link was 18px high, under P3's floor. Both were fixed on the branch after the reading, to be read again in the second run |
+| [253](#253-the-probes-read-in-a-page-and-the-seeds-three-flags) | Nine steps read; step 7's form is one part of a split, not three parts. Step 8 met a defect: a search with no dates on an account past the window's 100 rows listed only the oldest matches. The maps link was 18px high, under P3's floor. Both were fixed on the branch after the reading, and neither has been read in a browser since |
 
 No application code changed. Torn down after the last reading: the origin
 cleared from a static page, the 4300 server, both sets of emulators and
