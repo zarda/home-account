@@ -5,6 +5,9 @@ The Transactions header shows what the active filter set **cost** and what it
 come from `PeriodTotalsService` sweeping the *whole* filtered set page by
 page, not from the rows on screen: the visible list is a trimmed sliding
 window, and a sum over it would shrink while scrolling toward more spending.
+The window's cap is 100 rows shown: under a filter that runs on the device
+it holds every fetched row between the first and the last it shows
+([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
 The reasoning and the rejected alternatives are in
 [ADR 0061](ADR/0061-a-period-total-is-swept-exact-or-shown-absent.md).
 

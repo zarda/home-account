@@ -24876,7 +24876,10 @@ branch's probe, with the real clicks of step 3; nothing rests on paint.
   run of that day opened the page on it at 375
   ([journey 250](#250-the-probes-read-in-a-page-and-the-seeds-three-flags)):
   a dispatched click on the link opened no form, and P3 failed the link,
-  18px high, under its 24px floor.
+  18px high, under its 24px floor. The height was fixed on the branch
+  after that reading
+  ([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md));
+  it is to be read again in the second run.
 - **Step 5.** `/household` at 1024, 375 and 320: four rows, none with a
   button. At 320 and text size 1.3 P3 read the period selector's *Year*
   toggle, 50 by 42, as covered by the calendar button: the toggles are
@@ -28066,9 +28069,8 @@ kept.
    jumps to the date and the row is in view; one form.
 5. **A search that leaves out a row a jump away.** On a full load, under
    the panel's own dates of this month, search *lunxh*, which lists
-   *Journey lunch* by its typo pass; with no date set the search pages the
-   window down the history, *Journey lunch* leaves it and nothing is
-   listed. Edit and save the year-old row of step 4 through its form
+   *Journey lunch* by its typo pass; the dates keep the search to the
+   month's rows. Edit and save the year-old row of step 4 through its form
    opened by the page's own method; *View*. **Pass:** the filters are
    cleared with their notice, once, the list then jumps to the row's date,
    and the row opens in one form. The jump comes after the clear: the row
@@ -28315,7 +28317,7 @@ header's count of transactions is read before and after each delete.
    **Pass:** no form opens over the filtered list, and nothing more is
    said.
 6. **View with the sort flipped mid-jump.** *View* on the year-old
-   row, the date header pressed until it reads ascending, two presses
+   row, the date header pressed until it reads ascending, one press
    from the default, while the jump is held. **Pass:** the list jumps
    once more under the new order and the row opens.
 7. **An append that trims.** Scroll the list down through enough pages
@@ -28369,8 +28371,13 @@ they were, with no notice and no failed state, until the page reloaded
 itself 31 ms after the call.
 
 One thing met in step 6: the date header's first press from its default
-turns `aria-sort` from `descending` to `none` while the list stays in
-date order, newest first, and its second press sorts ascending.
+turned `aria-sort` from `descending` to `none` while the list stayed in
+date order, newest first, and its second press sorted ascending. It was
+fixed on the branch after the reading: the date header turns between
+descending and ascending, one press each way, and a column whose sort
+its third press clears hands the order back to the date header
+([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+Step 6 says one press now. It is to be read again in the second run.
 
 Not read: anything in view; the dark theme; steps 2 to 9 at 375 wide;
 step 2's sentence in Japanese and Traditional Chinese but from the
@@ -28673,13 +28680,19 @@ list held six matches for *Grocery run* at 300 ms and three by 700 ms,
 September, August and July, under a header reading *(3+)*, and stayed so:
 the window had paged down to its end, 122 rows held and its head trimmed,
 and with three rows listed nothing scrolls to ask for the head again. It
-is not fixed here.
+was fixed on the branch after the reading: the window's cap counts the
+rows the list shows, so a search that shows a few rows drops none it has
+read
+([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+It is to be read again in the second run.
 
 Step 6 is the third reading [journey 212](#212-the-rows-tap-square) owed:
 a dispatched click on the link opened no form. P3 listed the link, 403×18
 with 122×18 shown inside the row's strip, under its 24px floor and its
 right-hand point taken where the strip's tag indicator stands, and failed
-it; P4 listed no pair.
+it; P4 listed no pair. The height was fixed on the branch after the
+reading, the link standing 24px in a row and in the table with its row
+no taller (ADR 0318); it is to be read again in the second run.
 
 Not read: anything in view; the dark theme; the probes at 1440; step 9 in
 the page, the session of that seed having been ended by
@@ -29474,10 +29487,10 @@ the stand-ins' logs, at 1440 by 900 and at 375 by 812.
 | Journey | Result |
 |---|---|
 | [241](#241-a-half-landed-queue-and-a-reconnect) | Seven steps read as written, in three languages, light and dark at 375 |
-| [242](#242-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed) | Ten steps read; step 5 now holds both catalogs and step 8 keeps its rejection up through the save. At 375 a failed save's notice stood over the open form's buttons: fixed on the branch after the reading, and read again in the second run |
+| [242](#242-two-picks-of-one-control-a-language-whose-catalog-failed-and-a-save-that-landed) | Ten steps read; step 5 now holds both catalogs and step 8 keeps its rejection up through the save. At 375 a failed save's notice stood over the open form's buttons: fixed on the branch after the reading, to be read again in the second run |
 | [243](#243-a-landing-that-leaves-the-page-with-its-reader) | Steps 1 to 7 and 9 read; steps 1, 2, 5 and 6 rewritten to a staging that reaches what they name. Step 8 not read: it needs the pane in view |
 | [244](#244-the-stale-line-and-the-cards-that-wait-for-a-first-read) | Nine steps read, the edges in light, dark and both high-contrast palettes at both widths; step 7 now arms its provider before the dashboard is opened and counts a generation's two requests |
-| [245](#245-view-through-a-window-that-is-still-reading) | Steps 1, 2, 4, 5 and 7 read, step 5 in the order the page takes; step 3 on a scripted staging alone; step 6 read at 375, and at 1440 its row ended out of view in the hidden pane: fixed on the branch after the reading, and read again in the second run |
+| [245](#245-view-through-a-window-that-is-still-reading) | Steps 1, 2, 4, 5 and 7 read, step 5 in the order the page takes; step 3 on a scripted staging alone; step 6 read at 375, and at 1440 its row ended out of view in the hidden pane: fixed on the branch after the reading, to be read again in the second run |
 
 No application code changed. Torn down after the last reading: the origin
 cleared from a static page, the pane's tab closed, the 4300 server and the
@@ -29501,10 +29514,10 @@ view under its form at 1440.
 | Journey | Result |
 |---|---|
 | [246](#246-two-alike-told-apart-a-flag-and-a-dot-through-their-buttons-and-a-record-that-counts-its-images) | Ten steps read, step 9 short of its wrap; the staged answer is now two receipts, step 8 names where the invite stands and its inviter's full name, and step 10 its plain tag |
-| [247](#247-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard) | Nine steps read, step 2 by a scripted press since the pane's key tool ends the Undo window before its key; step 6 now presses the header twice. The date header's first press reads `aria-sort` `none` over a list still in date order |
+| [247](#247-the-lock-screens-insets-an-undo-that-came-too-late-and-a-session-ended-under-the-dashboard) | Nine steps read, step 2 by a scripted press since the pane's key tool ends the Undo window before its key; step 6 pressed the header twice. The date header's first press read `aria-sort` `none` over a list still in date order: fixed on the branch after the reading, to be read again in the second run |
 | [248](#248-monthly-comparisons-tooltip-its-hollow-bars-and-a-tables-heads) | Six steps read, the bars from the canvas at a ratio of 2 alone; KWD has a rate |
 | [249](#249-a-touch-screens-hover-a-dialog-under-a-keyboard-and-a-nested-cards-edge) | Seven steps read, step 5 on two of the six cards; steps 2, 3, 5 and 7 now say what the page holds. Step 4's figures rest on the 44px inset |
-| [250](#250-the-probes-read-in-a-page-and-the-seeds-three-flags) | Nine steps read; step 7's form is one part of a split, not three parts. Step 8 met a defect, not fixed: a search with no dates on an account past the window's 100 rows lists only the oldest matches. The maps link is 18px high, under P3's floor |
+| [250](#250-the-probes-read-in-a-page-and-the-seeds-three-flags) | Nine steps read; step 7's form is one part of a split, not three parts. Step 8 met a defect: a search with no dates on an account past the window's 100 rows listed only the oldest matches. The maps link was 18px high, under P3's floor. Both were fixed on the branch after the reading, to be read again in the second run |
 
 No application code changed. Torn down after the last reading: the origin
 cleared from a static page, the 4300 server, both sets of emulators and

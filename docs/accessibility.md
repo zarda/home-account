@@ -1547,6 +1547,20 @@ for assistive technology.
   `a11y.frame-ring` in `src/theme/_a11y.scss` writes for the row, the
   upload area and the filter panel's two pills round their text boxes
   alike, clearing the control's own ring.
+- **The maps link is a 24px target, and its row no taller.**
+  `.location-link` has `min-block-size: 24px` in a row and in the table.
+  In the table it takes the growth back with a negative block margin. In
+  a row it sits in the category strip, which clips: a strip with a link
+  and no `tabindex` grows to hold it and takes the growth back the same
+  way, and the link's focus indicator is drawn inside its box
+  (`outline-offset: -2px`), where the strip cannot clip it. A browser
+  without `lh` or `:has()` leaves the row 3px taller
+  ([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+- **The table's Date header never reads `aria-sort="none"` over rows in
+  date order.** It turns between `descending` and `ascending`, one press
+  each way. Description and Amount go ascending, descending, cleared, and
+  the press that clears one hands the order back to the Date header,
+  which reads `descending` again (ADR 0318).
 
 `a11y.frame-ring($frame, $control, $offset)` is included at the top level of a
 component's stylesheet, with the frame's and the control's selectors, since its

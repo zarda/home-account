@@ -159,6 +159,15 @@ it has jumped to the row, and clears the search then
 ([routes.md](routes.md#tx-action-date-and-showall),
 [ADR 0308](ADR/0308-view-waits-for-the-window-jumps-with-no-filter-looks-again-after-its-jump-and-a-parked-landing-outlives-the-panels-timers.md)).
 
+The window of rows the list pages through is capped at 100 rows shown,
+not 100 rows fetched, so a search that lists a few rows drops none it has
+read: on an account past the cap a search with no dates once lost its
+newest matches as the list paged down for the oldest. The list reads at
+most ten pages for one search, 300 rows from the newest; while a page is
+still owed the header's count ends in `+`, and older matches are reached
+by setting dates
+([ADR 0318](ADR/0318-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+
 ## The search history
 
 Every interpreted search is stored automatically as a per-user record at
