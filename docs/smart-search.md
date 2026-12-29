@@ -162,10 +162,12 @@ it has jumped to the row, and clears the search then
 The window of rows the list pages through is capped at 100 rows shown,
 not 100 rows fetched, so a search that lists a few rows drops none it has
 read: on an account past the cap a search with no dates once lost its
-newest matches as the list paged down for the oldest. The list reads at
-most ten pages for one search, 300 rows from the newest; while a page is
-still owed the header's count ends in `+`, and older matches are reached
-by setting dates
+newest matches as the list paged down for the oldest. Once it lists a
+row, the list reads at most ten pages past the first for one search, 300
+rows from the newest; while a page is still owed the header's count ends
+in `+`, and older matches are reached by setting dates. A search that
+lists no row is not held to that: it reads on to the end of the account,
+where the empty state says nothing matched
 ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
 
 ## The search history

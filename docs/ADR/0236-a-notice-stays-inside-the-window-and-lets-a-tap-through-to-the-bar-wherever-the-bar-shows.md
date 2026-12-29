@@ -252,15 +252,23 @@ open (`standClearOfActions`), with an action or with *Close*:
   changes size, and it is placed once more when it has opened, for a page
   that draws no frames. As the dialog starts to close the notice goes back
   to its own place.
+- **A dialog that closes over another hands the notice on.** A
+  confirmation closes over the form that asked it, and the notice, back in
+  its own place, stood over the form's row. As the dialog it followed
+  starts to close it looks again for the topmost dialog left open, is
+  placed for that one at once and follows it from then on; with none left
+  it stands in its own place.
 
-The seven cases are in `src/app/core/services/notification.service.spec.ts`,
+The eight cases are in `src/app/core/services/notification.service.spec.ts`,
 describe *NotificationService: a notice raised over an open dialog's action
 row*, over Material's real dialog and snack bar and the app's stylesheet:
 the 8px and a press at the middle of each of the row's buttons and of the
 notice's own, off a phone and with the page marked `bottom-nav-shown`; the
 same for a notice with an action; back to its own place as the dialog
-closes; following a dialog that grows; no lift from a dialog already
-closing; and no lift with none open. Before the change the first failed
+closes; clear of the row of the dialog left open under the one that
+closed, and in its own place once that has closed too; following a dialog
+that grows; no lift from a dialog already closing; and no lift with none
+open. Before the change the first failed
 with
 `from the notice's bottom to the action row's top, px: Expected -85.65625 to be close to 8, 0.`
 
@@ -579,7 +587,10 @@ time, or in the landscape window; WebKit; and a device.
 - **The lift over a dialog's action row has been read in no browser, and
   at no phone's width.** Its cases stand in Karma's window, 748 by 413,
   with a dialog of their own; the transaction form at 375 by 812 is the
-  second browser run's to read. A dialog that keeps its buttons outside a
+  second browser run's to read. *2026-12-29:* that run read it, journey
+  245's step 9, in a hidden pane without frames: 8px between the notice
+  and the row, in light and dark, and each button answering a hit test.
+  One dialog closing over another was not read in a browser. A dialog that keeps its buttons outside a
   `mat-dialog-actions` is not looked at, a notice already up when a dialog
   opens is left where it is, under that dialog, and a row that moves with
   neither the dialog nor the notice changing size is not followed. The

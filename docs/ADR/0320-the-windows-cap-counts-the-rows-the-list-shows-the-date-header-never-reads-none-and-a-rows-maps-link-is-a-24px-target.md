@@ -63,9 +63,25 @@ own first and last rows. A refresh from a window not at its start keeps
 the same cap. With no client-only filter the two counts are one, and the
 window trims as it did.
 
+A refresh from a window not at its start asks for a batch more than the
+window held. Where the rows shown stay under the cap nothing cut that
+batch off again, and each refresh left the window 25 rows longer. A full
+page that the cap does not cut is now cut back to the rows held before
+the read, with a page owed below; a short page, the end reached, keeps
+what it read, so a row added inside such a window stays. With no
+client-only filter a window of 75 rows after a jump used to grow to 100
+on its first refresh and now stays at 75 until the reader scrolls.
+
 A list too short to scroll therefore drops nothing: it shows fewer than
 the cap. The list's fetch loop is unchanged, bottom first, ten fetches
-for one trigger.
+for one trigger, once a row is listed. A page waits for its render only
+where a row is there to anchor on, and the check each page schedules
+lands inside the loop then. With no row listed the tenth page's check
+lands after the loop and starts it again, so a search that lists nothing
+reads on to the end of the account. That is as it was before this
+record, and it is what lets the empty state say a search matched
+nothing: a list with no row and a page still owed shows neither a row
+nor the empty state.
 
 Held by `transaction-window.service.spec.ts` (*the cap under a
 client-only filter, counted in the rows the list shows*, four cases) and
@@ -73,7 +89,11 @@ by `transaction-list.component.spec.ts` (*a search over an account longer
 than the window (real window)*): the list drawn in a 600px box over the
 real window and 147 rows lists all six matches, owes no page at either
 edge and reads each page once, five in all. Before the change that case
-read pages without end.
+read pages without end. The service's spec also holds five refreshes of
+a window below its start to the length it had, and a row added inside
+one that has reached the end; the list's holds, on 400 rows, that a
+search listing nothing reads all sixteen pages and shows the empty
+state, and that a match in the oldest rows is found.
 
 ### The Date header turns between descending and ascending
 
@@ -85,8 +105,17 @@ the date order the page is asked for; the Date header then reads
 their three presses, and a key on a header does what a click does, as
 before.
 
+The table is told the sort the rows have, `[matSortActive]` and
+`[matSortDirection]` bound to the list's own state: the date order the
+page gives it, or the column and direction it sorts by itself. It was
+told a fixed date, descending, and the table is built again whenever the
+list empties, fails its first load or crosses 768px; the new one read
+date descending over rows oldest first or in amount order, and its first
+Date press asked for the order already shown.
+
 Held by `transaction-list.component.spec.ts` (*what a header says of the
-order the rows are in*).
+order the rows are in*, with two cases *after the table was taken down
+and built again*).
 
 ### The maps link stands 24px, and its row no taller
 
@@ -140,20 +169,31 @@ which this record states.
 - Under a keyword search, an amount range or a tag filter the window
   holds every fetched row between the first and the last row it shows,
   however many: a search that matches one row in fifty holds fifty rows
-  for each row shown. A refresh re-reads that many.
+  for each row shown. A refresh re-reads that many and a batch more,
+  and keeps no more than it held.
 - The Date header answers its first press.
 - A row with a maps link is as tall as it was.
 
 ## Known gaps
 
-- **A search that matches little still stops after ten fetches.** On an
-  account whose newest 300 rows hold fewer matches than fill the
-  scroller, the list reads those 300 and stops with a page owed below,
-  its header ending in `+`, and nothing on screen asks for more: older
-  matches are reached by setting dates. The cap on fetches is the list's
-  own bound on what one search may read, and is as it was.
+- **A search that lists a row but few still stops after ten fetches.**
+  On an account whose newest 300 rows hold at least one match and fewer
+  than fill the scroller, the list reads those 300 and stops with a page
+  owed below, its header ending in `+`, and nothing on screen asks for
+  more: older matches are reached by setting dates. The cap on fetches
+  is the list's own bound on what one search may read, and is as it was.
+- **A search that lists no row is not stopped by that cap.** It reads
+  every page to the end of the account, sixteen on 400 rows, and the
+  same search stops at 300 rows the moment one match is listed. Holding
+  the cap with nothing listed would leave a blank list, so it wants a
+  line that says how far the search read and offers to read on. For a
+  follow-up.
 - **The rows held under a client-only filter have no bound of their
-  own** but the pages the reader scrolls for.
+  own.** The window holds every fetched row between the first and the
+  last it shows, and under a search that lists nothing, every row of the
+  account, each page filtered again with all before it. A refresh no
+  longer adds to them. A ceiling on raw rows held, with the line above
+  for what lies past it, is the same follow-up.
 - **A browser without the `lh` unit or without `:has()`** drops the
   margin that takes the growth back: the link is still 24px, and its row
   3px taller in a phone's list, its line up to 4px taller in the table.
