@@ -85,7 +85,30 @@ wrapper or row that stands for it. The part left is what the page shows.
   the one P3 prints as `area`.
 - **A control with no part shown** is asked no point by P3, which reads
   all five as unseen and `hits` as `0/0`, and is left out of P4's pairs.
-  Both summaries count it as `scrolledOut`.
+  Both summaries count it as `scrolledOut` where a box that scrolls holds
+  it.
+- **A control a clip that does not scroll cuts is cut off, and fails.**
+  `clipped` records, for each ancestor that cuts the area by more than
+  1px on an axis, whether the ancestor scrolls on that axis: its overflow
+  there is `auto` or `scroll` and it holds more than it shows. Where it
+  does not (`hidden`, `clip`, or a scroller with nothing to scroll), no
+  scroll brings the rest back. P3 always lists such a control, a 44px
+  icon button pushed past a card's edge at 320px as much as a small one,
+  with `cutOff: true` in its row and the verdict `fail`, whether half of
+  it shows or none; the summary counts it as `cutOff`, not as
+  `scrolledOut`, and fails for one. P4 counts it the same way in its
+  summary, pairs it by the part that shows and leaves it out where none
+  does; P4's verdict stays its pairs', P3 being the probe that fails a
+  cut.
+- **An ancestor cuts only what it contains.** `clipped` takes the
+  `position` of the box it cuts and walks by containing block: a
+  `position: fixed` control is cut by no ancestor but one whose
+  `transform`, `perspective`, `filter`, `contain` (`paint`, `layout`,
+  `strict` or `content`) or `will-change` naming one of the first three
+  makes it the containing block, and a `position: absolute` control by
+  no `position: static` ancestor without one of those. From the
+  containing block upward the walk goes on by that box's own position.
+  A touch-target span is cut by its own position the same way.
 
 ### A fixed bar is a layer of its own
 
@@ -95,11 +118,17 @@ The header and the bottom bar are bars. The page's scroller, fixed and
 most of the window, is not, and neither is a small fixed box. A control's
 layer is its overlay pane, else its bar, else the page.
 
-- **P3 counts a point on another layer that is no overlay as under a
+- **P3 counts a point on a bar the control is no part of as under a
   bar** (`underBar` in the row and in the summary), apart from
   `underOverlay`. Neither is a press another control takes.
+  `elementFromPoint` answers what is painted on top, so the other way
+  round is no layering by design: a point of a bar's control that lands
+  on a control of the page is the page painted over the bar, and it is
+  read as any covered control is, listed in `takenBy` and failed.
 - **P4 skips a pair in two layers**, as it skipped one between a pane and
-  the page. Two controls of one bar are still paired.
+  the page, with one exception: a control of the page and a bar's control
+  are paired where `elementFromPoint` gives the overlap's centre to the
+  page's control. Two controls of one bar are still paired.
 
 ### P1 and P2 leave the drawer out
 
@@ -118,13 +147,20 @@ layer is its overlay pane, else its bar, else the page.
 ### Where it is held
 
 `src/app/shared/audit-probes.spec.ts` evaluates the probe files over
-fixtures, 28 cases where it ran 12:
+fixtures, 46 cases where it ran 12:
 
-- *the audit probes P3 and P4 over what a press can reach*, ten: a strip
+- *the audit probes P3 and P4 over what a press can reach*, 28: a strip
   100px wide round three 60px buttons with a button flush against its
-  end, and a fixed bar across the window's foot over a control of the
-  page. One case holds the two files' copies of `clipped` and of `bar`
-  equal, as another holds `afterBox`.
+  end; a fixed bar across the window's foot over a control of the page,
+  and a control of the page stood over the bar's button; a fixed box
+  sized in parts of the window, across it at four and six tenths of its
+  height, down it at three and six tenths of its width, and over the
+  whole of it and all but a twentieth; a card 110px wide that clips round
+  four 44px buttons, the third cut in half and the fourth wholly, read
+  under `hidden`, `clip` and `auto`; and a 44px button placed past a
+  clipping box by `position: fixed` and by `position: absolute`, with and
+  without the box containing it. One case holds the two files' copies of
+  `clipped` and of `bar` equal, as another holds `afterBox`.
 - *the audit probes P1 and P2 over a row with its swipe actions put
   away*, six: a stand-in row by its classes alone, with and without a
   line that does not fit, and one case that reads the drawer's `style`
@@ -135,6 +171,16 @@ pins: the fixtures' own geometry (the row holds 144px more than it shows,
 the bar is painted over the control), the bar's own button and the pair
 two of its controls make, P1's overflow beside the drawer, and a drawer
 whose `style` nothing has touched.
+
+A review of that change added eighteen. Twelve failed before the probes
+were corrected again: the card's five, the two with a control of the
+page over the bar's button, and five of the six round a fixed or
+absolute control. Six are pins: the five that hold what makes a fixed
+box a bar, and the browser showing the fixed button past the box that
+clips its parent. Two earlier cases were made firmer: P1's row that
+holds more beside its drawer now overflows by less than 144px and its
+`detail` is read, and the bar's own button is shown to be one of the
+targets counted.
 
 ## What was rejected
 
@@ -184,12 +230,36 @@ whose `style` nothing has touched.
 - **Not read in a browser.** Each correction rests on its fixtures. The
   pages the issues name, and #690's P4 reading of the phone rows, are
   still to be read with these files.
-- **A bar is geometry.** The phone's navigation drawer, 280px of a 375px
-  window, is no bar and no overlay pane, so the page under it is still
-  one layer with it. A `position: sticky` header is no layer either: a
-  table's rows scrolled under their sticky head are still paired with it.
+- **A bar is geometry.** The navigation drawer is 280px wide and as tall
+  as the window. On a phone, 280 of 375, it takes over half the width,
+  so it is no bar and no overlay pane, and the page under it is still one
+  layer with it. Open over the page at a tablet's 768px it takes under
+  half, so there it is a bar, and the page under it reads as `underBar`.
+  A `position: sticky` header is no layer either: a table's rows
+  scrolled under their sticky head are still paired with it.
+- **Page content laid out permanently under a bar passes.** A control
+  whose points all land on a bar is counted `underBar` and not failed,
+  whether a scroll would bring it out or the layout leaves it there for
+  good. The count is what a walk has to read.
 - **Only `overflow` clips.** A `clip-path`, a `contain: paint` and a mask
-  are not read by `clipped`.
+  are not read by `clipped` as clips.
+- **What `clipped` does not know of a containing block.** An inline box
+  that is positioned is skipped, so an absolute control inside one is
+  walked on to the next block. `backdrop-filter`, `container-type` and
+  `content-visibility` are not read as making a containing block for a
+  fixed control, and an element in the top layer (a popover, a modal
+  `dialog`) is walked as if it stood where its markup does. A sticky
+  control is cut where its box stands when read.
+- **A clip moved by script reads as cut off.** A strip that pages by a
+  transform inside `overflow: hidden`, as Material's tab header does
+  where the app has not made it scroll, has its far tabs listed and
+  failed, though its paging buttons bring them in. A walk reads those
+  rows past.
+- **A scroller's near side.** Content before a scroller's origin, which
+  no scroll reaches, reads as scrolled out where the scroller holds more
+  than it shows on its far side.
+- **1px of tolerance.** A control cut by 1px or less is not called cut
+  off.
 - **A sliver.** A part under 2px wide or tall has its edge points fall
   outside it.
 - **The floor of a control that is never wholly shown** is read from an

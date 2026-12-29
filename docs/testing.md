@@ -589,11 +589,13 @@ held to a 375px window's 343px column*, beside the five unit cases of
 row, whose host takes the press its button's 24px line does not* in
 `audit-probes.spec.ts`, which hold P3 and P4 to reading a row's button by
 its row. The same file holds P3 and P4 to the part of a control its
-scroller shows and to a fixed bar as a layer of its own (*over what a
-press can reach*, ten cases), and P1 and P2 to leaving a row's drawer of
-swipe actions out (*over a row with its swipe actions put away*, six)
+scroller shows, to a control a clip that does not scroll cuts off as a
+failure, to a fixed or absolute control cut only by what contains it and
+to a fixed bar as a layer of its own (*over what a press can reach*, 28
+cases), and P1 and P2 to leaving a row's drawer of swipe actions out
+(*over a row with its swipe actions put away*, six)
 ([ADR 0315](ADR/0315-the-audit-probes-read-a-control-by-the-part-its-scroller-shows-a-fixed-bar-as-a-layer-and-a-row-without-its-swipe-drawer.md),
-([ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md)).
+[ADR 0276](ADR/0276-a-transaction-row-is-the-pointers-target-and-p3-reads-its-button-by-the-row.md)).
 
 The other cases use `MockAuthService` with onboarding complete, and the
 ones on the real service store a profile with onboarding complete, so the
