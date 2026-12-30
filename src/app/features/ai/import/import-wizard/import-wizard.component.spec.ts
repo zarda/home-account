@@ -249,7 +249,7 @@ describe('ImportWizardComponent', () => {
     mockDuplicateService.checkDuplicates.and.resolveTo([]);
 
     mockShareIntake = jasmine.createSpyObj('ShareIntakeService', ['consumeAll', 'holdPending', 'openIfPending']);
-    mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [] });
+    mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [], expired: 0 });
     mockShareIntake.holdPending.and.resolveTo(1);
     mockShareIntake.openIfPending.and.resolveTo();
     attempts = attemptStub();
@@ -355,7 +355,7 @@ describe('ImportWizardComponent', () => {
 
     it('consumes shared files when arriving from a share, selecting them straight where no upload area renders', fakeAsync(() => {
       const shared = [photo('shared.png')];
-      mockShareIntake.consumeAll.and.resolveTo({ accepted: shared, refused: [] });
+      mockShareIntake.consumeAll.and.resolveTo({ accepted: shared, refused: [], expired: 0 });
 
       arriveWith({ source: 'share' });
       tick();
@@ -367,7 +367,7 @@ describe('ImportWizardComponent', () => {
     it('drains the stash once on a plain visit', fakeAsync(() => {
       const waiting = photo('waiting.png');
       mockShareIntake.consumeAll.calls.reset();
-      mockShareIntake.consumeAll.and.resolveTo({ accepted: [waiting], refused: [] });
+      mockShareIntake.consumeAll.and.resolveTo({ accepted: [waiting], refused: [], expired: 0 });
 
       arriveWith({});
       tick();
@@ -401,7 +401,7 @@ describe('ImportWizardComponent', () => {
         await new Promise(resolve => setTimeout(resolve, 10));
         container.length = 0;
         reading -= 1;
-        return { accepted, refused: [] };
+        return { accepted, refused: [], expired: 0 };
       });
 
       arriveWith({});
@@ -439,6 +439,44 @@ describe('ImportWizardComponent', () => {
       expect(mockShareIntake.consumeAll).toHaveBeenCalled();
     }));
 
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`says once that a share waited past its window, naming no file, in ${locale}, and nothing at the next visit`, fakeAsync(() => {
+        const t = catalogTranslator(locale, { strict: true });
+        mockTranslationService.t.and.callFake(catalogTranslator(locale));
+        mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [], expired: 2 });
+
+        arriveWith({ source: 'share' });
+        tick();
+        mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [], expired: 0 });
+        arriveWith({});
+        tick();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith(t('import.shareExpired'), { durationMs: 5000 });
+        expect(notifications.error).not.toHaveBeenCalled();
+      }));
+    }
+
+    it('says a share expired on a plain visit too, and beside a file it takes', fakeAsync(() => {
+      const waiting = photo('waiting.png');
+      mockShareIntake.consumeAll.and.resolveTo({ accepted: [waiting], refused: [], expired: 1 });
+
+      arriveWith({});
+      tick();
+
+      expect(notifications.info.calls.allArgs().map(([message]) => message)).toEqual(['import.shareExpired']);
+      expect(component.selectedFiles()).toEqual([waiting]);
+    }));
+
+    it('joins the expired share to the lost one it would otherwise take off the screen', fakeAsync(() => {
+      mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [], expired: 1 });
+
+      arriveWith({ source: 'share', error: '1' });
+      tick();
+
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired$/);
+    }));
+
     it('leaves the URL alone on a plain visit', () => {
       expect(mockRouter.navigate).not.toHaveBeenCalled();
       expect(notifications.error).not.toHaveBeenCalled();
@@ -467,7 +505,7 @@ describe('ImportWizardComponent', () => {
     it('drains a share made while the wizard is already open', fakeAsync(() => {
       const shared = photo('shared.png');
       mockShareIntake.consumeAll.calls.reset();
-      mockShareIntake.consumeAll.and.resolveTo({ accepted: [shared], refused: [] });
+      mockShareIntake.consumeAll.and.resolveTo({ accepted: [shared], refused: [], expired: 0 });
 
       params$.next(convertToParamMap({ source: 'share' }));
       tick();
@@ -487,7 +525,7 @@ describe('ImportWizardComponent', () => {
 
       expect(mockShareIntake.consumeAll).withContext('while the first drain waits').toHaveBeenCalledTimes(1);
 
-      answer({ accepted: [], refused: [] });
+      answer({ accepted: [], refused: [], expired: 0 });
       tick();
 
       expect(mockShareIntake.consumeAll).withContext('once the first drain answered').toHaveBeenCalledTimes(2);
@@ -499,7 +537,7 @@ describe('ImportWizardComponent', () => {
       const failure = new Error('select failed');
       const select = spyOn(component, 'onFilesSelected').and.throwError(failure);
       const shared = photo('shared.png');
-      mockShareIntake.consumeAll.and.resolveTo({ accepted: [shared], refused: [] });
+      mockShareIntake.consumeAll.and.resolveTo({ accepted: [shared], refused: [], expired: 0 });
 
       params$.next(convertToParamMap({ source: 'share' }));
       flushMicrotasks();
@@ -3184,7 +3222,7 @@ describe('ImportWizardComponent', () => {
       expect(ids()).withContext('while the drain waits').toEqual([]);
       expect(wizard.fromCamera).withContext('while the drain waits').toBeFalse();
 
-      answer({ accepted: [shared], refused: [] });
+      answer({ accepted: [shared], refused: [], expired: 0 });
       await settle();
 
       expect(wizard.shareDraining()).toBeFalse();
@@ -5371,7 +5409,7 @@ describe('ImportWizardComponent', () => {
       }
 
       it('lists a shared file on the zone, its thumbnail with it, and selects that same file', fakeAsync(() => {
-        arrive({ accepted: [photo('shared.png')], refused: [] });
+        arrive({ accepted: [photo('shared.png')], refused: [], expired: 0 });
         const real = realFixture.componentInstance;
 
         expect(rowNames()).withContext('the zone\'s rows on screen').toEqual(['shared.png']);
@@ -5384,7 +5422,7 @@ describe('ImportWizardComponent', () => {
       }));
 
       it('gives two shared photos of one name a thumbnail each, on the zone and in the wizard', fakeAsync(() => {
-        arrive({ accepted: [photo('image.jpg'), photo('image.jpg')], refused: [] });
+        arrive({ accepted: [photo('image.jpg'), photo('image.jpg')], refused: [], expired: 0 });
         const sources = (selector: string) =>
           Array.from(el().querySelectorAll<HTMLImageElement>(selector)).map(img => img.getAttribute('src') ?? '');
         const thumbnails = sources('app-file-dropzone .file-thumbnail img');
@@ -5400,7 +5438,7 @@ describe('ImportWizardComponent', () => {
       }));
 
       it("gives a preview tile's picture no name of its own, the file's name standing as text beside it", fakeAsync(() => {
-        arrive({ accepted: [photo('shared.png')], refused: [] });
+        arrive({ accepted: [photo('shared.png')], refused: [], expired: 0 });
         const tile = el().querySelector<HTMLElement>('.image-previews .preview-item');
 
         expect(tile?.querySelector('img')?.getAttribute('alt')).withContext('the picture, decorative').toBe('');
@@ -5408,7 +5446,7 @@ describe('ImportWizardComponent', () => {
       }));
 
       it('keeps a shared file through the next pick, and when that pick is removed', fakeAsync(() => {
-        arrive({ accepted: [photo('shared.png')], refused: [] });
+        arrive({ accepted: [photo('shared.png')], refused: [], expired: 0 });
         const real = realFixture.componentInstance;
 
         drop(csv());
@@ -5429,7 +5467,7 @@ describe('ImportWizardComponent', () => {
         const real = realFixture.componentInstance;
         drop(csv());
 
-        answer({ accepted: [photo('shared.png')], refused: [] });
+        answer({ accepted: [photo('shared.png')], refused: [], expired: 0 });
         tick();
         realFixture.detectChanges();
 
@@ -5438,7 +5476,7 @@ describe('ImportWizardComponent', () => {
       }));
 
       it('names a share the gate refused in the zone\'s alert, and selects nothing for it', fakeAsync(() => {
-        arrive({ accepted: [], refused: [{ file: new File([], 'empty.pdf', { type: 'application/pdf' }), reason: 'empty' }] });
+        arrive({ accepted: [], refused: [{ file: new File([], 'empty.pdf', { type: 'application/pdf' }), reason: 'empty' }], expired: 0 });
         const real = realFixture.componentInstance;
 
         expect(banner()).withContext('the zone\'s banner').not.toBeNull();
@@ -5452,7 +5490,7 @@ describe('ImportWizardComponent', () => {
 
       it('says a lost share in the snackbar and a refused one in the zone, each once', fakeAsync(() => {
         const large = new File(['x'], 'statement.pdf', { type: 'application/pdf' });
-        arrive({ accepted: [], refused: [{ file: large, reason: 'tooLarge' }] }, '1');
+        arrive({ accepted: [], refused: [{ file: large, reason: 'tooLarge' }], expired: 0 }, '1');
 
         expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
         const named = (banner()?.textContent ?? '').split('import.fileTooLarge').length - 1;
@@ -5460,10 +5498,10 @@ describe('ImportWizardComponent', () => {
       }));
 
       it('adopts a share made while the wizard is open onto the same zone', fakeAsync(() => {
-        arrive({ accepted: [photo('shared.png')], refused: [] });
+        arrive({ accepted: [photo('shared.png')], refused: [], expired: 0 });
         const real = realFixture.componentInstance;
 
-        shareWhileOpen({ accepted: [photo('second.png')], refused: [] });
+        shareWhileOpen({ accepted: [photo('second.png')], refused: [], expired: 0 });
 
         expect(rowNames()).withContext('the zone\'s rows on screen').toEqual(['shared.png', 'second.png']);
         expect(names(real.selectedFiles())).withContext('the wizard\'s selection').toEqual(['shared.png', 'second.png']);
@@ -5475,7 +5513,7 @@ describe('ImportWizardComponent', () => {
         real.extractedTransactions.set(mockTransactions);
         realFixture.detectChanges();
 
-        shareWhileOpen({ accepted: [photo('shared.png')], refused: [] });
+        shareWhileOpen({ accepted: [photo('shared.png')], refused: [], expired: 0 });
 
         expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
         expect(real.extractedTransactions()).withContext('the rows').toEqual(mockTransactions);
@@ -5486,7 +5524,7 @@ describe('ImportWizardComponent', () => {
         realFixture.componentInstance.isImporting.set(true);
         realFixture.detectChanges();
 
-        shareWhileOpen({ accepted: [photo('shared.png')], refused: [] });
+        shareWhileOpen({ accepted: [photo('shared.png')], refused: [], expired: 0 });
 
         expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
       }));
@@ -5495,7 +5533,7 @@ describe('ImportWizardComponent', () => {
         mockImportService.isProcessing.set(true);
         realFixture.detectChanges();
 
-        shareWhileOpen({ accepted: [photo('shared.png')], refused: [] });
+        shareWhileOpen({ accepted: [photo('shared.png')], refused: [], expired: 0 });
 
         expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
       }));
@@ -5504,7 +5542,7 @@ describe('ImportWizardComponent', () => {
         realFixture.componentInstance.runInFlight.set(true);
         realFixture.detectChanges();
 
-        shareWhileOpen({ accepted: [photo('shared.png')], refused: [] });
+        shareWhileOpen({ accepted: [photo('shared.png')], refused: [], expired: 0 });
 
         expect(mockImportService.isProcessing()).withContext('the service, still lowered').toBeFalse();
         expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
@@ -5513,7 +5551,7 @@ describe('ImportWizardComponent', () => {
       describe('deferred while the wizard is busy', () => {
         const LOST = 'import.shareLost';
         const WAITING = 'import.shareWaiting';
-        const shared = () => ({ accepted: [photo('shared.png')], refused: [] });
+        const shared = () => ({ accepted: [photo('shared.png')], refused: [], expired: 0 });
         const said = () => notifications.info.calls.allArgs().map(([message]) => message);
 
         /** A CSV picked, and its rows on a review. */
@@ -5771,7 +5809,7 @@ describe('ImportWizardComponent', () => {
           settle();
           expect(current()?.querySelector('.error-card')).withContext('the error card, before the share').not.toBeNull();
 
-          shareWhileOpen({ accepted: [photo('shared.png')], refused: [] });
+          shareWhileOpen({ accepted: [photo('shared.png')], refused: [], expired: 0 });
 
           expect(realFixture.componentInstance.stepper.selectedIndex).withContext('the selected step').toBe(0);
           expect(current()?.querySelector('.upload-step')).withContext('the step on screen').not.toBeNull();
@@ -5790,7 +5828,7 @@ describe('ImportWizardComponent', () => {
           realFixture.detectChanges();
           expect(current()?.textContent).withContext('the queued card, before the share').toContain('common.done');
 
-          shareWhileOpen({ accepted: [photo('shared.png')], refused: [] });
+          shareWhileOpen({ accepted: [photo('shared.png')], refused: [], expired: 0 });
 
           expect(real.stepper.selectedIndex).withContext('the selected step').toBe(0);
           expect(current()?.querySelector('.upload-step')).withContext('the step on screen').not.toBeNull();
@@ -5802,7 +5840,7 @@ describe('ImportWizardComponent', () => {
           mockImportService.importFromFile.and.returnValue(Promise.reject(new Error('bad csv')));
           settle();
 
-          shareWhileOpen({ accepted: [], refused: [{ file: new File([], 'empty.pdf', { type: 'application/pdf' }), reason: 'empty' }] });
+          shareWhileOpen({ accepted: [], refused: [{ file: new File([], 'empty.pdf', { type: 'application/pdf' }), reason: 'empty' }], expired: 0 });
 
           expect(realFixture.componentInstance.stepper.selectedIndex).withContext('the selected step').toBe(0);
           expect(current()?.querySelector('app-file-dropzone .error-banner')?.textContent)
@@ -5831,7 +5869,7 @@ describe('ImportWizardComponent', () => {
           expect(current()?.textContent).not.toContain('import.noTransactionsFound');
           expect(mockImportService.importFromFile).withContext('reads started').toHaveBeenCalledTimes(1);
 
-          answer({ accepted: [], refused: [] });
+          answer({ accepted: [], refused: [], expired: 0 });
           tick();
           realFixture.detectChanges();
 
@@ -5856,7 +5894,7 @@ describe('ImportWizardComponent', () => {
         expect(mockImportService.importFromFile).withContext('a read started then').not.toHaveBeenCalled();
         expect(real.runInFlight()).withContext('a run started then').toBeFalse();
 
-        answer({ accepted: [photo('shared.png')], refused: [] });
+        answer({ accepted: [photo('shared.png')], refused: [], expired: 0 });
         tick();
         realFixture.detectChanges();
 
@@ -5868,7 +5906,7 @@ describe('ImportWizardComponent', () => {
         const answer = heldShare();
         drop(new File(['x'], 'notes.txt', { type: 'text/plain' }));
 
-        answer({ accepted: [], refused: [] });
+        answer({ accepted: [], refused: [], expired: 0 });
         tick();
         realFixture.detectChanges();
 
@@ -5881,7 +5919,7 @@ describe('ImportWizardComponent', () => {
         realFixture.destroy();
         const mint = spyOn(URL, 'createObjectURL').and.callThrough();
 
-        answer({ accepted: [photo('shared.png')], refused: [] });
+        answer({ accepted: [photo('shared.png')], refused: [], expired: 0 });
         tick();
 
         expect(mint).withContext('blob urls minted after the destroy').not.toHaveBeenCalled();

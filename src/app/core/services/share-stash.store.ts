@@ -47,8 +47,9 @@ export interface StashedShare {
  * Reads are scoped to the signed-in account: a row stamped with another
  * account's uid is invisible, and an ownerless row is visible only while
  * fresh enough to plausibly belong to whoever is signing in now. Expired
- * ownerless rows are deleted in passing rather than surfaced — the policy
- * is documented in docs/share-import.md. While `holdClaimWindow` stands, all
+ * ownerless rows are deleted in passing rather than surfaced, and only
+ * counted for `takeExpired` — the policy is documented in
+ * docs/share-import.md. While `holdClaimWindow` stands, all
  * three reads measure a row's age to the moment it was taken.
  */
 @Injectable({ providedIn: 'root' })
@@ -60,6 +61,8 @@ export class ShareStashStore {
    * itself.
    */
   private hold: { userId: string; at: number } | null = null;
+  /** Expired rows deleted since `takeExpired` was last asked. */
+  private expired = 0;
 
   constructor() {
     effect(() => {
@@ -99,6 +102,17 @@ export class ShareStashStore {
     return this.hold;
   }
 
+  /**
+   * How many expired shares were deleted since this was last asked, by any
+   * read, a count's included. Asking starts the tally over, so each is told
+   * to one caller only.
+   */
+  takeExpired(): number {
+    const expired = this.expired;
+    this.expired = 0;
+    return expired;
+  }
+
   private async open(): Promise<IDBPDatabase> {
     return openDB(SHARE_STASH_DB, SHARE_STASH_VERSION, {
       upgrade(db, oldVersion, _newVersion, transaction) {
@@ -132,10 +146,10 @@ export class ShareStashStore {
       const rows = (await tx.store.getAll()) as StashedShare[];
       const now = this.claimClock();
       const userId = this.authService.userId();
-      for (const row of rows) {
-        if (this.isExpired(row, now)) void tx.store.delete(row.id);
-      }
+      const expired = rows.filter(row => this.isExpired(row, now));
+      for (const row of expired) void tx.store.delete(row.id);
       await tx.done;
+      this.expired += expired.length;
       return rows.filter(row => this.visibleTo(row, userId, now));
     } finally {
       db.close();
@@ -158,15 +172,18 @@ export class ShareStashStore {
       const now = this.claimClock();
       const userId = this.authService.userId();
       const consumed: StashedShare[] = [];
+      let expired = 0;
       for (const row of rows) {
         if (this.visibleTo(row, userId, now)) {
           consumed.push(row);
           void tx.store.delete(row.id);
         } else if (this.isExpired(row, now)) {
+          expired += 1;
           void tx.store.delete(row.id);
         }
       }
       await tx.done;
+      this.expired += expired;
       return consumed;
     } finally {
       db.close();
@@ -186,6 +203,7 @@ export class ShareStashStore {
       void tx.objectStore(SHARE_STASH_STORE).clear();
       void tx.objectStore(SHARE_STASH_SESSION_STORE).delete('current');
       await tx.done;
+      this.expired = 0;
     } finally {
       db.close();
     }

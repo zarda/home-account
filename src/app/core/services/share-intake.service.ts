@@ -4,8 +4,17 @@ import { Capacitor } from '@capacitor/core';
 
 import { AuthService } from './auth.service';
 import { NativeShareService } from './native-share.service';
+import {
+  NOTICE_MS_PER_EXTRA_SENTENCE,
+  NOTIFICATION_DURATION_MS,
+  NotificationService,
+  NotificationTone
+} from './notification.service';
 import { SHARE_CLAIM_WINDOW_MS, ShareStashStore, StashedShare } from './share-stash.store';
+import { TranslationService } from './translation.service';
 import { SharedIntakeFile } from '../plugins/share-intake.plugin';
+import { countSentences } from '../utils/import-review.utils';
+import { swallowed } from '../utils/swallowed.utils';
 
 /**
  * What a share may hand the import wizard — the dropzone's accepted set
@@ -38,8 +47,13 @@ export const IMPORT_FILE_MAX_BYTES = 10 * 1024 * 1024;
 export type ShareRefusalReason = 'tooLarge' | 'backup' | 'type' | 'empty';
 /** A shared file the gate turned away, and why. */
 export interface RefusedShare { file: File; reason: ShareRefusalReason; }
-/** One drain of the share source: the files the wizard takes, and the rest with their reasons. */
-export interface ConsumedShares { accepted: File[]; refused: RefusedShare[]; }
+/**
+ * One drain of the share source: the files the wizard takes, the ones it
+ * refuses with their reasons, and how many were let go unread since the last
+ * drain because they had waited past the claim window. Those are counted and
+ * never named.
+ */
+export interface ConsumedShares { accepted: File[]; refused: RefusedShare[]; expired: number; }
 
 /**
  * Pure gate for one shared file: why it is refused, or null when the wizard
@@ -80,6 +94,12 @@ export class ShareIntakeService {
   private router = inject(Router);
   private stash = inject(ShareStashStore);
   private nativeShare = inject(NativeShareService);
+  private notifications = inject(NotificationService);
+  private translation = inject(TranslationService);
+  /** Shares let go past the claim window that nobody has been told of yet. */
+  private unsaidExpired = 0;
+  /** The native ids already counted as expired: two reads can meet one file before either completes it. */
+  private expiredIds = new Set<string>();
 
   constructor() {
     effect(() => {
@@ -114,8 +134,8 @@ export class ShareIntakeService {
   /**
    * Every waiting shared file, sorted by shareRefusal() into the accepted and
    * the refused with their reasons; clears the source either way. A share
-   * past the claim window is in neither list: it may be another account's,
-   * and its name is not this session's to read. Once they are read the claim
+   * past the claim window is in neither list and only counted: it may be
+   * another account's, and its name is not this session's to read. Once they are read the claim
    * window runs again; a source that could not be read leaves it held.
    */
   async consumeAll(): Promise<ConsumedShares> {
@@ -123,7 +143,7 @@ export class ShareIntakeService {
       ? await this.consumeNative()
       : await this.consumeWeb();
     this.stash.releaseClaimWindow();
-    const consumed: ConsumedShares = { accepted: [], refused: [] };
+    const consumed: ConsumedShares = { accepted: [], refused: [], expired: this.takeExpired() };
     for (const file of files) {
       const reason = shareRefusal(file);
       if (reason === null) {
@@ -139,7 +159,8 @@ export class ShareIntakeService {
    * For a share the wizard cannot take yet: stops the claim window, then says
    * how many shares wait, none of them taken. Stopped first, since the web
    * stash deletes what is past the window as it counts. Where nothing waits
-   * the window runs on. A share past the window is not among those counted,
+   * the window runs on, and a share the count let go is said here, since no
+   * drain follows. A share past the window is not among those counted,
    * though the native container still lists it.
    */
   async holdPending(): Promise<number> {
@@ -147,7 +168,10 @@ export class ShareIntakeService {
     const waiting = Capacitor.isNativePlatform()
       ? await this.claimableNativeCount()
       : await this.stash.count();
-    if (waiting === 0) this.stash.releaseClaimWindow();
+    if (waiting === 0) {
+      this.stash.releaseClaimWindow();
+      this.sayExpired();
+    }
     return waiting;
   }
 
@@ -178,10 +202,62 @@ export class ShareIntakeService {
   }
 
   private async pendingCount(): Promise<number> {
-    if (Capacitor.isNativePlatform()) {
-      return (await this.nativeShare.checkPendingShares()).count;
+    return Capacitor.isNativePlatform() ? this.pendingNativeCount() : this.stash.count();
+  }
+
+  /**
+   * How many native shares the wizard would find to take. Where every one is
+   * past the claim window they are completed here, since no wizard opens to
+   * do it. A container that can be counted and not read answers its own
+   * count, so the wizard opens and says the share was lost.
+   */
+  private async pendingNativeCount(): Promise<number> {
+    const { count } = await this.nativeShare.checkPendingShares();
+    if (count === 0) return 0;
+    let files: SharedIntakeFile[];
+    try {
+      ({ files } = await this.nativeShare.consumePendingShares());
+    } catch (error) {
+      swallowed(error, 'the wizard reads the container again and says what it could not read');
+      return count;
     }
-    return this.stash.count();
+    const waiting = this.claimable(files).length;
+    if (waiting === 0) await this.completeNative(files, []);
+    return waiting;
+  }
+
+  /** Lets every file read off the container go, and counts those that were not claimed. */
+  private async completeNative(
+    files: readonly SharedIntakeFile[],
+    claimed: readonly SharedIntakeFile[]
+  ): Promise<void> {
+    if (files.length === 0) return;
+    await this.nativeShare.completePendingShares({ ids: files.map(f => f.id) });
+    for (const { id } of files.filter(file => !claimed.includes(file))) {
+      if (this.expiredIds.has(id)) continue;
+      this.expiredIds.add(id);
+      this.unsaidExpired += 1;
+    }
+  }
+
+  /** The expired shares nobody has been told of, from both pipelines, told to this caller only. */
+  private takeExpired(): number {
+    const expired = this.unsaidExpired + this.stash.takeExpired();
+    this.unsaidExpired = 0;
+    return expired;
+  }
+
+  /** Says once that a share waited past its window, where no wizard is opened to say it. */
+  private sayExpired(): void {
+    if (this.takeExpired() > 0) this.say('info', this.translation.t('import.shareExpired'));
+  }
+
+  /** Raises a notice for the tone's own time and `NOTICE_MS_PER_EXTRA_SENTENCE` more for each sentence past the first. */
+  private say(tone: NotificationTone, message: string): void {
+    const extra = Math.max(0, countSentences(message) - 1);
+    this.notifications[tone](message, {
+      durationMs: NOTIFICATION_DURATION_MS[tone] + extra * NOTICE_MS_PER_EXTRA_SENTENCE
+    });
   }
 
   /**
@@ -201,6 +277,7 @@ export class ShareIntakeService {
     try {
       if ((await this.pendingCount()) === 0) {
         this.stash.releaseClaimWindow();
+        this.sayExpired();
         return;
       }
     } catch {
@@ -221,9 +298,7 @@ export class ShareIntakeService {
   private async consumeNative(): Promise<File[]> {
     const { files } = await this.nativeShare.consumePendingShares();
     const claimed = this.claimable(files);
-    if (files.length > 0) {
-      await this.nativeShare.completePendingShares({ ids: files.map(f => f.id) });
-    }
+    await this.completeNative(files, claimed);
     return claimed.map((file: SharedIntakeFile) => {
       const bytes = Uint8Array.from(atob(file.base64), char => char.charCodeAt(0));
       return new File([bytes], file.name, { type: file.mimeType });

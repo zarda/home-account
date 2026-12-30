@@ -4873,7 +4873,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(consumeAll.calls.count()).toBe(2);
       expect(await consumeAll.calls.mostRecent().returnValue).toEqual({
         accepted: [],
-        refused: []
+        refused: [],
+        expired: 0
       });
 
       harness.fixture.destroy();

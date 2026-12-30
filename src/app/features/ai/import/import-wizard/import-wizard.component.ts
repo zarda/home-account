@@ -686,11 +686,25 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.sharesSaidWaiting = 0;
   }
 
+  /**
+   * Says that a share waited past its window and was let go. A lost share's
+   * sentence is joined to this one, which would otherwise take it off the
+   * screen.
+   */
+  private sayExpired(lostSaid: boolean): void {
+    if (lostSaid) {
+      this.raiseRoundNotice('error', [this.t('import.shareLost'), this.t('import.shareExpired')]);
+    } else {
+      this.raiseRoundNotice('info', [this.t('import.shareExpired')]);
+    }
+  }
+
   private async drainShares({ lostSaid, plain }: ShareDrain): Promise<void> {
     let accepted: File[];
     let refused: RefusedShare[];
+    let expired: number;
     try {
-      ({ accepted, refused } = await this.shareIntake.consumeAll());
+      ({ accepted, refused, expired } = await this.shareIntake.consumeAll());
     } catch (error) {
       this.endDeferral();
       if (plain) {
@@ -701,6 +715,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.endDeferral();
+    if (expired > 0) this.sayExpired(lostSaid);
     if (accepted.length === 0 && refused.length === 0) return;
     const zone = this.dropzone();
     if (!zone) {
@@ -1755,7 +1770,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * A confirm round's one notice, or a waiting share's: its parts joined, up
+   * A confirm round's one notice, or a waiting or an expired share's: its parts joined, up
    * for the tone's own duration and `NOTICE_MS_PER_EXTRA_SENTENCE` more for
    * each sentence past the first, so the last is still on screen to be read. The sentences
    * are counted in the joined text rather than taken one a part, since a

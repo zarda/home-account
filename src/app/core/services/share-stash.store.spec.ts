@@ -138,6 +138,36 @@ describe('ShareStashStore', () => {
       expect(await rawIds()).toEqual([]);
     });
 
+    for (const [read, name] of [
+      [() => store.count(), 'a count'],
+      [() => store.readAll(), 'a read'],
+      [() => store.consume(), 'a drain']
+    ] as [() => Promise<unknown>, string][]) {
+      it(`tallies the expired shares ${name} deletes, handed over once`, async () => {
+        const receivedAt = Date.now() - SHARE_CLAIM_WINDOW_MS - 1000;
+        await seed('stale-1', { userId: undefined, receivedAt });
+        await seed('stale-2', { userId: undefined, receivedAt });
+        await seed('fresh', { userId: undefined });
+        await seed('theirs', { userId: 'user-b', receivedAt });
+
+        await read();
+
+        expect(store.takeExpired()).toBe(2);
+        expect(store.takeExpired()).withContext('taken once').toBe(0);
+        await read();
+        expect(store.takeExpired()).withContext('a deleted row is not met again').toBe(0);
+      });
+    }
+
+    it('keeps no tally past clearAll', async () => {
+      await seed('stale', { userId: undefined, receivedAt: Date.now() - SHARE_CLAIM_WINDOW_MS - 1000 });
+      await store.count();
+
+      await store.clearAll();
+
+      expect(store.takeExpired()).toBe(0);
+    });
+
     it('never expires a share that has an owner', async () => {
       await seed('old-but-owned', {
         userId: 'user-a',
@@ -171,6 +201,7 @@ describe('ShareStashStore', () => {
       expect(await rawIds()).withContext('neither read deletes it').toEqual(['waiting']);
       expect((await store.consume()).map(r => r.id)).withContext('taken').toEqual(['waiting']);
       expect(await rawIds()).toEqual([]);
+      expect(store.takeExpired()).withContext('a held share is not an expired one').toBe(0);
     });
 
     it('brings no share back that was past the window when the hold began', async () => {

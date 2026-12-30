@@ -19,6 +19,9 @@ import {
 import { ShareStashStore, StashedShare } from './share-stash.store';
 import { AuthService } from './auth.service';
 import { NativeShareService } from './native-share.service';
+import { NotificationService } from './notification.service';
+import { TranslationService } from './translation.service';
+import { catalogTranslator } from './testing';
 import { SharedIntakeFile } from '../plugins/share-intake.plugin';
 
 describe('ShareIntakeService', () => {
@@ -28,6 +31,8 @@ describe('ShareIntakeService', () => {
   let router: jasmine.SpyObj<Router>;
   let currentNavigation: ReturnType<typeof signal<Navigation | null>>;
   let userId: ReturnType<typeof signal<string | null>>;
+  let notifications: jasmine.SpyObj<NotificationService>;
+  let translation: jasmine.SpyObj<TranslationService>;
 
   function stashedRow(overrides: Partial<StashedShare> = {}): StashedShare {
     return {
@@ -42,8 +47,9 @@ describe('ShareIntakeService', () => {
 
   beforeEach(() => {
     stash = jasmine.createSpyObj('ShareStashStore', [
-      'count', 'consume', 'clearAll', 'holdClaimWindow', 'releaseClaimWindow', 'claimClock'
+      'count', 'consume', 'clearAll', 'holdClaimWindow', 'releaseClaimWindow', 'claimClock', 'takeExpired'
     ]);
+    stash.takeExpired.and.returnValue(0);
     stash.claimClock.and.callFake(() => Date.now());
     stash.count.and.resolveTo(0);
     stash.consume.and.resolveTo([]);
@@ -66,6 +72,9 @@ describe('ShareIntakeService', () => {
     router.navigate.and.resolveTo(true);
 
     userId = signal<string | null>(null);
+    notifications = jasmine.createSpyObj('NotificationService', ['info', 'error']);
+    translation = jasmine.createSpyObj('TranslationService', ['t']);
+    translation.t.and.callFake((key: string) => key);
 
     TestBed.configureTestingModule({
       providers: [
@@ -73,7 +82,9 @@ describe('ShareIntakeService', () => {
         { provide: ShareStashStore, useValue: stash },
         { provide: NativeShareService, useValue: nativeShare },
         { provide: Router, useValue: router },
-        { provide: AuthService, useValue: { userId } }
+        { provide: AuthService, useValue: { userId } },
+        { provide: NotificationService, useValue: notifications },
+        { provide: TranslationService, useValue: translation }
       ]
     });
 
@@ -161,6 +172,43 @@ describe('ShareIntakeService', () => {
     await settle();
 
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  describe('a share past its window, with nothing left to open the wizard on', () => {
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`is said once, naming no file, in ${locale}`, async () => {
+        const t = catalogTranslator(locale, { strict: true });
+        translation.t.and.callFake(catalogTranslator(locale));
+        stash.takeExpired.and.returnValues(1, 0);
+        userId.set('user123');
+
+        await settle();
+        await service.openIfPending();
+
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(notifications.info).toHaveBeenCalledOnceWith(t('import.shareExpired'), { durationMs: 5000 });
+      });
+    }
+
+    it('is left for the wizard to say where another share opens it', async () => {
+      stash.count.and.resolveTo(1);
+      stash.takeExpired.and.returnValues(1, 0);
+      userId.set('user123');
+
+      await settle();
+
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect((await service.consumeAll()).expired).toBe(1);
+    });
+
+    it('is said when a review that would hold a share finds only expired ones', async () => {
+      stash.takeExpired.and.returnValues(1, 0);
+      userId.set('user123');
+
+      expect(await service.holdPending()).toBe(0);
+
+      expect(notifications.info).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('openIfPending', () => {
@@ -365,7 +413,7 @@ describe('ShareIntakeService', () => {
 
       expect(await service.consumeAll())
         .withContext('a sidecar written before receivedAt existed is expired, as the web stash drops its rows from before owners were recorded')
-        .toEqual({ accepted: [], refused: [] });
+        .toEqual({ accepted: [], refused: [], expired: 1 });
       expect(nativeShare.completePendingShares).toHaveBeenCalledWith({ ids: ['e1'] });
     });
 
@@ -391,7 +439,80 @@ describe('ShareIntakeService', () => {
         })]
       });
 
-      expect(await service.consumeAll()).toEqual({ accepted: [], refused: [] });
+      expect(await service.consumeAll()).toEqual({ accepted: [], refused: [], expired: 1 });
+    });
+
+    /** A container that holds `files` until they are completed. */
+    function containerOf(...files: SharedIntakeFile[]): void {
+      let held = files;
+      nativeShare.checkPendingShares.and.callFake(async () => ({ count: held.length }));
+      nativeShare.consumePendingShares.and.callFake(async () => ({ files: held }));
+      nativeShare.completePendingShares.and.callFake(async ({ ids }) => {
+        held = held.filter(file => !ids.includes(file.id));
+      });
+    }
+
+    const stale = (id: string) => sidecarFile({ id, receivedAt: String(Date.now() - 31 * 60 * 1000) });
+
+    it('says how many it completed as expired, and none at the next drain', async () => {
+      containerOf(sidecarFile(), stale('old-1'), stale('old-2'));
+
+      const first = await service.consumeAll();
+
+      expect(first.accepted.length).toBe(1);
+      expect(first.expired).toBe(2);
+      expect((await service.consumeAll()).expired).toBe(0);
+    });
+
+    it('counts an expired share once when two drains read it before either completes it', async () => {
+      nativeShare.consumePendingShares.and.resolveTo({ files: [stale('old')] });
+
+      const drains = await Promise.all([service.consumeAll(), service.consumeAll()]);
+
+      expect(drains.map(drain => drain.expired).sort()).toEqual([0, 1]);
+    });
+
+    it('opens no wizard on a container of expired shares: they are completed and said once', async () => {
+      containerOf(stale('old-1'), stale('old-2'));
+      userId.set('user123');
+
+      await service.openIfPending();
+      await service.openIfPending();
+
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(nativeShare.completePendingShares).toHaveBeenCalledOnceWith({ ids: ['old-1', 'old-2'] });
+      expect(notifications.info.calls.allArgs().map(([message]) => message)).toEqual(['import.shareExpired']);
+    });
+
+    it('opens the wizard where a claimable share waits beside an expired one, and leaves both to its drain', async () => {
+      containerOf(sidecarFile(), stale('old'));
+      userId.set('user123');
+
+      await service.openIfPending();
+
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/import/file'], { queryParams: { source: 'share' } });
+      expect(nativeShare.completePendingShares).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    it('still opens the wizard on a container it can count and not read, for the wizard to say so', async () => {
+      nativeShare.checkPendingShares.and.resolveTo({ count: 1 });
+      nativeShare.consumePendingShares.and.rejectWith(new Error('container unavailable'));
+      userId.set('user123');
+
+      await service.openIfPending();
+
+      expect(router.navigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not count a share a review held as expired', async () => {
+      stash.claimClock.and.returnValue(Date.now() - 60 * 60 * 1000);
+      containerOf(sidecarFile({ receivedAt: String(Date.now() - 80 * 60 * 1000) }));
+
+      const drained = await service.consumeAll();
+
+      expect(drained.accepted.length).toBe(1);
+      expect(drained.expired).toBe(0);
     });
 
     it('claims a share that was inside the window when a review stopped it, and none that was already past it', async () => {
@@ -466,7 +587,8 @@ describe('ShareIntakeService over a real router', () => {
   let openGuard: () => void;
 
   beforeEach(() => {
-    stash = jasmine.createSpyObj('ShareStashStore', ['count', 'consume', 'clearAll', 'releaseClaimWindow']);
+    stash = jasmine.createSpyObj('ShareStashStore', ['count', 'consume', 'clearAll', 'releaseClaimWindow', 'takeExpired']);
+    stash.takeExpired.and.returnValue(0);
     stash.count.and.resolveTo(0);
     userId = signal<string | null>(null);
 
@@ -487,7 +609,9 @@ describe('ShareIntakeService over a real router', () => {
           provide: NativeShareService,
           useValue: jasmine.createSpyObj('NativeShareService', ['addListener'])
         },
-        { provide: AuthService, useValue: { userId } }
+        { provide: AuthService, useValue: { userId } },
+        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['info', 'error']) },
+        { provide: TranslationService, useValue: { t: (key: string) => key } }
       ]
     });
     TestBed.inject(ShareIntakeService);
