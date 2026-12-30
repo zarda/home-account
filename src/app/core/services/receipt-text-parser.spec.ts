@@ -1676,6 +1676,26 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
+    it('reads the bare total before its tax in parentheses, or after a count there whose line prints a sign, over a smaller item', () => {
+      for (const text of ['Shop\nTea $20.00\nTotal 46 (Tax $3.68)', 'Shop\nTea $42.32\n(2 pcs, Tax $3.68) 46']) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount: 46, amountConfidence: 0.8, direction: 'debit', directionConfidence: 0 }));
+      }
+    });
+
+    it('reads the total an item repeats, sure, where a count of the items and a number after the total come to it', () => {
+      expect(parseReceiptOcrText('Shop\nTea (2) $10.00\nTotal $10.00\nDeposit (8) $1.00')).toEqual(
+        jasmine.objectContaining({ amount: 10, amountConfidence: 0.8 }),
+      );
+    });
+
+    it('counts no regular price in parentheses among the items a discount is taken from', () => {
+      expect(parseReceiptOcrText('Shop\nTea (was $5.00) $4.00\nCake $8.00\nCoupon -$5.00\nTotal $7.00')).toEqual(
+        jasmine.objectContaining({ amount: 7, amountConfidence: 0.6, amountDemotion: 'discount', direction: 'debit' }),
+      );
+    });
+
     it('names the first rule that moved the reading: an aside, then a count, then the cash tendered, then a discount, then a missing mark', () => {
       const cases: [text: string, amount: number, amountDemotion: string][] = [
         ['Shop\nItem $3.00\nCoupon -$1.00\nTotal $2.00', 2, 'discount'],
