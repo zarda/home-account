@@ -613,6 +613,21 @@ describe('OpenFlagTooltipDirective', () => {
         expect(tap.defaultPrevented).withContext('a quick tap on the flag that came back').toBeFalse();
       });
 
+      it('keeps no touch start once its flag left: a lift on the flag that comes back, no touch having landed on it, keeps its default', () => {
+        create();
+        const gone = flagIcon();
+
+        touch(gone, 'touchstart', 1000);
+        fixture.componentInstance.flagged.set(false);
+        render(fixture);
+        fixture.componentInstance.flagged.set(true);
+        render(fixture);
+        const lift = touch(flagIcon(), 'touchend', 1000 + 3 * LONG_PRESS);
+
+        expect(flagIcon()).withContext('precondition: another icon stands for the flag that came back').not.toBe(gone);
+        expect(lift.defaultPrevented).withContext('the start belonged to the flag that left').toBeFalse();
+      });
+
       it('does not try to cancel a lift the browser will not let it cancel', () => {
         create();
 
