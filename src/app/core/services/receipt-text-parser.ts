@@ -1052,18 +1052,20 @@ function groupedInParens(line: string, marker: string): RegExpExecArray[] {
 }
 
 /**
- * The most a figure grouped with plain spaces in accounting parentheses may
- * be worth, by the row it is printed on: the largest figure the receipt
- * prints as money outside them and not negative, or what the figures printed
- * as money above its row, negative or not, come to where that is more.
- * (2 150,00 €) may be a count and a price as well as one figure, and what two
+ * Whether a figure grouped with plain spaces in accounting parentheses, on
+ * the row it is printed on, is one figure by what the receipt prints as money
+ * outside them. (2 150,00 €) may be a count and a price as well, and what two
  * or more at 150.00 come to is always less than the 2,150 the two make read
- * as one, so a total under that figure tells the two prints apart; a refund's
- * total is what its items above it come to. A figure touched by no sign or
- * code is no witness, and where every one that is touched is negative, or
- * none is, nothing bounds the figure.
+ * as one, so a total under that figure tells the two prints apart. A figure is
+ * one where some other that is not negative is as large, or where those above
+ * its row, negative or not, come to as much, as a refund's items come to its
+ * total. Where every other is negative, or none is printed, nothing says it is
+ * two. Outside figures are those a sign or the code touches and those written
+ * like money. One of the second kind that is larger, with no mark of its own,
+ * says it is two: the figure in parentheses would outrank it by its mark
+ * alone (Tea (2 150 KRW) 300, Cake 9,200, Total 9,500).
  */
-function groupedCeiling(lines: string[], marker: string): (row: number) => number {
+function isOneFigure(lines: string[], marker: string): (value: number, row: number) => boolean {
   const outside = lines.flatMap((line, row) => {
     const grouped = groupedInParens(line, marker);
     const figures: PlacedFigure[] = [...line.matchAll(NUMBER_TOKEN)].map(match => ({
@@ -1072,27 +1074,24 @@ function groupedCeiling(lines: string[], marker: string): (row: number) => numbe
       end: endOf(match),
     }));
     const { before, after } = signedSides(line, figures, marker);
-    return figures
-      .filter(
-        ({ start }, index) =>
-          (before[index] || after[index]) &&
-          !grouped.some(whole => start >= whole.index && start < endOf(whole)),
-      )
-      .map(({ candidate: { token }, start, end }) => ({
-        row,
-        value: toAmount(token) ?? 0,
-        credit: isCreditMarked(line.slice(0, start), token, line.slice(end), marker),
-      }));
+    return figures.flatMap(({ candidate: { token }, start, end }, index) => {
+      const marked = before[index] || after[index];
+      if (!(marked || isMoneyShaped(token)) || grouped.some(whole => start >= whole.index && start < endOf(whole))) {
+        return [];
+      }
+      const credit = isCreditMarked(line.slice(0, start), token, line.slice(end), marker);
+      return [{ row, value: toAmount(token) ?? 0, marked, credit }];
+    });
   });
-  const positive = outside.filter(figure => !figure.credit).map(figure => figure.value);
-  if (positive.length === 0) {
-    return () => Infinity;
-  }
-  return row =>
-    Math.max(
-      ...positive,
-      outside.filter(figure => figure.row < row).reduce((total, figure) => total + figure.value, 0),
-    );
+  const positive = outside.filter(figure => !figure.credit);
+  return (value, row) => {
+    if (positive.some(figure => !figure.marked && figure.value > value + TENDER_SUM_TOLERANCE)) {
+      return false;
+    }
+    const above = outside.filter(figure => figure.row < row).reduce((total, figure) => total + figure.value, 0);
+    const most = Math.max(above, ...positive.map(figure => figure.value));
+    return positive.length === 0 || value <= most + TENDER_SUM_TOLERANCE;
+  };
 }
 
 /**
@@ -1100,12 +1099,10 @@ function groupedCeiling(lines: string[], marker: string): (row: number) => numbe
  * holds together, and one grouped with plain spaces where accounting
  * parentheses hold it whole, in place of the runs it is made of. With neither
  * a sign, the receipt's code nor cents, (2 500) stays two numbers, and so does
- * a figure worth more than `ceiling` (`groupedCeiling`).
+ * a figure `isOne` turns down (`isOneFigure`).
  */
-function numbersOn(line: string, marker: string, ceiling: number): RegExpExecArray[] {
-  const grouped = groupedInParens(line, marker).filter(
-    match => (toAmount(match[0]) ?? 0) <= ceiling + TENDER_SUM_TOLERANCE,
-  );
+function numbersOn(line: string, marker: string, isOne: (value: number) => boolean): RegExpExecArray[] {
+  const grouped = groupedInParens(line, marker).filter(match => isOne(toAmount(match[0]) ?? 0));
   const others = [...line.matchAll(NUMBER_TOKEN)].filter(
     match => !grouped.some(whole => match.index >= whole.index && match.index < endOf(whole)),
   );
@@ -1114,12 +1111,12 @@ function numbersOn(line: string, marker: string, ceiling: number): RegExpExecArr
 
 function readAmount(lines: string[], marker: string): AmountReading {
   const printedLines: { figures: PrintedFigure[]; sides: SignedSides }[] = [];
-  const ceiling = groupedCeiling(lines, marker);
+  const oneFigure = isOneFigure(lines, marker);
   let opening = '';
   for (const [row, line] of lines.entries()) {
     const printed = CURRENCY_SIGN.test(line) || (marker !== '' && line.includes(marker));
     const figures: PrintedFigure[] = [];
-    for (const match of numbersOn(line, marker, ceiling(row))) {
+    for (const match of numbersOn(line, marker, value => oneFigure(value, row))) {
       const value = toAmount(match[0]);
       if (value === undefined || value <= 0) {
         continue;
