@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { BehaviorSubject, Subject, of, EMPTY } from 'rxjs';
 import { ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, computed, signal } from '@angular/core';
-import { ActivatedRoute, Navigation, NavigationEnd, ParamMap, Router, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, Navigation, NavigationEnd, NavigationStart, ParamMap, Router, convertToParamMap } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper } from '@angular/material/stepper';
 import { FocusMonitor } from '@angular/cdk/a11y';
@@ -178,6 +178,9 @@ describe('ImportWizardComponent', () => {
     return answer;
   }
 
+  /** A plain visit takes one turn at the share source, and holds Process until it has answered. */
+  const plainVisitSettled = () => new Promise<void>(resolve => setTimeout(resolve));
+
   const photo = (name: string) => new File(['x'], name, { type: 'image/png' });
 
   beforeEach(async () => {
@@ -245,8 +248,10 @@ describe('ImportWizardComponent', () => {
     mockDuplicateService.findWithinBatchDuplicates.and.returnValue([]);
     mockDuplicateService.checkDuplicates.and.resolveTo([]);
 
-    mockShareIntake = jasmine.createSpyObj('ShareIntakeService', ['consumeAll']);
+    mockShareIntake = jasmine.createSpyObj('ShareIntakeService', ['consumeAll', 'holdPending', 'openIfPending']);
     mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [] });
+    mockShareIntake.holdPending.and.resolveTo(1);
+    mockShareIntake.openIfPending.and.resolveTo();
     attempts = attemptStub();
     analytics = jasmine.createSpyObj<AnalyticsService>('AnalyticsService', ['trackReceiptConfirm']);
     params$ = new BehaviorSubject(convertToParamMap({}));
@@ -283,6 +288,8 @@ describe('ImportWizardComponent', () => {
 
     fixture = TestBed.createComponent(ImportWizardComponent);
     component = fixture.componentInstance;
+    fixture.detectChanges();
+    await plainVisitSettled();
     fixture.detectChanges();
   });
 
@@ -357,9 +364,55 @@ describe('ImportWizardComponent', () => {
       expect(component.selectedFiles()).toEqual(shared);
     }));
 
-    it('leaves the stash alone on a plain visit', () => {
-      expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
-    });
+    it('drains the stash once on a plain visit', fakeAsync(() => {
+      const waiting = photo('waiting.png');
+      mockShareIntake.consumeAll.calls.reset();
+      mockShareIntake.consumeAll.and.resolveTo({ accepted: [waiting], refused: [] });
+
+      arriveWith({});
+      tick();
+      fixture.detectChanges();
+      tick();
+
+      expect(mockShareIntake.consumeAll).toHaveBeenCalledTimes(1);
+      expect(component.selectedFiles()).toEqual([waiting]);
+      expect(mockRouter.navigate).withContext('no flag to strip').not.toHaveBeenCalled();
+    }));
+
+    it('says nothing on a plain visit whose stash cannot be read, since nobody is known to have shared', fakeAsync(() => {
+      mockShareIntake.consumeAll.and.rejectWith(new Error('stash unavailable'));
+
+      arriveWith({});
+      tick();
+
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+    }));
+
+    it('takes a plain visit\'s drain and a share\'s one at a time, so no file is read by both', fakeAsync(() => {
+      const container = [photo('shared.png')];
+      let reading = 0;
+      let most = 0;
+      mockShareIntake.consumeAll.calls.reset();
+      mockShareIntake.consumeAll.and.callFake(async () => {
+        reading += 1;
+        most = Math.max(most, reading);
+        const accepted = [...container];
+        await new Promise(resolve => setTimeout(resolve, 10));
+        container.length = 0;
+        reading -= 1;
+        return { accepted, refused: [] };
+      });
+
+      arriveWith({});
+      const select = spyOn(component, 'onFilesSelected').and.callThrough();
+      params$.next(convertToParamMap({ source: 'share' }));
+      tick(30);
+
+      expect(mockShareIntake.consumeAll).toHaveBeenCalledTimes(2);
+      expect(most).withContext('drains reading at once').toBe(1);
+      expect(select.calls.allArgs().map(([files]) => files.map(f => f.name))).toEqual([['shared.png']]);
+    }));
 
     const expectFlagsStripped = () =>
       expect(mockRouter.navigate).toHaveBeenCalledOnceWith([], {
@@ -413,6 +466,7 @@ describe('ImportWizardComponent', () => {
 
     it('drains a share made while the wizard is already open', fakeAsync(() => {
       const shared = photo('shared.png');
+      mockShareIntake.consumeAll.calls.reset();
       mockShareIntake.consumeAll.and.resolveTo({ accepted: [shared], refused: [] });
 
       params$.next(convertToParamMap({ source: 'share' }));
@@ -424,6 +478,7 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('drains one share at a time', fakeAsync(() => {
+      mockShareIntake.consumeAll.calls.reset();
       const answer = holdConsumeAll();
 
       arriveWith({ source: 'share' });
@@ -439,6 +494,7 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('drains the next share after one whose drain threw', fakeAsync(() => {
+      mockShareIntake.consumeAll.calls.reset();
       const reported = spyOn(TestBed.inject(ErrorHandler), 'handleError');
       const failure = new Error('select failed');
       const select = spyOn(component, 'onFilesSelected').and.throwError(failure);
@@ -458,6 +514,7 @@ describe('ImportWizardComponent', () => {
     }));
 
     it('ignores the params the strip leaves behind', fakeAsync(() => {
+      mockShareIntake.consumeAll.calls.reset();
       arriveWith({ source: 'share' });
       params$.next(convertToParamMap({}));
       tick();
@@ -4439,6 +4496,8 @@ describe('ImportWizardComponent', () => {
 
       realFixture = TestBed.createComponent(ImportWizardComponent);
       realFixture.detectChanges();
+      await plainVisitSettled();
+      realFixture.detectChanges();
     });
 
     it('stands at the shell\'s left edge, pads nothing inline and caps its width at none', () => {
@@ -5295,10 +5354,11 @@ describe('ImportWizardComponent', () => {
        * A share made while the wizard is up. The router emits only on a
        * change, so the URL first reads what the strip leaves.
        */
-      function shareWhileOpen(consumed: ConsumedShares): void {
+      function shareWhileOpen(consumed: ConsumedShares, error?: string): void {
+        mockShareIntake.consumeAll.calls.reset();
         mockShareIntake.consumeAll.and.resolveTo(consumed);
         params$.next(convertToParamMap({}));
-        params$.next(convertToParamMap({ source: 'share' }));
+        params$.next(convertToParamMap(error ? { source: 'share', error } : { source: 'share' }));
         tick();
         realFixture.detectChanges();
       }
@@ -5448,6 +5508,249 @@ describe('ImportWizardComponent', () => {
 
         expect(mockImportService.isProcessing()).withContext('the service, still lowered').toBeFalse();
         expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
+      }));
+
+      describe('deferred while the wizard is busy', () => {
+        const LOST = 'import.shareLost';
+        const WAITING = 'import.shareWaiting';
+        const shared = () => ({ accepted: [photo('shared.png')], refused: [] });
+        const said = () => notifications.info.calls.allArgs().map(([message]) => message);
+
+        /** A CSV picked, and its rows on a review. */
+        function holdReview(): ImportWizardComponent {
+          const real = realFixture.componentInstance;
+          drop(csv());
+          real.extractedTransactions.set(mockTransactions);
+          realFixture.detectChanges();
+          tick();
+          return real;
+        }
+
+        /** Whatever the change of state asked for is asked, answered and drawn. */
+        function settleDrain(): void {
+          realFixture.detectChanges();
+          tick();
+          realFixture.detectChanges();
+        }
+
+        for (const locale of ['en', 'ja', 'tc'] as const) {
+          it(`says once that the share waits, in ${locale}, however often the app sends the same share again`, fakeAsync(() => {
+            const t = catalogTranslator(locale, { strict: true });
+            mockTranslationService.t.and.callFake(catalogTranslator(locale));
+            holdReview();
+
+            shareWhileOpen(shared());
+            shareWhileOpen(shared());
+            shareWhileOpen(shared());
+
+            expect(said()).toEqual([t(WAITING)]);
+            expect(notifications.error).not.toHaveBeenCalled();
+          }));
+        }
+
+        it('gives the notice the time its second sentence takes to read', fakeAsync(() => {
+          mockTranslationService.t.and.callFake(catalogTranslator('en'));
+          holdReview();
+
+          shareWhileOpen(shared());
+
+          expect(notifications.info.calls.mostRecent().args[1]).toEqual({ durationMs: 5000 });
+        }));
+
+        it('says it again for a further share', fakeAsync(() => {
+          holdReview();
+          shareWhileOpen(shared());
+          mockShareIntake.holdPending.and.resolveTo(2);
+
+          shareWhileOpen(shared());
+          shareWhileOpen(shared());
+
+          expect(said()).toEqual([WAITING, WAITING]);
+        }));
+
+        it('says nothing of waiting where nothing waits', fakeAsync(() => {
+          mockShareIntake.holdPending.and.resolveTo(0);
+          const real = holdReview();
+
+          shareWhileOpen(shared());
+
+          expect(said()).toEqual([]);
+          real.onFilesSelected([csv()]);
+          settleDrain();
+          expect(mockShareIntake.consumeAll).withContext('nothing was deferred, so nothing is drained').not.toHaveBeenCalled();
+        }));
+
+        it('says a lost share alone where nothing waits, and both where an earlier one does', fakeAsync(() => {
+          mockShareIntake.holdPending.and.resolveTo(0);
+          holdReview();
+
+          shareWhileOpen(shared(), '1');
+
+          expect(notifications.error).toHaveBeenCalledOnceWith(LOST);
+          expect(said()).toEqual([]);
+
+          notifications.error.calls.reset();
+          mockShareIntake.holdPending.and.resolveTo(1);
+          shareWhileOpen(shared(), '1');
+
+          expect(notifications.error.calls.mostRecent().args[0])
+            .withContext('one notice, since a second would take the first off the screen')
+            .toMatch(/^import\.shareLost.*import\.shareWaiting$/);
+          expect(said()).toEqual([]);
+        }));
+
+        it('says nothing of waiting where the stash cannot be counted, and still drains once free', fakeAsync(() => {
+          mockShareIntake.holdPending.and.rejectWith(new Error('stash unavailable'));
+          const real = holdReview();
+
+          shareWhileOpen(shared());
+          expect(said()).toEqual([]);
+          expect(notifications.error).not.toHaveBeenCalled();
+
+          real.onFilesSelected([csv()]);
+          settleDrain();
+          expect(mockShareIntake.consumeAll).toHaveBeenCalledTimes(1);
+        }));
+
+        it('adds the share beside the files of a re-pick, in one drain', fakeAsync(() => {
+          holdReview();
+          shareWhileOpen(shared());
+          expect(mockShareIntake.consumeAll).withContext('while the review holds').not.toHaveBeenCalled();
+
+          drop(photo('next.png'));
+          settleDrain();
+
+          expect(mockShareIntake.consumeAll).toHaveBeenCalledTimes(1);
+          expect([...rowNames()].sort()).toEqual(['ledger.csv', 'next.png', 'shared.png']);
+          expect(names(realFixture.componentInstance.selectedFiles()).sort()).toEqual(['ledger.csv', 'next.png', 'shared.png']);
+        }));
+
+        it('waits out the card of a run that failed, and is taken once the reader is back at the upload step', fakeAsync(() => {
+          const real = realFixture.componentInstance;
+          let refuse!: (reason: unknown) => void;
+          mockImportService.importFromFile.and.returnValue(new Promise<ImportResult>((_, reject) => { refuse = reject; }));
+          drop(csv());
+          real.processFiles();
+          real.stepper.next();
+          settleDrain();
+          shareWhileOpen(shared());
+          expect(said()).toEqual([WAITING]);
+
+          refuse(new Error('bad csv'));
+          settleDrain();
+
+          expect(real.stepper.selectedIndex).withContext('the step, once the run failed').toBe(1);
+          expect(el().querySelector('.error-card')).withContext('the error card').not.toBeNull();
+          expect(mockShareIntake.consumeAll).withContext('while the error card stands').not.toHaveBeenCalled();
+
+          real.stepper.selectedIndex = 0;
+          settleDrain();
+
+          expect(mockShareIntake.consumeAll).toHaveBeenCalledTimes(1);
+          expect(rowNames()).toEqual(['shared.png', 'ledger.csv']);
+        }));
+
+        it('is taken as a run ends with no rows where the reader is already back at the upload step', fakeAsync(() => {
+          const real = realFixture.componentInstance;
+          real.runInFlight.set(true);
+          settleDrain();
+          shareWhileOpen(shared());
+
+          real.runInFlight.set(false);
+          settleDrain();
+
+          expect(mockShareIntake.consumeAll).toHaveBeenCalledTimes(1);
+          expect(rowNames()).toEqual(['shared.png']);
+        }));
+
+        it('says the share was lost when a drain it was promised cannot read it, and asks no more', fakeAsync(() => {
+          const real = holdReview();
+          shareWhileOpen(shared());
+          mockShareIntake.consumeAll.and.rejectWith(new Error('stash unavailable'));
+
+          real.onFilesSelected([csv()]);
+          settleDrain();
+          real.stepper.selectedIndex = 0;
+          settleDrain();
+
+          expect(notifications.error).toHaveBeenCalledOnceWith(LOST);
+          expect(mockShareIntake.consumeAll).toHaveBeenCalledTimes(1);
+        }));
+
+        describe('as the wizard closes', () => {
+          let events$: Subject<unknown>;
+          const ended = () => new NavigationEnd(2, '/transactions', '/transactions');
+
+          beforeEach(() => {
+            events$ = new Subject<unknown>();
+            (Object.getOwnPropertyDescriptor(mockRouter, 'events')!.get as jasmine.Spy).and.returnValue(events$);
+          });
+
+          it('opens a fresh wizard on the share once the navigation that closed this one has ended, and once only', fakeAsync(() => {
+            holdReview();
+            shareWhileOpen(shared());
+
+            realFixture.destroy();
+            expect(mockShareIntake.openIfPending).withContext('while the navigation runs').not.toHaveBeenCalled();
+            events$.next(new NavigationStart(2, '/transactions'));
+            expect(mockShareIntake.openIfPending).withContext('before it ends').not.toHaveBeenCalled();
+
+            events$.next(ended());
+            events$.next(ended());
+
+            expect(mockShareIntake.openIfPending).toHaveBeenCalledTimes(1);
+          }));
+
+          it('opens none where no share was deferred, or the one deferred was taken since', fakeAsync(() => {
+            const real = holdReview();
+            shareWhileOpen(shared());
+            real.onFilesSelected([csv()]);
+            settleDrain();
+
+            realFixture.destroy();
+            events$.next(ended());
+
+            expect(mockShareIntake.openIfPending).not.toHaveBeenCalled();
+          }));
+
+          it('opens one for a share still being counted as the wizard closes, and says nothing over the next page', fakeAsync(() => {
+            holdReview();
+            let count!: (waiting: number) => void;
+            mockShareIntake.holdPending.and.returnValue(new Promise<number>(resolve => { count = resolve; }));
+            shareWhileOpen(shared());
+
+            realFixture.destroy();
+            count(1);
+            tick();
+            events$.next(ended());
+
+            expect(said()).toEqual([]);
+            expect(mockShareIntake.openIfPending).toHaveBeenCalledTimes(1);
+          }));
+        });
+      });
+
+      it('drains nothing on a plain visit that opens on a handed-over review, and defers a share that arrives with one', fakeAsync(() => {
+        const state = history.state as unknown;
+        const review = {
+          importResult: { ...mockImportResult, transactions: mockTransactions },
+          fromCamera: true
+        };
+        try {
+          history.replaceState(review, '');
+          mockShareIntake.consumeAll.calls.reset();
+          openOn({});
+          expect(mockShareIntake.consumeAll).withContext('a plain visit').not.toHaveBeenCalled();
+          expect(mockShareIntake.holdPending).withContext('a plain visit').not.toHaveBeenCalled();
+
+          history.replaceState(review, '');
+          openOn({ source: 'share' });
+          expect(mockShareIntake.consumeAll).withContext('a share').not.toHaveBeenCalled();
+          expect(notifications.info.calls.allArgs().map(([message]) => message)).toEqual(['import.shareWaiting']);
+          expect(realFixture.componentInstance.extractedTransactions()).toEqual(mockTransactions);
+        } finally {
+          history.replaceState(state, '');
+        }
       }));
 
       describe('once a run has settled on a card of its own', () => {

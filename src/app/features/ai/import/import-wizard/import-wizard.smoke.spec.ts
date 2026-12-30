@@ -11,10 +11,11 @@
  * packages, whose separate copy builds instances the app's services cannot
  * take.
  */
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FocusMonitor } from '@angular/cdk/a11y';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideAppDatepicker } from '../../../../core/config/datepicker.config';
@@ -126,6 +127,18 @@ async function until(
     fixture.detectChanges();
   }
   fixture.detectChanges();
+}
+
+/**
+ * Waits for the turn a visit takes at the share source: a wizard starts no
+ * run until it has answered, and says nothing of a run it did not start.
+ */
+async function shareSourceRead(wizard: ImportWizardComponent): Promise<void> {
+  const deadline = Date.now() + 10000;
+  while (wizard.shareDraining()) {
+    if (Date.now() > deadline) throw new Error('the share source never answered');
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
 }
 
 /**
@@ -287,6 +300,14 @@ function dotSentence(scope: Element | null | undefined): string | undefined {
   const described = scope?.querySelector('.category-button')?.getAttribute('aria-describedby');
   return described ? document.getElementById(described)?.textContent?.trim() : undefined;
 }
+
+/** The page a finished or a left review goes to, with nothing of its own on it. */
+@Component({
+  selector: 'app-transactions-stand-in',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+class TransactionsStandIn {}
 
 describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   keepTheThemeWhereFound();
@@ -721,6 +742,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
 
       const statement = new File(['%PDF-1.4'], 'statement.pdf', { type: 'application/pdf' });
       component.onFilesSelected([statement]);
+      await shareSourceRead(component);
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 1);
 
@@ -2813,6 +2835,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       component.onFilesSelected([
         new File([new Uint8Array([1, 2, 3])], 'cloud-refund.jpg', { type: 'image/jpeg' })
       ]);
+      await shareSourceRead(component);
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 1);
 
@@ -3702,6 +3725,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           { type: 'application/json' }
         )
       ]);
+      await shareSourceRead(component);
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 2);
 
@@ -3796,6 +3820,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           { type: 'application/json' }
         )
       ]);
+      await shareSourceRead(component);
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 2);
 
@@ -4310,6 +4335,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           { type: 'application/json' }
         )
       ]);
+      await shareSourceRead(component);
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 2);
 
@@ -4414,6 +4440,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
           { type: 'application/json' }
         )
       ]);
+      await shareSourceRead(component);
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 4);
 
@@ -4563,6 +4590,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
             { type: 'application/json' }
           )
         ]);
+        await shareSourceRead(component);
         await component.processFiles();
         await until(fixture, () => component.extractedTransactions().length === 2);
 
@@ -4981,6 +5009,113 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     30000
   );
 
+  for (const { ending, end } of [
+    { ending: 'confirmed', end: (wizard: ImportWizardComponent) => wizard.confirmImport() },
+    { ending: 'left', end: async (wizard: ImportWizardComponent) => wizard.goBack() }
+  ]) {
+    it(
+      `says a share stashed during a held review waits, and lands it in the upload area once the review is ${ending}`,
+      async () => {
+        stubReceiptSeams();
+        const router = TestBed.inject(Router);
+        router.resetConfig([
+          { path: 'import/file', component: ImportWizardComponent },
+          { path: 'transactions', component: TransactionsStandIn }
+        ]);
+        const visited: string[] = [];
+        router.events.subscribe(event => {
+          if (event instanceof NavigationEnd) visited.push(event.urlAfterRedirects.split('?')[0]);
+        });
+        const translation = TestBed.inject(TranslationService);
+        const stash = TestBed.inject(ShareStashStore);
+        await stash.clearAll();
+        const review: ImportResult = {
+          source: 'image',
+          fileType: 'receipt_image',
+          fileName: 'held-scan.png',
+          fileSize: 3,
+          confidence: 0.9,
+          warnings: [],
+          duplicates: [],
+          sourceFiles: [new File([new Uint8Array([1, 2, 3])], 'held-scan.png', { type: 'image/png' })],
+          transactions: [
+            {
+              id: 'import_1',
+              description: `Held Review ${ending}`,
+              amount: 12.5,
+              currency: 'USD',
+              date: new Date(),
+              type: 'expense',
+              suggestedCategoryId: 'other_expense',
+              categoryConfidence: 0.9,
+              isDuplicate: false,
+              selected: true,
+              imageMetadata: { imageIndex: 0, imageId: 'image_0', confidenceScore: 0.9, receiptId: 0 }
+            }
+          ],
+          multiImageMetadata: { totalImages: 1 }
+        };
+        history.replaceState({ importResult: review, fromCamera: true, door: 'camera', multiImage: false }, '');
+
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl('/import/file');
+        const held: ImportWizardComponent = harness.routeDebugElement?.componentInstance;
+        expect(held).toEqual(jasmine.any(ImportWizardComponent));
+        /**
+         * The router's location is a stand-in here that never writes the
+         * browser's history, so the review's entry is left by hand, as the
+         * app's navigation leaves it.
+         */
+        const leaveTheEntryBehind = (): void => history.replaceState({}, '');
+        const settle = async (what: string, settled: () => boolean): Promise<void> => {
+          const deadline = Date.now() + 10000;
+          while (!settled()) {
+            if (Date.now() > deadline) throw new Error(`never settled: ${what}`);
+            await new Promise(resolve => setTimeout(resolve, 50));
+            harness.detectChanges();
+          }
+        };
+        await settle('the review on its step', () => held.extractedTransactions().length === 1);
+
+        await stashShares({
+          id: `share-smoke-waits-${ending}`,
+          name: 'waited.png',
+          type: 'image/png',
+          blob: new Blob([new Uint8Array([4, 5, 6])], { type: 'image/png' })
+        });
+        await harness.navigateByUrl('/import/file?source=share');
+        await settle('the notice', () => document.querySelector('.snackbar-info') !== null);
+
+        expect(document.querySelector('.snackbar-info')?.textContent ?? '').toContain(translation.t('import.shareWaiting'));
+        expect(held.extractedTransactions().length).withContext('the review, untouched').toBe(1);
+        expect(await stash.count()).withContext('the share, still in the stash').toBe(1);
+
+        visited.length = 0;
+        leaveTheEntryBehind();
+        await end(held);
+        await settle('the wizard that opens on the share', () =>
+          harness.routeDebugElement?.componentInstance instanceof ImportWizardComponent
+          && harness.routeDebugElement.componentInstance !== held);
+        await settleShare(harness, 1);
+
+        const fresh: ImportWizardComponent = harness.routeDebugElement?.componentInstance;
+        expect(visited.slice(0, 2)).withContext('the pages, in order').toEqual(['/transactions', '/import/file']);
+        expect(shareRows()).toEqual(['waited.png']);
+        expect(fresh.selectedFiles().map(file => file.name)).toEqual(['waited.png']);
+        expect(fresh.extractedTransactions()).toEqual([]);
+        expect(fresh.stepper.selectedIndex).withContext('the upload step').toBe(0);
+        expect(await stash.count()).toBe(0);
+
+        TestBed.inject(MatSnackBar).dismiss();
+        history.replaceState({}, '');
+        harness.fixture.destroy();
+        await new Promise(resolve => setTimeout(resolve, 300));
+        document.querySelector('.cdk-overlay-container')?.remove();
+      },
+      30000
+    );
+  }
+
   it(
     "a second camera hand-off to the wizard already open ends with both receipts' rows on the review and one notice",
     async () => {
@@ -5164,6 +5299,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       spyOn(router, 'navigate').and.resolveTo(true);
 
       wizard.onFilesSelected([csv]);
+      await shareSourceRead(wizard);
       await wizard.processFiles();
       await settle("the CSV's two rows alone", () => held().length === 2);
       expect(held().sort())
@@ -5287,6 +5423,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         const wizard: ImportWizardComponent = harness.routeDebugElement?.componentInstance;
         expect(wizard).toEqual(jasmine.any(ImportWizardComponent));
         wizard.onFilesSelected([csv]);
+        await shareSourceRead(wizard);
         await wizard.processFiles();
         await settle("the CSV's two rows", () => held().length === 2);
         wizard.stepper.selectedIndex = 2;
@@ -5430,6 +5567,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         .withContext('the dropped file, selected')
         .toEqual(['smoke-dropped.csv']);
 
+      await shareSourceRead(component);
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 2);
 
@@ -5554,6 +5692,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(badges()).toEqual(['1', '2']);
       expect(component.selectedFiles().map(f => f.name)).toEqual([b.name, a.name, csv.name]);
 
+      await shareSourceRead(component);
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 3);
 
@@ -5707,6 +5846,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(badges()).toEqual(['1', '2']);
       expect(component.selectedFiles().map(f => f.name)).toEqual([b.name, a.name, csv.name]);
 
+      await shareSourceRead(component);
       await component.processFiles();
       await until(fixture, () => component.extractedTransactions().length === 3);
 
