@@ -508,6 +508,7 @@ describe('the route table: the guard on every move, titles, arrivals and section
 
       harness = await RouterTestingHarness.create();
       harness.fixture.autoDetectChanges();
+      location.replaceState('/import/file?source=share&error=1');
       await harness.navigateByUrl('/import/file?source=share&error=1');
       const signIn = (): HTMLButtonElement | null => harness?.routeNativeElement?.querySelector<HTMLButtonElement>('button.google-btn') ?? null;
       await waitFor('the lost share, sent to /login', () => router.url === '/login' && !!signIn(), 15000, () => `router at ${router.url}`);
@@ -531,6 +532,15 @@ describe('the route table: the guard on every move, titles, arrivals and section
       location.back();
       await waitFor('Back, on the dashboard', () => router.url === '/dashboard', 15000, () => `router at ${router.url}`);
       expect(said()).withContext('after a move and Back').toBe(1);
+
+      const met: string[] = [];
+      const popped = location.subscribe(event => met.push(event.url ?? ''));
+      for (let steps = 6; steps > 0 && met.length === 0; steps -= 1) location.historyGo(-steps);
+      expect(met.length).withContext('the first entry, reached').toBe(1);
+      expect(met[0]).withContext("the first entry, once the lost share's own").not.toContain('error=1');
+      await new Promise(resolve => setTimeout(resolve, 500));
+      popped.unsubscribe();
+      expect(said()).withContext('after Back to the first entry').toBe(1);
       TestBed.inject(MatSnackBar).dismiss();
     },
     CASE_TIMEOUT

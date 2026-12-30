@@ -301,7 +301,7 @@ function dotSentence(scope: Element | null | undefined): string | undefined {
   return described ? document.getElementById(described)?.textContent?.trim() : undefined;
 }
 
-/** The page a finished or a left review goes to, with nothing of its own on it. */
+/** The page a finished, a refused or a left review goes to, with nothing of its own on it. */
 @Component({
   selector: 'app-transactions-stand-in',
   template: '',
@@ -5010,9 +5010,17 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     30000
   );
 
-  for (const { ending, end } of [
-    { ending: 'confirmed', end: (wizard: ImportWizardComponent) => wizard.confirmImport() },
-    { ending: 'left', end: async (wizard: ImportWizardComponent) => wizard.goBack() }
+  for (const { ending, page, end } of [
+    { ending: 'confirmed', page: '/transactions', end: (wizard: ImportWizardComponent) => wizard.confirmImport() },
+    {
+      ending: 'refused',
+      page: '/import/history',
+      end: (wizard: ImportWizardComponent) => {
+        spyOn(wizard['importService'], 'confirmImport').and.rejectWith(new Error('refused'));
+        return wizard.confirmImport();
+      }
+    },
+    { ending: 'left', page: '/transactions', end: async (wizard: ImportWizardComponent) => wizard.goBack() }
   ]) {
     it(
       `says a share stashed during a held review waits, and lands it in the upload area once the review is ${ending}`,
@@ -5021,6 +5029,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         const router = TestBed.inject(Router);
         router.resetConfig([
           { path: 'import/file', component: ImportWizardComponent },
+          { path: 'import/history', component: TransactionsStandIn },
           { path: 'transactions', component: TransactionsStandIn }
         ]);
         const visited: string[] = [];
@@ -5100,7 +5109,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         await settleShare(harness, 1);
 
         const fresh: ImportWizardComponent = harness.routeDebugElement?.componentInstance;
-        expect(visited.slice(0, 2)).withContext('the pages, in order').toEqual(['/transactions', '/import/file']);
+        expect(visited.slice(0, 2)).withContext('the pages, in order').toEqual([page, '/import/file']);
         expect(shareRows()).toEqual(['waited.png']);
         expect(fresh.selectedFiles().map(file => file.name)).toEqual(['waited.png']);
         expect(fresh.extractedTransactions()).toEqual([]);
