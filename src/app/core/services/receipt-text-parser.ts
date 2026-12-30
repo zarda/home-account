@@ -447,8 +447,9 @@ interface AmountCandidate {
    * a code (the 24 of Pack of 24 $5.00). Money in labelled parentheses counts
    * where the number stands after it and the receipt prints money elsewhere
    * outside any ((IVA 5% €9,24) Points 1847), unless a figure on another line,
-   * negative or not, or all of those above, with that money or without it,
-   * come to the number: a tax and then the total (Total (tax $3.68) 46).
+   * beside a sign or written like money, negative or not, or all of those above
+   * beside one, with that money or without it, come to the number: a tax and
+   * then the total (Total (tax $3.68) 46).
    */
   count: boolean;
   /**
@@ -1350,15 +1351,15 @@ function readAmount(lines: string[], marker: string): AmountReading {
 
   settleSharedSigns(printedLines);
 
-  const moneyOn = ({ figures, sides }: { figures: PrintedFigure[]; sides: SignedSides }) =>
+  const amountsOn = ({ figures, sides }: { figures: PrintedFigure[]; sides: SignedSides }) =>
     figures.filter(
       ({ candidate }, index) =>
-        candidate.besideCurrency &&
-        !candidate.aside &&
-        (sides.before[index] || sides.after[index] || isMoneyShaped(candidate.token)),
+        !candidate.aside && (sides.before[index] || sides.after[index] || isMoneyShaped(candidate.token)),
     );
-  const allMoney = printedLines.flatMap(moneyOn).map(({ candidate }) => candidate.value);
-  const printsMoney = allMoney.length > 0;
+  const moneyOn = (line: { figures: PrintedFigure[]; sides: SignedSides }) =>
+    amountsOn(line).filter(({ candidate }) => candidate.besideCurrency);
+  const printsMoney = printedLines.some(line => moneyOn(line).length > 0);
+  const amounts = printedLines.flatMap(amountsOn).map(({ candidate }) => candidate.value);
   const above: number[] = [];
 
   const candidates: AmountCandidate[] = [];
@@ -1371,7 +1372,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
         ({ candidate, start: at }, index) => signed[index] && candidate.aside && at < start,
       );
       const inside = asides.reduce((sum, { candidate }) => sum + candidate.value, 0);
-      const sums = [above.reduce((sum, figure) => sum + figure, 0), ...allMoney];
+      const sums = [above.reduce((sum, figure) => sum + figure, 0), ...amounts];
       const isTotal = sums.some(sum =>
         [sum, sum + inside].some(made => Math.abs(made - value) <= TENDER_SUM_TOLERANCE),
       );

@@ -1424,6 +1424,12 @@ describe('parseReceiptOcrText', () => {
             .withContext(text)
             .toEqual(jasmine.objectContaining({ amountConfidence: 0.6, amountDemotion: 'discount', directionConfidence: 0.3 }));
         }
+        expect(parseReceiptOcrText('返品\n緑茶 ¥1,321\n弁当 ¥813\n合計 (2,134)\n(内税 ¥107) 計 2134')).toEqual(
+          jasmine.objectContaining({ amount: 2134, amountConfidence: 0.8, direction: 'debit', directionConfidence: 0.3 }),
+        );
+        expect(parseReceiptOcrText('返品\n緑茶 ¥1,321\n合計 (2,134)\n(内税 ¥107) 計 2134')).toEqual(
+          jasmine.objectContaining({ amount: 2134, amountConfidence: 0.8, direction: 'debit', directionConfidence: 0.3 }),
+        );
       });
 
       it('takes a coupon off the figures above that such a bare number is held against', () => {
