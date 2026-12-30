@@ -586,7 +586,10 @@ interface DatedRun {
  * it: the 8 of 8円 27-07-2025 and the day and month after it make a date too,
  * and the date is the one printed whole. So does a year beside what may be a
  * price (`YEAR_BESIDE_A_PRICE`) after a word on its line, to any other date
- * printed year first or whole: Ref 2025 1.10 is a code and its price. One that
+ * printed year first or whole: Ref 2025 1.10 is a code and its price. The other
+ * is then graded no higher than the one that gave way, which may be the
+ * receipt's own after its label (Date 2026 1.15 over Member since 2019-04-13),
+ * or stand over a card's digits and an amount (EC-Karte (1234) 11,24 €). One that
  * opens its line is the receipt's date (2026 1.15) as much as one printed year
  * first on one mark is, and the first of those is read, since a date printed
  * after it may be the day a member joined or a best before.
@@ -610,7 +613,7 @@ function readDate(text: string, marker: string): DateReading {
     const read = own ?? runs.find(run => run.whole) ?? yearFirst[0];
     return {
       date: read.date,
-      confidence: read.confidence,
+      confidence: read === yearFirst[0] ? read.confidence : Math.min(read.confidence, YEAR_BESIDE_A_PRICE_GRADE),
       matched: read.matched,
       others: [...yearFirst.map(run => run.matched), ...writtenWhole()].filter(printed => printed !== read.matched),
     };
