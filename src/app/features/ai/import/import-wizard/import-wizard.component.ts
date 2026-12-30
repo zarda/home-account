@@ -703,10 +703,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.sharesSaidWaiting = Math.min(this.sharesSaidWaiting, waiting);
     if (this.destroyRef.destroyed) return;
     if (waiting === 0) {
-      this.sayOfShares(this.shareIntake.takeExpired() > 0 ? 'import.shareExpired' : undefined);
+      this.sayOfShares(this.shareIntake.takeExpired() > 0 ? this.t('import.shareExpired') : undefined);
     } else if (further && this.shareHeldOff()) {
       this.sharesSaidWaiting = waiting;
-      this.sayOfShares('import.shareWaiting');
+      this.sayOfShares(this.t('import.shareWaiting', { count: waiting }));
     } else {
       this.sayOfShares();
     }
@@ -721,24 +721,24 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   /**
    * The one notice of a turn at the share source: that files were lost, where
    * that is still to be said, by this wizard's own arrival or by one turned
-   * away at the sign-in or the lock, and the sentence `key` names. They are
-   * raised together at the end of the turn, since a second notice would take
-   * the first off the screen and have a screen reader hear a joined sentence
-   * twice. A turn whose source has not answered in time has the lost share
+   * away at the sign-in or the lock, and `sentence`, that shares wait or have
+   * expired. They are raised together at the end of the turn, since a second
+   * notice would take the first off the screen and have a screen reader hear a
+   * joined sentence twice. A turn whose source has not answered in time has the lost share
    * said without it, and says only its own sentence when it ends.
    */
-  private sayOfShares(key?: 'import.shareWaiting' | 'import.shareExpired'): void {
+  private sayOfShares(sentence?: string): void {
     const lost = this.lostUnsaid || lostShareNoted();
     clearTimeout(this.lostWait);
     this.lostWait = undefined;
     this.lostUnsaid = false;
     clearLostShareNote();
-    if (lost && key) {
-      this.raiseRoundNotice('error', [this.t('import.shareLost'), this.t(key)]);
+    if (lost && sentence) {
+      this.raiseRoundNotice('error', [this.t('import.shareLost'), sentence]);
     } else if (lost) {
       this.notifications.error(this.t('import.shareLost'));
-    } else if (key) {
-      this.raiseRoundNotice('info', [this.t(key)]);
+    } else if (sentence) {
+      this.raiseRoundNotice('info', [sentence]);
     }
   }
 
@@ -779,7 +779,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.endDeferral();
-    this.sayOfShares(expired > 0 ? 'import.shareExpired' : undefined);
+    this.sayOfShares(expired > 0 ? this.t('import.shareExpired') : undefined);
     if (accepted.length === 0 && refused.length === 0) return;
     const zone = this.dropzone();
     if (!zone) {

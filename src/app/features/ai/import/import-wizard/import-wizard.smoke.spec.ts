@@ -5159,7 +5159,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
         await harness.navigateByUrl('/import/file?source=share');
         await settle('the notice', () => document.querySelector('.snackbar-info') !== null);
 
-        expect(document.querySelector('.snackbar-info')?.textContent ?? '').toContain(translation.t('import.shareWaiting'));
+        expect(document.querySelector('.snackbar-info')?.textContent ?? '').toContain(translation.t('import.shareWaiting', { count: 1 }));
         expect(held.extractedTransactions().length).withContext('the review, untouched').toBe(1);
         expect(await stash.count()).withContext('the share, still in the stash').toBe(1);
 

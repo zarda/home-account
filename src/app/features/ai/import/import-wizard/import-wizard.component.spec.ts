@@ -5746,8 +5746,31 @@ describe('ImportWizardComponent', () => {
             shareWhileOpen(shared());
             shareWhileOpen(shared());
 
-            expect(said()).toEqual([t(WAITING)]);
+            expect(said()).toEqual([t(WAITING, { count: 1 })]);
             expect(notifications.error).not.toHaveBeenCalled();
+          }));
+        }
+
+        for (const [locale, one, three] of [
+          ['en',
+            'A shared file is waiting. It will be added after this import.',
+            '3 shared files are waiting. They will be added after this import.'],
+          ['ja',
+            '共有されたファイル1件が待機しています。このインポートが終わると追加されます。',
+            '共有されたファイル3件が待機しています。このインポートが終わると追加されます。'],
+          ['tc',
+            '有 1 個分享的檔案正在等候。此次匯入結束後就會加入。',
+            '有 3 個分享的檔案正在等候。此次匯入結束後就會加入。'],
+        ] as const) {
+          it(`says how many shares wait, one and then three, in ${locale}`, fakeAsync(() => {
+            mockTranslationService.t.and.callFake(catalogTranslator(locale));
+            holdReview();
+
+            shareWhileOpen(shared());
+            mockShareIntake.holdPending.and.resolveTo(3);
+            shareWhileOpen(shared());
+
+            expect(said()).toEqual([one, three]);
           }));
         }
 
