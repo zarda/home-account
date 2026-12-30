@@ -113,7 +113,8 @@ a moved bar fails the table as an edited function does. A commit that means to
 change the ruler edits a row and says so.
 
 The self-test is 185 cases, where 0285 left it at 100. Forty-one are the
-table's: *the ruler: …*, one a row. Most of the rest came with the classes.
+table's: *the ruler: …*, one a row. The other 44 are one for each class
+added since.
 
 ## The score tables
 
