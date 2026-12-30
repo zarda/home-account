@@ -648,6 +648,11 @@ From 0188:
    it has been run. 0188 counted the 591 marked discounts the harness read
    silently among its shapes; the parentheses rule turns 310 of them
    right, and 281 are left.
+   *Narrowed by
+   [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+   the items printed above the largest are added before the discount is taken
+   off, and of the 281 marked discounts 134 are left, each a saving larger than
+   any item.*
 3. **A total printed bare before a smaller figure with nothing, or only
    marks or a percent figure, between them, over its tax** (C120, C178),
    **and any bare total split onto a line of its own** (C121, split). Pin:
@@ -669,6 +674,11 @@ From 0188:
    change is beside a currency mark of its own, the known gap*. Unmeasured:
    they stand as they were. The cash classes read 7, 189 over a round total
    and 6 with an unmarked change silently, in each layout.
+   *Narrowed by
+   [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+   cash between a total and a change that both print no mark gives way to the
+   total, at 0.6. An item that equals the change, and cash printed above its
+   total, still read the cash.*
 
 From 0189:
 
@@ -684,6 +694,11 @@ From 0189:
    Measured and turned down by 0189 in its broad form, barring every run
    that holds a price: 52 receipts newly silent. No narrower rule has been
    measured.
+   *Narrowed by
+   [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+   a run that also holds a parenthesis is no date where no smaller figure of
+   money is printed after it, and C168 reads 12.10. A price in a run with no
+   parenthesis, or over a tax, still reads as a date.*
 8. **A date whose year wrapped with no mark beside the break** (`28.09`
    over `26`, C149 split). Pin: the third text of *reads no date across a
    line break where the next line starts a price, a negative figure or a
@@ -703,6 +718,11 @@ From 0189:
     bare whole number over its tax as the tax, the known gap*. Unmeasured:
     0189 turned it down without a count, since a store or receipt number
     on another line looks the same.
+    *Measured by
+    [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+    a narrow flag catches all 3,000 of its class and newly flags 1,177 of 3,000
+    store numbers over a total read right, in one run. It is not taken, and
+    #701 holds the question.*
 12. **A regular price printed with no parenthesis** (C37), **and a word
     that is also a currency code glued to its sign** (`(ALL$15.00)`). Pins:
     *reads a regular price printed with no parenthesis as the total, the
@@ -765,6 +785,9 @@ From 0189:
 - **Around the colon**: the costs under Consequences, of which the
   colon-and-space time and the fullwidth time on a refund's total line are
   pinned by no case.
+  *Closed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  both are pinned at the reading they had.*
 
 ### The model lane
 

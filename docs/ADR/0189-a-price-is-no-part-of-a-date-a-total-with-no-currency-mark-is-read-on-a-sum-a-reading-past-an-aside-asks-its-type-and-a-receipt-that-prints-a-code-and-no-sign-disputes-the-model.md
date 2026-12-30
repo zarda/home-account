@@ -450,6 +450,10 @@ Silent, pinned, and unchanged by this record:
   with dots read as one figure of money.
 - A run that holds a whole price before the sign after it
   (`Summe (2) 12,10 €`, C168).
+  *Narrowed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  C168 reads 12.10 at 0.8. The run is no date where it also holds a parenthesis
+  and no smaller figure of money is printed after it.*
 - A date whose year wrapped with no mark beside the break (`28.09` over
   `26`, C149 split).
 - A two-digit-year date printed year first whose day-first reading is a day
@@ -462,6 +466,10 @@ Silent, pinned, and unchanged by this record:
   read at 0.9. A date whose own marks are colons (`2026:01:15`) is given up
   for it.*
 - A total printed as a bare whole number beside signed lines (C92).
+  *Measured by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  a narrow flag was measured in one run and not taken, for the store numbers
+  over a right total it newly flags.*
 - A regular price printed with no parenthesis (C37), and a word that is also
   a currency code glued to its sign (`(ALL$15.00)`).
 - A refund whose total is a labelled aside is asked about, not read as a

@@ -1266,6 +1266,10 @@ break had read the receipt right:
   the date written whole after the price is the one read, and a run that
   cuts a figure a sign touches is turned down (C166, C167). A run that
   holds a whole price before the sign after it still reads (C168).*
+  *Narrowed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  C168 reads its price. The run is no date where it also holds a parenthesis
+  and no smaller figure of money is printed after it.*
 - **The same run, where a payment line repeats the total, turns the
   direction instead**, with the amount right. With the total's own figure in
   the run, its sign spaced from it, the payment line's copy alone decides the
@@ -1337,6 +1341,10 @@ break had read the receipt right:
   euro sign. 1 of the fifth seeded set. Pin: 'reads a bare figure on a line
   whose only money is a labelled aside as money, the known gap'. Battery row
   C169.
+  *Closed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  the bare figure is a count where the receipt prints money elsewhere, and C169
+  reads 184.73 at 0.6. It stays money where the figures above come to it.*
 
 On the model lane:
 
@@ -1510,6 +1518,10 @@ each is pinned.
   purchase.
 - `Ref 2025 1.10` reads as a date at 0.9 (165 code receipts). Pin: 'reads a
   four-digit code before a price with no sign as a date, the known gap'.
+  *Narrowed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  it is graded 0.3 as a date, so the date is asked, and it gives way to a date
+  printed whole.*
 
 0147's gap '0013's demotion still has no say over the model's figure'
 narrows: a disagreement with a cash-tendered pick read beside a currency mark
