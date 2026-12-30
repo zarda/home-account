@@ -1806,6 +1806,18 @@ describe('parseReceiptOcrText', () => {
       );
     });
 
+    it('keeps a count and a price of three digits apart where only a space parts them in parentheses and the total is smaller', () => {
+      expect(parseReceiptOcrText('Shop\nTea (2 150,00 €) 300,00 €\nTotal 300,00 €')).toEqual(reading(300, 'debit', 0));
+      expect(parseReceiptOcrText('Shop\nTea (2 150,00 €)\nTotal 300,00 €')).toEqual(reading(300, 'debit', 0));
+      expect(parseReceiptOcrText('Shop\nTea (2 150,00 €) 300,00 €\nPen 20,00 €\nTotal 320,00 €')).toEqual(
+        reading(320, 'debit', 0),
+      );
+    });
+
+    it('reads a count and a price of three digits as one figure where nothing outside the parentheses is printed as money, the known gap', () => {
+      expect(parseReceiptOcrText('Shop\nTea (2 150,00 €)\nTotal 300,00')).toEqual(reading(2150, 'credit', 0.5));
+    });
+
     it('keeps digits and spaces apart in parentheses that hold a mark, a word, or neither a sign nor cents', () => {
       expect(parseReceiptOcrText('Shop\nTea (2 x 150,00) 300,00 €\nTotal 300,00 €')).toEqual(reading(300, 'debit', 0));
       expect(parseReceiptOcrText('Shop\nWater (1 500 ml) $3.00\nTotal $3.00')).toEqual(
@@ -2156,12 +2168,6 @@ describe('parseReceiptOcrText', () => {
 
       it('reads a figure grouped with a plain space outside parentheses as its last groups, the known gap', () => {
         expect(parseReceiptOcrText('REFUND\nTotal -1 234,56 €')).toEqual(reading(234.56, 'debit', 0));
-      });
-
-      it('reads a count and a price of three digits with only a space between them in parentheses as one figure, the known gap', () => {
-        expect(parseReceiptOcrText('Shop\nTea (2 150,00 €) 300,00 €\nTotal 300,00 €')).toEqual(
-          reading(2150, 'credit', 0.5),
-        );
       });
 
       it('reads no credit from a minus glued to a katakana label, the known gap, since a long-vowel mark comes back as the same hyphen', () => {

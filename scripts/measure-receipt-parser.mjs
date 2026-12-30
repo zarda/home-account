@@ -1137,6 +1137,33 @@ const CLASSES = {
   },
 
   /**
+   * A purchase whose line prints a count and a price of three digits in
+   * parentheses with only a space between them, (2 150,00 €), before what the
+   * two make. The total printed under it is smaller than the two read as one
+   * figure, or, where another item is dearer, larger.
+   */
+  purchaseCountedPrice(w) {
+    const { sign, code } = w.currency;
+    const list = Array.from({ length: w.int(1, 3) }, (_, index) => {
+      const many = w.int(2, 9);
+      const unit = w.currency.decimals === 0 ? w.int(100, 999) : round(w.int(10000, 99999) / 100, 2);
+      return index === 0 || w.chance(0.3)
+        ? { many, unit, price: round(many * unit, 2) }
+        : { price: w.chance(0.2) ? thousands(w) : w.price() };
+    });
+    const total = sum(w, list);
+    const lines = list.map(item => {
+      if (item.many === undefined) {
+        return `${w.of(ITEMS)} ${w.money(item.price)}`;
+      }
+      const text = `${w.count(item.many)} ${w.bare(item.unit)}`;
+      const aside = w.of([`(${text} ${sign})`, `(${text} ${sign})`, `(${text}${sign})`, `(${text} ${code})`]);
+      return `${w.of(ITEMS)} ${aside} ${w.money(item.price)}`;
+    });
+    return receipt(w, [...lines, `Total ${w.money(total)}`], total);
+  },
+
+  /**
    * A refund whose round total, printed negative, is what two of its items
    * printed with no minus add up to: a sum cash and its change make too.
    */

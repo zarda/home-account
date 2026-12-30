@@ -342,7 +342,8 @@ const ADR_0286: readonly Row[] = [
  * Devanagari, a Hebrew or an Arabic label; C204 to C208 a figure and the
  * receipt's own currency code in parentheses; C209 to C212 a space against the
  * parentheses, a refund's with a sign inside; C213 to C216 digits grouped with
- * a plain space inside them, and a count and a price that print alike;
+ * a plain space inside them, and a count and a price that print alike and are
+ * told apart by the total;
  * C217 and C218 a round figure printed negative that the cash rule reads past.
  * C219 to C222 are the prints left: a minus glued to a kana label, a sign
  * wrapped onto the next line, and a word that is also a currency code.
@@ -367,7 +368,7 @@ const ISSUE_700: readonly Row[] = [
   ['C213', 'REFUND\nMilk 1.200,00 €\nBread 34,56 €\nTotal (1 234,56 €)', 'refund', 1234.56, '1234.56 0.8 credit 0.5', '='],
   ['C214', 'REFUND\nTotal ($1 234.56)', 'refund', 1234.56, '1234.56 0.8 credit 0.5', '1 0.6 unmarked debit 0'],
   ['C215', 'Laden\nJacke 2.500,00 €\nRabatt (1 000,00 €)\nSumme 1.500,00 €', 'purchase', 1500, '1500 0.6 discount debit 0', '='],
-  ['C216', 'Shop\nTea (2 150,00 €) 300,00 €\nTotal 300,00 €', 'purchase', 300, '2150 0.8 credit 0.5', '='],
+  ['C216', 'Shop\nTea (2 150,00 €) 300,00 €\nTotal 300,00 €', 'purchase', 300, '300 0.8 debit 0', '='],
   ['C217', 'REFUND\nTea -¥3,587\nLatte ¥4,638\n(¥8,225)', 'refund', 8225, '4638 0.6 tender debit 0.3', '='],
   ['C218', 'Shop\nTotal $43.10\nCash -$50.00\nChange $6.90', 'purchase', 43.1, '43.1 0.6 tender debit 0.3', '='],
   ['C219', '返品\nトータル-¥500', 'refund', 500, '500 0.8 debit 0', '='],
@@ -554,9 +555,9 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issue #700)', () =>
   });
 
   it('leaves silent in the stricter sense only the rows of issue #700 it records', () => {
-    expect(silentStrictly(ISSUE_700, 'joined')).toEqual(['C203', 'C216', 'C219', 'C220', 'C221', 'C222']);
+    expect(silentStrictly(ISSUE_700, 'joined')).toEqual(['C203', 'C219', 'C220', 'C221', 'C222']);
     expect(silentStrictly(ISSUE_700, 'split')).toEqual([
-      'C203', 'C205', 'C214', 'C216', 'C219', 'C220', 'C221',
+      'C203', 'C205', 'C214', 'C219', 'C220', 'C221',
     ]);
   });
 });

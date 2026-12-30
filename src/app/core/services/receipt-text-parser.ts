@@ -1031,16 +1031,72 @@ function unmarkedTotal(
   return { read: largestOf(larger.filter(total => !total.credit && sumsTo(total).length > 0)) };
 }
 
+/** Where a printed number ends on its line. */
+function endOf(match: RegExpExecArray): number {
+  return match.index + match[0].length;
+}
+
+/** Every figure on a line grouped with plain spaces that accounting parentheses hold whole. */
+function groupedInParens(line: string, marker: string): RegExpExecArray[] {
+  return [...line.matchAll(GROUPED_BY_SPACES)].filter(match =>
+    isInAccountingParens(line.slice(0, match.index), match[0], line.slice(endOf(match)), marker),
+  );
+}
+
+/**
+ * The most a figure grouped with plain spaces in accounting parentheses may
+ * be worth, by the row it is printed on: the largest figure the receipt
+ * prints as money outside them and not negative, or what the figures printed
+ * as money above its row, negative or not, come to where that is more.
+ * (2 150,00 €) may be a count and a price as well as one figure, and what two
+ * or more at 150.00 come to is always less than the 2,150 the two make read
+ * as one, so a total under that figure tells the two prints apart; a refund's
+ * total is what its items above it come to. A figure touched by no sign or
+ * code is no witness, and where every one that is touched is negative, or
+ * none is, nothing bounds the figure.
+ */
+function groupedCeiling(lines: string[], marker: string): (row: number) => number {
+  const outside = lines.flatMap((line, row) => {
+    const grouped = groupedInParens(line, marker);
+    const figures: PlacedFigure[] = [...line.matchAll(NUMBER_TOKEN)].map(match => ({
+      candidate: { token: match[0] },
+      start: match.index,
+      end: endOf(match),
+    }));
+    const { before, after } = signedSides(line, figures, marker);
+    return figures
+      .filter(
+        ({ start }, index) =>
+          (before[index] || after[index]) &&
+          !grouped.some(whole => start >= whole.index && start < endOf(whole)),
+      )
+      .map(({ candidate: { token }, start, end }) => ({
+        row,
+        value: toAmount(token) ?? 0,
+        credit: isCreditMarked(line.slice(0, start), token, line.slice(end), marker),
+      }));
+  });
+  const positive = outside.filter(figure => !figure.credit).map(figure => figure.value);
+  if (positive.length === 0) {
+    return () => Infinity;
+  }
+  return row =>
+    Math.max(
+      ...positive,
+      outside.filter(figure => figure.row < row).reduce((total, figure) => total + figure.value, 0),
+    );
+}
+
 /**
  * The numbers a line prints, left to right: each run of digits NUMBER_TOKEN
  * holds together, and one grouped with plain spaces where accounting
  * parentheses hold it whole, in place of the runs it is made of. With neither
- * a sign, the receipt's code nor cents, (2 500) stays two numbers.
+ * a sign, the receipt's code nor cents, (2 500) stays two numbers, and so does
+ * a figure worth more than `ceiling` (`groupedCeiling`).
  */
-function numbersOn(line: string, marker: string): RegExpExecArray[] {
-  const endOf = (match: RegExpExecArray) => match.index + match[0].length;
-  const grouped = [...line.matchAll(GROUPED_BY_SPACES)].filter(match =>
-    isInAccountingParens(line.slice(0, match.index), match[0], line.slice(endOf(match)), marker),
+function numbersOn(line: string, marker: string, ceiling: number): RegExpExecArray[] {
+  const grouped = groupedInParens(line, marker).filter(
+    match => (toAmount(match[0]) ?? 0) <= ceiling + TENDER_SUM_TOLERANCE,
   );
   const others = [...line.matchAll(NUMBER_TOKEN)].filter(
     match => !grouped.some(whole => match.index >= whole.index && match.index < endOf(whole)),
@@ -1050,11 +1106,12 @@ function numbersOn(line: string, marker: string): RegExpExecArray[] {
 
 function readAmount(lines: string[], marker: string): AmountReading {
   const printedLines: { figures: PrintedFigure[]; sides: SignedSides }[] = [];
+  const ceiling = groupedCeiling(lines, marker);
   let opening = '';
   for (const [row, line] of lines.entries()) {
     const printed = CURRENCY_SIGN.test(line) || (marker !== '' && line.includes(marker));
     const figures: PrintedFigure[] = [];
-    for (const match of numbersOn(line, marker)) {
+    for (const match of numbersOn(line, marker, ceiling(row))) {
       const value = toAmount(match[0]);
       if (value === undefined || value <= 0) {
         continue;
