@@ -2001,6 +2001,21 @@ describe('parseReceiptOcrText', () => {
       expect(parseReceiptOcrText('返品\n合計 (1280 JPY)')).toEqual(reading(1280, 'debit', 0.3));
     });
 
+    it("reads parentheses around a figure and the receipt's own currency code with a space inside them as the same mark", () => {
+      for (const line of [
+        'Total ( 16.04 EUR )',
+        'Total ( 16.04 EUR)',
+        'Total (16.04 EUR )',
+        'Total ( EUR 16.04 )',
+        'Total （ 16.04 EUR ）',
+      ]) {
+        expect(parseReceiptOcrText(`REFUND\n${line}`)).withContext(line).toEqual(reading(16.04, 'debit', 0.3));
+      }
+      expect(parseReceiptOcrText('Laden\nJacke 59,99 EUR\nRabatt ( 10,00 EUR )\nSumme 49,99 EUR')).toEqual(
+        jasmine.objectContaining({ amount: 49.99, amountConfidence: 0.6, amountDemotion: 'discount', directionConfidence: 0 }),
+      );
+    });
+
     it("keeps a purchase a purchase beside another currency's code in parentheses, or a word that is no code", () => {
       expect(parseReceiptOcrText('Laden\nSumme 16,04 EUR (17.50 USD)')).toEqual(
         jasmine.objectContaining({ amount: 16.04, direction: 'debit', directionConfidence: 0.3 }),
@@ -2544,12 +2559,12 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
-      it("reads no credit from two spaces before the sign, or a space against a parenthesis with no sign inside, the known gap", () => {
+      it('reads no mark from two spaces before the sign or against a parenthesis, the known gap', () => {
         const cases: [text: string, amount: number][] = [
           ['REFUND\nTotal (16,04  €)', 16.04],
           ['REFUND\nTotal (€  16,04)', 16.04],
           ['REFUND\nTotal (  16,04 €  )', 16.04],
-          ['REFUND\nTotal ( 16.04 EUR )', 16.04],
+          ['REFUND\nTotal (  16.04 EUR )', 16.04],
         ];
         for (const [text, amount] of cases) {
           expect(parseReceiptOcrText(text))

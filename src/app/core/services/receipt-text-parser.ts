@@ -299,10 +299,10 @@ const negativeBefore = (sign: string) =>
  * The receipt's own currency code in place of a sign ((16.04 EUR)) is read by
  * `creditMark`, which knows the code. One white-space character may stand
  * against either parenthesis too (( 16,04 € )), the `gap` of each pattern, and
- * counts only with a sign inside: ( 16.04 ) and ( 2 ) are figures set apart.
- * Nothing wider is read: two spaces leave the figure a purchase's, since the
- * wider the pattern the nearer it comes to a count or a note in parentheses
- * beside a price.
+ * counts only with a sign or that code inside: ( 16.04 ) and ( 2 ) are figures
+ * set apart. Nothing wider is read: two spaces leave the figure a purchase's,
+ * since the wider the pattern the nearer it comes to a count or a note in
+ * parentheses beside a price.
  */
 const opensBefore = (sign: string) =>
   new RegExp(`[${OPEN_PARENS}](?<gap>\\s)?(?:(?<sign>${sign})\\s?)?$`, 'u');
@@ -1473,7 +1473,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
  * currency was read from stands in a sign's place, (16.04 EUR), (EUR 16.04),
  * and no other code does: (16.04 USD) on a receipt in euros is a note in
  * another currency, an aside. A space may stand against either parenthesis
- * where a sign is inside: ( $16.04 ). With no sign or code inside they
+ * where a sign or that code is inside: ( $16.04 ), ( 16.04 EUR ). With no sign or code inside they
  * count only around a figure written like money, so (12.50) is a credit and
  * the 100 of Points (100) is not. The same typography on a figure that is not
  * a refund reads as one too, and is asked about: a regular price or a points
@@ -1505,8 +1505,8 @@ function creditMark(before: string, token: string, after: string, marker: string
 /** The parentheses half of `creditMark`: the figure, its sign or code, and nothing else inside. */
 function accountingParens(before: string, token: string, after: string, marker: string): CreditMark | undefined {
   const code = ISO_CODE.test(marker) ? marker : '';
-  const codeOpens = code !== '' && new RegExp(`[${OPEN_PARENS}]${code}\\s?$`, 'u').test(before);
-  const codeCloses = code !== '' && new RegExp(`^\\s?${code}[${CLOSE_PARENS}]`, 'u').test(after);
+  const codeOpens = code !== '' && new RegExp(`[${OPEN_PARENS}]\\s?${code}\\s?$`, 'u').test(before);
+  const codeCloses = code !== '' && new RegExp(`^\\s?${code}\\s?[${CLOSE_PARENS}]`, 'u').test(after);
   const opens = signPatterns().opensBefore.exec(before);
   const closes = CLOSES_AFTER.exec(after);
   if (!(opens || codeOpens) || !(closes || codeCloses)) {
@@ -1516,11 +1516,11 @@ function accountingParens(before: string, token: string, after: string, marker: 
   if (opens?.groups?.['sign'] || closes?.groups?.['sign']) {
     return !spaced && opens && closes ? 'clear' : 'doubtful';
   }
-  if (spaced) {
-    return undefined;
-  }
   if (codeOpens || codeCloses) {
     return 'doubtful';
+  }
+  if (spaced) {
+    return undefined;
   }
   return isMoneyShaped(token) ? 'clear' : undefined;
 }
