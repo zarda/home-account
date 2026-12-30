@@ -2122,6 +2122,13 @@ describe('parseReceiptOcrText', () => {
       expect(parseReceiptOcrText(`${slip}\nVISA $14.03`)).toEqual(reading(14.03, 'debit', 0.3));
     });
 
+    it('reads the dollar refund slips as the device returns them, their labels first and their price column after, as with each price beside its label', () => {
+      const labels = 'HARBOUR SUPPLIES\n2026-09-28 14:32\nREFUND\nMooring rope 10m\nSubtotal\nTax 8%\nTOTAL\nReturned to card ending 4242';
+      const column = '-$12.99\n-$12.99\n-$1.04\n-$14.03';
+      expect(parseReceiptOcrText(`${labels}\n${column}`)).toEqual(reading(14.03, 'credit', 0.5));
+      expect(parseReceiptOcrText(`${labels}\nVISA $14.03\n${column}`)).toEqual(reading(14.03, 'debit', 0.3));
+    });
+
     it('reads no credit when no amount was found', () => {
       expect(parseReceiptOcrText('Shop\nThanks for visiting')).toEqual(reading(0, 'debit', 0));
     });
@@ -2192,6 +2199,43 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('스타벅스 강남점\n합계 ₩12,500\n카드결제 ₩12,500')).toEqual(
           reading(12500, 'debit', 0),
         );
+      });
+
+      it('reads the cash of the Japanese receipt as the device returns it, its price column after its labels and each yen sign of that column a middle dot, the known gap', () => {
+        const text = [
+          'セブン-イレブン',
+          '渋谷道玄坂二丁目店',
+          '東京都渋谷区道玄坂2-10-12',
+          'TEL 03-3461-8901',
+          '2026年8月14日（金）19:42',
+          'おにぎり鮭',
+          '緑茶 500ml',
+          '肉まん',
+          '小計',
+          '消費税（8%）',
+          '合計',
+          '現金 ¥1,000',
+          'お釣り ¥462',
+          '登録番号 T7011001049267',
+          '·168',
+          '·151',
+          '·180',
+          '·499',
+          '·39',
+          '·538',
+        ].join('\n');
+        const result = parseReceiptOcrText(text);
+        expect(result).toEqual(
+          jasmine.objectContaining({
+            amount: 1000,
+            amountConfidence: 0.8,
+            currency: 'JPY',
+            direction: 'debit',
+            directionConfidence: 0,
+            dateConfidence: 0.9,
+          }),
+        );
+        expect(result.amountDemotion).toBeUndefined();
       });
 
       it("reads a size on a priced line as a copy of a refund's total, the known gap", () => {
