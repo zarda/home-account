@@ -61,7 +61,7 @@ file had been dropped on it
    extension; neither an accepted type nor an accepted extension; no bytes.
    Size before type is the dropzone's own order, so a file both gates
    refuse gets the reason the dropzone would give. A share past the claim
-   window (below) is in neither list.
+   window (below) is in neither list and only counted.
    - **The accepted files land on the upload area.** The dropzone's
      `adopt()` puts each through the same gate, row, preview and banner as
      its own pick, takes a file already listed, or repeated in the batch,
@@ -98,23 +98,49 @@ file had been dropped on it
    gave the transactions page. It listens to its query params rather than
    reading them once: on iOS a share made while the wizard is open
    navigates to the same route with new params, and the router reuses the
-   wizard. Drains run one at a time, so a queued one reads the stash the one
-   before it emptied, and a drain that throws is handed to the
-   `ErrorHandler`, so the next share still drains.
+   wizard.
+   - **Every turn at the source goes through one queue**: an arrival with
+     the flag, a plain visit's one turn, and a deferred share's. They run
+     one at a time, so a queued one reads the stash the one before it
+     emptied, and one that throws is handed to the `ErrorHandler`, so the
+     next still runs. The plain visit's finds a share left by an earlier
+     page without a flag. Nobody promised it a share, so a source it cannot
+     read is not called lost. A visit that opens on a handed-over review
+     takes no turn unless a lost share is noted.
    - With `error=1` it says the share was lost (`import.shareLost`: *The
      shared files couldn't be received. Share them again to import them.*)
-     and still drains the stash, since an earlier share may be waiting.
-   - A stash it cannot read raises the same notice, and a visit that has
-     already said it does not say it twice
+     and still drains the stash, since an earlier share may be waiting. The
+     loss is noted as it arrives ([below](#a-lost-share-is-said-once)) and
+     said as the turn ends, in one notice with a waiting or an expired
+     share's sentence where the turn has one. A source that has not answered
+     in 4 s (`LOST_SHARE_WAIT_MS`) has the loss said alone.
+   - A stash that a flagged arrival or a deferred share cannot read raises
+     the same notice, and a visit that has already said it does not say it
+     twice
      ([ADR 0165](ADR/0165-the-period-pickers-are-bounded-unavailable-totals-offer-retry-and-three-smaller-papercuts-close.md)).
    - A file the gate refused is not a lost share: it arrived, and the
      upload area's alert names it. The lost-share notice is for a share
      that never did, and no snackbar repeats a refusal.
-   - While a run is under way, an import is being written or the review
-     holds rows, the wizard strips the flags and does not drain: a change
-     of selection empties the rows, so a drain would reset the run. The
-     share stays where it was staged — the web stash is not consumed, the
-     iOS folder not completed — for a later drain (see Known gaps).
+   - **While a run is under way, an import is being written or the review
+     holds rows, a share waits**: a change of selection empties the rows, so
+     a drain would reset the run. The wizard strips the flags, leaves the
+     share where it was staged (the web stash is not consumed, the iOS
+     folder not completed), stops its claim window
+     ([below](#who-a-stashed-share-belongs-to)) and says once *A shared file
+     is waiting. It will be added after this import.*
+     (`import.shareWaiting`). iOS offers the same share again at every
+     activation, and the notice is raised again only when more wait. Where
+     the source holds only expired shares it says that instead.
+   - **The share is taken when nothing holds it off.** On the open wizard
+     that is at the upload step: after a re-pick, which it joins, or once
+     the reader has left the card of a run that failed or found nothing. A
+     further share that arrives with its flag over such a card does not wait
+     for that, as below. When the wizard closes with a share still waiting,
+     `ngOnDestroy` waits for the navigation that closed it to end and
+     `openIfPending()` opens a fresh wizard on it. That is so after an
+     import, confirmed or refused, and however else the reader leaves, so
+     after an import Transactions is seen in passing
+     ([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md)).
    - While the stash is read, **Process with AI** waits, as it does on a
      run: the guard above is read before the stash answers, so a run
      started then would read a selection the drain is about to change, and
@@ -141,12 +167,42 @@ signed out (web) and every iOS share arrives without an owner. The window
 keeps the ordinary share-then-sign-in flow working while bounding what a
 shared device can disclose.
 
+**The window stops while a review holds the share.** As the wizard defers
+one, `holdPending()` has the stash store note the account and the time
+(`holdClaimWindow`), and until the hold ends both pipelines measure a
+share's age to that time (`claimClock`). A share inside the window then is
+still claimable however long the review takes; one already past it is not
+brought back. A drain that has read the source ends the hold, as does a
+count that finds nothing waiting, a sign-out or another account. It is held
+in memory only: closed and opened again, the app goes by the window itself.
+The window guards against another account claiming the file, and a session
+signed in the whole time is not one
+([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md)).
+
+**An expired share is said once, without its name**, which may be another
+account's to read: *A shared file waited too long and wasn't taken. Share it
+again to import it.* (`import.shareExpired`), the same for one or several.
+Both pipelines count what they let go, and `takeExpired()` hands the count
+to one caller. The wizard says it at the end of its turn. Where nothing else
+waits no wizard is opened, and `ShareIntakeService` says it on the page the
+reader is on, or on the first page past the sign-in and the lock.
+
+**Nothing is read or deleted without a session.** Counting deletes what is
+expired, and at the sign-in there is nobody to tell, so `navigateIfPending`
+returns first where nobody is signed in and the sign-in asks again. A read
+whose session ends before it answers deletes, hands over and counts nothing;
+a web stash that has already given its files up is the exception (Known
+gaps).
+
 A share can arrive while nobody is signed in — the wizard route is
 auth-guarded, so `ShareIntakeService` also watches the session: whenever a
 user signs in (or the app starts signed in) with a visible stash, it
-navigates to the wizard. Within the claim window nothing is lost in
-between; the account-deletion cascade's `shareStash` step erases the whole
-stash, both pipelines, as device-scoped cleanup.
+navigates to the wizard. Where the wizard is already the page shown, that
+navigation takes its own history entry, so one Back leaves it however many
+shares arrived, unless a Back is already on its way out. Within the claim
+window nothing is lost in between; the account-deletion cascade's
+`shareStash` step erases the whole stash, both pipelines, as device-scoped
+cleanup.
 
 **That navigation carries a lost share's flag.** On a cold load the route's
 guard holds the worker's redirect while the session loads, looking again
@@ -162,10 +218,36 @@ once. The settled address is not merged from, since it is still empty during
 a first navigation. The iOS pipeline has no worker and makes no such address,
 so nothing is carried there
 ([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).
+The wizard then takes the place of the address that said `error=1` in the
+browser's history, so Back does not say it again.
 Where the count answers late, after the wizard has drained the stash and
 stripped its URL, the wizard strips the flag again and drains the emptied
 stash
 ([ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)).
+
+### A lost share is said once
+
+An arrival with `error=1` can be turned away before the wizard reads it, by
+the sign-in or the app lock. The fact is kept rather than the address:
+`homeaccount_share_lost` in `sessionStorage`
+(`core/utils/lost-share.utils.ts`), whose value is the uid signed in as the
+share was lost, or empty for nobody.
+
+- **Written** by `authGuard` as it turns the arrival away, by
+  `AppLockService` where the lock's own redirect overtakes the arrival, and
+  by the wizard as it strips the flags, so that a reload still says it. It
+  lasts through a sign-in that reloads the page and ends with the tab.
+- **Said** by the first page past the sign-in and the lock (`onLanding`), or
+  by the wizard where that is the page, and cleared as it is said.
+- **Kept out of the history.** For such an arrival, and until the note has
+  been said, `/login` and `/lock` replace the entry they cover, so Back never
+  finds `error=1`. Any other turn-away pushes as it did
+  ([app-lock.md](app-lock.md#relocking-and-a-tap-that-races-it)).
+- **Never said to another account.** A sign-out or a change of account drops
+  it with the expired count. A switch in another tab reloads this one, so a
+  note that names another account is dropped as a session starts and at each
+  landing too. A note with no owner is said to whoever signs in next in that
+  tab ([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md)).
 
 ## iOS (Share Extension)
 
@@ -200,6 +282,12 @@ WKWebView has no service workers, so iOS gets a native pipeline:
    ownerless; the extension runs in another process and cannot see the
    session) — and sorts them through the same gate. Same upload area, same
    refusals named in its alert, same review flow.
+4. The container can list its files but not their ages, so counting what
+   waits reads them, whole. The answer is kept while the number of files and
+   the claim clock stand, so during a review a further activation reads none.
+   A container of nothing but expired files is completed as it is counted
+   and said, with no wizard opened. One that can be listed and not read
+   opens the wizard, which says the share was lost.
 
 The App Group id, folder name, and sidecar shape are duplicated between the
 two Swift files — the extension and the app share no code. Change them
@@ -217,6 +305,14 @@ on the dropzone and in the selection and names the ones the gate refused,
 and the next drains a second share into the wizard already open, beside the
 first. Journey 109 in [e2e.md](e2e.md) drives the same in a browser, from a
 stash written in the worker's row shape.
+A share that waits is held in the wizard's spec, and on the emulators by
+*says a share stashed during a held review waits, and lands it in the upload
+area once the review is* confirmed, refused and left. The hold is held in
+`share-stash.store.spec.ts` (*the claim window, held while a review holds the
+share*), and the iOS count and the expired share in
+`share-intake.service.spec.ts`, over a stand-in plugin. Journeys 254 and 255
+drive a waiting and an expired share, and 256 a share lost at the sign-in and
+behind the lock, each in a hidden pane.
 The lost share's flag is held in `share-intake.service.spec.ts` (*carries the
 lost flag of a share arrival it replaces while that arrival is still on its
 way*, and over a real router with the redirect held at its guard), and on the
@@ -225,7 +321,12 @@ navigation replaces the arrival that says so, held at its guard until the
 stash's count has answered, and still lists the earlier share*. Journey 224
 loads the worker's `error=1` address in a browser five times with an earlier
 share waiting; each load said the notice, where none of five did before the
-flag was carried. Neither reading was made in view.
+flag was carried. Neither reading was made in view. The note is held over the
+real guards, lock and router in the same spec (*ShareIntakeService after a
+lost share was turned away, over the real guards, lock and router*), and on
+the emulators by *says a share lost while signed out once, on the first page
+after the sign-in, and not again on a move or Back*
+(`routes-arrival.smoke.spec.ts`).
 The Swift half — the extension's sidecar writer, the App Group store behind
 the plugin, and the OCR data-URL strip — is covered by
 `npm run test:ios` (`ios/App/AppTests/ShareSeamsTests.swift`, run in the
@@ -251,7 +352,8 @@ them, verify by hand:
 For iOS: build in Xcode, share a photo from Photos to Home Account, open
 the app, and the upload area should list the file with its preview; share
 a second photo with the wizard still open, switch back, and it should join
-the list. **After any local Xcode build, revert `ios/App/App/Info.plist`**
+the list. Share a third with a review on screen: a notice should say it
+is waiting, and it should be listed once the review is imported or left. **After any local Xcode build, revert `ios/App/App/Info.plist`**
 — a build phase injects the gitignored Google client id into it.
 
 ## Known gaps
@@ -263,8 +365,10 @@ the list. **After any local Xcode build, revert `ios/App/App/Info.plist`**
   plugin's store are XCTested (`npm run test:ios`), but nothing enforces
   that suite — CI never builds iOS — and the provider loop ahead of the
   writer is still manual-only. No browser journey drives the POST or the
-  iOS extension and plugin lane either: journeys 109 and 224 write the stash
-  in the worker's row shape and drive everything after it.
+  iOS extension and plugin lane either: journeys 109, 224, 254 and 255 write
+  the stash in the worker's row shape and drive everything after it. A real
+  iOS share waiting, held or expired has been run on no device or simulator
+  ([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md)).
 - Android native share intents are out of scope; the installed PWA's
   `share_target` covers Android Chrome.
 - The extension accepts what the share sheet offers as images/files; the
@@ -286,34 +390,30 @@ the list. **After any local Xcode build, revert `ios/App/App/Info.plist`**
   its type, with or without an .xls extension*. The rest is read from the
   manifest, the extension and the importer; no share was driven for it
   ([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).
-- A share that waits is not said. One the busy guard defers (step 5) is
-  stripped from the URL with nothing said, and drains on the next
-  navigation that carries the flag: a later share, the next load, whose
-  sign-in effect counts the stash and sends it there, or on iOS the next
-  activation. A plain visit to the upload step does not drain it. A share
-  with no owner on it — every iOS share, and a web share made signed out —
-  can outlive the 30-minute claim window while it waits, and is then
-  dropped unread.
 - A share drained while the wizard is leaving is consumed and not
   imported: the dropzone takes nothing once it is destroyed, and the stash
-  is already cleared.
+  is already cleared. A plain visit's turn and a deferred share's can meet
+  this as well as an arrival's. What the drain has to say, a lost or an
+  expired share, is said on the next page. Web files are lost the same way
+  where the session ends just after the stash gave them up; the iOS
+  container keeps its own.
+- The count of expired shares is in memory, and the files are deleted as they
+  are counted. An app killed, or a tab reloaded, on the lock screen says
+  nothing of them afterwards.
+- An expired share found where no turn follows, by a drain whose wizard had
+  closed or beside a handed-over review with nothing else arriving, is said on
+  the next page the reader lands on.
 - The worker and the stash schema are version-locked: a stale cached
   worker still pinned at v1 cannot open the v2 database, and that share is
   lost. The worker redirects with `error=1`, and the wizard says the share
   was lost and asks for it again; the files themselves cannot be recovered.
   The window lasts until the browser re-fetches the worker, roughly one
   navigation.
-- A share lost while signed out brings no notice. The guard sends the
-  worker's redirect to `/login` and keeps no address, so after sign-in the
-  session goes to the wizard for an earlier share with `source=share` alone,
-  and with none waiting it is not sent there at all
-  ([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).
-- A share lost behind the app lock, beside an earlier one still waiting, can
-  bring none. The guard remembers the redirect's address and goes to `/lock`;
-  where it does so before the stash's count answers, there is no arrival left
-  to read the flag from, and the sign-in navigation's address, without it,
-  can take the remembered one's place. Where the count answers first the flag
-  is carried and remembered, and with no share waiting the remembered address
-  keeps its flag. This gap and the one above are read from the code, not
-  driven
-  ([ADR 0289](ADR/0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md)).
+- A browser that refuses `sessionStorage` keeps no note, so a share lost at
+  the sign-in or the lock is unsaid there. A note with no owner has no time
+  limit: it is said to whoever signs in next in that tab.
+- A source that answers just after the 4 s raises its own sentence over the
+  lost one said alone. Read from the code, not driven.
+- Nobody has listened to the three notices with a screen reader, and the
+  Japanese and Traditional Chinese sentences await a native reader
+  ([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md)).
