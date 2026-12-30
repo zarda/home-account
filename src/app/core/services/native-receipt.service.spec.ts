@@ -231,6 +231,32 @@ describe('NativeReceiptService', () => {
       expect(transaction.fieldConfidence!.amount!).toBeLessThan(VERIFY_FIELD_THRESHOLD);
     });
 
+    const DEMOTED_READINGS = [
+      { reason: 'tender', reads: 'a total and its change', text: 'Shop\n$481\n$500\n$19', amount: 481 },
+      { reason: 'aside', reads: 'a regular price in parentheses', text: 'Shop\nTotal $120.50\n(Reg $150.00)', amount: 120.5 },
+      { reason: 'aside', reads: 'a total printed in parentheses itself', text: 'Shop 7\n(Total $64.79)', amount: 64.79 },
+      { reason: 'count', reads: 'a larger bare number beside the price', text: 'Shop\nRoom 412 $89.00', amount: 89 },
+      { reason: 'discount', reads: 'an item a coupon was taken from', text: 'Shop\nRope 1 $3.00\nCoupon -$1.00\nTotal: $2.00', amount: 2 },
+      { reason: 'unmarked', reads: 'a total with no currency mark', text: 'Shop\nEggs $10.86\nTax $0.87\nTotal 11.73', amount: 11.73 },
+    ] as const;
+
+    for (const { reason, reads, text, amount } of DEMOTED_READINGS) {
+      it(`carries the parser's reason for doubting the amount on the row: ${reason}, over ${reads}`, async () => {
+        visionMock.recognizeText.and.resolveTo({ ...ocrResult, text });
+
+        const transaction = (await service.processImage(imageFile())).transactions[0];
+
+        expect(transaction.amount).toBe(amount);
+        expect(transaction.fieldDoubt).toEqual({ amount: reason });
+      });
+    }
+
+    it('carries no reason where the parser demoted nothing', async () => {
+      const transaction = (await service.processImage(imageFile())).transactions[0];
+
+      expect('fieldDoubt' in transaction).toBeFalse();
+    });
+
     describe('which way the money moved', () => {
       it('files a total printed as a negative as income, graded for review', async () => {
         visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: REFUND_TEXT });
@@ -357,6 +383,18 @@ describe('NativeReceiptService', () => {
         const result = await service.processImage(imageFile());
 
         expect(result.transactions[0].fieldConfidence?.amount).toBe(0.8);
+      });
+
+      it('carries no reason of the text parser\'s on a total the model read, whose flag keeps the general sentence', async () => {
+        visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: 'Shop\nRoom 412 $89.00' });
+        appleMock.parseReceiptText.and.resolveTo({
+          merchant: 'Shop', date: '2026-01-15', amount: 89, currency: 'USD', category: '', details: '',
+        });
+
+        const transaction = (await service.processImage(imageFile())).transactions[0];
+
+        expect(transaction.fieldConfidence?.amount).toBe(0.6);
+        expect('fieldDoubt' in transaction).toBeFalse();
       });
 
       it('flags a total the text parser read differently', async () => {

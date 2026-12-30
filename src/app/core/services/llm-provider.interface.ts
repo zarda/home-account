@@ -1,5 +1,6 @@
 import { Signal, WritableSignal } from '@angular/core';
 import {
+  AmountBasis,
   Budget,
   BudgetPeriod,
   Category,
@@ -121,7 +122,7 @@ export interface ExtractedTransaction {
    * been reported, or the reported total is far from that sum. Absent where
    * `amountConfidence` is the reader's own.
    */
-  amountBasis?: FieldDoubt['amount'];
+  amountBasis?: AmountBasis;
   /**
    * The answer gave no date and the reader patched in today's, grading it 0.
    * Set beside that 0, so the flag never quotes it as a confidence.

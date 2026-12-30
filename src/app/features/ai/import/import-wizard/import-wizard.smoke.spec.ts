@@ -2092,7 +2092,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(host.querySelector('.amount-section .verify-flag'))
         .withContext('the total was read past a labelled aside, under the bar').not.toBeNull();
       expect(amountFlagSentence(host))
-        .toBe(TestBed.inject(TranslationService).t('import.verifyAmountOnDevice'));
+        .toBe(TestBed.inject(TranslationService).t('import.verifyAmountAside'));
 
       await leaveReview(fixture);
     },
@@ -2114,7 +2114,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(fixture.componentInstance.extractedTransactions()[0].amount).toBe(2);
       expect(amountFlagSentence(host))
         .withContext('the total was read under a discount, under the bar')
-        .toBe(TestBed.inject(TranslationService).t('import.verifyAmountOnDevice'));
+        .toBe(TestBed.inject(TranslationService).t('import.verifyAmountDiscount'));
 
       await leaveReview(fixture);
     },
@@ -2135,6 +2135,8 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(fixture.componentInstance.extractedTransactions()[0].amount).toBe(15);
       expect(host.querySelector('.amount-section .verify-flag'))
         .withContext('the total was read past the cash handed over, under the bar').not.toBeNull();
+      expect(amountFlagSentence(host))
+        .toBe(TestBed.inject(TranslationService).t('import.verifyAmountTender'));
 
       await leaveReview(fixture);
     },
@@ -2156,7 +2158,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
       expect(fixture.componentInstance.extractedTransactions()[0].amount).toBe(11.73);
       expect(amountFlagSentence(host))
         .withContext('the total was read on a sum, under the bar')
-        .toBe(TestBed.inject(TranslationService).t('import.verifyAmountOnDevice'));
+        .toBe(TestBed.inject(TranslationService).t('import.verifyAmountUnmarked'));
 
       await leaveReview(fixture);
     },

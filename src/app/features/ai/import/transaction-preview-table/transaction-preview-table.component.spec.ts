@@ -1550,6 +1550,20 @@ describe('TransactionPreviewTableComponent, the offer chip through its own templ
     expect(button!.getAttribute('aria-label')).toContain('import.verifyAmountOnDevice');
   });
 
+  it("says in the amount button's name and its flag's tooltip why the device's parser doubted the total", () => {
+    const row = makeRow({
+      readOnDevice: true, fieldConfidence: { amount: 0.6, date: 0.9 }, fieldDoubt: { amount: 'tender' },
+    });
+    component.transactions = [row];
+    component.categories = [];
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector('.amount-section button.inline-edit') as HTMLButtonElement | null;
+    expect(button?.querySelector('.verify-flag')).withContext('the flag renders for a doubted amount').not.toBeNull();
+    expect(button!.getAttribute('aria-label')).toContain('import.verifyAmountTender');
+    expect(component.verificationTooltip(row, 'amount')).toBe('import.verifyAmountTender');
+  });
+
   it('marks a doubted type on its toggle, the mark leading the toggle\'s name and the icon decorative', () => {
     component.transactions = [
       makeRow({ id: 'refund', type: 'income', fieldConfidence: { amount: 0.8, date: 0.9, type: 0.5 } }),

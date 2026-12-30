@@ -490,10 +490,44 @@ describe('import-review.utils', () => {
         .toBe('import.verifyAmount:{"percent":40}');
     });
 
-    it('lets the device speak first: its rows carry no doubt of this kind, and its sentence stands if one did', () => {
-      expect(fieldDoubtSentence(echoTranslation, 'amount', true, 0.5, { amount: 'itemSum' }))
-        .toBe('import.verifyAmountOnDevice');
+    it('lets the device speak over a cloud reason: its rows carry none, and its sentence stands if one did', () => {
+      for (const amount of ['itemSum', 'totalDisagrees'] as const) {
+        expect(fieldDoubtSentence(echoTranslation, 'amount', true, 0.5, { amount }))
+          .withContext(amount)
+          .toBe('import.verifyAmountOnDevice');
+      }
     });
+
+    const DEVICE_REASONS = [
+      ['tender', 'import.verifyAmountTender'],
+      ['aside', 'import.verifyAmountAside'],
+      ['count', 'import.verifyAmountCount'],
+      ['discount', 'import.verifyAmountDiscount'],
+      ['unmarked', 'import.verifyAmountUnmarked'],
+    ] as const;
+
+    for (const [amount, key] of DEVICE_REASONS) {
+      it(`says why the device's parser doubted the amount before its general sentence: ${amount}`, () => {
+        expect(fieldDoubtSentence(echoTranslation, 'amount', true, 0.6, { amount })).toBe(key);
+        expect(fieldDoubtSentence(echoTranslation, 'date', true, 0.3, { amount }))
+          .withContext('the amount\'s reason never names the date')
+          .toBe('import.verifyDateOnDevice');
+      });
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`gives each of the parser's reasons a ${locale} sentence of its own, apart from the general one`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const sentences = [
+          ...DEVICE_REASONS.map(([amount]) => fieldDoubtSentence(t, 'amount', true, 0.6, { amount })),
+          fieldDoubtSentence(t, 'amount', true, 0.6),
+        ];
+        expect(new Set(sentences).size).toBe(6);
+        for (const sentence of sentences) {
+          expect(sentence).not.toMatch(/[0-9０-９%％]/);
+        }
+      });
+    }
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`quotes no figure in the ${locale} sentences for a grade the app stamped`, () => {
