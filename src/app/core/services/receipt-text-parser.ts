@@ -63,7 +63,8 @@ export interface ParsedReceiptText {
    * plain numbers. A count that might have been the total carries no mark, and
    * keeps the reading a debit where it shares a line with a copy (Total 12 Tax
    * -$0.96) or stands where a total does (Coupon -$3.00 over Tax $1.00 Total
-   * 12). A mark on any other figure — a discount, a coupon, the change — says nothing about the total.
+   * 12). A mark on any other figure — a discount, a coupon, the change — says
+   * nothing about the total.
    */
   direction: 'credit' | 'debit';
   /**
@@ -1149,9 +1150,9 @@ function discountDemotion(
  * another mark than the pick does: a balance in accounting parentheses under
  * an unmarked total is no rival to it. A mark in doubt
  * (`AmountCandidate.doubtful`) is no mark here: a dash that joins a total to
- * its label leaves it the total (Coffee ฿45.00, Cake ฿55.00, รวม-100.00). One with a short group in its middle
- * (Lot 13.01.31), which is a date or a code: money has one decimal mark, after
- * groups of three. And cash: a round figure that a marked figure printed
+ * its label leaves it the total (Coffee ฿45.00, Cake ฿55.00, รวม-100.00). One
+ * with a short group in its middle (Lot 13.01.31), which is a date or a code:
+ * money has one decimal mark, after groups of three. And cash: a round figure that a marked figure printed
  * before it and a figure printed after it add up to is the cash between a
  * total and its change (Total $49.03, Cash 50.00, Change $0.97), and the
  * total beside the mark is the total. Vocabulary-free on purpose: no label is
@@ -1463,8 +1464,8 @@ function readAmount(lines: string[], marker: string): AmountReading {
 
 /**
  * How this figure itself is printed as a negative, if it is: by a minus or a
- * triangle right before it, or by accounting parentheses around it. The mark is read
- * against the figure, never the line, so `Item-7 Total $12.50` and a
+ * triangle right before it, or by accounting parentheses around it. The mark
+ * is read against the figure, never the line, so `Item-7 Total $12.50` and a
  * `(-$1.00 saved)` beside the total say nothing about the total.
  *
  * Parentheses count around a figure and its currency sign alone, the sign on
@@ -1473,9 +1474,9 @@ function readAmount(lines: string[], marker: string): AmountReading {
  * currency was read from stands in a sign's place, (16.04 EUR), (EUR 16.04),
  * and no other code does: (16.04 USD) on a receipt in euros is a note in
  * another currency, an aside. A space may stand against either parenthesis
- * where a sign or that code is inside: ( $16.04 ), ( 16.04 EUR ). With no sign or code inside they
- * count only around a figure written like money, so (12.50) is a credit and
- * the 100 of Points (100) is not. The same typography on a figure that is not
+ * where a sign or that code is inside: ( $16.04 ), ( 16.04 EUR ). With no
+ * sign or code inside they count only around a figure written like money, so
+ * (12.50) is a credit and the 100 of Points (100) is not. The same typography on a figure that is not
  * a refund reads as one too, and is asked about: a regular price or a points
  * balance in parentheses that outranks the total is a credit at
  * `CREDIT_MARK_GRADE`, and a tax in parentheses under a total is a figure
@@ -1485,8 +1486,9 @@ function readAmount(lines: string[], marker: string): AmountReading {
  * on the line tells the two apart, so they are marks in doubt: a minus glued
  * to a word (`joinedMinus`), which counts only where a sign touches the figure
  * or it is written with cents (חלב-500 ₪12.00 is a size beside its price), the
- * code in parentheses, and a space inside them. The figure is read as the sure
- * marks have it read, and its type is asked about (`readDirection`).
+ * code in parentheses, and a space inside them. The figure can still be the
+ * total, an item or the discount taken off them, and where it is the total its
+ * type is asked about (`readDirection`).
  */
 function creditMark(before: string, token: string, after: string, marker: string): CreditMark | undefined {
   const { negativeBefore: negative, joinedMinus: joined } = signPatterns();
