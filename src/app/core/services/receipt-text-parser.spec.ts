@@ -2269,6 +2269,7 @@ describe('parseReceiptOcrText', () => {
         ['Laden\nTisch 600,00 €\nStuhl 450,00 €\nRegulär (1 050,00 €) 990,00 €', 990, 0.8],
         ['Boutique\nVeste 700,00 €\nRobe 500,00 €\nPrix normal (1 200,00 €)\nTotal 960,00 €', 960, 0.8],
         ['Laden\nSumme 900,00 €\nErsparnis 150,00 €\nRegulär (1 050,00 €)', 900, 0.8],
+        ['Laden\nSumme 900 €\nRegulär (1 050 €)', 900, 0.8],
         ['Boutique\nTotal 990,00 €\nVous économisez 110,00 €\nPrix normal (1 100,00 €)', 990, 0.8],
         ['Laden\nRechnung 900,00 €\nOffen alt 150,00 €\nOffen neu (1 050,00 €)', 900, 0.8],
         ['Sklep\nSuma 900,00 PLN\nOszczędzasz 150,00 PLN\nCena regularna (1 050,00 PLN)', 900, 0.8],
