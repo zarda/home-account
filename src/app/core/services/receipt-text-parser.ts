@@ -1095,20 +1095,20 @@ function groupedInParens(line: string, marker: string): RegExpExecArray[] {
 }
 
 /**
- * Whether a figure grouped with plain spaces in accounting parentheses, on
- * the row it is printed on, is one figure by what the receipt prints as money
- * outside them. (2 150,00 €) may be a count and a price as well, and what two
+ * Whether a figure grouped with plain spaces in accounting parentheses, at the
+ * row and the place it is printed at, is one figure by what the receipt prints
+ * as money outside them. (2 150,00 €) may be a count and a price as well, and what two
  * or more at 150.00 come to is always less than the 2,150 the two make read
  * as one, so a total under that figure tells the two prints apart. A figure is
- * one where some other that is not negative is as large, or where those above
- * its row, negative or not, come to as much, as a refund's items come to its
+ * one where some other that is not negative is as large, or where those printed
+ * before it, negative or not, come to as much, as a refund's items come to its
  * total. Where every other is negative, or none is printed, nothing says it is
  * two. Outside figures are those a sign or the code touches and those written
  * like money. One of the second kind that is larger, with no mark of its own,
  * says it is two: the figure in parentheses would outrank it by its mark
  * alone (Tea (2 150 KRW) 300, Cake 9,200, Total 9,500).
  */
-function isOneFigure(lines: string[], marker: string): (value: number, row: number) => boolean {
+function isOneFigure(lines: string[], marker: string): (value: number, row: number, at: number) => boolean {
   const outside = lines.flatMap((line, row) => {
     const grouped = groupedInParens(line, marker);
     const figures: PlacedFigure[] = [...line.matchAll(NUMBER_TOKEN)].map(match => ({
@@ -1123,16 +1123,18 @@ function isOneFigure(lines: string[], marker: string): (value: number, row: numb
         return [];
       }
       const credit = isCreditMarked(line.slice(0, start), token, line.slice(end), marker);
-      return [{ row, value: toAmount(token) ?? 0, marked, credit }];
+      return [{ row, start, value: toAmount(token) ?? 0, marked, credit }];
     });
   });
   const positive = outside.filter(figure => !figure.credit);
-  return (value, row) => {
+  return (value, row, at) => {
     if (positive.some(figure => !figure.marked && figure.value > value + TENDER_SUM_TOLERANCE)) {
       return false;
     }
-    const above = outside.filter(figure => figure.row < row).reduce((total, figure) => total + figure.value, 0);
-    const most = Math.max(above, ...positive.map(figure => figure.value));
+    const before = outside
+      .filter(figure => figure.row < row || (figure.row === row && figure.start < at))
+      .reduce((total, figure) => total + figure.value, 0);
+    const most = Math.max(before, ...positive.map(figure => figure.value));
     return positive.length === 0 || value <= most + TENDER_SUM_TOLERANCE;
   };
 }
@@ -1144,8 +1146,8 @@ function isOneFigure(lines: string[], marker: string): (value: number, row: numb
  * a sign, the receipt's code nor cents, (2 500) stays two numbers, and so does
  * a figure `isOne` turns down (`isOneFigure`).
  */
-function numbersOn(line: string, marker: string, isOne: (value: number) => boolean): RegExpExecArray[] {
-  const grouped = groupedInParens(line, marker).filter(match => isOne(toAmount(match[0]) ?? 0));
+function numbersOn(line: string, marker: string, isOne: (value: number, at: number) => boolean): RegExpExecArray[] {
+  const grouped = groupedInParens(line, marker).filter(match => isOne(toAmount(match[0]) ?? 0, match.index));
   const others = [...line.matchAll(NUMBER_TOKEN)].filter(
     match => !grouped.some(whole => match.index >= whole.index && match.index < endOf(whole)),
   );
@@ -1159,7 +1161,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
   for (const [row, line] of lines.entries()) {
     const printed = CURRENCY_SIGN.test(line) || (marker !== '' && line.includes(marker));
     const figures: PrintedFigure[] = [];
-    for (const match of numbersOn(line, marker, value => oneFigure(value, row))) {
+    for (const match of numbersOn(line, marker, (value, at) => oneFigure(value, row, at))) {
       const value = toAmount(match[0]);
       if (value === undefined || value <= 0) {
         continue;

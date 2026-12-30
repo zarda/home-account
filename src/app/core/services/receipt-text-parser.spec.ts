@@ -1923,10 +1923,13 @@ describe('parseReceiptOcrText', () => {
       );
     });
 
-    it('reads a figure grouped with plain spaces whole where the items above it, marked or not, come to it', () => {
-      expect(parseReceiptOcrText('REFUND\nMilk 1.200,00\nBread 34,56\nTotal (1 234,56 EUR)')).toEqual(
-        reading(1234.56, 'credit', 0.5),
-      );
+    it('reads a figure grouped with plain spaces whole where the items printed before it, marked or not, come to it', () => {
+      for (const text of [
+        'REFUND\nMilk 1.200,00\nBread 34,56\nTotal (1 234,56 EUR)',
+        'REFUND\nMilk 1.200,00 Bread 34,56 Total (1 234,56 EUR)',
+      ]) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(1234.56, 'credit', 0.5));
+      }
     });
 
     it('reads a count and a price of three digits as one figure where every other figure is a bare whole number, the known gap', () => {
