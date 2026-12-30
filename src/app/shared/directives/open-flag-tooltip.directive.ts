@@ -78,7 +78,7 @@ const MAT_TOOLTIP_LONG_PRESS_FALLBACK_MS = 500;
  * to the control: focus rests where it was, as after any press that pressed
  * nothing. A flag that leaves under the finger takes the rest of that touch
  * with it, the lift going to the removed icon and never reaching the
- * control.
+ * control, and the count goes too: the flag that comes back starts its own.
  *
  * Nothing a screen reader reads changes. The CDK's description stays on the
  * hidden icon, where nothing reads it, the open tooltip's own element is
@@ -115,7 +115,7 @@ export class OpenFlagTooltipDirective {
     read: ElementRef,
   });
 
-  /** The `timeStamp` of the last touch that landed on the flag and has not yet lifted or been cancelled. */
+  /** The `timeStamp` of the last touch that landed on the flag and has not yet lifted or been cancelled, dropped when that flag leaves. */
   private flagTouchedAt: number | undefined;
 
   /**
@@ -123,6 +123,9 @@ export class OpenFlagTooltipDirective {
    * MatTooltip listens to its own: a host listener is never passive, and a
    * scroll that begins on the control would wait for one. The lift is heard
    * by a host listener, which can prevent its default.
+   *
+   * The effect runs when the control's flag arrives, leaves or is another
+   * one, so a touch start it finds is of a flag that is gone, and is dropped.
    */
   constructor() {
     const stopListening = inject(Renderer2).listen(
@@ -133,7 +136,9 @@ export class OpenFlagTooltipDirective {
     );
     inject(DestroyRef).onDestroy(stopListening);
     effect(() => {
-      if (this.flag() === undefined) return;
+      const flag = this.flag();
+      this.flagTouchedAt = undefined;
+      if (flag === undefined) return;
       afterNextRender(() => this.ngZone.run(() => this.openForKeyboard()), { injector: this.injector });
     });
   }
