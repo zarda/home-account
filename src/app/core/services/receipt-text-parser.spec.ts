@@ -2131,6 +2131,34 @@ describe('parseReceiptOcrText', () => {
       );
     });
 
+    it('reads the total before a round cash printed negative and its change after it, the total round or not, and asks about the type', () => {
+      const cases: [text: string, amount: number][] = [
+        ['Shop\nTotal $5.00\nCash -$20.00\nChange $15.00', 5],
+        ['Shop\nTotal $4.00\nCash ($20.00)\nChange $16.00', 4],
+        ['Laden\nSumme 5,00 EUR\nBar (20,00 EUR)\nRückgeld 15,00 EUR', 5],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(
+            jasmine.objectContaining({
+              amount,
+              amountConfidence: 0.6,
+              amountDemotion: 'tender',
+              direction: 'debit',
+              directionConfidence: 0.3,
+            }),
+          );
+      }
+      expect(parseReceiptOcrText('REFUND\nTotal -$20.00\nVISA -$20.00')).toEqual(reading(20, 'credit', 0.5));
+    });
+
+    it('reads an item in place of a round refund total printed between two items that come to it, graded and asked about, the cost', () => {
+      expect(parseReceiptOcrText('REFUND\nTea $5.00\nTotal -$20.00\nCake $15.00')).toEqual(
+        jasmine.objectContaining({ amount: 5, amountConfidence: 0.6, direction: 'debit', directionConfidence: 0.3 }),
+      );
+    });
+
     it('reads the refund slip as the device returns it, and its tender line as a twin', () => {
       const slip =
         'HARBOUR SUPPLIES\n2026-09-28 14:32\nREFUND\nMooring rope 10m -$12.99\nSubtotal -$12.99\n' +

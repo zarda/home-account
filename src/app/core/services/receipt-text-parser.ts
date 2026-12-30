@@ -889,8 +889,10 @@ function isTenderShaped(value: number): boolean {
  * of the pick, the demotion stands down and the pick holds; only a pair the
  * pick stands between reads as cash there (Total $15.00, Cash $20.00, Change
  * $5.00). The reading moves to the figure printed before the pick only where
- * `movable` holds and that figure is printed unmarked: a refund's cash and
- * change are not read apart on their order.
+ * `movable` holds, which is where no other copy of the pick is printed
+ * negative, and that figure is printed unmarked. The pick's own mark does not
+ * hold it back: cash handed over is printed negative as often as a refund
+ * (Total $5.00, Cash -$20.00, Change $15.00).
  *
  * Where no such pair adds up at all, the total or the change may be printed
  * with no currency mark, on a line the receipt does not mark as money (Total
@@ -1295,9 +1297,11 @@ function readAmount(lines: string[], marker: string): AmountReading {
       continue;
     }
     const pick = largestOf(tier.of.filter(c => !c.aside)) ?? largest;
-    const movable = !candidates.some(
+    const negativeCopies = candidates.filter(
       c => c.credit && Math.abs(c.value - pick.value) <= TENDER_SUM_TOLERANCE,
     );
+    const movable = negativeCopies.length === 0;
+    const isNotCopied = negativeCopies.every(c => c === pick);
     const unmarked =
       index === 0
         ? candidates.filter(
@@ -1309,7 +1313,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
               (isMoneyShaped(c.token) || isPlainNumber(c.token)),
           )
         : [];
-    const tendered = tenderedDemotion(pick, tier.of, counts, unmarked, movable);
+    const tendered = tenderedDemotion(pick, tier.of, counts, unmarked, isNotCopied);
     const discounted = tendered ? undefined : discountDemotion(pick, tier.of, movable);
     const bare = index === 0 ? unmarkedTotal(pick, tier.of, candidates, movable) : undefined;
     const winner = tendered ?? discounted ?? bare?.read ?? pick;
