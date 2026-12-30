@@ -106,6 +106,11 @@ for that, beside the bar it sits under: `receipt-consolidation.ts`, where it
 lived, imports values a script cannot follow. That file still exports the
 constant, so the five specs that read it there keep their path.
 
+*Amended by
+[0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md):
+the second export is gone, and the five specs read the constant where it is
+declared.*
+
 ### Two model files must stay loadable alone
 
 The harness loads every version from source text: transpiled with the
@@ -531,6 +536,10 @@ by 105,934 bytes on `origin/main`'s code, and the move crossed nothing.
   `origin/main`'s code before this record. The warning is not moved here.
   What grew the bundle past it is not read here, and goes to a follow-up
   issue.
+  *Narrowed by
+  [0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md):
+  what grew it is read, about half in newer packages and half in the app's own
+  source. The warning still stands under the figure.*
 
 ### The self-test
 
