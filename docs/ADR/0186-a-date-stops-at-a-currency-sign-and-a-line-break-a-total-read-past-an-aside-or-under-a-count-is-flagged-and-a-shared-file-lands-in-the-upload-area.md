@@ -1563,6 +1563,11 @@ them and the follow-ups below, and lists what none of them takes up.
   to the upload step does not drain it. A share with no owner on it, which
   is every iOS share and a web share made signed out, can outlive the
   30-minute claim window while it waits, and is then dropped unread.
+  *Closed by
+  [0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md):
+  the wizard says once that a share waits and takes it when the review ends,
+  a plain visit drains, and the claim window stops while a review holds the
+  share. An expired share is said too, without its name.*
 - **A share drained while the wizard is leaving** is consumed and not
   imported, as it was before.
 - **The sign-in effect's navigation still drops `error=1`.** It passes no
@@ -1572,7 +1577,8 @@ them and the follow-ups below, and lists what none of them takes up.
   [0289](0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md):
   the navigation carries the flag of the share arrival it replaces. A share
   lost while signed out still brings no notice, and one lost behind the app
-  lock beside an earlier share can still bring none.*
+  lock beside an earlier share can still bring none.* Both are said since
+  [0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md).
 - **A raw HEIC** shared from the Files app is refused for its type, now with
   its name in the alert; neither gate takes HEIC.
 - **A backup is refused at the share door**, by design, and a CSV typed
