@@ -3968,6 +3968,41 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     }
   });
 
+  it('stands each flag the keyboard can reach 24px tall, hit 11px above and below its middle, and moves nothing in its field', () => {
+    render();
+    component.scanFieldConfidence.set({ amount: 0.2, date: 0.2 });
+    fixture.detectChanges();
+    const flags = Array.from(el().querySelectorAll<HTMLElement>('.verify-flag[tabindex="0"]'));
+    expect(flags.length).withContext("the amount's flag and the date's").toBe(2);
+
+    for (const flag of flags) {
+      const name = flag.getAttribute('aria-label')!;
+      flag.scrollIntoView({ block: 'center' });
+      const outer = flag.closest<HTMLElement>('mat-form-field')!;
+      const parts = [outer, ...Array.from(outer.querySelectorAll<HTMLElement>('input, .mat-mdc-form-field-icon-suffix, mat-datepicker-toggle'))];
+      const stand = () => parts.map(part => {
+        const { top, left, width, height } = part.getBoundingClientRect();
+        return [top, left, width, height];
+      });
+      const box = flag.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      expect(box.width).withContext(`${name}: width`).toBeGreaterThanOrEqual(24);
+      expect(box.height).withContext(`${name}: height`).toBeGreaterThanOrEqual(24);
+      for (const reach of [-11, 11]) {
+        expect(document.elementFromPoint(x, y + reach)).withContext(`${name}: ${reach}px from its middle`).toBe(flag);
+      }
+
+      const standing = stand();
+      flag.style.paddingBlock = '0';
+      flag.style.marginBlock = '0';
+      const bare = flag.getBoundingClientRect();
+      expect(stand()).withContext(`${name}: the field, with the flag's line as tall as its glyph`).toEqual(standing);
+      expect(bare.top + bare.height / 2).withContext(`${name}: the glyph's middle`).toBeCloseTo(y, 1);
+      flag.removeAttribute('style');
+    }
+  });
+
   it('leaves the flag off a reading the scan was confident about', () => {
     render();
 
