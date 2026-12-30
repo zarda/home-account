@@ -130,6 +130,13 @@ const YEAR_FIRST_DATE = new RegExp(
   'gu',
 );
 /**
+ * A year-first run whose month and day are printed as a price is: white space
+ * after four digits, then a figure with two decimals. 2026 1.15 is a date that
+ * parts its year, and Ref 2025 1.10 a code and what it costs.
+ */
+const YEAR_BESIDE_A_PRICE = /^\d{4}\s+\d{1,2}[.,]\d{2}$/u;
+const YEAR_BESIDE_A_PRICE_GRADE = 0.3;
+/**
  * A date written whole: two short numbers and a year on one mark printed
  * twice, with no space in it (24.07.24, 1/13/24, 15-01-2026). Its shape says
  * date on its own, where a run of spaced numbers (13 24.07) only may be one.
@@ -530,22 +537,30 @@ interface DatedRun {
 /**
  * A run not written whole gives way to a date written whole that starts inside
  * it: the 8 of 8円 27-07-2025 and the day and month after it make a date too,
- * and the date is the one printed whole.
+ * and the date is the one printed whole. So does a year beside what may be a
+ * price (`YEAR_BESIDE_A_PRICE`), to any other date printed year first or whole.
  */
 function readDate(text: string, marker: string): DateReading {
   const yearFirst: Omit<DatedRun, 'whole' | 'start' | 'end'>[] = [];
   for (const match of text.matchAll(YEAR_FIRST_DATE)) {
     const date = toDate(Number(match[2]), Number(match[3]), Number(match[4]));
     if (date) {
-      yearFirst.push({ date, confidence: 0.9, matched: match[1] });
+      const confidence = YEAR_BESIDE_A_PRICE.test(match[1]) ? YEAR_BESIDE_A_PRICE_GRADE : 0.9;
+      yearFirst.push({ date, confidence, matched: match[1] });
     }
   }
   const runs = yearLastRuns(text, marker);
   const writtenWhole = (except?: DatedRun) =>
     runs.filter(run => run.whole && run !== except && !run.matched.includes('\n')).map(run => run.matched);
   if (yearFirst.length > 0) {
-    const [{ date, confidence, matched }, ...rest] = yearFirst;
-    return { date, confidence, matched, others: [...rest.map(other => other.matched), ...writtenWhole()] };
+    const certain = yearFirst.find(run => run.confidence > YEAR_BESIDE_A_PRICE_GRADE);
+    const read = certain ?? runs.find(run => run.whole) ?? yearFirst[0];
+    return {
+      date: read.date,
+      confidence: read.confidence,
+      matched: read.matched,
+      others: [...yearFirst.map(run => run.matched), ...writtenWhole()].filter(printed => printed !== read.matched),
+    };
   }
 
   const first = runs.at(0);

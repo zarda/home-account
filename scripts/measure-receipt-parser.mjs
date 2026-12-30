@@ -1316,6 +1316,39 @@ const CLASSES = {
     );
   },
 
+  /**
+   * A purchase that prints a code of four digits that could be a year before
+   * a price with no currency mark, Ref 2025 1.10, and no date, or its date
+   * elsewhere, above the code or below it.
+   */
+  yearLikeCode(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const price = round(w.int(1, 12) + w.int(1, 28) / 100, 2);
+    const more = items(w, w.int(0, 1));
+    const total = w.plus(price, sum(w, more));
+    const money = w.chance(0.5) ? w.money : w.bare;
+    const lines = [
+      `${w.of(['Ref', 'Art.', 'Item', 'No.'])} ${w.int(2010, 2026)} ${w.bare(price)}`,
+      ...more.map(item => `${item.name} ${money(item.price)}`),
+      `Total ${money(total)}`,
+    ];
+    if (w.chance(0.5)) {
+      return dated(receipt(w, lines, total), null);
+    }
+    const date = w.date();
+    const printed = w.dated(date, ['yyyy-mm-dd', 'yyyy/mm/dd', 'mm/dd/yyyy', 'dd.mm.yyyy']);
+    return dated(receipt(w, w.chance(0.5) ? [printed, ...lines] : [...lines, printed], total), date);
+  },
+
+  /** A purchase whose date prints its year apart from its month and day, 2026 1.15, or parts all three with spaces. */
+  yearSpacedDate(w) {
+    const { lines, total } = styledItems(w, w.int(1, 2));
+    const date = w.date();
+    const mark = w.of(['.', '.', ' ']);
+    const month = w.chance(0.5) ? pad(date.month) : String(date.month);
+    return dated(receipt(w, [`${date.year} ${month}${mark}${pad(date.day)}`, ...lines, `Total ${w.styled(total)}`], total), date);
+  },
+
   /** A refund whose total prints its minus glued to a katakana label. */
   refundKatakanaLabel(any) {
     return kanaRefund(any, ['トータル', 'ゴウケイ', 'ヘンキン'], KATAKANA_ITEMS);

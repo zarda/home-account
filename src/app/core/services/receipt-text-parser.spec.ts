@@ -783,10 +783,33 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
-      it('reads a four-digit code before a price with no sign as a date, the known gap', () => {
-        const result = parseReceiptOcrText('Shop\nRef 2025 1.10\nTotal 1.10');
-        expect(result.dateConfidence).toBe(0.9);
-        expect(result.date.getFullYear()).toBe(2025);
+      it('grades a four-digit number a space parts from a figure with two decimals as a doubtful date: a code and its price, or a year apart from its month and day', () => {
+        const cases: [text: string, date: number[]][] = [
+          ['Shop\nRef 2025 1.10\nTotal 1.10', [2025, 1, 10]],
+          ['Shop\nRef 2025 1,10\nTotal 1,10', [2025, 1, 10]],
+          ['店\n2026 1.15\n合計 ¥980', [2026, 1, 15]],
+        ];
+        for (const [text, date] of cases) {
+          expect(parseReceiptOcrText(text).dateConfidence).withContext(text).toBe(0.3);
+          expect(dated(text)).withContext(text).toEqual(date);
+        }
+        for (const text of ['Shop\n2026 01 15', 'Shop\n2026.1.15', 'Shop\n2026. 1.15', '店\n2026年1月15日']) {
+          expect(parseReceiptOcrText(text).dateConfidence).withContext(text).toBe(0.9);
+          expect(dated(text)).withContext(text).toEqual([2026, 1, 15]);
+        }
+      });
+
+      it('reads the date printed whole elsewhere before a four-digit code and its price, and keeps both out of the amount hunt as before', () => {
+        for (const text of [
+          'Shop\nRef 2025 1.10\nTotal $1.10\n2026-01-15',
+          'Shop\nRef 2025 1.10\nTotal $1.10\n01/15/2026',
+          'Shop\n01/15/2026\nRef 2025 1.10\nTotal $1.10',
+        ]) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(
+            jasmine.objectContaining({ amount: 1.1, amountConfidence: 0.8, dateConfidence: 0.9 }),
+          );
+          expect(dated(text)).withContext(text).toEqual([2026, 1, 15]);
+        }
       });
 
       it('reads a date written whole whose year OCR wrapped onto the next line', () => {
