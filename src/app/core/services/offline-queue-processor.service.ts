@@ -1,4 +1,5 @@
-import { Injectable, inject, OnDestroy } from '@angular/core';
+import { Injectable, NgZone, inject, OnDestroy } from '@angular/core';
+import { Router } from '@angular/router';
 import {
   MAX_RETRY_COUNT,
   OfflineQueueService,
@@ -17,7 +18,6 @@ import {
   NOTICE_MS_PER_EXTRA_SENTENCE,
   NOTIFICATION_DURATION_MS,
   NotificationService,
-  NotificationTone,
 } from './notification.service';
 import { TranslationService } from './translation.service';
 import { AuthService } from './auth.service';
@@ -25,10 +25,52 @@ import { ReceiptAttemptService } from './receipt-attempt.service';
 import { CategoryService } from './category.service';
 import { ProcessedTransaction } from './ai-types';
 import { imageMetadataOf, resolveImportDate, toCreateTransactionDTO } from '../utils/import-dto.utils';
-import { countSentences, countTypeAnswers, joinSentences } from '../utils/import-review.utils';
+import { countSentences, joinSentences, readerFlaggedType } from '../utils/import-review.utils';
 import { planReceiptAttachments } from '../utils/receipt-attachment.utils';
 import { gradeCategorySuggestion } from '../utils/categorization.utils';
-import { baseCurrencyOf, CreateTransactionDTO, ImagePositionMetadata } from '../../models';
+import { baseCurrencyOf, CreateTransactionDTO, gradeNeedsVerification, ImagePositionMetadata } from '../../models';
+
+/**
+ * How long a pass of the drain may stay open before what has landed is said
+ * without waiting for the rest. A read can hang, and one that does must not
+ * keep the word on every other receipt.
+ */
+export const DRAIN_NOTICE_CAP_MS = 30_000;
+
+/** What one try of a receipt has in the ledger, kept as each row lands or is found there. */
+interface DrainProgress {
+  landed: number;
+  /** Of `landed`, the rows whose type, amount or date the reader doubted. */
+  rowsDoubted: number;
+  firstDoubtedId?: string;
+}
+
+/** What a pass did with one account's receipts, as its notice says it. */
+interface DrainTally {
+  landed: number;
+  skipped: number;
+  rowsDoubted: number;
+  firstDoubtedId?: string;
+  /** Receipts that failed and wait for another try, with none of their rows in the ledger. */
+  staying: number;
+  /** The same, with some of their rows in. */
+  partlyStaying: number;
+  /** Receipts whose last try failed, with none of their rows in the ledger. */
+  spent: number;
+  /** The same, with some of their rows in. */
+  partlySpent: number;
+}
+
+/**
+ * The receipts said together: every one handed over while the pass is open,
+ * by one sync or by two. `inFlight` is how many have not ended yet, and
+ * `tallies` holds what the ended ones did, by the account that queued them.
+ */
+interface DrainPass {
+  inFlight: number;
+  tallies: Map<string, DrainTally>;
+  cap?: ReturnType<typeof setTimeout>;
+}
 
 /**
  * Coordinates the asynchronous side of the offline queue.
@@ -39,10 +81,10 @@ import { baseCurrencyOf, CreateTransactionDTO, ImagePositionMetadata } from '../
  * strategy and the rows it yields are written to the ledger. The item's queue
  * status then comes from the real outcome — `completed` once every row that
  * can ever land is in the ledger, and `failed` (which increments its retry
- * count) while anything is still worth another attempt, and the failure is
- * said in a notice. Draining is replayable: the same image processed twice
- * writes its rows once, so an item reclaimed after a crash can simply be run
- * again.
+ * count) while anything is still worth another attempt. The receipts drained
+ * together are one pass, and what it did is said in one notice. Draining is
+ * replayable: the same image processed twice writes its rows once, so an item
+ * reclaimed after a crash can simply be run again.
  *
  * It is instantiated eagerly at startup (via provideAppInitializer in
  * app.config.ts) so its listener is attached before any sync fires.
@@ -51,10 +93,10 @@ import { baseCurrencyOf, CreateTransactionDTO, ImagePositionMetadata } from '../
  * is what lands. A date the reader doubted is resolved to drain time the same
  * way the review lanes resolve theirs, but the confidence mark that decision
  * leaves behind is dropped here — there is no review surface on this door to
- * show it to. No grade is written with a row either, and one doubt alone is
- * still said: a type the reader doubted, on a row that landed, adds its
- * question to the receipt's notice. A doubted amount, and a date resolved to
- * drain time, land with no word.
+ * show it to. No grade is written with a row either. The doubt is said
+ * instead: a landed row whose type or amount the reader doubted, or whose date
+ * was resolved to drain time, is counted in the pass's notice among the rows
+ * that need a second look.
  */
 @Injectable({ providedIn: 'root' })
 export class OfflineQueueProcessorService implements OnDestroy {
@@ -66,10 +108,23 @@ export class OfflineQueueProcessorService implements OnDestroy {
   private authService = inject(AuthService);
   private receiptAttempts = inject(ReceiptAttemptService);
   private categoryService = inject(CategoryService);
+  private router = inject(Router);
+  private zone = inject(NgZone);
 
+  /** The pass a receipt handed over now joins, until it ends or its cap comes. */
+  private openPass: DrainPass | null = null;
+  /** Every pass with a receipt still being read, the open one and those past their cap. */
+  private passes = new Set<DrainPass>();
+
+  /**
+   * Counts the receipt into its pass before anything is awaited: a sync
+   * dispatches all its receipts in one synchronous loop, so the pass knows of
+   * every one before the first can end.
+   */
   private imageHandler = (event: Event): void => {
     const { id } = (event as CustomEvent<{ id: string }>).detail;
-    void this.processQueuedImage(id);
+    const pass = this.joinPass();
+    void this.processQueuedImage(id, pass).finally(() => this.leavePass(pass));
   };
 
   constructor() {
@@ -78,6 +133,139 @@ export class OfflineQueueProcessorService implements OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('process-queued-image', this.imageHandler);
+    for (const pass of this.passes) clearTimeout(pass.cap);
+    this.passes.clear();
+    this.openPass = null;
+  }
+
+  private joinPass(): DrainPass {
+    let pass = this.openPass;
+    if (!pass) {
+      pass = { inFlight: 0, tallies: new Map() };
+      this.openPass = pass;
+      this.passes.add(pass);
+      this.startCap(pass);
+    }
+    pass.inFlight++;
+    return pass;
+  }
+
+  /** The last receipt to end closes the pass and has it said. */
+  private leavePass(pass: DrainPass): void {
+    pass.inFlight--;
+    if (pass.inFlight > 0 || !this.passes.delete(pass)) return;
+    clearTimeout(pass.cap);
+    if (this.openPass === pass) this.openPass = null;
+    this.say(pass);
+  }
+
+  /**
+   * After `DRAIN_NOTICE_CAP_MS` says what the pass has so far and closes it to
+   * newcomers, so a read that hangs holds up neither the receipts beside it
+   * nor the next sync. The receipts still being read stay with the closed
+   * pass: the last of them to end has what came late said in a notice of its
+   * own, and where one never ends the late results wait one more cap
+   * (`tallyFor`).
+   */
+  private startCap(pass: DrainPass): void {
+    pass.cap = this.zone.runOutsideAngular(() => setTimeout(() => this.zone.run(() => {
+      pass.cap = undefined;
+      if (this.openPass === pass) this.openPass = null;
+      this.say(pass);
+    }), DRAIN_NOTICE_CAP_MS));
+  }
+
+  /** The account's tally in the pass, with a cap set running where the pass's own has gone. */
+  private tallyFor(pass: DrainPass, owner: string): DrainTally {
+    let tally = pass.tallies.get(owner);
+    if (!tally) {
+      tally = { landed: 0, skipped: 0, rowsDoubted: 0, staying: 0, partlyStaying: 0, spent: 0, partlySpent: 0 };
+      pass.tallies.set(owner, tally);
+    }
+    if (pass.cap === undefined && this.passes.has(pass)) this.startCap(pass);
+    return tally;
+  }
+
+  private addRows(tally: DrainTally, { landed, rowsDoubted, firstDoubtedId }: DrainProgress): void {
+    tally.landed += landed;
+    tally.rowsDoubted += rowsDoubted;
+    tally.firstDoubtedId ??= firstDoubtedId;
+  }
+
+  /**
+   * One notice for what the pass did since it was last said, to the account
+   * signed in now and about its own receipts alone. What it did for another
+   * account is dropped: a tally never speaks to anyone but its owner. A pass
+   * with nothing for this account says nothing.
+   *
+   * The sentences are always in one order: how many transactions are in the
+   * ledger, with how many rows and photos were skipped; how many rows need a
+   * second look; then the receipts that failed, those that stay in the queue
+   * before those out of tries, and in each pair those with none of their rows
+   * in before those with some. The two are told apart on the last try because
+   * a new scan of a half-landed receipt would write its landed rows twice.
+   *
+   * With a failure among them it is an error notice with nothing to press.
+   * With rows to check and no failure it carries *View*, which opens the first
+   * of them, since nobody was asked before they were written. Otherwise it
+   * says the count, as a success, or as an info notice where something was
+   * skipped. It stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each
+   * sentence past its first, counted in the joined text.
+   */
+  private say(pass: DrainPass): void {
+    const owner = this.authService.userId();
+    const tally = owner ? pass.tallies.get(owner) : undefined;
+    pass.tallies.clear();
+    if (!owner || !tally) return;
+
+    const t = (key: string, params?: Record<string, string | number>): string => this.translation.t(key, params);
+    const counted = (key: string, count: number, params: Record<string, number> = {}): string =>
+      count > 0 ? t(key, { count, ...params }) : '';
+    const join = (...sentences: string[]): string =>
+      sentences.reduce((lead, next) => joinSentences(t, lead, next), '');
+
+    const imported = tally.skipped > 0
+      ? t('settings.transactionsImportedPartial', { count: tally.landed, skipped: tally.skipped })
+      : counted('settings.transactionsImported', tally.landed);
+    const toCheck = counted('import.drainedRowsToCheck', tally.rowsDoubted);
+    const failures = join(
+      counted('import.drainedReceiptsStay', tally.staying),
+      counted('import.drainedReceiptsPartlyStay', tally.partlyStaying),
+      counted('aiPage.queueOutOfTries', tally.spent, { tries: MAX_RETRY_COUNT }),
+      counted('aiPage.queuePartlyOutOfTries', tally.partlySpent, { tries: MAX_RETRY_COUNT }),
+    );
+    const message = join(imported, toCheck, failures);
+    const extraMs = Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;
+
+    if (failures) {
+      this.notifications.error(message, { durationMs: NOTIFICATION_DURATION_MS.error + extraMs });
+    } else if (tally.firstDoubtedId !== undefined) {
+      const view = t('common.view');
+      const opens = t(
+        tally.rowsDoubted > 1 ? 'import.drainedActionOpensFirst' : 'transactions.savedActionOpens', { action: view },
+      );
+      const txId = tally.firstDoubtedId;
+      this.notifications.withAction(message, view, {
+        durationMs: NOTIFICATION_DURATION_MS.info + extraMs,
+        announcement: join(message, opens),
+      }).onAction(() => this.openRow(txId, owner));
+    } else if (tally.skipped > 0) {
+      this.notifications.info(message);
+    } else {
+      this.notifications.success(message);
+    }
+  }
+
+  /** Opens the row on Transactions, for the account whose ledger holds it. */
+  private openRow(tx: string, owner: string): void {
+    if (owner !== this.authService.userId()) return;
+    const onTransactions = this.router.url.split(/[?#]/)[0] === '/transactions';
+    void this.router.navigate(
+      ['/transactions'],
+      onTransactions
+        ? { queryParams: { tx }, queryParamsHandling: 'merge', replaceUrl: true }
+        : { queryParams: { tx } },
+    );
   }
 
   /**
@@ -90,31 +278,15 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * for one would sit unread until the user happened to go looking. The
    * snackbar is how they find out, and the rows are editable like any other.
    *
-   * Each receipt that lands raises one notice: how many transactions it
-   * produced, with the count it lost when a row or a photo did not land. When the reader
-   * doubted the type of a row that landed, a refund it could not tell from a
-   * purchase, the notice goes on to ask, in the sentence the review card and
-   * the form use for the same doubt (`import.verifyType`). Nobody was asked
-   * before the row was written, so this is the one place the question can
-   * be put. The notice is then an info one, since it wants something of its
-   * reader, and it stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each
-   * sentence past its first, counted in the joined text as the import
-   * wizard counts its round notice (`countSentences`): the question is one
-   * sentence in en and tc and two in ja, so the notice holds two sentences
-   * or three. It names no row and carries nothing to press; several
-   * receipts drained together each raise their own notice and each replaces
-   * the one before, so a question can be gone before it is read.
-   *
-   * A receipt that could not be imported raises one error notice instead: a
-   * read that found nothing, a read that threw, or rows the ledger did not
-   * take after a good read. It says the receipt stays for another try, or,
-   * on the failure that spends the last of `MAX_RETRY_COUNT` (by the count
-   * the entry held when it was peeked), to scan it again. Where some of its
-   * rows are in the ledger by then, the notice says how many, as
-   * `markNotImported` describes; a `completed` mark that throws after every
-   * row landed reads the same way. It is raised only
-   * when the `failed` mark landed, so never for an entry removed mid-read or
-   * on a closed queue, and nothing is said for an entry that was never
+   * What came of it goes into `pass`, whose one notice says it with the
+   * receipts drained beside it (`say`). A receipt that landed adds the rows it
+   * has in the ledger, the rows and photos it lost and the rows its reader
+   * doubted. One that could not be imported, for a read that found nothing, a
+   * read that threw, or rows the ledger did not take after a good read, is
+   * added by `markNotImported`; a `completed` mark that throws after every row
+   * landed is added the same way. A failure is added only when the `failed`
+   * mark landed, so never for an entry removed mid-read or
+   * on a closed queue, and nothing is added for an entry that was never
    * peeked or that is handed back as `pending`, as one is whose owner is no
    * longer the account signed in once its try has thrown, after a sign-out or
    * a switch of account while the read was out. An owner who leaves while
@@ -125,9 +297,9 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * whoever is signed in: when the entry is peeked, after the wait for the
    * providers, once the read has answered, inside `createTransactions` before
    * each row's check, each row's write and the bare rewrite of a row whose
-   * photo was refused, then before the `completed` mark and before the
-   * notice. The ledger writes under whoever is signed in at that moment, so a
-   * drain that outlasted its owner's session would otherwise put the rows and
+   * photo was refused, then before the `completed` mark, before the outcome
+   * is added to the pass, and once more when the pass is said. The ledger
+   * writes under whoever is signed in at that moment, so a drain that outlasted its owner's session would otherwise put the rows and
    * the photo into the next account and tell it they were imported, or, with
    * nobody signed in, throw and spend a try. An entry whose owner has gone
    * before the `completed` mark is handed back as `pending`: no further row,
@@ -143,10 +315,10 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * either, since a failure record is filed under the account signed in,
    * which is no longer the receipt's.
    */
-  private async processQueuedImage(id: string): Promise<void> {
+  private async processQueuedImage(id: string, pass: DrainPass): Promise<void> {
     let owner: string | undefined;
     let triesBefore: number | undefined;
-    const progress = { landed: 0 };
+    const progress: DrainProgress = { landed: 0, rowsDoubted: 0 };
     let landedBefore = 0;
     try {
       const queued = await this.queue.peekQueuedImage(id);
@@ -178,7 +350,9 @@ export class OfflineQueueProcessorService implements OnDestroy {
         }
         if (result.transactions.length === 0) {
           attempt.failed('nothing_extracted');
-          await this.markNotImported(id, 'No transaction could be read from this receipt', owner, triesBefore, landedBefore);
+          await this.markNotImported(
+            id, 'No transaction could be read from this receipt', pass, owner, triesBefore, { ...progress, landed: landedBefore },
+          );
           return;
         }
 
@@ -192,24 +366,12 @@ export class OfflineQueueProcessorService implements OnDestroy {
           await this.handBack(id, progress.landed);
           return;
         }
-        const { landed, refused, receiptsSkipped, typesFlagged } = written;
         attempt.succeeded(result);
         this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'completed'));
         if (queued.userId !== this.authService.userId()) return;
-        const skipped = refused + receiptsSkipped;
-        const t = (key: string, params?: Record<string, string | number>): string =>
-          this.translation.t(key, params);
-        const imported = skipped > 0
-          ? t('settings.transactionsImportedPartial', { count: landed, skipped })
-          : t('settings.transactionsImported', { count: landed });
-        if (typesFlagged > 0) {
-          const message = joinSentences(t, imported, t('import.verifyType'));
-          this.notifications.info(message, { durationMs: this.noticeDurationMs('info', message) });
-        } else if (skipped > 0) {
-          this.notifications.info(imported);
-        } else {
-          this.notifications.success(imported);
-        }
+        const tally = this.tallyFor(pass, queued.userId);
+        this.addRows(tally, written);
+        tally.skipped += written.refused + written.receiptsSkipped;
       } catch (error) {
         if (queued.userId === this.authService.userId()) attempt.failed(error);
         throw error;
@@ -220,7 +382,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
         return;
       }
       await this.markNotImported(
-        id, this.errorMessage(error), owner, triesBefore, Math.max(progress.landed, landedBefore),
+        id, this.errorMessage(error), pass, owner, triesBefore,
+        { ...progress, landed: Math.max(progress.landed, landedBefore) },
       );
     }
   }
@@ -248,35 +411,33 @@ export class OfflineQueueProcessorService implements OnDestroy {
 
   /**
    * Mark the entry `failed` and, when the mark landed on an entry that had been
-   * peeked, say so to its owner. `owner` is the account that queued it and
-   * `triesBefore` the retry count it held before this try, both `undefined`
-   * when it never was peeked. The owner is compared with the account signed in
-   * once the mark is recorded: with another there, or none, the mark stands
-   * and nothing is said.
+   * peeked, add the failure to the pass for its owner's notice. `owner` is the
+   * account that queued it and `triesBefore` the retry count it held before
+   * this try, both `undefined` when it never was peeked. The owner is compared
+   * with the account signed in once the mark is recorded: with another there,
+   * or none, the mark stands and nothing is said.
    *
-   * `landed` is how many of the receipt's rows are in the ledger as this try
-   * ends, the ones an earlier try wrote among them: the larger of what this
-   * try counted and the `landed` count the entry held when it was peeked. A
-   * try counts only once it reaches the ledger, so one whose read threw or
-   * found nothing counts none itself and stands on the stored count; without
-   * it the last try of a receipt whose first try landed rows would say *Scan
-   * it again*. Above zero the count is written to the entry with the mark,
-   * and the notice says
-   * so, in `import.queuedReceiptPartlyImported`: part of the receipt is in,
-   * and *couldn't be imported* alone would send its reader to enter rows that
-   * are already there. On the last try it says to check the rows against the
-   * receipt and add what is missing (`import.queuedReceiptPartlyGivenUp`), and
-   * not to scan it again: a new scan is a new entry with ids of its own, and
-   * would write the landed rows a second time. A mark whose write throws is logged and nothing is
-   * said either, since the entry did not move.
+   * `progress.landed` is how many of the receipt's rows are in the ledger as
+   * this try ends, the ones an earlier try wrote among them: the larger of
+   * what this try counted and the `landed` count the entry held when it was
+   * peeked. A try counts only once it reaches the ledger, so one whose read
+   * threw or found nothing counts none itself and stands on the stored count;
+   * without it the last try of a receipt whose first try landed rows would say
+   * *Scan it again*. Above zero the count is written to the entry with the
+   * mark, joins the pass's transactions imported, and the receipt is counted
+   * as partly imported: *couldn't be imported* alone would send its reader to
+   * enter rows that are already there. A mark whose write throws is logged and
+   * nothing is said either, since the entry did not move.
    */
   private async markNotImported(
     id: string,
     reason: string,
+    pass: DrainPass,
     owner: string | undefined,
     triesBefore: number | undefined,
-    landed: number,
+    progress: DrainProgress,
   ): Promise<void> {
+    const { landed } = progress;
     let recorded: boolean;
     try {
       recorded = landed > 0
@@ -287,20 +448,12 @@ export class OfflineQueueProcessorService implements OnDestroy {
       return;
     }
     this.warnIfDropped(id, recorded);
-    if (!recorded || triesBefore === undefined || owner !== this.authService.userId()) return;
+    if (!recorded || triesBefore === undefined || !owner || owner !== this.authService.userId()) return;
+    const tally = this.tallyFor(pass, owner);
+    this.addRows(tally, progress);
     const lastTry = triesBefore + 1 >= MAX_RETRY_COUNT;
-    const message = landed > 0
-      ? lastTry
-        ? this.translation.t('import.queuedReceiptPartlyGivenUp', { count: landed, tries: MAX_RETRY_COUNT })
-        : this.translation.t('import.queuedReceiptPartlyImported', { count: landed })
-      : lastTry
-        ? this.translation.t('import.queuedReceiptGivenUp', { tries: MAX_RETRY_COUNT })
-        : this.translation.t('import.queuedReceiptNotImported');
-    this.notifications.error(message, { durationMs: this.noticeDurationMs('error', message) });
-  }
-
-  private noticeDurationMs(tone: NotificationTone, message: string): number {
-    return NOTIFICATION_DURATION_MS[tone] + Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;
+    if (landed > 0) tally[lastTry ? 'partlySpent' : 'partlyStaying']++;
+    else tally[lastTry ? 'spent' : 'staying']++;
   }
 
   /**
@@ -368,12 +521,15 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * row via `hasTransaction` has no way to see a photo an earlier pass
    * already dropped for it.
    *
-   * `typesFlagged` is how many of the rows counted in `landed` carry a type
-   * the reader doubted, by the count the review step files
-   * (`countTypeAnswers`). It follows `landed`: a row an earlier pass wrote is
-   * counted again on a replay, because the grade is read off what the reader
-   * answered this pass and the ledger keeps none, and a refused row is never
-   * counted, since there is nothing in the ledger to look at.
+   * `rowsDoubted` is how many of the rows counted in `landed` need a second
+   * look: the reader flagged the type, graded the amount under the bar
+   * (`gradeNeedsVerification`), or left a date that was resolved to drain
+   * time. A row doubted on more than one of them is one row. `firstDoubtedId`
+   * is the ledger's id of the first. Both follow `landed`: a row an earlier
+   * pass wrote is counted again on a replay, because the doubt is read off
+   * what the reader answered this pass and the ledger keeps none, and a
+   * refused row is never counted, since there is nothing in the ledger to
+   * look at.
    *
    * `item.owner` is the account that queued the receipt. The ledger answers
    * and writes for whoever is signed in when it is called, so the owner is
@@ -383,8 +539,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * is returned: nothing more is asked or written, and the caller hands the
    * entry back.
    *
-   * `progress.landed` is the caller's, and is kept at the count of rows in
-   * the ledger as each one lands or is found there. It is how the caller
+   * `progress` is the caller's, and is kept at the count of rows in the
+   * ledger, and of the doubted ones, as each one lands or is found there. It is how the caller
    * knows what a pass that then throws had written, since the throw carries
    * the ledger's own error and nothing else, and it still holds the count
    * when a later write to the queue throws.
@@ -393,8 +549,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
     item: { id: string; rowSeed: string | undefined; owner: string },
     transactions: ProcessedTransaction[],
     file: File,
-    progress: { landed: number },
-  ): Promise<{ landed: number; refused: number; receiptsSkipped: number; typesFlagged: number } | null> {
+    progress: DrainProgress,
+  ): Promise<DrainProgress & { refused: number; receiptsSkipped: number } | null> {
     const ownerLeft = (): boolean => item.owner !== this.authService.userId();
     const rowTxIds = await Promise.all(transactions.map((_, index) => queueRowTxId(item, index)));
     const metas = transactions.map((tx): ImagePositionMetadata => imageMetadataOf(tx) ?? {
@@ -416,7 +572,6 @@ export class OfflineQueueProcessorService implements OnDestroy {
     /** Plans whose row was refused, waiting for another row of the same receipt. */
     const orphanedPlans = new Map<string, number[]>();
 
-    const landedRows: ProcessedTransaction[] = [];
     let refused = 0;
     let receiptsSkipped = 0;
     let anyFailed = false;
@@ -435,15 +590,23 @@ export class OfflineQueueProcessorService implements OnDestroy {
         }
       }
       try {
+        const resolved = resolveImportDate(tx.date, tx.fieldConfidence?.date);
+        const countLanded = (): void => {
+          progress.landed++;
+          const doubted = resolved.dateAssumed
+            || readerFlaggedType(tx) !== undefined
+            || gradeNeedsVerification(tx.fieldConfidence?.amount);
+          if (!doubted) return;
+          progress.rowsDoubted++;
+          progress.firstDoubtedId ??= rowTxId;
+        };
         if (ownerLeft()) return null;
         if (await this.transactionService.hasTransaction(rowTxId)) {
-          landedRows.push(tx);
-          progress.landed = landedRows.length;
+          countLanded();
           continue;
         }
         if (ownerLeft()) return null;
 
-        const resolved = resolveImportDate(tx.date, tx.fieldConfidence?.date);
         const { suggestedCategoryId } =
           gradeCategorySuggestion(tx, tx.type, this.categoryService.categoriesOrDefaults());
         const bareDto = toCreateTransactionDTO({
@@ -472,8 +635,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
             receiptsSkipped++;
           }
         }
-        landedRows.push(tx);
-        progress.landed = landedRows.length;
+        countLanded();
       } catch (error) {
         if (this.errorMessage(error) === INVALID_AMOUNT_ERROR) {
           refused++;
@@ -490,18 +652,13 @@ export class OfflineQueueProcessorService implements OnDestroy {
     if (anyFailed) {
       throw firstError instanceof Error ? firstError : new Error(this.errorMessage(firstError));
     }
-    if (landedRows.length === 0 && refused > 0) {
+    if (progress.landed === 0 && refused > 0) {
       throw firstRefusal instanceof Error ? firstRefusal : new Error(this.errorMessage(firstRefusal));
     }
 
     receiptsSkipped += orphanedPlans.size;
 
-    return {
-      landed: landedRows.length,
-      refused,
-      receiptsSkipped,
-      typesFlagged: countTypeAnswers(landedRows).typesFlagged,
-    };
+    return { ...progress, refused, receiptsSkipped };
   }
 
   /** The row rewritten without its photo; a write that lands with its budget step failed is the row written. */

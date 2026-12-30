@@ -488,8 +488,7 @@ const SENTENCE_END = /[。！？]|[.!?](?=\s|$)/;
  * callers:
  * - the import wizard's notice for a confirm round;
  * - the share intake's notice for a share that was lost or waited too long;
- * - the offline queue's notices for a drained receipt whose type its reader
- *   doubted and for one it could not import;
+ * - the offline queue's notice for what a pass of its drain did;
  * - the AI settings page's notice for what a Sync Now sent;
  * - the security settings' notice for a PIN removed while the account refused
  *   to turn the lock off;

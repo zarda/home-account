@@ -1705,15 +1705,18 @@
     "fileTypeUnsupported": "{{name}} is not a supported file type",
     "fileEmpty": "{{name}} is empty",
     "shareBackup": "{{name}} is a backup: pick it here to import it",
-    "queuedReceiptNotImported": "A queued receipt couldn't be imported. It stays in the queue for another try.",
-    "queuedReceiptGivenUp": "A queued receipt couldn't be imported after {{tries}} tries. Scan it again.",
-    "queuedReceiptPartlyImported": {
-      "one": "{{count}} transaction from a queued receipt was imported, but the receipt couldn't be finished. It stays in the queue for another try.",
-      "other": "{{count}} transactions from a queued receipt were imported, but the receipt couldn't be finished. It stays in the queue for another try."
+    "drainedRowsToCheck": {
+      "one": "{{count}} row needs a second look.",
+      "other": "{{count}} rows need a second look."
     },
-    "queuedReceiptPartlyGivenUp": {
-      "one": "{{count}} transaction from a queued receipt was imported, but the receipt couldn't be finished after {{tries}} tries. Check it against the receipt and add what is missing.",
-      "other": "{{count}} transactions from a queued receipt were imported, but the receipt couldn't be finished after {{tries}} tries. Check them against the receipt and add what is missing."
+    "drainedActionOpensFirst": "{{action}} opens the first of them.",
+    "drainedReceiptsStay": {
+      "one": "{{count}} queued receipt couldn't be imported. It stays in the queue for another try.",
+      "other": "{{count}} queued receipts couldn't be imported. They stay in the queue for another try."
+    },
+    "drainedReceiptsPartlyStay": {
+      "one": "{{count}} queued receipt was partly imported and couldn't be finished. It stays in the queue for another try.",
+      "other": "{{count}} queued receipts were partly imported and couldn't be finished. They stay in the queue for another try."
     },
     "errorQueueWritePartial": "Some images could not be saved for later. The ones that were saved are on your device and will be processed when you are back online.",
     "errorInvalidKey": "Your AI API key is invalid or expired. Update it in Settings → AI Processing.",

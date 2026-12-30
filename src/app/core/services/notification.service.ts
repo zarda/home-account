@@ -60,8 +60,7 @@ export const NOTIFICATION_DURATION_MS: Readonly<Record<NotificationTone, number>
  * confirm round, for a share that waits and for one that waited too long,
  * which the share intake says itself where no wizard opens, the camera's
  * for a queued capture while Auto-sync is off,
- * the offline queue's for a drained receipt whose type its reader doubted
- * and for one it could not import,
+ * the offline queue's for what a pass of its drain did,
  * the AI settings page's for what a Sync Now sent, the security settings'
  * for a PIN removed while the account refused to turn the lock off, and the
  * transactions page's for a View that could not be read. The wizard, the
