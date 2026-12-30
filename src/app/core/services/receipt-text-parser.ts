@@ -577,23 +577,29 @@ interface DatedRun {
  * A run not written whole gives way to a date written whole that starts inside
  * it: the 8 of 8円 27-07-2025 and the day and month after it make a date too,
  * and the date is the one printed whole. So does a year beside what may be a
- * price (`YEAR_BESIDE_A_PRICE`), to any other date printed year first or whole.
+ * price (`YEAR_BESIDE_A_PRICE`) after a word on its line, to any other date
+ * printed year first or whole: Ref 2025 1.10 is a code and its price. One that
+ * opens its line is the receipt's date (2026 1.15) as much as one printed year
+ * first on one mark is, and the first of those is read, since a date printed
+ * after it may be the day a member joined or a best before.
  */
 function readDate(text: string, marker: string): DateReading {
-  const yearFirst: Omit<DatedRun, 'whole' | 'start' | 'end'>[] = [];
+  const yearFirst: (Omit<DatedRun, 'whole' | 'start' | 'end'> & { opensLine: boolean })[] = [];
   for (const match of text.matchAll(YEAR_FIRST_DATE)) {
     const date = toDate(Number(match[2]), Number(match[3]), Number(match[4]));
     if (date) {
       const confidence = YEAR_BESIDE_A_PRICE.test(match[1]) ? YEAR_BESIDE_A_PRICE_GRADE : 0.9;
-      yearFirst.push({ date, confidence, matched: match[1] });
+      const start = match.index + match[0].length - match[1].length;
+      const opensLine = text.slice(text.lastIndexOf('\n', start - 1) + 1, start).trim() === '';
+      yearFirst.push({ date, confidence, matched: match[1], opensLine });
     }
   }
   const runs = yearLastRuns(text, marker);
   const writtenWhole = (except?: DatedRun) =>
     runs.filter(run => run.whole && run !== except && !run.matched.includes('\n')).map(run => run.matched);
   if (yearFirst.length > 0) {
-    const certain = yearFirst.find(run => run.confidence > YEAR_BESIDE_A_PRICE_GRADE);
-    const read = certain ?? runs.find(run => run.whole) ?? yearFirst[0];
+    const own = yearFirst.find(run => run.opensLine || run.confidence > YEAR_BESIDE_A_PRICE_GRADE);
+    const read = own ?? runs.find(run => run.whole) ?? yearFirst[0];
     return {
       date: read.date,
       confidence: read.confidence,

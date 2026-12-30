@@ -828,6 +828,22 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
+      it('keeps a date that opens its line with its year apart, graded as doubtful, where another date is printed after it or day first, and gives way to one printed year first above it', () => {
+        for (const text of [
+          '店\n2026 1.15\n合計 ¥980\n会員登録 13.04.2019',
+          'Shop\n2026 1.15\nTotal $9.80\nMember since 2019-04-13',
+          'Shop\nMember since 04/13/2019\n 2026 1.15\nTotal $9.80',
+          'Shop\n2026 1.15\nTotal $9.80\nLot 13.01.20',
+          'Shop\n2026 1.15\nTotal $9.80\nBest before 28.02.24',
+        ]) {
+          expect(parseReceiptOcrText(text).dateConfidence).withContext(text).toBe(0.3);
+          expect(dated(text)).withContext(text).toEqual([2026, 1, 15]);
+        }
+        const code = 'Shop\n2026-01-15\n2025 1.10\nTotal $1.10';
+        expect(parseReceiptOcrText(code).dateConfidence).toBe(0.9);
+        expect(dated(code)).toEqual([2026, 1, 15]);
+      });
+
       it('reads a date written whole whose year OCR wrapped onto the next line', () => {
         const alone = 'Shop\n15/01/\n2026';
         expect(parseReceiptOcrText(alone).dateConfidence).toBe(0.9);
