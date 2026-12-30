@@ -159,6 +159,23 @@ describe('ShareStashStore', () => {
       });
     }
 
+    for (const [name, read] of [
+      ['a count', async () => [await store.count()].filter(count => count > 0)],
+      ['a drain', () => store.consume()]
+    ] as [string, () => Promise<unknown[]>][]) {
+      it(`leaves everything where it is for ${name} whose account changes before the stash opens, and tells the next one nothing`, async () => {
+        await seed('stale', { userId: undefined, receivedAt: Date.now() - SHARE_CLAIM_WINDOW_MS - 1000 });
+        await seed('theirs', { userId: 'user-b' });
+
+        const reading = read();
+        userId.set('user-b');
+
+        expect(await reading).toEqual([]);
+        expect(store.takeExpired()).toBe(0);
+        expect((await rawIds()).sort()).toEqual(['stale', 'theirs']);
+      });
+    }
+
     it('keeps no tally past clearAll', async () => {
       await seed('stale', { userId: undefined, receivedAt: Date.now() - SHARE_CLAIM_WINDOW_MS - 1000 });
       await store.count();

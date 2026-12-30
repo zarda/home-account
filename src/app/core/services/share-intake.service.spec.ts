@@ -732,6 +732,95 @@ describe('ShareIntakeService', () => {
       });
     });
 
+    describe('for a session that ends while the container is being read', () => {
+      /** Holds one answer of the container back until the case gives it. */
+      function heldBack<T>(spy: jasmine.Spy<() => Promise<T>>, answer: T): () => void {
+        let give: () => void = () => undefined;
+        spy.and.returnValue(new Promise<T>(resolve => { give = () => resolve(answer); }));
+        return give;
+      }
+
+      const reads: [string, () => Promise<unknown>, unknown][] = [
+        ['a drain', () => service.consumeAll(), { accepted: [], refused: [], expired: 0 }],
+        ['a hold', () => service.holdPending(), 0]
+      ];
+
+      beforeEach(() => userId.set('user123'));
+
+      for (const next of [null, 'user456']) {
+        for (const [index, name] of ['a drain', 'a hold'].entries()) {
+          it(`leaves the files of ${name} where they are, and tells ${next ?? 'nobody'} of none`, async () => {
+            nativeShare.checkPendingShares.and.resolveTo({ count: 2 });
+            const give = heldBack(nativeShare.consumePendingShares, { files: [sidecarFile(), stale('old')] });
+            const read = reads[index][1]();
+            await settle();
+            userId.set(next);
+            await settle();
+            give();
+
+            expect(await read).toEqual(reads[index][2]);
+
+            expect(nativeShare.completePendingShares).not.toHaveBeenCalled();
+            expect(service.takeExpired()).toBe(0);
+          });
+        }
+      }
+
+      it('completes no expired share counted before the sign-out and read after it', async () => {
+        const give = heldBack(nativeShare.checkPendingShares, { count: 1 });
+        nativeShare.consumePendingShares.and.resolveTo({ files: [stale('old')] });
+        const hold = service.holdPending();
+        userId.set(null);
+        give();
+
+        expect(await hold).toBe(0);
+
+        expect(nativeShare.consumePendingShares).not.toHaveBeenCalled();
+        expect(nativeShare.completePendingShares).not.toHaveBeenCalled();
+      });
+
+      for (const [index, name] of ['a drain', 'a hold'].entries()) {
+        it(`tells the next account nothing of an expired share whose completion by ${name} was under way`, async () => {
+          containerOf(stale('old'));
+          const give = heldBack<void>(nativeShare.completePendingShares as jasmine.Spy<() => Promise<void>>, undefined);
+          const read = reads[index][1]();
+          await settle();
+          await settle();
+          expect(nativeShare.completePendingShares).withContext('precondition: under way').toHaveBeenCalled();
+          userId.set('user456');
+          await settle();
+          give();
+
+          expect(await read).toEqual(reads[index][2]);
+          expect(service.takeExpired()).toBe(0);
+        });
+      }
+
+      it('calls nothing lost where the container could not be read', async () => {
+        let refuse: () => void = () => undefined;
+        nativeShare.consumePendingShares.and.returnValue(new Promise((_resolve, reject) => {
+          refuse = () => reject(new Error('container unavailable'));
+        }));
+        const drain = service.consumeAll();
+        userId.set('user456');
+        refuse();
+
+        expect(await drain).toEqual({ accepted: [], refused: [], expired: 0 });
+      });
+
+      it('opens no wizard on what it counted', async () => {
+        nativeShare.checkPendingShares.and.resolveTo({ count: 1 });
+        const give = heldBack(nativeShare.consumePendingShares, { files: [sidecarFile()] });
+        const opened = service.openIfPending();
+        await settle();
+        userId.set(null);
+        give();
+        await opened;
+
+        expect(router.navigate).not.toHaveBeenCalled();
+      });
+    });
+
     it('reads no file off the device when the container is empty', async () => {
       expect(await service.holdPending()).toBe(0);
       expect(nativeShare.consumePendingShares).not.toHaveBeenCalled();

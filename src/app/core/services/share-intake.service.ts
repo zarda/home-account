@@ -163,15 +163,23 @@ export class ShareIntakeService {
    * past the claim window is in neither list and only counted: it may be
    * another account's, and its name is not this session's to read. Once they are read the claim
    * window runs again; a source that could not be read leaves it held.
+   *
+   * A drain whose session ended while it read hands over nothing and tells
+   * nothing, a failure included: who is signed in by then is not who asked.
    */
   async consumeAll(): Promise<ConsumedShares> {
-    let files: File[];
+    const session = this.authService.userId();
+    let files: File[] = [];
     this.drains += 1;
     try {
-      files = Capacitor.isNativePlatform() ? await this.consumeNative() : await this.consumeWeb();
+      files = Capacitor.isNativePlatform() ? await this.consumeNative(session) : await this.consumeWeb();
+    } catch (error) {
+      if (this.stands(session)) throw error;
+      swallowed(error, 'the session that asked for the files has ended, so nobody is told they were lost');
     } finally {
       this.drains -= 1;
     }
+    if (!this.stands(session)) return { accepted: [], refused: [], expired: 0 };
     this.stash.releaseClaimWindow();
     const consumed: ConsumedShares = { accepted: [], refused: [], expired: this.takeExpired() };
     for (const file of files) {
@@ -196,7 +204,7 @@ export class ShareIntakeService {
   async holdPending(): Promise<number> {
     this.stash.holdClaimWindow();
     const waiting = Capacitor.isNativePlatform()
-      ? await this.waitingNative((await this.nativeShare.checkPendingShares()).count)
+      ? await this.waitingNative()
       : await this.stash.count();
     if (waiting === 0) this.stash.releaseClaimWindow();
     return waiting;
@@ -220,29 +228,38 @@ export class ShareIntakeService {
     if (this.authService.userId()) noteLostShare();
   }
 
+  /** Whether the account signed in is still the one a read began for: what it finds is that account's alone. */
+  private stands(session: string | null): boolean {
+    return this.authService.userId() === session;
+  }
+
   /**
-   * How many of the `total` files the native container lists are inside the
-   * claim window. They are read to learn their age, all of them and whole, so
-   * a count taken by the same stopped clock over as many files is not taken
+   * How many of the files the native container lists are inside the claim
+   * window. They are read to learn their age, all of them and whole, so a
+   * count taken by the same stopped clock over as many files is not taken
    * again. Where every one is past the window they are completed here, since
-   * no drain follows to do it. A container that cannot be read answers
-   * `unreadable`, where the caller names one.
+   * no drain follows to do it. A container that can be listed and not read
+   * answers how many it lists, where the caller passes `orListed`. A session
+   * that ends meanwhile leaves the files as they are: nothing waits for it.
    */
-  private async waitingNative(total: number, unreadable?: number): Promise<number> {
-    if (total === 0) return 0;
+  private async waitingNative(orListed = false): Promise<number> {
+    const session = this.authService.userId();
+    const { count: total } = await this.nativeShare.checkPendingShares();
+    if (total === 0 || !this.stands(session)) return 0;
     const clock = this.stash.claimClock();
     if (this.counted?.total === total && this.counted.clock === clock) return this.counted.waiting;
     let files: SharedIntakeFile[];
     try {
       ({ files } = await this.nativeShare.consumePendingShares());
     } catch (error) {
-      if (unreadable === undefined) throw error;
+      if (!orListed) throw error;
       swallowed(error, 'the wizard reads the container again and says what it could not read');
-      return unreadable;
+      return total;
     }
+    if (!this.stands(session)) return 0;
     const waiting = this.claimable(files).length;
     if (waiting === 0) {
-      await this.completeNative(files, []);
+      await this.completeNative(files, [], session);
     } else {
       this.counted = { total: files.length, clock, waiting };
     }
@@ -267,15 +284,15 @@ export class ShareIntakeService {
    * can be counted and not read answers its own count, so the wizard opens
    * and says the share was lost.
    */
-  private async pendingNativeCount(): Promise<number> {
-    const { count } = await this.nativeShare.checkPendingShares();
-    return this.waitingNative(count, count);
+  private pendingNativeCount(): Promise<number> {
+    return this.waitingNative(true);
   }
 
-  /** Lets every file read off the container go, and counts those that were not claimed. */
+  /** Lets every file read off the container go, and counts those that were not claimed, for the session that read them. */
   private async completeNative(
     files: readonly SharedIntakeFile[],
-    claimed: readonly SharedIntakeFile[]
+    claimed: readonly SharedIntakeFile[],
+    session: string | null
   ): Promise<void> {
     if (files.length === 0) return;
     this.counted = null;
@@ -283,7 +300,7 @@ export class ShareIntakeService {
     for (const { id } of files.filter(file => !claimed.includes(file))) {
       if (this.expiredIds.has(id)) continue;
       this.expiredIds.add(id);
-      this.unsaidExpired += 1;
+      if (this.stands(session)) this.unsaidExpired += 1;
     }
   }
 
@@ -368,10 +385,12 @@ export class ShareIntakeService {
    * Back would say it again.
    *
    * Without a session nothing is read: the reader could not be told what the
-   * count let go, and the sign-in asks again.
+   * count let go, and the sign-in asks again. A count whose session ended
+   * before it answered opens nothing, for the same reason.
    */
   private async navigateIfPending(): Promise<void> {
-    if (!this.authService.userId()) return;
+    const session = this.authService.userId();
+    if (!session) return;
     try {
       if ((await this.pendingCount()) === 0) {
         this.stash.releaseClaimWindow();
@@ -381,6 +400,7 @@ export class ShareIntakeService {
     } catch {
       return;
     }
+    if (!this.stands(session)) return;
     const arriving = this.router.currentNavigation()?.extractedUrl.queryParamMap;
     const lost = !!arriving && isLostShareArrival(arriving);
     const standing = isLostShareArrival(this.router.parseUrl(this.router.url).queryParamMap);
@@ -395,10 +415,11 @@ export class ShareIntakeService {
     return rows.map((row: StashedShare) => new File([row.blob], row.name, { type: row.type }));
   }
 
-  private async consumeNative(): Promise<File[]> {
+  private async consumeNative(session: string | null): Promise<File[]> {
     const { files } = await this.nativeShare.consumePendingShares();
+    if (!this.stands(session)) return [];
     const claimed = this.claimable(files);
-    await this.completeNative(files, claimed);
+    await this.completeNative(files, claimed, session);
     return claimed.map((file: SharedIntakeFile) => {
       const bytes = Uint8Array.from(atob(file.base64), char => char.charCodeAt(0));
       return new File([bytes], file.name, { type: file.mimeType });

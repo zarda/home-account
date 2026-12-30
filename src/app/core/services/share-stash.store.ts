@@ -50,7 +50,9 @@ export interface StashedShare {
  * ownerless rows are deleted in passing rather than surfaced, and only
  * counted for `takeExpired` — the policy is documented in
  * docs/share-import.md. While `holdClaimWindow` stands, all
- * three reads measure a row's age to the moment it was taken.
+ * three reads measure a row's age to the moment it was taken. A read whose
+ * account changes before the stash has answered takes, deletes and counts
+ * nothing: the rows are left for whoever asks next.
  */
 @Injectable({ providedIn: 'root' })
 export class ShareStashStore {
@@ -140,16 +142,17 @@ export class ShareStashStore {
 
   /** Rows the signed-in session may see; expired ownerless rows are deleted in passing. */
   async readAll(): Promise<StashedShare[]> {
+    const userId = this.authService.userId();
     const db = await this.open();
     try {
       const tx = db.transaction(SHARE_STASH_STORE, 'readwrite');
       const rows = (await tx.store.getAll()) as StashedShare[];
+      if (this.authService.userId() !== userId) return [];
       const now = this.claimClock();
-      const userId = this.authService.userId();
       const expired = rows.filter(row => this.isExpired(row, now));
       for (const row of expired) void tx.store.delete(row.id);
       await tx.done;
-      this.expired += expired.length;
+      if (this.authService.userId() === userId) this.expired += expired.length;
       return rows.filter(row => this.visibleTo(row, userId, now));
     } finally {
       db.close();
@@ -165,12 +168,13 @@ export class ShareStashStore {
    * share the worker stashes mid-consume is never half-taken.
    */
   async consume(): Promise<StashedShare[]> {
+    const userId = this.authService.userId();
     const db = await this.open();
     try {
       const tx = db.transaction(SHARE_STASH_STORE, 'readwrite');
       const rows = (await tx.store.getAll()) as StashedShare[];
+      if (this.authService.userId() !== userId) return [];
       const now = this.claimClock();
-      const userId = this.authService.userId();
       const consumed: StashedShare[] = [];
       let expired = 0;
       for (const row of rows) {
@@ -183,7 +187,7 @@ export class ShareStashStore {
         }
       }
       await tx.done;
-      this.expired += expired;
+      if (this.authService.userId() === userId) this.expired += expired;
       return consumed;
     } finally {
       db.close();
