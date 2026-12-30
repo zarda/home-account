@@ -5635,11 +5635,14 @@ did not describe
   not follow a scroll of the page.** On the review card at 320 by 568 and text
   size 1.3, in en, ja and tc, each sentence stood whole inside the window; the
   date's covered part of the row's description and of its amount, the type's
-  part of the amount, and the currency's neither. The page scrolls inside
-  `.main-container`, which is not registered with the CDK, so by the code the
-  sentence stays where it opened while its control moves; no case scrolls
-  under one, and the browser's pane, out of view, did not scroll. The journey
-  is still owed in view. No arrival by keyboard was read in WebKit, where
+  part of the amount, and the currency's neither on 26 December and 57 by 8px
+  of the amount in en and ja on 30 December. The page scrolls inside
+  `.main-container`, which is not registered with the CDK, so the sentence
+  stays where it opened while its control moves: journey 223 read that on
+  2026-12-30, out of view, by a wheel over the page and by **Page Down**,
+  which scrolled the card list. It is not fixed, and no case scrolls the card
+  under one. The journey is still owed in view. No arrival by keyboard was
+  read in WebKit, where
   whether `:focus-visible` matches after the three hand-offs is not known; the
   specs place focus through the CDK's focus monitor and press no real Tab; and
   the axe pass over an open sentence reads the control and not the sentence,
