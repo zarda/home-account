@@ -1153,6 +1153,20 @@ describe('OfflineQueueProcessorService', () => {
       });
     });
 
+    it('asks again in the notice of a replay that finds the doubted row already landed', async () => {
+      ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+
+      dispatchImage('img_34');
+      await waitFor(() => noticeCount() === 1);
+      transactions.hasTransaction.and.resolveTo(true);
+      dispatchImage('img_34');
+      await waitFor(() => noticeCount() === 2);
+
+      expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
+      const words = '1 transaction imported. 1 row needs a second look.';
+      expect(raised()).toEqual({ ...NOTHING, withAction: [words, words] });
+    });
+
     describe('over a doubted row that a later pass finds in the ledger', () => {
       const STAYS = '1 queued receipt was partly imported and couldn\'t be finished. It stays in the queue for another try.';
       const inLedger = new Set<string>();
@@ -1185,13 +1199,16 @@ describe('OfflineQueueProcessorService', () => {
         });
       });
 
-      it('does not ask again once the receipt lands', async () => {
+      it('asks again, with View, once the receipt lands, since the failure notice had nothing to press', async () => {
         await pass('img_34');
         refused = null;
         await pass('img_34');
 
-        expect(raised().success).toEqual(['2 transactions imported']);
-        expect(raised().withAction).toEqual([]);
+        expect(raised()).toEqual({
+          ...NOTHING,
+          error: [`1 transaction imported. 1 row needs a second look. ${STAYS}`],
+          withAction: ['2 transactions imported. 1 row needs a second look.'],
+        });
       });
 
       it('counts one that is first doubted by a later read of a failing receipt', async () => {
