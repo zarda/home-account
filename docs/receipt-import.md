@@ -148,7 +148,10 @@ the cash is read, flagged as cash tendered. A count and the price it counts
 stand on one side, so they never pair. Where that finds no pair either, two
 figures that both print no mark pair the same way, across the cash
 (`Total 12 $0.96` over `Cash $20.00` and `Change 8` reads 12, flagged), unless
-the cash is printed twice as money, which makes it a price and its total.
+the cash is printed twice as money, which makes it a price and its total. A bare
+total after a labelled aside, the only money of its line, pairs all the same
+(`Total (Tax $3.68) 46` over `Paid $50.00`, `Cash $50.00` and `Change 4` reads
+46, flagged).
 Reading arithmetic and position rather than words is what keeps this workable
 on a receipt in any language
 ([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
@@ -180,7 +183,9 @@ back, a tax under the discount or a second item (`Subtotal $5.30`,
 `Coupon -$1.00`, `Tax $0.34`, `Total $4.64`). Where the largest figure less the
 discount leaves nothing the receipt prints, the items printed above it are
 added to it first, so the dearest need not stand first (`Bread $1.10`,
-`Milk $4.80`, `Coupon -$1.50`, `Total $4.40` reads 4.40;
+`Milk $4.80`, `Coupon -$1.50`, `Total $4.40` reads 4.40). What is left may be a
+bare total after a labelled aside as well (`Subtotal $53.00`, `Coupon -$7.00`,
+`Total (Tax $3.68) 46` reads 46;
 [ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
 The figure left is the amount,
 flagged. No label is read, so a saving printed with no mark of its own
@@ -295,13 +300,11 @@ is no part of a date at all: the date reader is told which figures a sign or the
 receipt's code touches, glued or one space away, and turns down a run that would
 cut one or hold one whole behind its sign (`2 x 5,10 10,20 €` is no date in
 2010). A run that holds a whole price before its sign is no date either where it
-also holds a parenthesis, which marks a count, and the rest of the receipt
-leaves that price the total: `Summe (2) 12,10 €` is 12.10. All the money printed
-after it must repeat it, and the money before it repeat it or add up to it;
-where none is printed before it, no plain whole number may be printed at all but
-the halves of a time. Otherwise the price may be a balance or an item
-(`Total 5,00 €` over `Saldo (3) 11,20 €` reads 5.00), and the run stays a date,
-asked about
+also holds a parenthesis, which marks a count, and nothing else on the receipt
+may be the total: `Summe (2) 12,10 €` is 12.10. Every other figure must be money
+printed after it that repeats it, the halves of a time left out. Otherwise the
+price may be a balance, an item or a regular price (`Total 5,00 €` over
+`Saldo (3) 11,20 €` reads 5.00), and the run stays a date, asked about
 ([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)). Where a run is turned down, or makes a date without being written whole,
 the search starts again just after its first number, so the date printed after a
 price is the one read (`Milch 2 € 13 24.07.24` is 26.00 on 24 July 2024), and a
@@ -344,9 +347,12 @@ amount is right, and alone the receipt reads no amount, flagged. So does a
 four-digit number before a figure with two decimals (`Ref 2025 1.10`). It may be
 a code and its price or a year apart from its month and day, as `2026 1.15` is,
 so it is graded 0.3 and asked about. After a word on its line it gives way to a
-date the receipt prints whole. At the start of its line it is the receipt's
-date, and keeps its place before a later one (`2026 1.15` over
-`会員登録 13.04.2019`): only a year-first date printed above it is read instead
+date the receipt prints whole, and that date is graded 0.3 too, since the one
+that gave way may be the receipt's own (`Datum 2026 1.15` over
+`EC-Karte (1234) 11,24 €`, whose digits and amount read as a date). At the
+start of its line it is the receipt's date, and keeps its place before a later
+one (`2026 1.15` over `会員登録 13.04.2019`): only a year-first date printed above
+it is read instead
 ([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
 
 The parser also says **which way the money moved**, and reads that from
@@ -363,14 +369,12 @@ and Vision, read on the simulator over a picture of one, kept that one space
 Inside them digits grouped with a plain space can be one figure, where it carries
 a sign, the receipt's code or cents: `(1 234,56 €)` is a credit of 1,234.56. They
 may as well be a count and a price (`Tea (2 150,00 €)` over `Total 300,00 €`
-reads 300), or a balance or a regular price larger than the total, so the money
-printed outside them decides. They are one figure where another that is neither
-negative nor a labelled aside is as large; where the figures before them come to
-exactly it, none of those being what the others come to, and only negative ones
-follow; or where every other figure is negative, or none is printed, and none
-equals their last group (`Hotel (1 250,00 €)` over `VISA -250,00 €` reads 250). A
-larger figure written like money with no sign keeps them apart whatever else
-holds
+reads 300), or a balance or a regular price larger than the total, so they are
+one figure only where the receipt prints no other money, or prints that figure
+again and nothing else (`VISA -1.234,56 €` under it), and where no plain number is
+their last group or the count times it (`Latte (1 118 KRW) 118` over `Total 118`
+reads 118). Under its items, over its tax or beside a balance a refund's total
+grouped this way is read by its last groups, or loses to another figure
 ([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
 Two spaces between the sign and the figure make no mark.
 
@@ -407,9 +411,8 @@ long-vowel mark OCR hands back as a hyphen (`コーヒ-480`), nor, but as a doub
 mark, to one of the four scripts above, nor to a Latin letter or
 a digit (`SKU-1234`), nor after a closing parenthesis (`TEL (03)-3461`)
 ([ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md)).
-The invisible characters that set the direction of a right-to-left text are
-taken out before anything is read, so one between a label, its minus and its
-sign hides no mark.
+The invisible characters that set the direction of a right-to-left text are read
+as printed, so one between a label, its minus and its sign hides the mark.
 A word such as *REFUND* is never read, in any language; nor is a mark on any
 other figure, a coupon or the change; nor a dash that is not a minus — the
 closing dash of `¥10,000-`, the gap in `Latte - $4.50`, the hyphens of a phone
@@ -2297,12 +2300,12 @@ warning beside it.
   `Store 16`), its type asked about; a tax above a total whose redeemed points
   leave a balance under it, which reads the balance; a bare total after a tax in
   labelled parentheses whose items are not all printed (`Tip $4.00` over
-  `Total (Tax $3.68) 46`), which reads the tip; two numbers that only an
-  invisible direction mark parts, which run together; a regular price or another
-  figure in parentheses
-  with the receipt's code (`Statt (15,00 EUR)`), whose type is asked about, though
-  where it outranks the total it is read in its place with no flag on the
-  amount;
+  `Total (Tax $3.68) 46`), which reads the tip; a bill split over two equal card
+  lines whose total stands in parentheses with the receipt's code
+  (`Menu 52,00 EUR` over `Total (52,00 EUR)` and `CB 26,00 EUR` twice), which
+  reads the half; a regular price or another figure in parentheses with the
+  receipt's code (`Statt (15,00 EUR)`), whose type is asked about, though where it
+  outranks the total it is read in its place with no flag on the amount;
   and a count that is the total plus a price (`Item 13 $1.00` over
   `Total $12.00`), which reads the total. Others are read silently — a wrong
   amount with no flag on it, a refund filed as a plain purchase, or a purchase
@@ -2313,14 +2316,17 @@ warning beside it.
   leave a refund a plain purchase; a refund in parentheses with two spaces before
   the sign, or with a space against them and neither a sign nor the code inside,
   which is a plain purchase too; a refund total grouped with plain spaces in
-  parentheses that prints its tax or a unit price beside it
-  (`Summe (1 190,00 €)` over `MwSt 190,00 €`), which reads the tax, the unit price
-  or the dearest item, one over two equal items that make it, which reads one
-  item, and one over items that come to less, which reads its last groups; a
-  regular price grouped the same way that the items come to, over a total that is
-  a bare whole number (`Regulär (1 200,00 €)` over `Summe 960`), read as a credit;
-  a count and a price grouped so beside nothing but bare whole numbers
-  (`Latte (6 118 KRW) 708` over `Total 708`), read as one figure, its type asked;
+  parentheses that prints any other money beside it: its items (`Coat 734,56 €`
+  and `Boots 500,00 €` over `Total (1 234,56 €)`), which reads the dearest item,
+  its tax or a unit price (`Summe (1 190,00 €)` over `MwSt 190,00 €`), which reads
+  that, or items that come to less, which reads its last groups, so #700 stays
+  open; a discount grouped the same way (`Rabatt (1 000,00 €)`), which reads the
+  item; a count of one and its price printed so with no other money
+  (`Hotel (1 250,00 €)`), read as a credit of 1,250; a minus an invisible
+  direction mark parts from its label or its sign; a refund whose bare total
+  stands after a labelled tax over cash printed twice, under a subtotal in
+  parentheses with a space against them, which reads the cash, flagged, with
+  its type not asked;
   a refund's bare total with a minus under a signed tax (`Tax $5.67` over
   `Total -56.72`), which reads the tax; a lone price a dash joins to a Han item,
   or a
@@ -2354,8 +2360,8 @@ warning beside it.
   (`€15.01.26`), which is not read, and which, day first with dots, reads as one
   figure of money (1501.26); a run that only looks like a date and holds a whole
   price before the sign after it, with no parenthesis (`Summe 2 12,10 €`) or with
-  a tax or any other price under it (`Summe (2) 12,10 €` over
-  `MwSt 1,93 €`), which reads another figure; and a two-digit-year date printed
+  its items over it, or a tax or any other price under it (`Summe (2) 12,10 €`
+  over `MwSt 1,93 €`), which reads another figure; and a two-digit-year date printed
   year first whose day-first reading is a day that has been (`26.10.15`), which
   is read day first, under the bar. On the model lane, a model that
   reads the same wrong figure as the parser is lifted to 0.8 where the parser
