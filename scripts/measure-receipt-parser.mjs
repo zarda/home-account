@@ -477,7 +477,7 @@ const signBefore = (code, sign) => ({
 /**
  * What a receipt prints in four scripts that part a label from its figure
  * with no space: its currency, and its words for a total, an item, a discount,
- * a reference, a tax, cash and change.
+ * a reference, a tax, cash, change, a regular price or a balance, and a card.
  */
 const GLUED_SCRIPTS = [
   {
@@ -489,6 +489,8 @@ const GLUED_SCRIPTS = [
     tax: 'ภาษี',
     cash: 'เงินสด',
     change: 'เงินทอน',
+    asides: ['ปกติ', 'คงเหลือ', 'ก่อนลด'],
+    card: 'บัตร',
   },
   {
     currency: signBefore('INR', '₹'),
@@ -499,6 +501,8 @@ const GLUED_SCRIPTS = [
     tax: 'कर',
     cash: 'नकद',
     change: 'वापसी',
+    asides: ['एमआरपी', 'शेष', 'नियमित'],
+    card: 'कार्ड',
   },
   {
     currency: signBefore('ILS', '₪'),
@@ -509,6 +513,8 @@ const GLUED_SCRIPTS = [
     tax: 'מע"מ',
     cash: 'מזומן',
     change: 'עודף',
+    asides: ['יתרה', 'מחיר רגיל', 'במקום'],
+    card: 'כרטיס',
   },
   {
     currency: signBefore('USD', '$'),
@@ -519,6 +525,8 @@ const GLUED_SCRIPTS = [
     tax: 'ضريبة',
     cash: 'نقد',
     change: 'الباقي',
+    asides: ['السعر', 'الرصيد', 'قبل الخصم'],
+    card: 'بطاقة',
   },
 ];
 
@@ -1699,7 +1707,273 @@ const CLASSES = {
   purchaseHiraganaItem(any) {
     return kanaPurchase(any, HIRAGANA_ITEMS);
   },
+
+  /**
+   * A purchase in the four scripts that prints a regular price or a balance
+   * larger than its total in labelled parentheses, joined to its word with a
+   * dash, a colon or a space: beside an item, beside the total or under it.
+   */
+  purchaseDashedAside(any) {
+    const script = any.of(GLUED_SCRIPTS);
+    const w = any.printing(script.currency);
+    const list = Array.from({ length: w.int(1, 2) }, () => ({ name: w.of(script.items), price: w.price() }));
+    const total = sum(w, list);
+    const aside = `(${w.of(script.asides)}${w.of(['-', '-', ':', ' '])}${w.money(w.plus(total, w.price()))})`;
+    const lines = list.map(item => `${item.name} ${w.money(item.price)}`);
+    const last = `${w.of(script.totals)} ${w.money(total)}`;
+    return receipt(
+      w,
+      w.of([
+        () => [`${list[0].name} ${aside} ${w.money(list[0].price)}`, ...lines.slice(1), last],
+        () => [...lines, `${last} ${aside}`],
+        () => [...lines, last, aside],
+      ])(),
+      total,
+    );
+  },
+
+  /**
+   * A purchase whose total stands in a print a refund's does too, a dash that
+   * joins it to its label, its code in parentheses or a space inside them, and
+   * whose card line prints it negative.
+   */
+  purchaseDoubtfulCard(any) {
+    return doubtfulCard(doubtfulPrint(any));
+  },
+
+  /** A refund printed the same. */
+  refundDoubtfulCard(any) {
+    return asRefund(doubtfulCard(doubtfulPrint(any)));
+  },
+
+  /** A purchase that takes a discount off its items over a total in one of those prints, or joins its items to their prices with a dash. */
+  purchaseDoubtfulDiscount(any) {
+    return doubtfulDiscount(doubtfulPrint(any));
+  },
+
+  /** A refund printed the same. */
+  refundDoubtfulDiscount(any) {
+    return asRefund(doubtfulDiscount(doubtfulPrint(any)));
+  },
+
+  /** A refund whose total stands in parentheses with the receipt's code and a space inside them. */
+  refundCodeSpacedParens(w) {
+    const list = items(w, w.int(0, 2));
+    const total = list.length > 0 ? sum(w, list) : w.price();
+    const lines = list.map(item => `${item.name} ${w.bare(item.price)} ${w.currency.code}`);
+    return asRefund(receipt(w, [...lines, `Total ${codeSpacedParens(w, total)}`], total));
+  },
+
+  /** A purchase that prints its total so, its tax or a discount so, or its total again so. */
+  purchaseCodeSpacedParens(w) {
+    const money = value => `${w.bare(value)} ${w.currency.code}`;
+    const list = items(w, w.int(1, 3));
+    const subtotal = sum(w, list);
+    const lines = list.map(item => `${item.name} ${money(item.price)}`);
+    const tax = w.tax(subtotal);
+    const saving = round(Math.max(subtotal * (w.int(5, 60) / 100), 0.01), w.currency.decimals);
+    const [out, total] = w.of([
+      () => [[...lines, `Total ${codeSpacedParens(w, subtotal)}`], subtotal],
+      () => [[...lines, `Total ${money(subtotal)}`, `Card ${codeSpacedParens(w, subtotal)}`], subtotal],
+      () => [[...lines, `Tax ${codeSpacedParens(w, tax)}`, `Total ${money(w.plus(subtotal, tax))}`], w.plus(subtotal, tax)],
+      () => [[...lines, `Discount ${codeSpacedParens(w, saving)}`, `Total ${money(w.less(subtotal, saving))}`], w.less(subtotal, saving)],
+    ])();
+    return receipt(w, out, total);
+  },
+
+  /**
+   * A refund in the four scripts that prints a tax beside its sign over a
+   * total joined to its label with a dash, the total's sign printed or not.
+   */
+  refundGluedOverTax(any) {
+    const script = any.of(GLUED_SCRIPTS);
+    const w = any.printing(script.currency);
+    const total = w.price();
+    const last = w.chance(0.7) ? w.bare(total) : w.money(total);
+    return asRefund(receipt(w, [`${script.tax} ${w.money(w.tax(total))}`, `${w.of(script.totals)}-${last}`], total));
+  },
+
+  /**
+   * A purchase whose items come to a regular price or a subtotal printed in
+   * accounting parentheses, its groups of three parted by a plain space, over
+   * the smaller total a reduction leaves, the reduction printed or not.
+   */
+  purchaseGroupedSum(w) {
+    const list = Array.from({ length: w.int(2, 3) }, () => ({ name: w.of(ITEMS), price: w.chance(0.6) ? thousands(w) : w.price() }));
+    list[0].price = thousands(w);
+    const whole = sum(w, list);
+    const saving = round(whole * (w.int(5, 50) / 100), w.currency.decimals);
+    const total = w.less(whole, saving);
+    const lines = list.map(item => `${item.name} ${w.money(item.price)}`);
+    const cut = w.chance(0.5) ? [`Discount ${w.minus(saving)}`] : [];
+    return receipt(w, [...lines, `${w.of(['Was', 'Subtotal', 'Regular'])} ${spaceGrouped(w, whole)}`, ...cut, `Total ${w.money(total)}`], total);
+  },
+
+  /**
+   * A purchase of one item that prints a count of one before its price of
+   * three digits in parentheses, (1 250,00 €), and its card line negative, with
+   * no total, or a larger regular price in labelled parentheses beside it.
+   */
+  purchaseCountOfOne(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const price = round(w.int(10000, 99999) / 100, 2);
+    const { sign } = w.currency;
+    const held = `(1 ${sign === '€' ? `${w.bare(price)} €` : `${w.bare(price)} ${sign}`})`;
+    const item = `${w.of(ITEMS)} ${held}`;
+    return receipt(
+      w,
+      w.of([
+        () => [item, `Card ${w.minus(price)}`],
+        () => [`${item} (Reg ${w.money(w.plus(price, 1000 + w.price()))})`, `Total ${w.money(price)}`],
+      ])(),
+      price,
+    );
+  },
+
+  /**
+   * A purchase whose own total stands in one of the prints a refund shares and
+   * that prints a larger balance under it or a larger regular price over it,
+   * in accounting parentheses, its groups of three parted by a plain space.
+   */
+  purchaseGroupedDoubtful(any) {
+    const { w, names, money, total: last } = doubtfulPrint(any);
+    const total = w.price();
+    const held = `${w.of(names)} ${spaceGrouped(w, round(Math.max(total, 1000) * (w.int(102, 300) / 100), w.currency.decimals))}`;
+    const item = w.chance(0.3) ? [`${w.of(names)} ${money(total)}`] : [];
+    return receipt(w, w.chance(0.5) ? [...item, held, last(total)] : [...item, last(total), held], total);
+  },
+
+  /**
+   * A purchase that prints a balance or a regular price after its total, a
+   * count in parentheses before it and its sign or code after it: Total 5,00 €
+   * over Saldo (3) 11,20 €.
+   */
+  countedAside(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const money = value => w.currency.trailing(w.bare(value));
+    const total = w.price();
+    const lines = w.chance(0.5) ? [`${w.of(ITEMS)} ${money(total)}`] : [];
+    const last = `Total ${w.chance(0.7) ? money(total) : w.bare(total)}`;
+    const aside = `${w.of(['Saldo', 'Points', 'statt', 'Balance'])} (${w.count(w.int(1, 12))}) ${money(dateLikePrice(w))}`;
+    return dated(receipt(w, [...lines, last, aside], total), null);
+  },
+
+  /**
+   * A purchase that counts its items or its total in parentheses, over a saving
+   * and a total that print no sign, or paid with cash of twice the total.
+   */
+  countedOverBare(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const money = value => w.currency.trailing(w.bare(value));
+    if (w.chance(0.5)) {
+      const total = w.of([5, 10, 5, 10, 2.5, 7.5]);
+      const cash = total * 2;
+      const lines = [`${w.of(ITEMS)} (${w.count(2)}) ${money(total)}`, `Total (${w.count(2)}) ${money(total)}`];
+      return dated(receipt(w, [...lines, `Cash ${money(cash)}`, `Change ${money(w.less(cash, total))}`], total), null);
+    }
+    const price = dateLikePrice(w);
+    const saving = round(Math.max(price * (w.int(5, 60) / 100), 0.01), 2);
+    const total = w.less(price, saving);
+    return dated(
+      receipt(w, [`${w.of(ITEMS)} (${w.count(w.int(1, 12))}) ${money(price)}`, `Discount ${w.bare(saving)}`, `Total ${w.bare(total)}`], total),
+      null,
+    );
+  },
+
+  /**
+   * A purchase whose date prints its year apart, 2026 1.15, at the start of a
+   * line, and another date elsewhere: when a member joined, a lot, a best
+   * before.
+   */
+  yearSpacedBesideDate(w) {
+    const { lines, total } = styledItems(w, w.int(1, 2));
+    const date = w.date();
+    const month = w.chance(0.5) ? pad(date.month) : String(date.month);
+    const own = `${date.year} ${month}.${pad(date.day)}`;
+    const other = `${w.of(['Member since', 'Lot', 'Licence'])} ${w.dated({ ...w.date(), year: w.int(2015, 2022) }, ['yyyy-mm-dd', 'mm/dd/yyyy', 'dd.mm.yyyy', 'dd.mm.yy'])}`;
+    const out = [own, ...lines, `Total ${w.styled(total)}`];
+    return dated(receipt(w, w.chance(0.7) ? [...out, other] : [other, ...out], total), date);
+  },
+
+  /** A refund whose total printed negative stands between two bare numbers that come to it: a register and a store. */
+  refundBetweenNumbers(w) {
+    const total = w.currency.decimals === 0 ? w.roundPrice() : w.int(2, 30) * 5;
+    const first = w.int(1, total - 1);
+    const second = w.chance(0.5) ? total - first : w.int(1, 200);
+    return asRefund(
+      receipt(w, [`Register ${w.count(first)}`, `Total ${w.minus(total)}`, `Store ${w.count(second)}`], total),
+    );
+  },
 };
+
+/** Money in parentheses with the receipt's code and a space against one of them or both. */
+function codeSpacedParens(w, value) {
+  const money = w.chance(0.7) ? `${w.bare(value)} ${w.currency.code}` : `${w.currency.code} ${w.bare(value)}`;
+  return w.of([`( ${money} )`, `( ${money})`, `(${money} )`]);
+}
+
+/**
+ * The tools of a receipt whose total stands in one of the prints a purchase
+ * and a refund share: its writer, its item names, its labels for a discount,
+ * a tax and a card, how it prints money, and the total's own line.
+ */
+function doubtfulPrint(any) {
+  if (any.chance(0.5)) {
+    const script = any.of(GLUED_SCRIPTS);
+    const w = any.printing(script.currency);
+    return {
+      w,
+      names: script.items,
+      labels: { discount: script.discounts[0], tax: script.tax, card: script.card, total: script.totals[0] },
+      money: w.money,
+      minus: w.minus,
+      total: value => `${w.of(script.totals)}-${w.money(value)}`,
+      dashes: true,
+    };
+  }
+  const w = any;
+  const { code } = w.currency;
+  const coded = w.chance(0.5);
+  const money = value => (coded ? `${w.bare(value)} ${code}` : w.money(value));
+  return {
+    w,
+    names: ITEMS,
+    labels: { discount: 'Coupon', tax: 'Tax', card: 'VISA', total: 'Total' },
+    money,
+    minus: value => `-${money(value)}`,
+    total: value => `Total ${coded ? w.of([`(${w.bare(value)} ${code})`, `(${code} ${w.bare(value)})`]) : spacedParens(w, value)}`,
+    dashes: false,
+  };
+}
+
+/** Items or none, a total in one of those prints, and a card line that prints it negative. */
+function doubtfulCard({ w, names, labels, money, minus, total: last }) {
+  const list = Array.from({ length: w.int(0, 2) }, () => ({ name: w.of(names), price: w.price() }));
+  const total = list.length > 0 ? sum(w, list) : w.price();
+  return receipt(w, [...list.map(item => `${item.name} ${money(item.price)}`), last(total), `${labels.card} ${minus(total)}`], total);
+}
+
+/** Items, a discount printed negative, a tax or none, the total in one of those prints, and a card line or none. */
+function doubtfulDiscount({ w, names, labels, money, minus, total: last, dashes }) {
+  const list = Array.from({ length: w.int(1, 2) }, () => ({ name: w.of(names), price: w.price() }));
+  const subtotal = sum(w, list);
+  const saving = round(Math.max(subtotal * (w.int(5, 60) / 100), w.currency.decimals === 0 ? 1 : 0.01), w.currency.decimals);
+  const after = w.less(subtotal, saving);
+  const tax = w.chance(0.3) ? w.tax(after) : 0;
+  const total = w.plus(after, tax);
+  const joined = dashes && w.chance(0.4);
+  return receipt(
+    w,
+    [
+      ...list.map(item => `${item.name}${joined ? '-' : ' '}${money(item.price)}`),
+      `${labels.discount} ${minus(saving)}`,
+      ...(tax > 0 ? [`${labels.tax} ${money(tax)}`] : []),
+      joined && w.chance(0.5) ? `${labels.total} ${money(total)}` : last(total),
+      ...(w.chance(0.3) ? [`${labels.card} ${w.chance(0.5) ? minus(total) : money(total)}`] : []),
+    ],
+    total,
+  );
+}
 
 /** A price whose whole part could be a month and its cents a two-digit year. */
 function dateLikePrice(w) {
