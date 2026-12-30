@@ -43,7 +43,7 @@ import { CurrencyChoiceSessionService } from './currency-choice-session.service'
 import { AnalyticsService } from './analytics.service';
 import { createMockUser } from './testing/mock-auth.service';
 import { createCategory, createRecurring, createTransaction } from './testing/test-data';
-import { REVIEW_AMOUNT_CONFIDENCE } from '../utils/receipt-consolidation';
+import { REVIEW_AMOUNT_CONFIDENCE } from '../../models/import-history.model';
 import { MODEL_INCOME_GRADE } from '../utils/receipt-extraction.utils';
 import {
   CategorizedImportTransaction,

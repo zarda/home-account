@@ -1,8 +1,8 @@
 import {
   consolidateReceiptItems,
   formatReceiptItemLines,
-  REVIEW_AMOUNT_CONFIDENCE,
 } from './receipt-consolidation';
+import { REVIEW_AMOUNT_CONFIDENCE } from '../../models/import-history.model';
 import { MultiImageExtractedTransaction } from '../services/gemini.service';
 import { MODEL_INCOME_GRADE } from './receipt-extraction.utils';
 

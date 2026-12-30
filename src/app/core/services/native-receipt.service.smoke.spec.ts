@@ -22,7 +22,7 @@ import {
   UNCATEGORIZED_CATEGORY_CONFIDENCE,
   UNRESOLVED_CATEGORY_CONFIDENCE,
 } from '../utils/categorization.utils';
-import { REVIEW_AMOUNT_CONFIDENCE } from '../utils/receipt-consolidation';
+import { REVIEW_AMOUNT_CONFIDENCE } from '../../models/import-history.model';
 import { MODEL_READ_GRADE } from '../utils/receipt-amount-grade.utils';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();

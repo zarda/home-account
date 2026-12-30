@@ -21,7 +21,7 @@ import {
   DEFAULT_VISION_MODEL,
 } from '../config/ai-models';
 import { AI_PREFERENCES_SCHEMA_VERSION } from '../config/ai-model-migrations';
-import { REVIEW_AMOUNT_CONFIDENCE } from '../utils/receipt-consolidation';
+import { REVIEW_AMOUNT_CONFIDENCE } from '../../models/import-history.model';
 import { MODEL_INCOME_GRADE } from '../utils/receipt-extraction.utils';
 
 const PREFERENCES_STORAGE_KEY = 'homeaccount_ai_preferences';

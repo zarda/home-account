@@ -9,7 +9,7 @@ import { TranslationService } from './translation.service';
 import { VisionOCRResult } from '../plugins/vision-ocr.plugin';
 import { AppleReceiptExtraction } from '../plugins/apple-intelligence.plugin';
 import { Category, VERIFY_FIELD_THRESHOLD } from '../../models';
-import { REVIEW_AMOUNT_CONFIDENCE } from '../utils/receipt-consolidation';
+import { REVIEW_AMOUNT_CONFIDENCE } from '../../models/import-history.model';
 
 describe('NativeReceiptService', () => {
   let service: NativeReceiptService;
