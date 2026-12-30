@@ -57,6 +57,7 @@ import { FocusMonitor } from '@angular/cdk/a11y';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NavigationStart, Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -80,6 +81,7 @@ import { CurrencyService } from './core/services/currency.service';
 import { GroundingHistoryService } from './core/services/grounding-history.service';
 import { HouseholdService } from './core/services/household.service';
 import { InsightSnapshotService } from './core/services/insight-snapshot.service';
+import { OfflineQueueProcessorService } from './core/services/offline-queue-processor.service';
 import { PAGE_RELOAD } from './core/services/page-reload';
 import { NotificationService } from './core/services/notification.service';
 import { keptDeletesKey } from './core/services/pending-delete-store';
@@ -87,7 +89,9 @@ import { PendingDeleteService } from './core/services/pending-delete.service';
 import { ReceiptAttemptService } from './core/services/receipt-attempt.service';
 import { ShareIntakeService } from './core/services/share-intake.service';
 import { STORED_DATA_KINDS } from './core/services/stored-data.service';
+import { ShareStashStore } from './core/services/share-stash.store';
 import { TagSuggestionService } from './core/services/tag-suggestion.service';
+import { TransactionService } from './core/services/transaction.service';
 import { type SupportedLocale, TranslationService } from './core/services/translation.service';
 import {
   CATALOGS,
@@ -102,6 +106,7 @@ import {
   provideProviderStandIn,
   storeStandInKey
 } from './core/services/testing';
+import { ImportWizardComponent } from './features/ai/import/import-wizard/import-wizard.component';
 import { TransactionFormComponent } from './features/transactions/transaction-form/transaction-form.component';
 import { LOST_SHARE_STORAGE_KEY } from './core/utils/lost-share.utils';
 import { DEFAULT_USER_PREFERENCES } from './models';
@@ -1470,6 +1475,73 @@ describe('the route table: the guard on every move, titles, arrivals and section
       expect(segment('income')!.querySelector('.verify-flag'))
         .withContext('nothing was answered: the flag still stands')
         .not.toBeNull();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "opens a stored row's form from a drain's View pressed on a wizard whose review holds a share, and the wizard on that share only once the reader leaves /transactions",
+    async () => {
+      const client = await bringOnline('view-over-held-share');
+      configure(client);
+      const router = TestBed.inject(Router);
+      const stash = TestBed.inject(ShareStashStore);
+      let waiting = 0;
+      spyOn(stash, 'count').and.callFake(async () => waiting);
+      spyOn(stash, 'consume').and.callFake(async () => {
+        const taken = waiting;
+        waiting = 0;
+        return Array.from({ length: taken }, () => ({
+          id: 'view-over-held-share', name: 'held-share.png', type: 'image/png', blob: new Blob(['x'], { type: 'image/png' }), receivedAt: Date.now()
+        }));
+      });
+      const id = await TestBed.inject(TransactionService).addTransaction({
+        type: 'expense',
+        amount: 6.4,
+        currency: 'USD',
+        categoryId: 'food',
+        description: 'Corner Bakery',
+        date: new Date()
+      });
+      const where = (): string => `router at ${router.url}, ${waiting} waiting, ${TestBed.inject(MatDialog).openDialogs.length} dialogs`;
+      const wizard = (): ImportWizardComponent | null =>
+        harness?.fixture.debugElement.query(By.directive(ImportWizardComponent))?.componentInstance ?? null;
+      await open('/import/file', 'app-file-dropzone');
+      wizard()!.extractedTransactions.set([{
+        id: 'held-row',
+        description: 'Held Review',
+        amount: 12.5,
+        currency: 'USD',
+        date: new Date(),
+        type: 'expense',
+        suggestedCategoryId: 'other_expense',
+        categoryConfidence: 0.9,
+        isDuplicate: false,
+        selected: true
+      }]);
+      waiting = 1;
+      await harness!.navigateByUrl('/import/file?source=share');
+      await waitFor('the notice that the share waits', () => !!document.querySelector('.snackbar-info'), 15000, where);
+
+      TestBed.inject(OfflineQueueProcessorService)['openRow'](id, client.uid);
+      const form = (): HTMLElement | null => document.querySelector<HTMLElement>('mat-dialog-container app-transaction-form');
+      await waitFor("the row's form, open", () => !!form()?.querySelector('button.submit-button'), 15000, where);
+      expect(form()!.querySelector<HTMLInputElement>('input[formcontrolname="description"]')?.value)
+        .withContext('the row the form opened on')
+        .toBe('Corner Bakery');
+      expect(router.url).withContext('the page under the form').toBe('/transactions');
+      expect(waiting).withContext('the share, still at its source').toBe(1);
+
+      await closeEveryDialog();
+      await harness!.navigateByUrl('/dashboard');
+      await waitFor(
+        'the wizard, open on the share',
+        () => router.url === '/import/file' && wizard()?.selectedFiles().map(file => file.name).join() === 'held-share.png',
+        15000,
+        where
+      );
+      expect(waiting).withContext('the share, taken').toBe(0);
+      TestBed.inject(MatSnackBar).dismiss();
     },
     CASE_TIMEOUT
   );
