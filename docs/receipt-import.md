@@ -391,10 +391,12 @@ reads the same file from source and grades with the lane's own function
 ([testing.md](testing.md)). For that the module imports three files and no
 other: the parser, and two model files that take nothing but types from what
 they import. The 0.5 of a dispute is `REVIEW_AMOUNT_CONFIDENCE`, which stands
-beside the review bar in `src/app/models/import-history.model.ts`;
-`receipt-consolidation.ts`, which stamps the same 0.5 on a guessed amount,
-exports it again. The type's verdict, below, stays in the service
-([ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)).
+beside the review bar in `src/app/models/import-history.model.ts`, the one
+file that exports it; `receipt-consolidation.ts`, which stamps the same 0.5 on
+a guessed amount, reads it from there. The type's verdict, below, stays in the
+service
+([ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md),
+[ADR 0327](ADR/0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md)).
 
 A date the model could not read is graded 0; one it read is graded 0.8 and
 never lower, because anything under the 0.7 bar would have the read date
@@ -404,8 +406,25 @@ replaced with today
 None of these grades, nor the parser's own on the regex lane, is a confidence
 any model reported: they are the device's policy, set by the evidence tier, a
 demotion and whether the two readers agree. So a device row's doubted amount
-says *Double-check this amount — the scan could not read it for certain*, with
-no percentage, on the review card and in the form, as the type's flag does. The
+quotes no percentage, on the review card or in the form, as the type's flag
+does not. Where the text parser's own reading is the one shown, the regex lane,
+the flag says what made the parser demote it. The reason is `amountDemotion`,
+carried on the row as `fieldDoubt.amount`, and each sentence follows
+*Double-check this amount —*:
+
+| Reason | What the parser met | The flag says |
+|---|---|---|
+| `tender` | a larger figure set aside as the cash handed over | *a larger figure was read as the cash handed over, not the total* |
+| `aside` | a figure in parentheses, passed over or read | *the scan could not tell whether a figure printed in parentheses is the total* |
+| `count` | a larger whole number taken for a count or a code | *a larger whole number was read as a count or a code, not the total* |
+| `discount` | a discount beside two figures, of which either may be read | *the scan could not tell whether the figure before a discount or the one after it is the total* |
+| `unmarked` | a figure with no currency mark, passed over or read | *the scan could not tell whether a figure printed with no currency mark is the total* |
+
+A demotion has one reason, the first that applies. A device amount with none
+says *Double-check this amount — the scan could not read it for certain*. So
+does every total the model lane doubts, whether the two readers disagree or
+share a total the parser demoted
+([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md)). The
 form says the same of a doubted date. On the card a doubted device date keeps
 the assumed-date wording instead, because the import dates every grade under
 the bar today (see *Failure surfacing*). A cloud reader's flag quotes a
@@ -425,7 +444,11 @@ A reason leaves with its grade: when the amount or the date is answered on
 the card, or a split or a merge drops the amount's grade, that field's
 `fieldDoubt` reason goes too (`withoutFieldDoubt`), and the other field's
 stays
-([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)). The converter marks a row the device read, `readOnDevice`, from its
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
+In the form, an amount other than the scan's drops the amount's grade and
+reason, whichever reader scanned it, and the date keeps its own; the same
+figure written another way, `12.00` over 12, keeps them
+([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md)). The converter marks a row the device read, `readOnDevice`, from its
 `source`, and the form reads the scan's own `source`
 ([ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)).
 
@@ -1726,13 +1749,13 @@ refund named for one of the goods lands on `other_income`. Pages, not the
 launch, start the category listener, so a drain can run before the account's
 categories have loaded; the grader then reads the shipped catalogue until they
 have, rather than an empty list that shows no side for any id. The drain can
-ask about the type only after it has written the row, and does so in its
+ask for a second look only after it has written the row, and does so in its
 notice (below). The flag itself has no surface here, the grade is never
 written, and the drain writes no success record, so its flags reach neither
 Import History's counts nor analytics
 ([ADR 0162](ADR/0162-a-refund-read-on-the-device-is-filed-as-income-and-the-review-asks-about-it.md),
 [ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md),
-[ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md)).
+[ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
 
 **A drain waits for its account's providers.** Before it opens its attempt
 or hands the photo on, the drain asks the strategy whether the cloud providers
@@ -1935,9 +1958,9 @@ time, and the ledger writes for whoever is signed in when it is called. So
 the owner is compared with the account signed in again once the read has
 answered, before each row's check and each row's write (which is also its
 photo's upload), before the bare rewrite of a row whose photo was refused,
-after the last row before the `completed` mark, and before the notice. Once
-the owner has gone, by a sign-out or another account's sign-in, nothing more
-is asked or written: the entry goes back to `pending` with no notice and no
+after the last row before the `completed` mark, and before what the try did
+is filed for the notice. Once the owner has gone, by a sign-out or another
+account's sign-in, nothing more is asked or written: the entry goes back to `pending` with no notice and no
 try spent, and no success or failure is filed for the attempt. Rows that
 landed while the owner was still signed in stay in the owner's ledger, and
 on the owner's next drain the receipt is read again and each of them is
@@ -1948,32 +1971,79 @@ after its owner left is handed back as pending like one that answers, with
 no try spent, no notice and no failure record
 ([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)).
 
-One notice per receipt says how it went: *{n} transactions imported* when
-everything landed, and *{n} transactions imported, {m} skipped* when anything
-did not. A row the ledger refused and a photo it refused are both "did not
-land", and the skipped figure is the two together — the drain runs unattended,
-so a second toast for the losses would arrive with nothing to click and no way
-to tell which receipt it belonged to.
+**One notice says what a drain did.** The receipts one sync hands over are one
+pass. Each is counted in as it is handed over, before anything is awaited, and
+out as its try settles, and the notice is made when the last of them ends. A
+second sync that hands receipts over while a pass is open joins it. The notice
+says these parts, in this order, and only the ones there are:
 
-**A receipt that could not be imported says so.** The drain itself raises an
-error notice, on a reconnect as on a press, whatever page is open. While
-tries are left it is `import.queuedReceiptNotImported`: *A queued receipt
-couldn't be imported. It stays in the queue for another try.* On the failure
-that spends the last of the three (`MAX_RETRY_COUNT`, against the count the
-entry held before the try) it is `import.queuedReceiptGivenUp`: *A queued
-receipt couldn't be imported after 3 tries. Scan it again.* Each is up for
-7 s, being two sentences. It says *imported* and not *read* because one path
-takes a read that found nothing, a read that threw, and rows the ledger
-refused after a good read. It is raised only when the failed mark landed, so
-not for an entry **Clear Queue** took while it was being read, nor for one
-handed back as pending, which has failed at nothing. And it is raised only
-to the receipt's owner: the account is asked about again once the mark is
-recorded, and an owner who leaves while it is being written keeps the mark
-and is told nothing. A read that ends after its owner left, with rows, with
-none or by throwing, is handed back as pending instead, as above
-([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
+| Part | Key | In en |
+|---|---|---|
+| the rows imported | `settings.transactionsImported` | *4 transactions imported* |
+| with rows the ledger refused | `settings.transactionsImportedPartial` | *2 transactions imported, 1 skipped* |
+| photos past the image limit | `import.importPhotosSkipped` | *The transactions were saved, but 2 receipt photos were not attached — image storage limit reached* |
+| photos whose upload was refused | `import.importPhotosFailed` | *The transactions were saved, but 1 receipt photo could not be uploaded. You can attach it from the transaction.* |
+| photos whose only rows were skipped | `import.drainedPhotosNoRow` | *1 receipt photo was not attached, as its transaction was skipped.* |
+| rows the reader doubted | `import.drainedRowsToCheck` | *2 rows need a second look.* |
+| receipts that failed with tries left, nothing in | `import.drainedReceiptsStay` | *1 queued receipt couldn't be imported. It stays in the queue for another try.* |
+| the same, partly in | `import.drainedReceiptsPartlyStay` | *1 queued receipt was partly imported and couldn't be finished. It stays in the queue for another try.* |
+| both of those together | `import.drainedReceiptsUnfinishedStay` | *2 queued receipts couldn't be fully imported. They stay in the queue for another try.* |
+| receipts out of tries, nothing in | `aiPage.queueOutOfTries` | *1 queued receipt couldn't be imported after 3 tries. Scan it again.* |
+| receipts out of tries, partly in | `aiPage.queuePartlyOutOfTries` | *1 queued receipt was partly imported and couldn't be finished after 3 tries. Check its transactions against the receipt and add what is missing.* |
 
-**A receipt that half landed says how many of its transactions are in.** The
+A receipt that landed counts every row it has in the ledger, an earlier
+drain's among them; one that failed counts only the rows this pass wrote. The
+skipped figure is rows alone. What is said of a receipt is how its last try in
+the pass ended, so one that failed and then landed is said as landed
+([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
+
+| What the pass did | Tone | Action |
+|---|---|---|
+| any receipt failed | error | none |
+| none failed, a row needs a second look | info | **View** |
+| none failed or doubted, a row or a photo was left out | info | none |
+| otherwise | success | none |
+
+It stays up its tone's length and two seconds for each sentence past the
+first: 5 s for an import with rows to check.
+
+**A row needs a second look where the reader doubted it**: its type is flagged,
+its amount is graded under the 0.7 bar, or its date could not be trusted and was
+set to the moment of the drain. A row doubted in several ways is one row, and a
+row the ledger refused is none. Every income row counts, since a reader's income
+is always graded under the bar. *View* opens the first on
+`/transactions?tx=`, for the account whose receipts they were and no other, and
+when the form closes, focus goes to that row
+([accessibility.md](accessibility.md)).
+
+**A hung read holds the notice for 30 s at most.** At `DRAIN_NOTICE_CAP_MS`
+what is in is said, and the pass takes no more receipts. What the rest come to
+is said in a second notice when the last of them ends, or one more cap after
+the first late result where one never does. A pass with nothing to say yet
+says nothing at its cap.
+
+**A replay asks again, a failing receipt does not.** A doubted row found
+already in the ledger is counted again when its receipt lands, since the
+failure before it had no *View*. While the receipt keeps failing, each of its
+rows is asked about once, until the app is reloaded.
+
+**A receipt that could not be imported says so**, on a reconnect as on a press,
+whatever page is open, in the pass's one error notice. *Couldn't be imported*
+and not *read*, because one path takes a read that found nothing, a read that
+threw, and rows the ledger refused after a good read. It counts as out of tries
+on the failure that spends the last of the three (`MAX_RETRY_COUNT`, against
+the count the entry held before the try). It is counted only when the failed
+mark landed, so not for an entry **Clear Queue** took while it was being read,
+nor for one handed back as pending, which has failed at nothing. Where Clear
+Queue has emptied the queue by the time the notice is made, nothing is said to
+stay in it. And it is said only to the receipt's owner: each account's receipts
+are tallied apart, and only the tally of the account signed in when the notice
+is made is said. A read that ends after its owner left, with rows, with none or
+by throwing, is handed back as pending instead, as above
+([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md),
+[ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
+
+**A receipt that half landed is told apart from one with nothing in.** The
 drain keeps the count of the receipt's rows in the ledger as each one lands
 or is found there, the rows an earlier try wrote among them. A try counts
 only once it reaches the ledger, so the count is also written to the queue
@@ -1981,24 +2051,16 @@ entry, as `landed`, with the `failed` mark and with a hand-back made after
 rows landed; the entry keeps the larger of what it held and what it is
 handed. A try whose read threw or found nothing counts none itself and
 stands on the stored count, so a receipt whose first try landed two rows
-and whose last two failed at the read is still told of the two. A failure
-with the larger of the two counts above zero says it, in place of the two
-sentences above:
-
-| The failure | The notice |
-|---|---|
-| tries are left | `import.queuedReceiptPartlyImported`, *1 transaction from a queued receipt was imported, but the receipt couldn't be finished. It stays in the queue for another try.* |
-| it spends the last try | `import.queuedReceiptPartlyGivenUp`, *2 transactions from a queued receipt were imported, but the receipt couldn't be finished after 3 tries. Check them against the receipt and add what is missing.* |
-
-Both are error notices, up 7 s, and are raised under the rules of the
-paragraph above: only when the failed mark landed, and only to the
-receipt's owner. *Couldn't be finished* covers both ways of getting here: a
-row the ledger did not take after others landed, and a `completed` mark
-that threw after every row landed. The last-try sentence does not say *Scan
-it again*, as the plain one does: a new scan is a new queue entry whose
-rows get ids of their own, so it would write the landed rows a second time.
-The next try of the same entry writes only what is missing, and its notice
-then counts every row ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+and whose last two failed at the read is still said to be partly in. The
+larger of the two counts, above zero, chooses the *partly imported* sentence;
+the number of its rows is not said. *Couldn't be finished* covers both ways of
+getting here: a row the ledger did not take after others landed, and a
+`completed` mark that threw after every row landed. Out of tries, that sentence
+does not say *Scan it again*, as the plain one does: a new scan is a new queue
+entry whose rows get ids of their own, so it would write the landed rows a
+second time. The next try of the same entry writes only what is missing, and
+its notice then counts every row
+([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 **A hand-back that throws spends no try.** Every return of an entry to
 `pending` goes through one helper in the drain. Where that write to the
@@ -2010,8 +2072,8 @@ which does charge it one. A `failed` mark whose own write throws is logged
 the same way, and says nothing, since the entry did not move. A mark that
 was written answers true whatever follows it: the recount of the badge
 after the write is caught and logged inside `updateImageStatus`, so its
-throw is not taken for a mark that was not written and the receipt's notice
-is still raised.
+throw is not taken for a mark that was not written and the receipt is still
+counted in the notice.
 
 **A failure with no message is charged a try like any other.**
 `updateImageStatus` charges a try for every write that is handed a reason,
@@ -2019,23 +2081,6 @@ an empty one included, and stores an empty one as `Unknown error`; the
 drain itself names an error whose message is empty before it hands it over.
 Only a write with no reason at all, a hand-over or a hand-back, charges
 none ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
-
-**The notice asks about a type its reader doubted.** Where a row that landed
-carries a type grade under the 0.7 bar, the imported sentence is followed by the
-question the review card and the form ask, `import.verifyType`: *1 transaction
-imported. Double-check income or expense — the scan could not tell a purchase
-from a refund for certain*. The two are joined with the language's own stop, and
-the question follows the skipped count where there is one. It is said once a
-receipt, however many rows were doubted, and a row the ledger refused is not
-counted. Every income row asks, since a reader's income is always graded under
-the bar, and so does an expense the print argued with. A notice that asks is an
-info notice and stays up 3 s and 2 s more for each sentence past its first,
-counted in the joined text (`countSentences`): 5 s in English and Traditional
-Chinese, and 7 s in Japanese, where the question is two sentences. It names no
-row and has nothing to press but *Close*; of several receipts drained together
-each raises its own notice in the place of the one before, so a question can be
-gone before it is read; and a replay of a landed receipt asks again
-([ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md)).
 
 **A queued receipt keeps its photo.** The drain plans the attachment the way
 the wizard does, over the rows the reader produced and through the same
@@ -2045,7 +2090,8 @@ first pass opened rather than a second one. A plan belongs to a row by what
 the reader said about the photo, but a refusal is only known at the write: if
 the row the plan names is the one the ledger refuses, the photo moves to the
 next row of the same receipt that was given none. A plan no row consumed is
-counted as a skipped photo, exactly as a quota or upload refusal is.
+said in the drain's notice as a photo not attached because its transaction was
+skipped, beside the ones a quota or an upload refused.
 
 **A queue closed for an upgrade says so.** When another tab opens a newer
 database version this tab closes its handle and cannot reopen at the old one,
@@ -2093,23 +2139,21 @@ warning beside it.
   imported with a connection get the review card — the field corrections, the
   date question, the duplicate verdict — while a capture kept offline is
   written unattended and corrected in the ledger afterwards, like any other
-  transaction. Of what the reader doubted, only the type is said, in the
-  receipt's notice, which does not name the row.
-- **Several receipts drained together show one notice at a time.** Each
-  notice replaces the one before, a failure's as well as a success's, so of
-  three failures only the last may be read; the card's count is what stays. A
-  drain's notice also takes the place of a waiting delete's *Undo*, which
-  makes that delete real
+  transaction. Of what the reader doubted, the drain's notice says how many rows
+  want a second look and opens the first. It does not say which field was
+  doubted, or mark the other rows.
+- **A drain can say two notices, and either ends an *Undo*.** A receipt still
+  being read after 30 s is said in a notice after the first. A drain's notice
+  also takes the place of a waiting delete's *Undo*, which makes that delete
+  real
   ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
-  A receipt that failed after some of its rows landed no longer says the
-  sentence of one of which nothing did: it says how many of its
-  transactions were imported (`import.queuedReceiptPartlyImported`), and
-  out of tries it is counted apart (`aiPage.queuePartlyOutOfTries`)
-  ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+  Where a receipt failed the notice has no *View*, so its rows to check are
+  only counted until the receipt lands
+  ([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
 - **The drain's skipped figure is a count, not a list.** The notice says how
-  many rows and photos did not land, never which, and it is not replay-stable:
-  a later pass cannot see a photo an earlier pass dropped, so it reports one
-  fewer than the first did.
+  many rows were skipped and how many photos did not attach and why, never
+  which, and it is not replay-stable: a later pass cannot see a photo an
+  earlier pass dropped, so it says one fewer than the first did.
 - **A refund a cloud model calls a purchase lands as a purchase.** Every receipt
   prompt asks which way the money moved, but the cloud has one reader: nothing
   reads the paper behind its answer, and a purchase carries no type grade, so
