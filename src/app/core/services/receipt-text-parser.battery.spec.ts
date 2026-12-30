@@ -391,6 +391,8 @@ const ISSUE_701: readonly Row[] = [
   ['C229', 'Shop\nRef 2025 1.10\nTotal 1.10', 'purchase', 1.1, '1.1 0.5 debit 0', '='],
   ['C230', 'Shop\nKaffee (2) 12,10 €\nYou saved 2,10 €\nTotal 10,00 €', 'purchase', 10, '10 0.8 debit 0', '='],
   ['C231', 'Shop\nSumme (2) 12,10 €\nMwSt 1,93 €', 'purchase', 12.1, '1.93 0.8 debit 0', '='],
+  ['C232', '店\n小計\n消費税\n合計\n現金 ¥1,000\nお釣り ¥462\n·499\n·39\n·538', 'purchase', 538, '538 0.6 tender debit 0', '='],
+  ['C233', 'Shop\nTotal $20.00\nTax $8.00\n·12\n·3', 'purchase', 20, '12 0.6 tender debit 0', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */

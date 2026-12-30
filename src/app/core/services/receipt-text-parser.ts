@@ -379,6 +379,8 @@ const WORD_AFTER = /^(?:\p{L}*\s|[^\s\d\p{L}\p{Sc}])(?:[^\d\p{L}\p{Sc}]|\d+(?:[.
 /** One half of a time: the 14 and the 32 of 14:32. */
 const CLOCK_BEFORE = /\d:$/u;
 const CLOCK_AFTER = /^:\d/u;
+/** One middle dot, at the start of the line or after a space, right before a figure. */
+const MIDDLE_DOT_BEFORE = /(?:^|\s)\u00B7$/u;
 
 /** What a credit mark on the total is worth: typography, never a word. */
 const CREDIT_MARK_GRADE = 0.5;
@@ -426,6 +428,11 @@ interface AmountCandidate {
   mayBeTotal: boolean;
   /** One half of a time, the 14 or the 32 of 14:32. */
   clock: boolean;
+  /**
+   * Led by one middle dot glued to it (·538), which is what a recogniser
+   * returns for the yen sign of a price column, and what a list's bullet is.
+   */
+  dotted: boolean;
   /** The line it is printed on, counting from the first. */
   row: number;
   /**
@@ -937,7 +944,8 @@ function tenderedDemotion(
     const bare = repeated ? [] : [...unmarked, ...counts];
     return (
       largestOf(printedBefore(rest, [...unmarked, ...counts.filter(c => !pairable.includes(c))])) ??
-      largestOf(printedBefore(bare, bare))
+      largestOf(printedBefore(bare, bare)) ??
+      dottedTotal(pick, rest, bare)
     );
   }
   const largestX = bestX.value;
@@ -951,6 +959,31 @@ function tenderedDemotion(
     return printedAfter ? bestX : (printedBefore ?? bestX);
   }
   return around.length === ofLargestX.length ? printedBefore : undefined;
+}
+
+/**
+ * The total of a receipt whose price column was read apart from its labels,
+ * each currency sign of it a middle dot (·538 under Cash ¥1,000 and Change
+ * ¥462). A middle dot is a bullet or a leader as often as a sign, so it is
+ * taken for one only by the cash: the largest figure one leads is what the
+ * cash less the change printed after it leaves.
+ */
+function dottedTotal(
+  cash: AmountCandidate,
+  marked: AmountCandidate[],
+  bare: AmountCandidate[],
+): AmountCandidate | undefined {
+  const largest = largestOf(bare.filter(c => c.dotted));
+  const works =
+    largest !== undefined &&
+    marked.some(
+      change =>
+        change.at > cash.at &&
+        !change.credit &&
+        !change.aside &&
+        Math.abs(largest.value + change.value - cash.value) <= TENDER_SUM_TOLERANCE,
+    );
+  return works ? largest : undefined;
 }
 
 /**
@@ -1183,6 +1216,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
           count: false,
           mayBeTotal: WORD_AFTER.test(after),
           clock,
+          dotted: MIDDLE_DOT_BEFORE.test(before),
           row,
         },
         start: match.index,

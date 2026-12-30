@@ -1419,6 +1419,93 @@ const CLASSES = {
     return receipt(w, [`${label} ${w.count(w.int(1, 999))}`, ...item, `Total ${w.money(total)}`], total);
   },
 
+  /**
+   * A purchase paid in cash as a recogniser returns two columns: the labels
+   * first, the cash and the change beside their signs, and then the price
+   * column, each sign of it read as a middle dot. A subtotal and a tax or none.
+   */
+  signsAsDots(w) {
+    const list = items(w, w.int(1, 3));
+    const subtotal = sum(w, list);
+    const tax = w.chance(0.5) ? w.tax(subtotal) : 0;
+    const total = w.plus(subtotal, tax);
+    const cash = w.noteOver(total);
+    const before = value => `${w.currency.sign}${w.bare(value)}`;
+    const column = [...list.map(item => item.price), ...(tax > 0 ? [subtotal, tax] : []), total];
+    return receipt(
+      w,
+      [
+        ...list.map(item => item.name),
+        ...(tax > 0 ? ['Subtotal', 'Tax'] : []),
+        'Total',
+        `Cash ${before(cash)}`,
+        `Change ${before(w.less(cash, total))}`,
+        ...column.map(value => `·${w.bare(value)}`),
+      ],
+      total,
+    );
+  },
+
+  /**
+   * A purchase whose list is bulleted with middle dots, each glued to the
+   * line's count or its code or set apart from its name, over a total that is
+   * round now and then, paid in cash or not.
+   */
+  bulletedItems(w) {
+    const list = Array.from({ length: w.int(1, 3) }, () => ({ name: w.of(ITEMS), price: w.chance(0.5) ? w.roundPrice() : w.price() }));
+    const total = sum(w, list);
+    const lines = list.map(item =>
+      w.chance(0.3)
+        ? `· ${item.name} ${w.money(item.price)}`
+        : `·${w.count(w.chance(0.6) ? w.int(1, 40) : w.int(100, 9999))} ${item.name} ${w.money(item.price)}`,
+    );
+    const cash = w.noteOver(total);
+    const paid = w.chance(0.5) ? [`Cash ${w.money(cash)}`, `Change ${w.money(w.less(cash, total))}`] : [];
+    return receipt(w, [...lines, `Total ${w.money(total)}`, ...paid], total);
+  },
+
+  /**
+   * A purchase with a column of bulleted whole numbers that are no money, the
+   * points, the table and the guests among them, over or under its money, its
+   * item printed or not. Half of the time one of them and what is saved, taxed
+   * or charged add up to the total.
+   */
+  bulletedNumbers(w) {
+    const total = w.chance(0.7) ? w.roundPrice() : w.price();
+    const share = total * (w.int(5, 60) / 100);
+    const price = w.chance(0.5) ? round(Math.max(share, 1), w.currency.decimals) : Math.max(Math.round(share), 1);
+    const item = w.chance(0.5) ? [`${w.of(ITEMS)} ${w.money(total)}`] : [];
+    const lines = [...item, `Total ${w.money(total)}`, `${w.of(['Saved', 'Tax', 'Card fee'])} ${w.money(price)}`];
+    const column = Array.from({ length: w.int(2, 5) }, () => `·${w.count(w.int(1, 999))}`);
+    const rest = w.less(total, price);
+    if (w.chance(0.5) && Number.isInteger(rest) && rest > 0) {
+      column.splice(w.int(0, column.length), 0, `·${w.count(rest)}`);
+    }
+    return receipt(w, w.chance(0.5) ? [...lines, ...column] : [...column, ...lines], total);
+  },
+
+  /**
+   * A purchase that leads from each label to its figure with middle dots, the
+   * figures printed with their signs, with none, or with one on the total
+   * alone, paid in cash or not.
+   */
+  dottedLeaders(w) {
+    const list = items(w, w.int(1, 3));
+    const total = sum(w, list);
+    const cash = w.noteOver(total);
+    const shape = w.int(0, 2);
+    const leader = (label, text) => `${label} ${'·'.repeat(w.int(1, 6))}${w.chance(0.5) ? ' ' : ''}${text}`;
+    const money = value => (shape === 0 ? w.money(value) : w.bare(value));
+    const paid = w.chance(0.5)
+      ? [leader('Cash', shape === 2 ? w.money(cash) : money(cash)), leader('Change', shape === 2 ? w.money(w.less(cash, total)) : money(w.less(cash, total)))]
+      : [];
+    return receipt(
+      w,
+      [...list.map(item => leader(item.name, money(item.price))), leader('Total', shape === 2 ? w.money(total) : money(total)), ...paid],
+      total,
+    );
+  },
+
   /** A refund whose total prints its minus glued to a katakana label. */
   refundKatakanaLabel(any) {
     return kanaRefund(any, ['トータル', 'ゴウケイ', 'ヘンキン'], KATAKANA_ITEMS);

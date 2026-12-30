@@ -2201,7 +2201,7 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
-      it('reads the cash of the Japanese receipt as the device returns it, its price column after its labels and each yen sign of that column a middle dot, the known gap', () => {
+      it('reads the total of the Japanese receipt as the device returns it, its price column after its labels and each yen sign of that column a middle dot, graded under the bar', () => {
         const text = [
           'セブン-イレブン',
           '渋谷道玄坂二丁目店',
@@ -2224,18 +2224,38 @@ describe('parseReceiptOcrText', () => {
           '·39',
           '·538',
         ].join('\n');
-        const result = parseReceiptOcrText(text);
-        expect(result).toEqual(
+        expect(parseReceiptOcrText(text)).toEqual(
           jasmine.objectContaining({
-            amount: 1000,
-            amountConfidence: 0.8,
+            amount: 538,
+            amountConfidence: 0.6,
+            amountDemotion: 'tender',
             currency: 'JPY',
             direction: 'debit',
             directionConfidence: 0,
             dateConfidence: 0.9,
           }),
         );
-        expect(result.amountDemotion).toBeUndefined();
+      });
+
+      it('takes a middle dot before a figure for a currency sign only where the cash less the change is the largest figure one leads', () => {
+        const cases: [text: string, amount: number][] = [
+          ['店\n現金 ¥1,000\nお釣り ¥462\n·499\n·39', 1000],
+          ['店\n現金 ¥1,000\nお釣り ¥462\n·538\n·740', 1000],
+          ['店\n現金 ¥1,000\nお釣り ¥462\n··538', 1000],
+          ['店\n現金 ¥1,000\nお釣り ¥462\n· 538', 1000],
+          ['Shop\nTea $20.00\nTotal $20.00\nTax $8.00\n·12\n·3', 20],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.8 }));
+        }
+      });
+
+      it('reads a bulleted number as the total where it and a figure printed after a round total come to it, graded under the bar, the cost', () => {
+        expect(parseReceiptOcrText('Shop\nTotal $20.00\nTax $8.00\n·12\n·3')).toEqual(
+          jasmine.objectContaining({ amount: 12, amountConfidence: 0.6, amountDemotion: 'tender' }),
+        );
       });
 
       it("reads a size on a priced line as a copy of a refund's total, the known gap", () => {
