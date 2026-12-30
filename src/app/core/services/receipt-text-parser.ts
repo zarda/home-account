@@ -402,13 +402,18 @@ interface AmountCandidate {
   aside: boolean;
   /**
    * A whole number printed bare beside money on its line: a count, a size or
-   * a code (the 24 of Pack of 24 $5.00).
+   * a code (the 24 of Pack of 24 $5.00). Money in labelled parentheses counts
+   * where the number stands after it and the receipt prints money elsewhere
+   * outside any ((IVA 5% €9,24) Points 1847), unless one of the figures above
+   * or all of them, with that money or without it, come to the number: a tax
+   * and then the total (Total (tax $3.68) 46).
    */
   count: boolean;
   /**
    * A count printed where a total stands: followed on its line by a word of
    * its own (Total 1280 Tax ¥116, Total 9, Tax $1.00, 合計 980円 内税 ¥72),
-   * or printed after the line's money (Tax $1.00 Total 9). A count of what a
+   * or printed after the line's money (Tax $1.00 Total 9), labelled
+   * parentheses included. A count of what a
    * price buys stands before the price (Pack of 24 $5.00, 緑茶 500ml ¥151).
    */
   mayBeTotal: boolean;
@@ -1160,30 +1165,48 @@ function readAmount(lines: string[], marker: string): AmountReading {
 
   settleSharedSigns(printedLines);
 
-  const candidates: AmountCandidate[] = [];
-  for (const { figures, sides } of printedLines) {
-    const signed = figures.map((_, index) => sides.before[index] || sides.after[index]);
-    const money = figures.filter(
+  const moneyOn = ({ figures, sides }: { figures: PrintedFigure[]; sides: SignedSides }) =>
+    figures.filter(
       ({ candidate }, index) =>
         candidate.besideCurrency &&
         !candidate.aside &&
-        (signed[index] || isMoneyShaped(candidate.token)),
+        (sides.before[index] || sides.after[index] || isMoneyShaped(candidate.token)),
     );
+  const printsMoney = printedLines.some(line => moneyOn(line).length > 0);
+  const above: number[] = [];
+
+  const candidates: AmountCandidate[] = [];
+  for (const line of printedLines) {
+    const { figures, sides } = line;
+    const signed = figures.map((_, index) => sides.before[index] || sides.after[index]);
+    const money = moneyOn(line);
+    const standsAfterAside = (value: number, start: number) => {
+      const asides = figures.filter(
+        ({ candidate, start: at }, index) => signed[index] && candidate.aside && at < start,
+      );
+      const inside = asides.reduce((sum, { candidate }) => sum + candidate.value, 0);
+      const sums = [above.reduce((sum, figure) => sum + figure, 0), ...above];
+      const isTotal = sums.some(sum =>
+        [sum, sum + inside].some(made => Math.abs(made - value) <= TENDER_SUM_TOLERANCE),
+      );
+      return asides.length > 0 && !isTotal;
+    };
     for (const [index, { candidate, start }] of figures.entries()) {
       const count =
         candidate.besideCurrency &&
         !signed[index] &&
         !candidate.credit &&
         !isMoneyShaped(candidate.token) &&
-        money.length > 0;
+        (money.length > 0 || (printsMoney && standsAfterAside(candidate.value, start)));
       candidates.push({
         ...candidate,
         besideCurrency: candidate.besideCurrency && !count,
         count,
-        mayBeTotal: count && (candidate.mayBeTotal || money.some(m => m.start < start)),
+        mayBeTotal: count && (candidate.mayBeTotal || money.length === 0 || money.some(m => m.start < start)),
         at: candidates.length,
       });
     }
+    above.push(...money.map(({ candidate }) => (candidate.credit ? -candidate.value : candidate.value)));
   }
 
   const tiers = [

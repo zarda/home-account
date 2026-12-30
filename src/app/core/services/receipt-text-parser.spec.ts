@@ -1271,9 +1271,31 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
-      it('reads a bare figure on a line whose only money is a labelled aside as money, the known gap', () => {
-        expect(parseReceiptOcrText('Shop\nSumme 184,73 EUR\n(IVA 5% €9,24) Points 1847')).toEqual(
-          jasmine.objectContaining({ amount: 1847, amountConfidence: 0.8 }),
+      it('reads a bare number after a tax in labelled parentheses as no money where the receipt prints money elsewhere, flagged', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Shop\nSumme 184,73 EUR\n(IVA 5% €9,24) Points 1847', 184.73],
+          ['Shop\nTotal $12.50\n(incl. tax $0.93) No. 40211', 12.5],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'count' }));
+        }
+      });
+
+      it('keeps a bare total after its tax in labelled parentheses where the figures above come to it, or no other money is printed', () => {
+        for (const text of [
+          'Shop\nTotal (incl. tax $3.68) 46',
+          'Shop\nTea $23.00\nBread $23.00\nTotal (incl. tax $3.68) 46',
+          'Shop\nTea $23.00\nBread $20.00\nTotal (+ tax $3.00) 46',
+          'Shop\nTea $23.00\nBread $20.00\nSubtotal $43.00\nTotal (+ tax $3.00) 46',
+        ]) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 46, amountConfidence: 0.8 }));
+        }
+        expect(parseReceiptOcrText('Shop\nTea $23.00\nTotal (incl. tax $3.68) 46')).toEqual(
+          jasmine.objectContaining({ amount: 23, amountConfidence: 0.6, amountDemotion: 'count' }),
         );
       });
     });

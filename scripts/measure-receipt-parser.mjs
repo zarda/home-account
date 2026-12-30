@@ -1268,6 +1268,54 @@ const CLASSES = {
     );
   },
 
+  /**
+   * A purchase whose tax stands in labelled parentheses on a line that ends in
+   * a bare whole number that is no money: points, a loyalty or a slip number.
+   */
+  bareAfterAside(w) {
+    const list = items(w, w.int(1, 3));
+    const total = sum(w, list);
+    const aside = `(${w.of(['IVA 5%', 'incl. tax', 'Tax'])} ${w.money(w.tax(total))})`;
+    const label = w.of(['Points', 'No.', 'Stamps', 'Member']);
+    const number = w.chance(0.5) ? w.int(1, 999) : w.int(1000, 99999);
+    return receipt(
+      w,
+      [
+        ...(w.chance(0.5) ? list.map(item => `${item.name} ${w.money(item.price)}`) : []),
+        `Total ${w.money(total)}`,
+        `${aside} ${label} ${w.count(number)}`,
+      ],
+      total,
+    );
+  },
+
+  /**
+   * A purchase whose bare whole-number total ends the line after its tax in
+   * labelled parentheses: the tax inside the total or on top of it, its items
+   * above it or not, one of them bought twice now and then, a subtotal or not.
+   */
+  bareTotalAfterAside(w) {
+    const list = Array.from({ length: w.int(1, 3) }, () => ({ name: w.of(ITEMS), price: w.wholePrice() }));
+    if (w.chance(0.3)) {
+      list.push(list[0]);
+    }
+    const subtotal = sum(w, list);
+    const onTop = w.chance(0.4);
+    const tax = onTop
+      ? Math.max(Math.round(subtotal * 0.08), 1)
+      : round(Math.max(subtotal * 0.08, w.currency.decimals === 0 ? 1 : 0.01), w.currency.decimals);
+    const total = onTop ? subtotal + tax : subtotal;
+    return receipt(
+      w,
+      [
+        ...(w.chance(0.7) ? list.map(item => `${item.name} ${w.money(item.price)}`) : []),
+        ...(w.chance(0.3) ? [`Subtotal ${w.money(subtotal)}`] : []),
+        `Total (${onTop ? '+' : 'incl.'} tax ${w.money(tax)}) ${w.count(total)}`,
+      ],
+      total,
+    );
+  },
+
   /** A refund whose total prints its minus glued to a katakana label. */
   refundKatakanaLabel(any) {
     return kanaRefund(any, ['トータル', 'ゴウケイ', 'ヘンキン'], KATAKANA_ITEMS);
