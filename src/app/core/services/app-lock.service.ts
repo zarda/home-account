@@ -116,7 +116,7 @@ export class AppLockService {
       if (url.startsWith('/lock') || url.startsWith('/login')) return;
       this.rememberRedirect(url);
       const lost = isLostShareArrival(this.router.parseUrl(url).queryParamMap);
-      if (lost) noteLostShare();
+      if (lost) noteLostShare(untracked(() => this.auth.userId()));
       if (lost || lostShareNoted()) {
         void this.router.navigate(['/lock'], { replaceUrl: true });
       } else {

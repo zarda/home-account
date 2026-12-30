@@ -50,7 +50,7 @@ export const authGuard: CanActivateFn & CanActivateChildFn = (_route, state) => 
 
   const turnAwayTo = (page: '/login' | '/lock'): void => {
     const lost = isLostShareArrival(router.parseUrl(state.url).queryParamMap);
-    if (lost) noteLostShare();
+    if (lost) noteLostShare(authService.userId());
     if (lost || lostShareNoted()) {
       router.navigate([page], { replaceUrl: true });
     } else {

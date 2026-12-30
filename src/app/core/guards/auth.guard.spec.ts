@@ -10,6 +10,7 @@ describe('Auth Guards', () => {
   let mockAuthService: {
     isLoading: ReturnType<typeof signal<boolean>>;
     isAuthenticated: ReturnType<typeof signal<boolean>>;
+    userId: () => string | null;
   };
   let mockAppLock: {
     isLocked: ReturnType<typeof signal<boolean>>;
@@ -23,7 +24,8 @@ describe('Auth Guards', () => {
   beforeEach(() => {
     mockAuthService = {
       isLoading: signal(false),
-      isAuthenticated: signal(false)
+      isAuthenticated: signal(false),
+      userId: () => (mockAuthService.isAuthenticated() ? 'user123' : null)
     };
 
     mockAppLock = {
@@ -115,15 +117,14 @@ describe('Auth Guards', () => {
     const guard = (url: string) =>
       TestBed.runInInjectionContext(() => authGuard(mockRoute, { url } as RouterStateSnapshot));
 
-    for (const [where, authenticated] of [['/login', false], ['/lock', true]] as [string, boolean][]) {
-      it(`is noted without its address, which ${where} takes the place of`, () => {
+    for (const [where, authenticated, owner] of [['/login', false, ''], ['/lock', true, 'user123']] as [string, boolean, string][]) {
+      it(`is noted for ${owner || 'whoever signs in'} without its address, which ${where} takes the place of`, () => {
         mockAuthService.isAuthenticated.set(authenticated);
         mockAppLock.isLocked.set(true);
 
         expect(guard(LOST)).toBe(false);
 
-        expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).not.toBeNull();
-        expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).not.toContain('import');
+        expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBe(owner);
         expect(mockRouter.navigate).toHaveBeenCalledOnceWith([where], { replaceUrl: true });
       });
 

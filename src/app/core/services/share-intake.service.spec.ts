@@ -281,13 +281,24 @@ describe('ShareIntakeService', () => {
       });
     }
 
-    it('outlives a session that starts, which is how a reload or a sign-in looks', async () => {
-      sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, '1');
+    for (const { note, owner } of [{ note: 'user123', owner: 'its own' }, { note: '', owner: 'nobody\'s' }]) {
+      it(`outlives a session that starts, which is how a reload or a sign-in looks, where the note is ${owner}`, async () => {
+        sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, note);
 
-      userId.set('user123');
+        userId.set('user123');
+        await settle();
+
+        expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBe(note);
+      });
+    }
+
+    it('is dropped as a session starts on another account\'s note, which is how a page reloaded for a switch in another tab looks', async () => {
+      sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, 'user123');
+
+      userId.set('user456');
       await settle();
 
-      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBe('1');
+      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
     });
 
     it('is left to the next page by a wizard that closed before saying it, and to nobody once the session has ended', async () => {
@@ -296,7 +307,7 @@ describe('ShareIntakeService', () => {
 
       userId.set('user123');
       service.sayLostShareLater();
-      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBe('1');
+      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBe('user123');
     });
   });
 
@@ -1219,6 +1230,24 @@ describe('ShareIntakeService after a lost share was turned away, over the real g
     expect(said()).toEqual([]);
     expect(notifications.info).not.toHaveBeenCalled();
   });
+
+  for (const { note, reader, sentences } of [
+    { note: 'first-reader', reader: 'another account', sentences: [] },
+    { note: UID, reader: 'the account it was noted for', sentences: ['import.shareLost'] }
+  ]) {
+    it(`says a note that outlived a reload to ${sentences.length ? '' : 'nobody but its own reader, not to '}${reader}`, async () => {
+      sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, note);
+      await load('/login');
+
+      signIn(false);
+      await router.navigateByUrl('/dashboard');
+      await settle();
+
+      expect(router.url).toBe('/dashboard');
+      expect(said()).toEqual(sentences);
+      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
+    });
+  }
 
   it('leaves the page an ordinary relock covers under the lock screen, where Back reaches it and the unlock opens it', async () => {
     signIn(true);

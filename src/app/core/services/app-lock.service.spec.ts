@@ -621,7 +621,7 @@ describe('AppLockService', () => {
       TestBed.tick();
       setPreferences({ enableAppLock: true });
       TestBed.tick();
-      expect(noted()).withContext('a lost share').not.toBeNull();
+      expect(noted()).withContext('a lost share, noted for the account it was shared to').toBe('user-1');
       expect(router.navigate).withContext('in the place of its address').toHaveBeenCalledOnceWith(['/lock'], { replaceUrl: true });
       sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
     });

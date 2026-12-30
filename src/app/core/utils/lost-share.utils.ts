@@ -14,10 +14,14 @@ export function isLostShareArrival(params: ParamMap): boolean {
   return params.get('source') === 'share' && params.get('error') === '1';
 }
 
-/** Notes that a share was lost: the fact alone, not the address that said so. */
-export function noteLostShare(): void {
+/**
+ * Notes that a share was lost, not the address that said so: only whose it
+ * was, the account signed in as it arrived, or nobody's where none was, which
+ * the next to sign in may be told of.
+ */
+export function noteLostShare(userId: string | null): void {
   try {
-    sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, '1');
+    sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, userId ?? '');
   } catch (error) {
     swallowed(error, 'a browser that keeps nothing leaves the lost share unsaid, as it was before the note');
   }
@@ -30,6 +34,20 @@ export function lostShareNoted(): boolean {
   } catch (error) {
     swallowed(error, 'storage that cannot be read was never written, so nothing is noted');
     return false;
+  }
+}
+
+/**
+ * Drops a note that is another account's than `userId`. A switch of account in
+ * another tab reloads this one (ADR 0163), and the note lasts through that
+ * reload, where nothing else tells the page that its account changed.
+ */
+export function dropForeignLostShareNote(userId: string): void {
+  try {
+    const owner = sessionStorage.getItem(LOST_SHARE_STORAGE_KEY);
+    if (owner && owner !== userId) sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
+  } catch (error) {
+    swallowed(error, 'storage that cannot be read holds no note to drop');
   }
 }
 

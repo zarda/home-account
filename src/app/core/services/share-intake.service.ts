@@ -16,7 +16,13 @@ import { SHARE_CLAIM_WINDOW_MS, ShareStashStore, StashedShare } from './share-st
 import { TranslationService } from './translation.service';
 import { SharedIntakeFile } from '../plugins/share-intake.plugin';
 import { countSentences, joinSentences } from '../utils/import-review.utils';
-import { clearLostShareNote, isLostShareArrival, lostShareNoted, noteLostShare } from '../utils/lost-share.utils';
+import {
+  clearLostShareNote,
+  dropForeignLostShareNote,
+  isLostShareArrival,
+  lostShareNoted,
+  noteLostShare
+} from '../utils/lost-share.utils';
 import { swallowed } from '../utils/swallowed.utils';
 
 /**
@@ -125,6 +131,7 @@ export class ShareIntakeService {
       const userId = this.authService.userId();
       untracked(() => {
         if (this.lastUserId && this.lastUserId !== userId) this.forgetUnsaid();
+        if (userId) dropForeignLostShareNote(userId);
         this.lastUserId = userId;
         void this.navigateIfPending();
       });
@@ -225,7 +232,8 @@ export class ShareIntakeService {
    * may be another account's.
    */
   sayLostShareLater(): void {
-    if (this.authService.userId()) noteLostShare();
+    const userId = this.authService.userId();
+    if (userId) noteLostShare(userId);
   }
 
   /** Whether the account signed in is still the one a read began for: what it finds is that account's alone. */
@@ -340,8 +348,12 @@ export class ShareIntakeService {
    * before them: a lost share the guard noted as it turned its arrival away,
    * and one that expired. The wizard says both itself, in one notice with
    * what its own turn at the source finds, so a landing there says nothing.
+   * A note of another account is dropped here too, since a landing can come
+   * before the session's own start has been heard.
    */
   private onLanding(url: string): void {
+    const userId = this.authService.userId();
+    if (userId) dropForeignLostShareNote(userId);
     if (!this.isInside(url) || url.split(/[?#]/)[0] === WIZARD_PATH) return;
     const lost = lostShareNoted();
     if (lost) clearLostShareNote();
