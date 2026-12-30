@@ -127,8 +127,9 @@ file had been dropped on it
      share where it was staged (the web stash is not consumed, the iOS
      folder not completed), stops its claim window
      ([below](#who-a-stashed-share-belongs-to)) and says once *A shared file
-     is waiting. It will be added after this import.*
-     (`import.shareWaiting`). iOS offers the same share again at every
+     is waiting. It will be added after this import.*, or how many where
+     several wait, *3 shared files are waiting. They will be added after this
+     import.* (`import.shareWaiting`). iOS offers the same share again at every
      activation, and the notice is raised again only when more wait. Where
      the source holds only expired shares it says that instead.
    - **The share is taken when nothing holds it off.** On the open wizard
