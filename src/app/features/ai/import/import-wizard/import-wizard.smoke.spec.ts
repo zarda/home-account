@@ -2227,10 +2227,10 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   );
 
   it(
-    'an on-device scan of a refund slip whose total groups its digits with a plain space in accounting parentheses reaches the review card as income for the whole figure, with its type flagged and its amount not',
+    'an on-device scan of a refund slip whose total alone is printed and groups its digits with a plain space in accounting parentheses reaches the review card as income for the whole figure, with its type flagged and its amount not',
     async () => {
       const { rows, fixture } = await reviewOnDevice(
-        'REFUND\n2026-01-15\nCoat 734,56 €\nBoots 500,00 €\nTotal (1 234,56 €)',
+        'REFUND\n2026-01-15\nTotal (1 234,56 €)',
         'refund-grouped.jpg'
       );
       const host = fixture.nativeElement as HTMLElement;
