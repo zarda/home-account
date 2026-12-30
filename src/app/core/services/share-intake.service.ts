@@ -404,7 +404,11 @@ export class ShareIntakeService {
    *
    * Where that arrival, or the page this leaves, is at the address that says
    * files were lost, the wizard takes its place in the browser's history, or
-   * Back would say it again.
+   * Back would say it again. It takes its own place too where it is already
+   * the page shown, a review held in it say: pushed there, every share that
+   * arrived left one more entry of the same page, and the first Back of each
+   * changed nothing. A Back on its way out of the wizard has already moved the
+   * browser to the entry before, so that one is not written over.
    *
    * Without a session nothing is read: the reader could not be told what the
    * count let go, and the sign-in asks again. A count whose session ended
@@ -423,12 +427,14 @@ export class ShareIntakeService {
       return;
     }
     if (!this.stands(session)) return;
-    const arriving = this.router.currentNavigation()?.extractedUrl.queryParamMap;
+    const onItsWay = this.router.currentNavigation();
+    const arriving = onItsWay?.extractedUrl.queryParamMap;
     const lost = !!arriving && isLostShareArrival(arriving);
     const standing = isLostShareArrival(this.router.parseUrl(this.router.url).queryParamMap);
+    const open = this.router.url.split(/[?#]/)[0] === WIZARD_PATH && onItsWay?.trigger !== 'popstate';
     await this.router.navigate([WIZARD_PATH], {
       queryParams: lost ? { source: 'share', error: '1' } : { source: 'share' },
-      ...(lost || standing ? { replaceUrl: true } : {})
+      ...(lost || standing || open ? { replaceUrl: true } : {})
     });
   }
 

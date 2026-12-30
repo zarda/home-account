@@ -187,6 +187,23 @@ describe('ShareIntakeService', () => {
     }
   });
 
+  it('takes the wizard\'s own entry where the wizard is open, and pushes one where a Back is on its way out of it', async () => {
+    (Object.getOwnPropertyDescriptor(router, 'url')!.get as jasmine.Spy).and.returnValue('/import/file#review');
+    stash.count.and.resolveTo(1);
+    userId.set('user123');
+    await settle();
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/import/file'], {
+      queryParams: { source: 'share' },
+      replaceUrl: true
+    });
+
+    router.navigate.calls.reset();
+    currentNavigation.set({ ...inFlight('/dashboard'), trigger: 'popstate' });
+    await service.openIfPending();
+
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/import/file'], { queryParams: { source: 'share' } });
+  });
+
   it('does nothing while signed out', async () => {
     stash.count.and.resolveTo(2);
 
@@ -1258,6 +1275,29 @@ describe('ShareIntakeService after a lost share was turned away, over the real g
       expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
     });
   }
+
+  /** A share that arrives on the page shown, and the wizard's own strip of its flag. */
+  async function shareArrives(): Promise<void> {
+    await TestBed.inject(ShareIntakeService).openIfPending();
+    await router.navigate(['/import/file'], { replaceUrl: true });
+    await settle();
+  }
+
+  it('takes one entry of the history for the wizard however many shares arrive on it, so one Back leaves it', async () => {
+    signIn(false);
+    await load('/dashboard');
+    stash.count.and.resolveTo(1);
+
+    await shareArrives();
+    await shareArrives();
+    await shareArrives();
+    expect(router.url).toBe('/import/file');
+
+    location.back();
+    await settle();
+
+    expect(router.url).toBe('/dashboard');
+  });
 
   it('leaves the page an ordinary relock covers under the lock screen, where Back reaches it and the unlock opens it', async () => {
     signIn(true);
