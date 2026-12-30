@@ -290,7 +290,7 @@ const ADR_0186: readonly Row[] = [
   ['C165', 'Shop\nItem $3\nTotal $3\nCard ****1234 $3 1/13/24', 'purchase', 3, '3 0.8 debit 0', '='],
   ['C166', 'Laden\nBrot 1 €2,10\nKaffee 2 x 5,10 10,20 €\nSumme 10,20 €', 'purchase', 10.2, '10.2 0.8 debit 0', '='],
   ['C167', 'Storno\nBrot 1 -€2,10\nKaffee 2 x 5,10 -10,20 €\nSumme -10,20 €', 'refund', 10.2, '10.2 0.8 credit 0.5', '='],
-  ['C168', 'Shop\nItem 1 $10.00\nKaffee €2,10\nSumme (2) 12,10 €', 'purchase', 12.1, '12.1 0.8 debit 0', '='],
+  ['C168', 'Shop\nItem 1 $10.00\nKaffee €2,10\nSumme (2) 12,10 €', 'purchase', 12.1, '10 0.8 debit 0', '='],
   ['C169', 'Shop\nSumme 184,73 EUR\n(IVA 5% €9,24) Points 1847', 'purchase', 184.73, '184.73 0.6 count debit 0', '184.73 0.8 debit 0'],
   ['C170', 'STORE #72\n13 .01/ 25 JPY\n弁当 480\n合計 2,499\nお預り 3,000\nお釣り 501', 'purchase', 2499, '3000 0.5 debit 0', '='],
   ['C171', 'Shop\n15.01.2026 14:32 EUR\nBrot 2,50\nKaffee 3,20\nSumme 5,70\nBar 10,00\nRückgeld 4,30', 'purchase', 5.7, '5.7 0.38 tender debit 0', '='],
@@ -585,13 +585,13 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issues #700 and #70
 
   it('leaves silent only the counterexamples ADR 0186 records as known gaps', () => {
     expect(score(ADR_0186, 'joined').silent).toEqual([
-      'C37', 'C92', 'C120', 'C152', 'C178',
+      'C37', 'C92', 'C120', 'C152', 'C168', 'C178',
     ]);
     expect(score(ADR_0186, 'split').silent).toEqual([
       'C18', 'C19', 'C37', 'C42', 'C44', 'C45', 'C46', 'C47', 'C48', 'C49', 'C66', 'C92', 'C93',
       'C94', 'C95', 'C96', 'C97', 'C105', 'C106', 'C107', 'C108', 'C109', 'C110', 'C111', 'C114',
       'C115', 'C116', 'C117', 'C120', 'C121', 'C122', 'C123', 'C124', 'C126', 'C127', 'C128',
-      'C152', 'C178',
+      'C152', 'C168', 'C178',
     ]);
   });
 
@@ -605,14 +605,14 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issues #700 and #70
     expect(silentStrictly(ADR_0185, 'joined')).toEqual(['X12', 'X13']);
     expect(silentStrictly(ADR_0185, 'split')).toEqual(['X6', 'X7', 'X12', 'X13']);
     expect(silentStrictly(ADR_0186, 'joined')).toEqual([
-      'C37', 'C92', 'C120', 'C152', 'C178',
+      'C37', 'C92', 'C120', 'C152', 'C168', 'C178',
     ]);
     expect(silentStrictly(ADR_0186, 'split')).toEqual([
       'C18', 'C19', 'C37', 'C41', 'C42', 'C43', 'C44', 'C45', 'C46', 'C47', 'C48', 'C49', 'C53',
       'C54', 'C65', 'C66', 'C92', 'C93', 'C94', 'C95', 'C96', 'C97', 'C105', 'C106', 'C107', 'C108',
       'C109', 'C110', 'C111', 'C112', 'C113', 'C114', 'C115', 'C116', 'C117', 'C118', 'C120',
       'C121', 'C122', 'C123', 'C124', 'C125', 'C126', 'C127', 'C128', 'C134', 'C135', 'C136',
-      'C149', 'C152', 'C178',
+      'C149', 'C152', 'C168', 'C178',
     ]);
   });
 

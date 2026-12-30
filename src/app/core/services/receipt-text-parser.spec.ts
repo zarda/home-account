@@ -1096,19 +1096,40 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
-      it('reads a price after a count in parentheses as money and no date where no smaller figure is printed as money after it', () => {
-        const cases: [text: string, amount: number][] = [
-          ['Shop\nSumme (2) 12,10 €', 12.1],
-          ['Shop\nItem 1 $10.00\nKaffee €2,10\nSumme (2) 12,10 €', 12.1],
-          ['Shop\nSumme (2) 12.10 USD\nCard 12.10 USD', 12.1],
-          ['店\n合計（2）12.10 €', 12.1],
-        ];
-        for (const [text, amount] of cases) {
+      it('reads a price after a count in parentheses as money and no date where every other figure is money printed after it that repeats it, or there is none', () => {
+        for (const text of [
+          'Shop\nSumme (2) 12,10 €',
+          'Shop\nSumme (2) 12.10 USD\nCard 12.10 USD',
+          '店\n合計（2）12.10 €',
+          'Shop\nSumme (2) 12,10 €\nLot 45.12.99',
+          'Shop\n14:32\nSumme (2) 12,10 €',
+        ]) {
           expect(parseReceiptOcrText(text))
             .withContext(text)
-            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.8, dateConfidence: 0 }));
+            .toEqual(
+              jasmine.objectContaining({ amount: 12.1, amountConfidence: 0.8, direction: 'debit', dateConfidence: 0 }),
+            );
         }
         expect(parseReceiptOcrText('Shop\n(15) 01.2026\nTotal 12,10 €').dateConfidence).toBe(0.9);
+      });
+
+      it('leaves a price after a count in parentheses to the date where a plain whole number may be the total, one of its own value too', () => {
+        expect(parseReceiptOcrText('Shop\nSumme (2) 12,00 €\nBetrag 12')).toEqual(
+          jasmine.objectContaining({ amount: 12, amountConfidence: 0.3, dateConfidence: 0.3 }),
+        );
+      });
+
+      it('reads an item over a total after a count in parentheses, and a date out of that total, where the items printed before it come to it, the known gap', () => {
+        const cases: [text: string, amount: number, grade: number][] = [
+          ['Shop\nItem 1 $10.00\nKaffee €2,10\nSumme (2) 12,10 €', 10, 0.8],
+          ['Shop\nTea 4 €\nCake 8,10 €\nSumme (2) 12,10 €', 8.1, 0.8],
+          ['Shop\nTea 4,00\nCake 8,10\nSumme (2) 12,10 €', 8.1, 0.5],
+        ];
+        for (const [text, amount, grade] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: grade, dateConfidence: 0.3 }));
+        }
       });
 
       it('reads the total beside a price after a count in parentheses that is a balance, a regular price, what the total and a saving or a tip come to, an item over a total with no sign, or a total paid with cash of twice as much', () => {
@@ -1129,23 +1150,6 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
-      it('reads a price after a count in parentheses as money where the money before it comes to it, and that after it repeats it', () => {
-        for (const text of [
-          'Shop\nTea 12,10 €\nSumme (1) 12,10 €',
-          'Shop\nTea 4,00 €\nCake 8,10 €\nSumme (2) 12,10 €\nKarte 12,10 €',
-          'Shop\nTea 4,00\nCake 8,10\nSumme (2) 12,10 €',
-          'Shop\nTea 4 €\nCake 8,10 €\nSumme (2) 12,10 €',
-          'Shop\nSumme (2) 12,10 €\nLot 45.12.99',
-          'Shop\n14:32\nSumme (2) 12,10 €',
-        ]) {
-          expect(parseReceiptOcrText(text))
-            .withContext(text)
-            .toEqual(
-              jasmine.objectContaining({ amount: 12.1, amountConfidence: 0.8, direction: 'debit', dateConfidence: 0 }),
-            );
-        }
-      });
-
       it('reads the total under a round cash and its change where the total is printed again after them, a tax rate or a count in parentheses before it', () => {
         const cases: [text: string, amount: number][] = [
           ['Laden\nSumme 10,00 €\nBar 50,00 €\nRückgeld 40,00 €\nBrutto (7%) 10,00 €', 10],
@@ -1161,9 +1165,11 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
-      it('reads the total off its first copy, and a doubtful date out of the copy after a count in parentheses, where it is printed twice', () => {
+      it('reads the total off another copy, a lone item among them, and a doubtful date out of the copy after a count in parentheses', () => {
         for (const text of [
           'Shop\nTea 4,00 €\nCake 8,10 €\nSumme 12,10 €\nKarte (1) 12,10 €',
+          'Shop\nTea 4,00 €\nCake 8,10 €\nSumme (2) 12,10 €\nKarte 12,10 €',
+          'Shop\nTea 12,10 €\nSumme (1) 12,10 €',
           'Shop\nTea 4,00 €\nCake 8,10 €\nSumme 12,10 €\nBrutto (7%) 12,10 €',
         ]) {
           expect(parseReceiptOcrText(text))
