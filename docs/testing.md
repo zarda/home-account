@@ -761,9 +761,9 @@ against. The self-test proves the generator repeats itself, the parser and
 the lane load from `HEAD` and from the tree, a ref's lane grades by its own
 text and model files, an import the script does not load is refused by name,
 a planted regression is counted, the fixed set is the one pinned, the ruler
-answers as its table says, and the first and last lines and the exit code say what a run found. A set's noise
-prints no date later than the held clock and puts no line between the two
-halves of a wrapped date.
+answers as its table says, and the first and last lines and the exit code say
+what a run found. A set's noise prints no date later than the held clock and
+puts no line between the two halves of a wrapped date.
 
 A reading the harness cannot generate is still pinned by a spec: its classes
 never print a count that is twice a repeated price, and a pin was what caught

@@ -2286,27 +2286,28 @@ warning beside it.
   purchase too; a refund total grouped with plain spaces in parentheses, over two
   equal items that make it, which reads one item, or over items that come to
   less, which reads its last groups; a lone price a dash joins to a Han item, or a
-  size glued to a Han word (`卓-55 ¥12`), read as a credit; one in parentheses whose sign OCR put on another line than its figure, which
-  reads as a purchase with its amount flagged and its type not, or, over items
-  printed negative, as a refund of the largest item; a restated or labelled
-  figure in parentheses, or one whose label stands outside them (`Was ($79.99)`,
-  `Statt (15,00 €)`) or is a word that is also a currency code glued to its sign
-  (`(ALL$15.00)`, `(ALL$ 15.00)`), that outranks the total and reads as a
-  credit, and a saving larger than the total, printed negative, which reads as a
-  credit, or with no mark, which reads as the total; a saving printed with no
-  mark of its own that takes the total under a priced item (`You saved $1.00`),
-  which reads the item; a points line on a receipt that prints no
-  currency sign, read as a credit; a reference number glued to a Han label
-  (`伝票-1234`) where it wins the amount from the plain numbers, read as a credit;
-  an aside whose parentheses OCR printed as brackets, or a regular price printed
-  with no parentheses (`Reg. Price $15.00`); a total printed bare before a
-  smaller figure with nothing, or only marks or a percent figure, between them,
-  over its tax printed again (`Total 12 $0.96` or `Total 12 = $0.96` over
-  `Tax $0.96`), which reads the smaller figure; any of the bare-total shapes
-  with the total split onto a line of its own; a total printed as a bare whole
-  number beside signed lines (`合計 3点 980` over `内税 ¥72`), which reads a signed
-  figure; the cash where an item equals the change, or where the cash is printed
-  above the total; a currency sign spaced from two bare figures on a receipt of
+  size glued to a Han word (`卓-55 ¥12`), read as a credit; one in parentheses
+  whose sign OCR put on another line than its figure, which reads as a purchase
+  with its amount flagged and its type not, or, over items printed negative, as
+  a refund of the largest item; a restated or labelled figure in parentheses, or
+  one whose label stands outside them (`Was ($79.99)`, `Statt (15,00 €)`) or is
+  a word that is also a currency code glued to its sign (`(ALL$15.00)`,
+  `(ALL$ 15.00)`), that outranks the total and reads as a credit, and a saving
+  larger than the total, printed negative, which reads as a credit, or with no
+  mark, which reads as the total; a saving printed with no mark of its own that
+  takes the total under a priced item (`You saved $1.00`), which reads the item;
+  a points line on a receipt that prints no currency sign, read as a credit; a
+  reference number glued to a Han label (`伝票-1234`) where it wins the amount
+  from the plain numbers, read as a credit; an aside whose parentheses OCR
+  printed as brackets, or a regular price printed with no parentheses
+  (`Reg. Price $15.00`); a total printed bare before a smaller figure with
+  nothing, or only marks or a percent figure, between them, over its tax printed
+  again (`Total 12 $0.96` or `Total 12 = $0.96` over `Tax $0.96`), which reads
+  the smaller figure; any of the bare-total shapes with the total split onto a
+  line of its own; a total printed as a bare whole number beside signed lines
+  (`合計 3点 980` over `内税 ¥72`), which reads a signed figure; the cash where an
+  item equals the change, or where the cash is printed above the total; a
+  currency sign spaced from two bare figures on a receipt of
   one priced line, or split from them onto lines of its own, which reads both as
   money (`Item 24 $ 5` reads 24), and, split, a price parted from its sign or
   its code onto a line of its own, which reads the count left beside the sign; a
@@ -2316,8 +2317,9 @@ warning beside it.
   figure of money (1501.26); a run that only looks like a date and holds a whole
   price before the sign after it, with no parenthesis (`Summe 2 12,10 €`) or with
   a tax or another smaller price under it (`Summe (2) 12,10 €` over
-  `MwSt 1,93 €`), which reads another figure; and a two-digit-year date printed year first whose day-first reading is a
-  day that has been (`26.10.15`), which is read day first, under the bar. On the model lane, a model that
+  `MwSt 1,93 €`), which reads another figure; and a two-digit-year date printed
+  year first whose day-first reading is a day that has been (`26.10.15`), which
+  is read day first, under the bar. On the model lane, a model that
   reads the same wrong figure as the parser is lifted to 0.8 where the parser
   read it at 0.8, or where the cash-tendered sum picked it; on a receipt that
   prints a currency code and no sign, a model that shares the parser's weak pick

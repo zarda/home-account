@@ -1428,8 +1428,8 @@ the failure happens
   receipt still had a notice of its own. A drain now raises one when it ends.
   [Journey 257](e2e.md#257-one-notice-for-a-drain) drained four receipts at once
   on 30 December and read the one notice and its *View* in English, and the
-  notice's box in the three languages, of the DOM and not in view, with the provider, the queueing and the
-  `online` event stood in for
+  notice's box in the three languages, of the DOM and not in view, with the
+  provider, the queueing and the `online` event stood in for
   ([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
 - **A drained receipt that fails.** No provider runs against the emulators to
   refuse one, so the same file has a stand-in reader refuse it. *says a queued
@@ -1439,7 +1439,8 @@ the failure happens
   lands one receipt and fails another, saying both, and counts only the failed
   one* drains two. A third drains one that lands doubted beside one that fails
   (*counts a landed row that needs a second look in the one error notice of a
-  drain in which another receipt failed, with nothing to press*). The queue's own store, its three counts and the landed row are real; the
+  drain in which another receipt failed, with nothing to press*). The queue's
+  own store, its three counts and the landed row are real; the
   notices are the English catalog's words handed to a `NotificationService`
   double. The cases ask the queue for the sync themselves: *Sync Now*, its
   notice, the card's lines on `/ai` and a sync that breaks off are held by
@@ -1494,14 +1495,14 @@ the failure happens
   text is pinned too, read as 538 and flagged (*reads the total of the Japanese
   receipt as the device returns it, its price column after its labels and each
   yen sign of that column a middle dot, graded under the bar*), as are the two
-  dollar slips in the order the device returned them. D8, on 26 December, read the cards the parser makes
-  of those pictures: the euro slip as income with its type flagged, and the
-  Japanese receipt still as the cash handed over, on a build with no rule for its
-  dots. No device has read that card since the rule landed. Each picture is a render of
-  the page put in the simulator's library. A photo a camera took of a printed
-  receipt, a phone, a text the on-device model structured, a time with
-  seconds beside a date, and a refund slip in Thai, Hindi, Hebrew or Arabic are
-  in no device run
+  dollar slips in the order the device returned them. D8, on 26 December, read
+  the cards the parser makes of those pictures: the euro slip as income with its
+  type flagged, and the Japanese receipt still as the cash handed over, on a
+  build with no rule for its dots. No device has read that card since the rule
+  landed. Each picture is a render of the page put in the simulator's library. A
+  photo a camera took of a printed receipt, a phone, a text the on-device model
+  structured, a time with seconds beside a date, and a refund slip in Thai,
+  Hindi, Hebrew or Arabic are in no device run
   ([ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md),
   [ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md),
   [ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md),
