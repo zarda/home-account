@@ -445,7 +445,7 @@ Against that, each mixed set holds 8,556 to 8,808 silent receipts joined on
 main and 4,214 to 4,423 now, and 9,711 to 10,009 split and 5,768 to 6,110 now.
 
 **The rules as first written**, each of the marks a credit, 165bc7d7 against
-6c6fe449, with the purchases added after that pass: 90,780 newly silent,
+16619fab, with the purchases added after that pass: 90,780 newly silent,
 88,180 right before. By class, joined:
 
 | A purchase that prints the mark | Silent before | Silent after | Of them right before |

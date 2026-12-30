@@ -121,8 +121,8 @@ added since.
 
 ## The score tables
 
-From `scripts/measure-receipt-parser.mjs`, seed 20261114, 912d7f70 against
-9a7f2210, run four times, in New York and in Tokyo, month first and day first,
+From `scripts/measure-receipt-parser.mjs`, seed 20261114, 83cdb51e against
+e7799107, run four times, in New York and in Tokyo, month first and day first,
 with the same rows in all four, so each count is of one run. No receipt newly
 reads silently. The four rows read the same on the parser as it stands, with
 the rules of [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md) and [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md) narrowed after this one. 3,000 receipts a class, and
