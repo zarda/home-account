@@ -84,9 +84,12 @@ Held by `receipt-text-parser.spec.ts`:
   column after its labels and each yen sign of that column a middle dot, graded
   under the bar*, which holds the twenty lines as 0287 recorded them;
 - *takes a middle dot before a figure for a currency sign only where the cash
-  less the change is the largest figure one leads*;
+  less the change, printed after it, unmarked and in no label, is the largest
+  figure one leads*;
 - *reads a bulleted number as the total where it and a figure printed after a
-  round total come to it, graded under the bar, the cost*.
+  round total come to it, graded under the bar, the cost*;
+- *reads one bulleted number of a warranty or a ride card as the total the same
+  way, the cost*.
 
 Battery rows C232 and C233.
 
@@ -112,16 +115,18 @@ values are written out, not worked out from the bar or from the functions, so
 a moved bar fails the table as an edited function does. A commit that means to
 change the ruler edits a row and says so.
 
-The self-test is 185 cases, where 0285 left it at 100. Forty-one are the
-table's: *the ruler: …*, one a row. The other 44 are one for each class
+The self-test is 200 cases, where 0285 left it at 100. Forty-one are the
+table's: *the ruler: …*, one a row. The other 59 are one for each class
 added since.
 
 ## The score tables
 
 From `scripts/measure-receipt-parser.mjs`, seed 20261114, 912d7f70 against
 9a7f2210, run four times, in New York and in Tokyo, month first and day first,
-with the same rows in all four. No receipt newly reads silently. 3,000 receipts
-a class, and each count is the same joined and split unless two are given:
+with the same rows in all four, so each count is of one run. No receipt newly
+reads silently. The four rows read the same on the parser as it stands, with
+the rules of [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md) and [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md) narrowed after this one. 3,000 receipts a class, and
+each count is the same joined and split unless two are given:
 
 | Class | Silent before | Silent after | Right turned wrong, flagged |
 |---|---|---|---|
@@ -132,9 +137,10 @@ a class, and each count is the same joined and split unless two are given:
 
 The first class turns 3,000 receipts right. The third is the cost: a round
 total, a smaller price after it and a bullet's number that happens to be their
-difference, `Total $20.00 / Tax $8.00 / ·12`, reads 12. In the mixed sets of
-40,000, 508 to 545 receipts turn right and 24 to 33 turn wrong under a flag.
-The fixed set, which prints no dot, does not move.
+difference, `Total $20.00 / Tax $8.00 / ·12`, reads 12. One bullet is enough:
+`Total $20.00 / Shipping $8.00 / ·12 months warranty` reads 12 as well. In the
+mixed sets of 40,000, 508 to 545 receipts turn right and 24 to 33 turn wrong
+under a flag. The fixed set, which prints no dot, does not move.
 
 ## What was rejected
 
@@ -143,6 +149,9 @@ The fixed set, which prints no dot, does not move.
 - **Requiring three or more dotted lines** in place of the cash's sum. A column
   of bulleted numbers has them too. An earlier reading found it misreading
   1,512 of 3,000 such receipts, a lead with no output kept.
+- **Requiring two dotted figures** beside the cash's sum. It would keep the one
+  bullet from being read and still read the Japanese receipt, which has six.
+  It was not measured, and the reading it would stop is flagged.
 - **Pairing a marked and an unmarked figure on one side of the cash.** It would
   read this receipt with no dot, and give up what 0188 rests on.
 - **Checking the items and the tax against the total.** 168, 151 and 180 and 39
