@@ -2065,9 +2065,9 @@ the pass ended, so one that failed and then landed is said as landed
 
 | What the pass did | Tone | Action |
 |---|---|---|
-| any receipt failed | error | none |
-| none failed, a row needs a second look | info | **View** |
-| none failed or doubted, a row or a photo was left out | info | none |
+| a receipt that failed is said | error | none |
+| no failure said, a row needs a second look | info | **View** |
+| no failure said and no row doubted, a row or a photo was left out | info | none |
 | otherwise | success | none |
 
 It stays up its tone's length and two seconds for each sentence past the
