@@ -1235,11 +1235,11 @@ function groupedInParens(line: string, marker: string): RegExpExecArray[] {
  * Whether a figure grouped with plain spaces in accounting parentheses is one
  * figure by what else the receipt prints: (2 150,00 €) may be a count and a
  * price as well. It is one where every other figure printed as money, beside a
- * sign or the code or written like money, repeats it, and no plain number is
- * its last group or the count times it: a refund's total alone, or one its card
- * line repeats (Summe (1 234,56 €), VISA -1.234,56 €), and not a bare total
- * over a count and its price (Latte (1 118 KRW) 118, Total 118; Latte (6 118
- * KRW) 708, Total 708).
+ * sign or the code, written like money or printed negative (Total -2390 (3 585
+ * KRW)), repeats it, and no plain number is its last group or the count times
+ * it: a refund's total alone, or one its card line repeats (Summe (1 234,56 €),
+ * VISA -1.234,56 €), and not a bare total under a count and its price (Latte
+ * (1 118 KRW) 118, Total 118; Latte (6 118 KRW) 708, Total 708).
  *
  * Other money leaves it two numbers whatever its size. Beside a smaller figure
  * it may be a regular price or a balance over the total, which the total and
@@ -1257,8 +1257,12 @@ function isOneFigure(lines: string[], marker: string): (value: number, lastGroup
       .filter(match => !grouped.some(whole => match.index >= whole.index && match.index < endOf(whole)))
       .map(match => ({ candidate: { token: match[0] }, start: match.index, end: endOf(match) }));
     const { before, after } = signedSides(line, figures, marker);
-    for (const [index, { candidate }] of figures.entries()) {
-      const isMoney = before[index] || after[index] || isMoneyShaped(candidate.token);
+    for (const [index, { candidate, start, end }] of figures.entries()) {
+      const isMoney =
+        before[index] ||
+        after[index] ||
+        isMoneyShaped(candidate.token) ||
+        creditMark(line.slice(0, start), candidate.token, line.slice(end), marker) === 'clear';
       (isMoney ? money : plain).push(toAmount(candidate.token) ?? 0);
     }
     money.push(...grouped.map(match => toAmount(match[0]) ?? 0));
