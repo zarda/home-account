@@ -2017,6 +2017,27 @@ const CLASSES = {
 
   /**
    * A purchase whose total is a bare whole number after its tax in parentheses,
+   * under its items, a subtotal of them or none, and a discount: Tea $53.00,
+   * Subtotal $53.00, Coupon -$7.00, Total (Tax $3.68) 46.
+   */
+  taxAsideDiscount(w) {
+    const total = w.currency.decimals === 0 ? w.int(100, 9800) : w.int(3, 180);
+    const saving = w.currency.decimals === 0 ? w.int(10, total) : w.chance(0.5) ? w.int(1, total) : w.price();
+    const whole = w.plus(total, saving);
+    const first = round(whole * (w.int(20, 80) / 100), w.currency.decimals);
+    const list = w.chance(0.5) ? [whole] : [first, w.less(whole, first)];
+    const spaced = w.chance(0.2);
+    const lines = list.map(price => `${w.of(ITEMS)} ${spaced ? spacedParens(w, price) : w.money(price)}`);
+    const subtotal = w.chance(0.5) ? [`Subtotal ${w.money(whole)}`] : [];
+    return receipt(
+      w,
+      [...lines, ...subtotal, `Coupon ${w.minus(saving)}`, `Total (Tax ${w.money(w.tax(total))}) ${w.count(total)}`],
+      total,
+    );
+  },
+
+  /**
+   * A purchase whose total is a bare whole number after its tax in parentheses,
    * over cash printed twice and a change with no mark: Total (Tax $3.68) 46,
    * Paid $50.00, Cash $50.00, Change 4.
    */

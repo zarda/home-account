@@ -1643,6 +1643,19 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
+    it('reads the bare total after a tax in parentheses that a discount leaves of an item, a subtotal, or an item in a print a refund shares, flagged', () => {
+      for (const text of [
+        'Shop\nTea $53.00\nSubtotal $53.00\nCoupon -$7.00\nTotal (Tax $3.68) 46',
+        'Shop\nTea $20.00\nCake $33.00\nSubtotal $53.00\nCoupon -$7.00\nTotal (Tax $3.68) 46',
+        'Shop\nTea ( $53.00 )\nCoupon -$7.00\nTotal (Tax $3.68) 46',
+        'ร้าน\nกาแฟ-฿53.00\nส่วนลด -฿7.00\nรวม (ภาษี ฿3.68) 46',
+      ]) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount: 46, amountConfidence: 0.6, amountDemotion: 'discount', direction: 'debit' }));
+      }
+    });
+
     it('names the first rule that moved the reading: an aside, then a count, then the cash tendered, then a discount, then a missing mark', () => {
       const cases: [text: string, amount: number, amountDemotion: string][] = [
         ['Shop\nItem $3.00\nCoupon -$1.00\nTotal $2.00', 2, 'discount'],
