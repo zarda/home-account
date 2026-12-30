@@ -530,6 +530,14 @@ describe('import-review.utils', () => {
       });
     }
 
+    it('says in tc, with no translated passive, what a larger figure was read as', () => {
+      const t = catalogTranslator('tc', { strict: true });
+      expect(fieldDoubtSentence(t, 'amount', true, 0.6, { amount: 'tender' }))
+        .toBe('請再確認此金額，有一個較大的金額讀成了付出的現金，而非總額');
+      expect(fieldDoubtSentence(t, 'amount', true, 0.6, { amount: 'count' }))
+        .toBe('請再確認此金額，有一個較大的整數讀成了數量或編號，而非總額');
+    });
+
     for (const [locale, sentence] of [
       ['en', 'Double-check this amount — the scan could not tell whether the figure before a discount or the one after it is the total'],
       ['ja', 'この金額を確認してください。スキャンでは、割引前と割引後のどちらの金額が合計か確定できませんでした'],
