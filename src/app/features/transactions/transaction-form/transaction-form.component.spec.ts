@@ -4048,11 +4048,11 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       expect(sentences()).withContext('closed when focus leaves').toEqual([]);
     });
 
-    it("stands inside the form's scroll area with room above it left unused: Material closes an open tooltip that its scroll container clips", async () => {
+    it("stands inside the form's scroll area with room above it left unused, and stays open: Material closes an open tooltip that its scroll container clips", async () => {
       renderDoubted();
       const scrollArea = el().querySelector<HTMLElement>('mat-dialog-content')!;
       const typeToggle = el().querySelector<HTMLElement>('mat-button-toggle-group')!;
-      for (const [property, value] of [['display', 'block'], ['margin-top', '240px'], ['max-height', '320px'], ['overflow-y', 'auto'], ['padding-bottom', '600px']]) {
+      for (const [property, value] of [['display', 'block'], ['margin-top', '200px'], ['max-height', '320px'], ['overflow-y', 'auto'], ['padding-bottom', '600px']]) {
         scrollArea.style.setProperty(property, value, 'important');
       }
       scrollArea.scrollTop += typeToggle.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top - 8;
@@ -4073,11 +4073,20 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       expect(area.top)
         .withContext('precondition: the window has room above the scroll area for a sentence opened above')
         .toBeGreaterThan(box.height);
+      expect(Math.min(area.bottom, window.innerHeight) - group.bottom)
+        .withContext('precondition: the scroll area and the window have room below the toggle for the sentence and the two 8px margins Material keeps under it')
+        .toBeGreaterThan(box.height + 16);
       expect(box.top)
         .withContext(`the sentence starts inside the scroll area (its top edge ${area.top}), not over the title above it`)
         .toBeGreaterThanOrEqual(area.top);
       expect(box.bottom).withContext('and ends inside it').toBeLessThanOrEqual(area.bottom);
       expect(box.top).withContext('under the toggle it explains').toBeGreaterThanOrEqual(group.bottom - 8);
+
+      await new Promise(resolve => setTimeout(resolve, 300));
+      fixture.detectChanges();
+      expect(tip._isTooltipVisible()).withContext('still open 300 ms later, past the close Material makes for a clipped one').toBeTrue();
+      const later = surface()?.getBoundingClientRect();
+      expect(later?.top).withContext('and where it stood').toBe(box.top);
     });
 
     it('goes with the flag when an arrow key checks the other segment', async () => {
