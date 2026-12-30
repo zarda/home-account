@@ -404,11 +404,11 @@ since the slider's (2,442,000 less 2,441,568), and 250 since the header's
 it, `26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet
 31,693, in 64 initial files) on 2026-11-20.
 
-The bundle has since passed the warning, and stands over it. Four later
+The bundle has since passed the warning, and stands over it. Five later
 readings, each the `Initial total` line over a production build. For the
 first two the script still looked for the stats file under its old name, so
 the file the builder wrote was copied to that name before the script read it;
-the third and the fourth are `npm run build:analyze` as it stands:
+the last three are `npm run build:analyze` as it stands:
 
 | Read | On | Initial total | JavaScript | Stylesheet | Over the 2,442,000 |
 |---|---|---|---|---|---|
@@ -416,16 +416,20 @@ the third and the fourth are `npm run build:analyze` as it stands:
 | 2026-12-25 | `7f04d0c8`, the device lane's amount grades moved to a module of their own ([ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)) | 2,548,034 bytes | 2,512,641 | 35,393 | 106,034 |
 | 2026-12-26 | `cb954145` | 2,550,392 bytes | 2,514,999 | 35,393 | 108,392 |
 | 2026-12-30 | `0acee073`, `26.12.211` | 2,571,554 bytes | 2,535,502 | 36,052 | 129,554 |
+| 2026-12-30 | `c413600e`, `26.12.211` | 2,575,593 bytes | 2,539,541 | 36,052 | 133,593 |
 
-The first three are in 57 initial files, the fourth in 56. The move of the
+The first three are in 57 initial files, the last two in 56. The move of the
 grades added its 100 bytes, all JavaScript; the 2,358 after it are
 JavaScript too and were not read input by input. Between the third and the
 fourth the bundle took 21,162 more, 20,503 of JavaScript and 659 of
-stylesheet, not split from the rest of the growth below. At the last reading the build says `Budget 2.44 MB was not met by
-129.55 kB with a total of 2.57 MB` and completes, 128,446 bytes under the
+stylesheet, not split from the rest of the growth below. The 4,039 between the
+fourth and the last are all JavaScript and were not read input by input
+either. At the last reading the build says `Budget 2.44 MB was not met by
+133.59 kB with a total of 2.58 MB` and completes, 124,407 bytes under the
 error.
 
-The growth was read input by input on 2026-12-30, against two builds of
+The growth up to `0acee073` was read input by input on 2026-12-30, against
+two builds of
 `ef8f7e73`, the last tree read under the warning, summed over the initial
 outputs and matched by input path as the `26.11.187` growth is below. With
 its own locked packages it reads 2,441,753 bytes, three over the figure
