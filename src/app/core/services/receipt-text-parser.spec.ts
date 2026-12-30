@@ -2268,6 +2268,17 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
+    it('takes a count of one and a price of three digits in parentheses for two numbers under a dearer item, and reads the total a discount leaves of both', () => {
+      for (const text of [
+        'Shop\nCake 1.891,44 €\nTea (1 410,00 €)\nCoupon -575,36 €\nTotal 1.726,08 €',
+        'Shop\nTea (1 410,00 €)\nCake 1.891,44 €\nCoupon -575,36 €\nTotal 1.726,08 €',
+      ]) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount: 1726.08, amountConfidence: 0.6, amountDemotion: 'discount', direction: 'debit' }));
+      }
+    });
+
     it('reads one of two equal items over a refund total grouped with plain spaces, which an item and its total look the same as, the known gap', () => {
       expect(parseReceiptOcrText('REFUND\nTea 600,00 €\nTea 600,00 €\nTotal (1 200,00 €)')).toEqual(
         reading(600, 'debit', 0),

@@ -423,6 +423,7 @@ const ISSUE_701: readonly Row[] = [
  * the total and its saving come to, behind a count. C253 to C255 print such a
  * figure grouped with plain spaces: that regular price, a balance under a
  * refund's total, and a count of one before the price a bare total repeats.
+ * C256 prints such a count and price under a dearer item, with a discount.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -447,6 +448,7 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C253', 'Laden\nSumme 900,00 €\nErsparnis 150,00 €\nRegulär (1 050,00 €)', 'purchase', 900, '900 0.8 debit 0', '='],
   ['C254', 'Storno\nSumme -150,00 €\nGuthaben (1 050,00 €)', 'refund', 150, '150 0.8 credit 0.5', '='],
   ['C255', 'Shop\nLatte (1 118 KRW) 118\nTotal 118', 'purchase', 118, '118 0.8 debit 0', '='],
+  ['C256', 'Shop\nCake 1.891,44 €\nTea (1 410,00 €)\nCoupon -575,36 €\nTotal 1.726,08 €', 'purchase', 1726.08, '1726.08 0.6 discount debit 0', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */

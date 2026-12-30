@@ -1983,6 +1983,21 @@ const CLASSES = {
   },
 
   /**
+   * A purchase of a dear item and one of three digits printed as a count of one
+   * and its price in parentheses, (1 410,00 €), a discount under the two.
+   */
+  purchaseCountedUnderDearer(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const { sign } = w.currency;
+    const dear = round(w.int(110000, 400000) / 100, 2);
+    const price = round(w.int(10000, 99900) / 100, 2);
+    const saving = round((dear + price) * (w.int(5, 60) / 100), 2);
+    const total = w.less(w.plus(dear, price), saving);
+    const lines = [`${w.of(ITEMS)} ${w.money(dear)}`, `${w.of(ITEMS)} (1 ${sign === '€' ? `${w.bare(price)} €` : `${sign}${w.bare(price)}`})`];
+    return receipt(w, [...(w.chance(0.7) ? lines : lines.reverse()), `Discount ${w.minus(saving)}`, `Total ${w.money(total)}`], total);
+  },
+
+  /**
    * A purchase that prints a count and a unit price of three digits in
    * parentheses, parted by a space, (1 118 KRW), and its total as a bare whole
    * number, on the item's line as well or not.
