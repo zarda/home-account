@@ -62,10 +62,15 @@ of it can be read as the amount, flagged
 Two runs that look like a date may hold a price instead. A four-digit number
 before a figure with two decimals (`2025 1.10`) is a code and its price or a
 year apart from its month and day, and nothing tells them apart: it is graded
-0.3, under the bar, so the date is asked about, and it gives way to a date
-printed whole. And a run that holds a whole price before its currency sign and
-a parenthesis (`(2) 12,10 €`) is a count and a price, and no date, where no
-smaller figure of money is printed after it
+0.3, under the bar, so the date is asked about. After a word on its line it gives
+way to a date printed whole. At the start of its line it is taken for the
+receipt's date, and gives way to none but a year-first date printed above it, so
+the day a member joined or a *best before* does not date the purchase. And a run
+that holds a whole price before its currency sign and a parenthesis
+(`(2) 12,10 €`) is a count and a price, and no date, where the other money
+printed leaves that price the receipt's total: all of it after repeats it, and
+what stands before repeats it or adds up to it. Beside any other money it stays
+a date, at 0.3
 ([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
 
 A day that leaves the app and comes back — the transactions page's `date` query
