@@ -1095,6 +1095,35 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('Shop\n(15) 01.2026\nTotal 12,10 €').dateConfidence).toBe(0.9);
       });
 
+      it('reads the total beside a price after a count in parentheses that is a balance, a regular price, an item over a total with no sign, or a total paid with cash of twice as much', () => {
+        const cases: [text: string, amount: number, grade: number][] = [
+          ['Laden\nTotal 5,00 €\nSaldo (3) 11,20 €', 5, 0.8],
+          ['Laden\nSumme 10,00 €\nstatt (2) 12,10 €', 10, 0.8],
+          ['Laden\nTee 6,00 €\nKuchen 5,00 €\nSumme 11,00 €\nSaldo (3) 11,20 €', 11, 0.8],
+          ['Laden\nKaffee (2) 12,10 €\nRabatt 2,10\nSumme 10,00', 10, 0.5],
+          ['Laden\nTotal 5\nSaldo (3) 11,20 €', 5, 0.3],
+          ['Shop\nTea 10,00 €\nTotal (2) 10,00 €\nCash 20,00 €\nChange 10,00 €', 10, 0.6],
+        ];
+        for (const [text, amount, grade] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: grade, direction: 'debit' }));
+        }
+      });
+
+      it('reads a price after a count in parentheses as money where the money before it repeats it or comes to it, and that after it repeats it', () => {
+        for (const text of [
+          'Shop\nTea 12,10 €\nSumme (1) 12,10 €',
+          'Shop\nTea 4,00 €\nCake 8,10 €\nSumme (2) 12,10 €\nKarte 12,10 €',
+          'Shop\nTea 4,00\nCake 8,10\nSumme (2) 12,10 €',
+          'Shop\n24.07.24\nSumme (2) 12,10 €\n25.07.24',
+        ]) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 12.1, amountConfidence: 0.8, direction: 'debit' }));
+        }
+      });
+
       it('leaves the price of an item after a count in parentheses to the date, flagged, where a saving with no mark and the total follow it', () => {
         expect(parseReceiptOcrText('Shop\nKaffee (2) 12,10 €\nYou saved 2,10 €\nTotal 10,00 €')).toEqual(
           jasmine.objectContaining({ amount: 10, amountConfidence: 0.8, dateConfidence: 0.3 }),

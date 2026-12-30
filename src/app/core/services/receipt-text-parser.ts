@@ -619,6 +619,7 @@ function readDate(text: string, marker: string): DateReading {
 function yearLastRuns(text: string, marker: string): DatedRun[] {
   const dayFirst = devicePrefersDayFirst();
   const signed = signedFigures(text, marker);
+  const printed = printedAmounts(text, signed);
   const pattern = new RegExp(YEAR_LAST_DATE.source, YEAR_LAST_DATE.flags);
   const runs: DatedRun[] = [];
   for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
@@ -633,7 +634,7 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
     if (run.includes('\n') && (!whole || RUNS_ON_AS_A_FIGURE.test(text.slice(end)))) {
       continue;
     }
-    if (takesInMoney({ start, end, whole, parens: ANY_PARENS.test(run) }, signed)) {
+    if (takesInMoney({ start, end, whole, parens: ANY_PARENS.test(run) }, signed, printed)) {
       continue;
     }
     const first = Number(firstDigits);
@@ -720,22 +721,63 @@ function signedFigures(text: string, marker: string): SignedFigure[] {
  * holds whole before the sign after it is left to the run: barring that one
  * too reads an item above a discount that only a run through it kept out of
  * the amount hunt (ADR 0189). It is money all the same where the run holds a
- * parenthesis too, as a count before a total does (Summe (2) 12,10 €), and no
- * smaller figure is printed as money after it, as a discount and the total it
- * leaves are after an item.
+ * parenthesis too, as a count before a total does (Summe (2) 12,10 €), and the
+ * rest of the receipt leaves it the total (`isTotalByTheRest`).
  */
 function takesInMoney(
   { start, end, whole, parens }: { start: number; end: number; whole: boolean; parens: boolean },
   signed: SignedFigure[],
+  printed: PrintedNumber[],
 ): boolean {
   return signed.some(figure => {
     if (figure.end <= start || figure.start >= end) {
       return false;
     }
     const held = figure.start >= start && figure.end <= end;
-    const least = !signed.some(later => later.start >= end && later.value < figure.value - TENDER_SUM_TOLERANCE);
-    return !(held && (whole || (!figure.signBefore && !(parens && least))));
+    const isTotal = parens && isTotalByTheRest(figure.value, { start, end }, printed);
+    return !(held && (whole || (!figure.signBefore && !isTotal)));
   });
+}
+
+/** A number the receipt prints, by its place in the text. */
+interface PrintedNumber {
+  start: number;
+  value: number;
+  /** Touched by a sign or the receipt's code, or written like money. */
+  isMoney: boolean;
+}
+
+/** Every number that may be an amount: money, or a plain whole number that is no half of a time. */
+function printedAmounts(text: string, signed: SignedFigure[]): PrintedNumber[] {
+  const touched = new Set(signed.map(figure => figure.start));
+  return [...text.matchAll(NUMBER_TOKEN)].flatMap(match => {
+    const token = match[0];
+    const isMoney = touched.has(match.index) || (isMoneyShaped(token) && !SHORT_GROUP_INSIDE.test(token));
+    const clock = CLOCK_BEFORE.test(text.slice(0, match.index)) || CLOCK_AFTER.test(text.slice(endOf(match)));
+    return isMoney || (isPlainNumber(token) && !clock) ? [{ start: match.index, value: toAmount(token) ?? 0, isMoney }] : [];
+  });
+}
+
+/**
+ * Whether the numbers printed outside a run leave the price inside it the
+ * receipt's total. All the money after it repeats it: another figure there may
+ * be the total, and this one an item above it (Kaffee (2) 12,10 €, Rabatt 2,10,
+ * Summe 10,00) or half of the cash. One figure of the money before it repeats
+ * it, or all of it comes to it, as items do: else this one may be a balance or
+ * a regular price under the total (Total 5,00 € over Saldo (3) 11,20 €). Where
+ * no money is printed before it, no plain number is printed at all, since that
+ * may be the total too (Total 5).
+ */
+function isTotalByTheRest(price: number, run: { start: number; end: number }, printed: PrintedNumber[]): boolean {
+  const others = printed.filter(({ start }) => start < run.start || start >= run.end);
+  const same = (value: number) => Math.abs(value - price) <= TENDER_SUM_TOLERANCE;
+  if (others.some(({ start, value, isMoney }) => isMoney && start >= run.end && !same(value))) {
+    return false;
+  }
+  const before = others.filter(({ start, isMoney }) => isMoney && start < run.start).map(({ value }) => value);
+  return before.length > 0
+    ? before.some(same) || same(before.reduce((sum, value) => sum + value, 0))
+    : others.every(({ isMoney }) => isMoney);
 }
 
 /** `month` is 1-12 here, as it is written on a receipt. */

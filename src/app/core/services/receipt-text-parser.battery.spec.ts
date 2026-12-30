@@ -409,6 +409,9 @@ const ISSUE_701: readonly Row[] = [
  * such a total, or such an item, about a discount. C240 to C242 print a figure
  * grouped with plain spaces: what the items come to over a reduced total, a
  * balance under a total with its code, and a count of one before its price.
+ * C243 to C245 print a count in parentheses before a price that is not the
+ * total: a balance, an item over a total with no sign, and a total
+ * paid with cash of twice as much, where the count stands before the total.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -420,6 +423,9 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C240', 'Laden\nTisch 600,00 €\nStuhl 450,00 €\nRegulär (1 050,00 €)\nSumme 990,00 €', 'purchase', 990, '990 0.8 debit 0', '='],
   ['C241', 'Laden\nSumme (500,00 EUR)\nGuthaben (2 050,00 €)', 'purchase', 500, '500 0.8 debit 0.3', '='],
   ['C242', 'Laden\nHotel (1 250,00 €)\nVISA -250,00 €', 'purchase', 250, '250 0.8 debit 0.3', '='],
+  ['C243', 'Laden\nTotal 5,00 €\nSaldo (3) 11,20 €', 'purchase', 5, '5 0.8 debit 0', '='],
+  ['C244', 'Laden\nKaffee (2) 12,10 €\nRabatt 2,10\nSumme 10,00', 'purchase', 10, '10 0.5 debit 0', '='],
+  ['C245', 'Shop\nTea 10,00 €\nTotal (2) 10,00 €\nCash 20,00 €\nChange 10,00 €', 'purchase', 10, '10 0.6 tender debit 0', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */
