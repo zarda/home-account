@@ -16,8 +16,9 @@ silence.
 Three of the five were narrowed after they had first passed that measure. The
 bare number after an aside, the four-digit code and the counted price each
 read a print wrong that no class of the harness held. [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md) tells how that was
-found, twice, and what the classes must print for a count of zero to mean
-something.
+found, three times, and why a count of zero is still no proof. The counted price
+kept the least: it reads a total printed alone, or repeated after it, and no
+other.
 
 A sixth shape is measured and left. A total printed as a bare whole number
 over its tax reads as the tax, with nothing flagged. The flag that would catch
@@ -122,6 +123,13 @@ It stays money where the rest of the receipt says it is the total:
 Either may be short of it by the aside's own money, as where a tax is added on
 top. `Tea $23.00 / Bread $23.00 / Total (incl. tax $3.68) 46` reads 46 at 0.8.
 
+Such a number is a total printed bare as often as it is a count, so the cash rule
+and the discount rule weigh it as they weigh marked money. `Total (Tax $3.68) 46 /
+Paid $50.00 / Cash $50.00 / Change 4` reads 46 though the cash is printed twice,
+which bars two bare figures anywhere else; and `Tea $53.00 / Subtotal $53.00 /
+Coupon -$7.00 / Total (Tax $3.68) 46` reads 46 as what the coupon leaves. Both
+are graded 0.6, `tender` and `discount`.
+
 The cost is a bare total whose items are not all printed: `Tip $4.00 / Total
 (Tax $3.68) 46` reads 4, flagged.
 
@@ -136,9 +144,15 @@ Held by `receipt-text-parser.spec.ts`:
 - *takes a coupon off the figures above that such a bare number is held
   against*;
 - *reads a bare total whose line prints no money but a labelled aside before
-  it as what the cash was change for, or flags what is read past it*.
+  it as what the cash was change for, or flags what is read past it*;
+- *reads the bare total after a tax in parentheses where the cash it was paid
+  with is printed twice and the change bare, flagged*;
+- *reads the bare total after a tax in parentheses that a discount leaves of an
+  item, a subtotal, or an item in a print a refund shares, flagged*;
+- *reads the bare total before its tax in parentheses, or after a count there
+  whose line prints a sign, over a smaller item*.
 
-Battery rows C169, C228 and C250.
+Battery rows C169, C228, C250, C257 and C258.
 
 ### A four-digit number beside what may be a price is a doubtful date
 
@@ -157,6 +171,13 @@ tells the two apart:
   month first above it: `会員登録 13.04.2019`, a lot number and a *best before*
   are such dates, and none is the day of the purchase.
 
+**A date read in its place is a doubtful one too**, at 0.3 whatever its own print
+would earn. The run that gave way may be the receipt's own date after its
+label: `Datum 2026 1.15` over `EC-Karte (1234) 11,24 €` reads as 24 November
+1234, the card's digits and the amount, and `Date 2025 12.20` over `Member since
+04/13/2019` as the day the member joined. Both were sure, at 0.9, before this
+was seen. The cost is that `Ref 2025 1.10` over the right date asks about it.
+
 **It is not dropped.** All 3,000 receipts of the class that prints the date
 that way read their date before the rule and after it. Graded, the date they
 mean is offered and asked about. Dropped, it would be gone. The run also stays
@@ -169,54 +190,67 @@ Held by `receipt-text-parser.spec.ts`:
   a doubtful date: a code and its price, or a year apart from its month and
   day*;
 - *reads the date printed whole elsewhere before a four-digit code and its
-  price, and keeps both out of the amount hunt as before*;
+  price, graded as doubtful, and keeps both out of the amount hunt as before*;
+- *reads the other date where one with its year apart follows a word on its
+  line, graded as doubtful, since the one that gives way may be the receipt's
+  own*;
+- *reads the first date printed whole, not a run of short numbers before it,
+  where a four-digit code and its price give way*;
 - *keeps a date that opens its line with its year apart, graded as doubtful,
   where another date is printed after it or day first, and gives way to one
   printed year first above it*.
 
 Battery rows C229, and C246, where a second date moves no amount.
 
-### A price after a count in parentheses is money, where the rest leaves it the total
+### A price after a count in parentheses is money, where nothing else is printed but its copy
 
 A run of numbers that holds a whole price before its sign **and a
 parenthesis** may be a count and the total it stands for. `Summe (2) 12,10 €`
 reads 12.10 at 0.8, and no date. It may as well be a count and something else,
 `Saldo (3) 11,20 €`, or an item over the total. So the run is money only where
-the rest of the receipt leaves that price the total:
+every other figure on the receipt is money printed after it that repeats it, as
+a card line does, or where there is none. The halves of a time are left out of
+that, and so is a figure that is a date or a code.
 
-- **all the money printed after it repeats it**, as a card line does. Any
-  other figure there may be the total, and this one an item or half of the
-  cash;
-- **the money printed before it repeats it, or adds up to it**, as items do.
-  Any other figure there may be the total, and this one a balance or a regular
-  price under it;
-- **where no money is printed before it, no plain whole number is printed
-  anywhere**, the halves of a time aside, since a bare number may be the total
-  too (`Total 5` over `Saldo (3) 11,20 €`).
+Any other figure may be the total: money after it, a plain whole number on
+either side (`Total 5` over `Saldo (3) 11,20 €`), or money before it. The last
+costs the most. Two items come to their total as a total and a saving come to
+the regular price, `Summe 10,00 € / Sie sparen 2,10 € / statt (2) 12,10 €`, so
+**a counted total under its items is no longer read**, as it was for a time. Nor
+is a copy printed before it enough. `Summe 10,00 € / Bar 50,00 € / Rückgeld
+40,00 € / Brutto (7%) 10,00 €` prints its total twice, and the second copy, kept
+as money after the change, made the cash the reading, 50.00 at 0.8.
 
 Money here is a figure a sign or the code touches, or one written like money.
-Where one of these fails, the run reads as it did: a date at 0.3, asked about,
-with its price left out of the amount.
+Where the run is not kept as money it reads as it did: a date at 0.3, asked
+about, with its price left out of the amount.
 
 [0189](0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md) turned down the broad form, barring every run that holds a price, since
 52 receipts newly read silently. The parenthesis alone is not enough either,
 nor is it with one look at what follows. That form read a counted price wrong
 in silence in 126 of 3,000 receipts that print a counted balance, and in 689
-that had read right of 3,000 whose total prints no sign.
+that had read right of 3,000 whose total prints no sign. The form with the sums
+did so in 1,635 of 3,000 that print a counted regular price, and in 151 of 3,000
+that print the total again after the change.
 
 Held by `receipt-text-parser.spec.ts`:
 
-- *reads a price after a count in parentheses as money and no date where no
-  smaller figure is printed as money after it*;
-- *reads a price after a count in parentheses as money where the money before
-  it repeats it or comes to it, and that after it repeats it*;
+- *reads a price after a count in parentheses as money and no date where every
+  other figure is money printed after it that repeats it, or there is none*;
+- *leaves a price after a count in parentheses to the date where a plain whole
+  number may be the total, one of its own value too*;
 - *reads the total beside a price after a count in parentheses that is a
-  balance, a regular price, an item over a total with no sign, or a total paid
-  with cash of twice as much*;
+  balance, a regular price, what the total and a saving or a tip come to, an
+  item over a total with no sign, or a total paid with cash of twice as much*;
+- *reads the total under a round cash and its change where the total is printed
+  again after them, a tax rate or a count in parentheses before it*;
+- *reads the total off another copy, a lone item among them, and a doubtful date
+  out of the copy after a count in parentheses*;
 - *leaves the price of an item after a count in parentheses to the date,
   flagged, where a saving with no mark and the total follow it*.
 
-Battery rows C168, C230, C231 and C243 to C245.
+Battery rows C230, C231, C243 to C245, C251 and C252. C168, the row this rule
+was first drawn for, prints two items over its total and is a known gap again.
 
 ### The two costs of the colon are pinned
 
@@ -233,10 +267,9 @@ colon or with fullwidth colons, the cost*.
 Every count is from `scripts/measure-receipt-parser.mjs`, seed 20261114, 3,000
 receipts a class, read joined and split. Each pair was run four times, in New
 York and in Tokyo, month first and day first, and the class tables of the four
-are the same, so each count is of one run. The commits a run prints are of the
-branch the rules were written on.
+are the same, so each count is of one run.
 
-165bc7d7, main, against 4a6af6d8b, the parser as it stands with the rules of
+165bc7d7, main, against the parser as it stands with the rules of
 [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md) and [0326](0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md) in it. Receipts read silently, joined and then split:
 
 | Rule | Class | Before | After | Cost |
@@ -248,9 +281,13 @@ branch the rules were written on.
 | | a refund's total between a register and a store | 0 / 0 | 0 / 0 | 1,483 right turned wrong, flagged |
 | aside | a bare number after an aside | 2,016 / 0 | 64 / 0 | 10 asked about their type |
 | | a bare total after an aside | 0 / 1,586 | 0 / 1,586 | |
-| count | a count before the total | 1,249 / 1,249 | 414 / 414 | |
+| | the same, a discount above it | 170 / 2,905 | 18 / 2,905 | 83 right newly flagged, joined |
+| | the same, the cash printed twice | 322 / 3,000 | 322 / 2,464 | |
+| count | a count before the total | 1,249 / 1,249 | 1,249 / 1,249 | |
 | | a count before each item | 687 / 687 | 687 / 687 | |
 | | a counted balance or regular price after the total | 0 / 0 | 0 / 0 | |
+| | the total again after cash and change, a rate or a count before it | 114 / 114 | 114 / 114 | |
+| | a counted regular price that the total and a saving come to | 0 / 0 | 0 / 0 | |
 | | a counted price over a total with no sign, or cash of twice the total | 1,029 / 1,029 | 1,029 / 1,029 | |
 
 And the dates read right, of 3,000:
@@ -260,27 +297,38 @@ And the dates read right, of 3,000:
 | a year-like code, and a date or none | 411 / 1,459 | 1,459 / 1,459 |
 | a date with its year apart | 3,000 / 0 | 3,000 / 0 |
 | the same, and another date elsewhere | 2,766 / 0 | 2,766 / 0 |
+| the same after a label, and another date or a card's digits under it | 3,000 / 0 | 903 / 0 |
 
-**The branch as a whole** makes one receipt newly silent, by 0324's grouping,
-and none that had read right. The same count was 39,677, of which 39,060
-right, with the rules in their second form and the classes of the third
-([0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)). Of these rules' share, the class of counted balances read 126 newly
-silent and that of totals with no sign 815, joined; and the class with a
+In the last class 2,097 right dates read joined give way to another, each at 0.3
+and so asked about. None is wrong at or over the bar. Before the cap, 1,456 were.
+
+**The count rule makes no silent receipt right.** The 1,249 are main's. What it
+gains are 701 of the 3,000 that read a wrong amount under a flag and read their
+total now. With its sums it had left 414 silent and turned 1,536 right; the
+narrowing gave those up for the regular prices above.
+
+**The branch as a whole** makes no receipt newly silent. The same count was
+39,677, of which 39,060 right, with the rules in their second form, and 44,723,
+of which 43,425 right, with their third form and the classes of the fourth
+([0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
+Of these rules' share in the second form, the class of counted balances read 126
+newly silent and that of totals with no sign 815, joined; and the class with a
 second date read none of its 3,000 dates right, 1,329 of them wrong at or over
-the bar.
+the bar. Of their share in the third, joined, the bare total with its cash
+printed twice read 2,142 newly silent, the same total under a discount 1,501,
+the counted regular price 1,635 and the total after the change 151.
 
-In a mixed set of 40,000, between 389 and 413 receipts read joined that had
-read right read wrong, and 356 to 385 read split. Every one is flagged. Of a
-set's receipts read joined, 9,050 to 9,297 were silent before and 3,962 to
-4,075 are after. The fixed set, whose receipts are the ones 0286 counted,
+In a mixed set of 40,000, between 342 and 389 receipts read joined that had
+read right read wrong, and 322 to 354 read split. Every one is flagged. Of a
+set's receipts read joined, 8,556 to 8,808 were silent before and 4,214 to
+4,423 are after. The fixed set, whose receipts are the ones 0286 counted,
 reads 2,619 silently joined and 4,327 split, where main reads 2,695 and 4,403,
-and one of its split receipts turns wrong under a flag.
+and one of its split receipts turns wrong under a flag, of the class whose sign
+is spaced from its figure.
 
-Two things are not in these counts. The narrowing of the count rule gave back
-gains: a count before each item had fallen to 526 of 3,000 silent, and is at
-main's 687 again. Each receipt given back is one main misreads silently as
-well. And the sweeps of [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md), 1,300,000 receipts in all, none of them right on
-main and silently wrong here, judge no date.
+The sweeps of [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md) judge what the classes do not print. The one of ordinary
+receipts judges the date as well: of 258,863 dates that main read right, none is
+wrong here at or over the bar, and 1,485 give way to another that is asked about.
 
 ## Not taken: a total printed as a bare whole number
 
@@ -315,6 +363,11 @@ as the tax, the known gap*.
   12,10 €`, with no parenthesis, still reads as a date.
 - **Holding the counted price against the smaller figures after it alone.**
   Above: a balance, a regular price and a total with no sign all pass it.
+- **Taking the counted price because the figures before it repeat it or come to
+  it.** Above: a regular price over a saving passes the sum, and a second copy
+  of the total after the change passes the other.
+- **Leaving a date read in the code's place its own grade.** Above: a card's
+  digits and an amount read as a sure date.
 - **Adding the items to the discount's sum whatever the first try says.** The
   sum is tried only where the largest figure alone leaves no total, so a
   receipt that reads today reads the same way.
@@ -340,17 +393,30 @@ as the tax, the known gap*.
   classes print them on purpose, so their share there is no measure of how
   often a shop does.
 - A receipt with no date but a code and a price asks for its date, where it
-  was given one.
+  was given one. So does one that prints its date beside a code and a price.
 
 ## Known gaps
 
 ### The parser
 
+- **A refund's bare total after a tax in parentheses, its cash printed twice.**
+  `Tea $54.00 / Subtotal ( $54.00 ) / Points $27.00 / Total (VAT $2.16) -27 /
+  Paid $30.00 / Cash $30.00 / Change 3` reads the cash, 30, at 0.6 as a
+  purchase, and asks nothing about the type. Main read 27 at 0.6 and asked. The
+  amount is flagged on both sides; what is lost is the question about the type.
+  Two such receipts of 480,000 swept. The harness has no class for it. Pin:
+  *reads the cash, flagged, and asks nothing about the type, where a refund
+  prints its bare total after a tax in parentheses over cash printed twice and
+  under a subtotal in a print a purchase shares, the known gap*.
+- **A total with a count in parentheses under its items.** `Tea 4 € / Cake 8,10 €
+  / Summe (2) 12,10 €` reads 8.10 at 0.8, and a date in 2010 at 0.3 out of the
+  total, as on main (C168). Pin: *reads an item over a total after a count in
+  parentheses, and a date out of that total, where the items printed before it
+  come to it, the known gap*.
 - **A tax under a total with a count in parentheses.** `Summe (2) 12,10 € /
   MwSt 1,93 €` reads 1.93 at 0.8 (C231): other money after the total keeps the
   run a date. Pin: *reads the tax, and a date out of the total, where a tax
-  follows a total after a count in parentheses, the known gap*. 414 of 3,000
-  of the class are still silent.
+  follows a total after a count in parentheses, the known gap*.
 - **A count before each item, and a counted item over a total with no sign.**
   The 687 and the 1,029 above are silent as they were on main. They were not
   read one by one.
@@ -369,8 +435,8 @@ as the tax, the known gap*.
 - **Cash where an item equals the change, and cash printed above its total**,
   as [0188](0188-a-total-is-read-by-where-its-figures-are-printed-under-a-discount-past-round-cash-and-beside-an-unmarked-change-and-the-parser-is-measured-by-a-harness-that-is-kept.md) left them. The 16 left of the unmarked class were not read one by
   one.
-- **A bare total split from its line** (C228 and C250, split), as every bare
-  total of 0188 is.
+- **A bare total split from its line** (C228, C250, C257 and C258, split), as
+  every bare total of 0188 is.
 
 ### The measurement
 

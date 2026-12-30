@@ -115,8 +115,8 @@ values are written out, not worked out from the bar or from the functions, so
 a moved bar fails the table as an edited function does. A commit that means to
 change the ruler edits a row and says so.
 
-The self-test is 200 cases, where 0285 left it at 100. Forty-one are the
-table's: *the ruler: …*, one a row. The other 59 are one for each class
+The self-test is 211 cases, where 0285 left it at 100. Forty-one are the
+table's: *the ruler: …*, one a row. The other 70 are one for each class
 added since.
 
 ## The score tables
