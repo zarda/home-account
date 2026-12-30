@@ -594,7 +594,7 @@ function yearLastRuns(text: string, marker: string): DatedRun[] {
     if (run.includes('\n') && (!whole || RUNS_ON_AS_A_FIGURE.test(text.slice(end)))) {
       continue;
     }
-    if (takesInMoney(start, end, whole, signed)) {
+    if (takesInMoney({ start, end, whole, parens: ANY_PARENS.test(run) }, signed)) {
       continue;
     }
     const first = Number(firstDigits);
@@ -639,6 +639,7 @@ interface SignedFigure {
   end: number;
   /** The sign stands before the figure ($ 27.01), not after it (10,20 €). */
   signBefore: boolean;
+  value: number;
 }
 
 /**
@@ -656,9 +657,14 @@ function signedFigures(text: string, marker: string): SignedFigure[] {
       end: match.index + match[0].length,
     }));
     const sides = signedSides(line, figures, marker);
-    for (const [index, { start, end }] of figures.entries()) {
+    for (const [index, { candidate, start, end }] of figures.entries()) {
       if (sides.before[index] || sides.after[index]) {
-        found.push({ start: offset + start, end: offset + end, signBefore: sides.before[index] });
+        found.push({
+          start: offset + start,
+          end: offset + end,
+          signBefore: sides.before[index],
+          value: toAmount(candidate.token) ?? 0,
+        });
       }
     }
     offset += line.length + 1;
@@ -674,15 +680,22 @@ function signedFigures(text: string, marker: string): SignedFigure[] {
  * one whatever touches it (€ 15.01.26, 15.01.26 €), and a figure the run
  * holds whole before the sign after it is left to the run: barring that one
  * too reads an item above a discount that only a run through it kept out of
- * the amount hunt (ADR 0189).
+ * the amount hunt (ADR 0189). It is money all the same where the run holds a
+ * parenthesis too, as a count before a total does (Summe (2) 12,10 €), and no
+ * smaller figure is printed as money after it, as a discount and the total it
+ * leaves are after an item.
  */
-function takesInMoney(start: number, end: number, whole: boolean, signed: SignedFigure[]): boolean {
+function takesInMoney(
+  { start, end, whole, parens }: { start: number; end: number; whole: boolean; parens: boolean },
+  signed: SignedFigure[],
+): boolean {
   return signed.some(figure => {
     if (figure.end <= start || figure.start >= end) {
       return false;
     }
     const held = figure.start >= start && figure.end <= end;
-    return !(held && (whole || !figure.signBefore));
+    const least = !signed.some(later => later.start >= end && later.value < figure.value - TENDER_SUM_TOLERANCE);
+    return !(held && (whole || (!figure.signBefore && !(parens && least))));
   });
 }
 

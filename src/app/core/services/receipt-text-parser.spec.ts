@@ -1016,9 +1016,9 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
-      it('reads a run that holds a whole price before its sign as a date, and loses that price, the known gap', () => {
-        expect(parseReceiptOcrText('Shop\nItem 1 $10.00\nKaffee €2,10\nSumme (2) 12,10 €')).toEqual(
-          jasmine.objectContaining({ amount: 10, amountConfidence: 0.8 }),
+      it('reads a run that holds a whole price before its sign, and no parenthesis, as a date, and loses that price, the known gap', () => {
+        expect(parseReceiptOcrText('Shop\nItem 1 $10.00\nKaffee €2,10\nSumme 2 12,10 €')).toEqual(
+          jasmine.objectContaining({ amount: 10, amountConfidence: 0.8, dateConfidence: 0.3 }),
         );
       });
 
@@ -1062,6 +1062,33 @@ describe('parseReceiptOcrText', () => {
             );
           expect(dated(text)).withContext(text).toEqual([2025, 1, 13]);
         }
+      });
+
+      it('reads a price after a count in parentheses as money and no date where no smaller figure is printed as money after it', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Shop\nSumme (2) 12,10 €', 12.1],
+          ['Shop\nItem 1 $10.00\nKaffee €2,10\nSumme (2) 12,10 €', 12.1],
+          ['Shop\nSumme (2) 12.10 USD\nCard 12.10 USD', 12.1],
+          ['店\n合計（2）12.10 €', 12.1],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.8, dateConfidence: 0 }));
+        }
+        expect(parseReceiptOcrText('Shop\n(15) 01.2026\nTotal 12,10 €').dateConfidence).toBe(0.9);
+      });
+
+      it('leaves the price of an item after a count in parentheses to the date, flagged, where a saving with no mark and the total follow it', () => {
+        expect(parseReceiptOcrText('Shop\nKaffee (2) 12,10 €\nYou saved 2,10 €\nTotal 10,00 €')).toEqual(
+          jasmine.objectContaining({ amount: 10, amountConfidence: 0.8, dateConfidence: 0.3 }),
+        );
+      });
+
+      it('reads the tax, and a date out of the total, where a tax follows a total after a count in parentheses, the known gap', () => {
+        expect(parseReceiptOcrText('Shop\nSumme (2) 12,10 €\nMwSt 1,93 €')).toEqual(
+          jasmine.objectContaining({ amount: 1.93, amountConfidence: 0.8, dateConfidence: 0.3 }),
+        );
       });
 
       it('reads a day-first date printed right after a whole-number price its sign is glued to', () => {

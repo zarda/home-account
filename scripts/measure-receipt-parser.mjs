@@ -1349,6 +1349,52 @@ const CLASSES = {
     return dated(receipt(w, [`${date.year} ${month}${mark}${pad(date.day)}`, ...lines, `Total ${w.styled(total)}`], total), date);
   },
 
+  /**
+   * A purchase that prints how many items it holds in parentheses before a
+   * total whose sign or code follows it, Summe (2) 12,10 €, and no date. The
+   * count, the whole part and the cents could be a day, a month and a year.
+   * Its tax may be printed under it.
+   */
+  countedTotal(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const money = value => w.currency.trailing(w.bare(value));
+    const total = dateLikePrice(w);
+    const first = round(total * (w.int(20, 80) / 100), 2);
+    const list = w.chance(0.5) ? [total] : [first, w.less(total, first)];
+    return dated(
+      receipt(
+        w,
+        [
+          ...(w.chance(0.7) ? list.map(price => `${w.of(ITEMS)} ${money(price)}`) : []),
+          `${w.of(['Summe', 'Total', 'Gesamt'])} (${w.count(w.chance(0.7) ? list.length : w.int(1, 12))}) ${money(total)}`,
+          ...(w.chance(0.2) ? [`MwSt ${money(w.tax(total))}`] : []),
+        ],
+        total,
+      ),
+      null,
+    );
+  },
+
+  /**
+   * A purchase that prints how many of each item in parentheses before the
+   * item's price, the same way, and takes a saving off them or none: marked
+   * negative, or printed with no mark of its own.
+   */
+  countedItems(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const money = value => w.currency.trailing(w.bare(value));
+    const list = Array.from({ length: w.int(1, 3) }, () => ({ name: w.of(ITEMS), price: w.chance(0.8) ? dateLikePrice(w) : w.price() }));
+    const lines = list.map(item => `${item.name} (${w.count(w.int(1, 12))}) ${money(item.price)}`);
+    let total = sum(w, list);
+    const shape = w.int(0, 2);
+    if (shape > 0) {
+      const saving = round(Math.max(total * (w.int(5, 60) / 100), 0.01), 2);
+      total = w.less(total, saving);
+      lines.push(shape === 1 ? `Coupon -${money(saving)}` : `You saved ${money(saving)}`);
+    }
+    return dated(receipt(w, [...lines, `Total ${money(total)}`], total), null);
+  },
+
   /** A refund whose total prints its minus glued to a katakana label. */
   refundKatakanaLabel(any) {
     return kanaRefund(any, ['トータル', 'ゴウケイ', 'ヘンキン'], KATAKANA_ITEMS);
@@ -1369,6 +1415,11 @@ const CLASSES = {
     return kanaPurchase(any, HIRAGANA_ITEMS);
   },
 };
+
+/** A price whose whole part could be a month and its cents a two-digit year. */
+function dateLikePrice(w) {
+  return round(w.int(1, 12) + w.int(10, 25) / 100, 2);
+}
 
 /** One item of a script, a dash and its price, the sign printed or not. */
 function loneDash(any, { currency, items: names }) {
