@@ -2138,13 +2138,20 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('חנות\nחשבון-55943\nסה"כ ₪980')).toEqual(reading(980, 'debit', 0));
       });
 
-      it('reads a lone price a dash joins to a Thai or Han item as a credit where no total is printed, the known gap', () => {
-        expect(parseReceiptOcrText('ร้าน\nกาแฟ-฿45.00')).toEqual(reading(45, 'credit', 0.5));
+      it('reads a lone price a dash joins to a Thai, Devanagari, Hebrew, Arabic or Han item as a credit where no total is printed, the known gap', () => {
+        for (const text of ['ร้าน\nกาแฟ-฿45.00', 'दुकान\nचाय-₹45.00', 'חנות\nקפה-₪45.00', 'متجر\nشاي-$45.00']) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(45, 'credit', 0.5));
+        }
         expect(parseReceiptOcrText('店\n緑茶-¥480')).toEqual(reading(480, 'credit', 0.5));
       });
 
       it("reads a regular price in parentheses with the receipt's code that outranks the total as a credit, the known gap", () => {
         expect(parseReceiptOcrText('Laden\nSumme 12,50 EUR\nStatt (15,00 EUR)')).toEqual(reading(15, 'credit', 0.5));
+      });
+
+      it("reads no credit from a minus printed before the receipt's currency code, the known gap", () => {
+        expect(parseReceiptOcrText('REFUND\nTotal -EUR 16.04')).toEqual(reading(16.04, 'debit', 0));
+        expect(parseReceiptOcrText('REFUND\nTotal EUR -16.04')).toEqual(reading(16.04, 'credit', 0.5));
       });
 
       it('reads a figure grouped with a plain space outside parentheses as its last groups, the known gap', () => {

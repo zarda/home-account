@@ -506,6 +506,9 @@ const GLUED_SCRIPTS = [
   },
 ];
 
+/** Items in Han characters, and the currency a receipt prints beside them. */
+const HAN_ITEMS = { currency: CURRENCIES[2], items: ['緑茶', '牛乳', '弁当', '珈琲', '餃子'] };
+
 const KATAKANA_ITEMS = ['コーヒー', 'バター', 'ミルクティー', 'カレー', 'ハンバーガー', 'サイダー'];
 const HIRAGANA_ITEMS = ['おにぎり', 'おちゃ', 'たまご', 'うどん', 'みそしる', 'こーひー', 'かれー', 'みるくてぃー'];
 
@@ -980,6 +983,31 @@ const CLASSES = {
     return receipt(w, [...lines, `${w.of(script.totals)} ${money(total)}`], total);
   },
 
+  /** A purchase of one Thai item a dash joins to its price, with no total printed. */
+  purchaseLoneDashThai(any) {
+    return loneDash(any, GLUED_SCRIPTS[0]);
+  },
+
+  /** The same in Devanagari. */
+  purchaseLoneDashDevanagari(any) {
+    return loneDash(any, GLUED_SCRIPTS[1]);
+  },
+
+  /** The same in Hebrew. */
+  purchaseLoneDashHebrew(any) {
+    return loneDash(any, GLUED_SCRIPTS[2]);
+  },
+
+  /** The same in Arabic. */
+  purchaseLoneDashArabic(any) {
+    return loneDash(any, GLUED_SCRIPTS[3]);
+  },
+
+  /** The same in Han characters, which ADR 0185 already reads a glued minus after. */
+  purchaseLoneDashHan(any) {
+    return loneDash(any, HAN_ITEMS);
+  },
+
   /** A refund whose total stands in parentheses with the receipt's currency code, after the figure or before it. */
   refundCodeParens(w) {
     const { code } = w.currency;
@@ -1154,6 +1182,13 @@ const CLASSES = {
     return kanaPurchase(any, HIRAGANA_ITEMS);
   },
 };
+
+/** One item of a script, a dash and its price, the sign printed or not. */
+function loneDash(any, { currency, items: names }) {
+  const w = any.printing(currency);
+  const price = w.price();
+  return receipt(w, [`${w.of(names)}-${w.chance(0.8) ? w.money(price) : w.bare(price)}`], price);
+}
 
 /** A refund whose items are printed with a space and whose total has its minus glued to a kana label. */
 function kanaRefund(any, totals, names) {
