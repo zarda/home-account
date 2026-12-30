@@ -2195,6 +2195,24 @@ describe('parseReceiptOcrText', () => {
       expect(parseReceiptOcrText('REFUND\nMilk 34,56 €\nTotal (1 234,56 €)')).toEqual(reading(234.56, 'debit', 0));
     });
 
+    it('reads the tax, the unit price or an item over a refund total grouped with plain spaces that prints its tax or its count beside it, the known gap', () => {
+      const cases: [text: string, amount: number][] = [
+        ['Storno\nSumme (1 190,00 €)\nMwSt 190,00 €', 190],
+        ['Avoir\nTVA 20% 200,00 €\nTotal TTC (1 200,00 €)', 200],
+        ['Storno\n2 x 617,28 €\nSumme (1 234,56 €)', 617.28],
+        ['Storno\nMilch 1.200,00 €\nBrot 34,56 €\nSumme (1 234,56 €)\nMwSt 80,00 €', 1200],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(amount, 'debit', 0));
+      }
+    });
+
+    it('reads a regular price grouped with plain spaces that the items come to as a credit where the smaller total is a bare whole number, the known gap', () => {
+      expect(
+        parseReceiptOcrText('Laden\nTee 700,00 €\nKuchen 500,00 €\nRegulär (1 200,00 €)\nSumme 960'),
+      ).toEqual(reading(1200, 'credit', 0.5));
+    });
+
     it('keeps digits and spaces apart in parentheses that hold a mark, a word, or neither a sign nor cents', () => {
       expect(parseReceiptOcrText('Shop\nTea (2 x 150,00) 300,00 €\nTotal 300,00 €')).toEqual(reading(300, 'debit', 0));
       expect(parseReceiptOcrText('Shop\nWater (1 500 ml) $3.00\nTotal $3.00')).toEqual(
@@ -2520,6 +2538,41 @@ describe('parseReceiptOcrText', () => {
             .withContext(text)
             .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.8 }));
         }
+      });
+
+      it('reads one bulleted number of a warranty or a ride card as the total the same way, the cost', () => {
+        for (const text of [
+          'Shop\nTotal $20.00\nShipping $8.00\n·12 months warranty',
+          'Shop\nGift card $20.00\nBalance $8.00\n·12 rides left',
+        ]) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 12, amountConfidence: 0.6, amountDemotion: 'tender' }));
+        }
+      });
+
+      it('runs two numbers together that an invisible direction mark alone parts, graded under the bar, the known gap', () => {
+        expect(parseReceiptOcrText('קפה 12.00\u200E3\nסה"כ 36.00')).toEqual(
+          jasmine.objectContaining({ amount: 12003, amountConfidence: 0.5 }),
+        );
+      });
+
+      it('reads a register number over a round total that it and the store number under it come to, a refund or a purchase, graded under the bar, the cost', () => {
+        expect(parseReceiptOcrText('REFUND\nReg 4\nTotal -$20.00\nStore 16')).toEqual(
+          jasmine.objectContaining({ amount: 4, amountConfidence: 0.6, amountDemotion: 'tender', directionConfidence: 0.3 }),
+        );
+        expect(parseReceiptOcrText('Shop\nItems 3\nTotal $5.00\nStamps 2')).toEqual(
+          jasmine.objectContaining({ amount: 3, amountConfidence: 0.6, amountDemotion: 'tender', directionConfidence: 0 }),
+        );
+      });
+
+      it('reads the points left under a taxed total that a redemption and the tax come to, and a tip over a bare total whose items are not printed, graded under the bar, the cost', () => {
+        expect(
+          parseReceiptOcrText('Shop\nTax $1.00\nTotal $21.00\nPoints -$2.00\nPoints left $20.00'),
+        ).toEqual(jasmine.objectContaining({ amount: 20, amountConfidence: 0.6, amountDemotion: 'discount' }));
+        expect(parseReceiptOcrText('Shop\nTip $4.00\nTotal (Tax $3.68) 46')).toEqual(
+          jasmine.objectContaining({ amount: 4, amountConfidence: 0.6, amountDemotion: 'count' }),
+        );
       });
 
       it('reads a bulleted number as the total where it and a figure printed after a round total come to it, graded under the bar, the cost', () => {

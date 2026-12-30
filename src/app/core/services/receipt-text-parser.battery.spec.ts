@@ -414,7 +414,8 @@ const ISSUE_701: readonly Row[] = [
  * paid with cash of twice as much, where the count stands before the total. C246
  * is a guard: a second date moves no amount. C247 is a refund whose total, bare
  * and joined to its label with a dash, is passed over for its tax, and C248 one
- * whose total stands in parentheses with its code and a space inside.
+ * whose total stands in parentheses with its code and a space inside. C249 is
+ * the cost of the cash rule on a refund: its register and store come to it.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -432,6 +433,7 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C246', '店\n2026 1.15\n合計 ¥980\n会員登録 13.04.2019', 'purchase', 980, '980 0.8 debit 0', '='],
   ['C247', 'คืนเงิน\nภาษี ฿5.67\nรวม-56.72', 'refund', 56.72, '5.67 0.6 unmarked debit 0.3', '='],
   ['C248', 'REFUND\nTotal ( 16.04 EUR )', 'refund', 16.04, '16.04 0.8 debit 0.3', '='],
+  ['C249', 'REFUND\nReg 4\nTotal -$20.00\nStore 16', 'refund', 20, '4 0.6 tender debit 0.3', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */
