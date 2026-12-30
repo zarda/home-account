@@ -1806,8 +1806,8 @@ the page, named in its journey.
 Journeys 254 to 258 run in the same kind of session, on both seeds with
 `--detected-recurring` alone, as Alex, and call no function. They read
 [ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md),
-ADR 0322 and
-ADR 0323:
+[ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md) and
+[ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md):
 a share that waits for a review (254), one past its claim window (255), one
 lost at the sign-in and behind the lock (256), the one notice of a queue's
 drain (257) and the parser's reason for a doubted total (258). Each is
@@ -26201,7 +26201,7 @@ landed carries a type grade under the bar, that sentence is followed by
 the type question the review card and the form already ask, as one info
 notice that stays up for every sentence it holds. The drain still writes
 unreviewed, and writes no grade. That is the notice this journey was
-written for and read. Since ADR 0322
+written for and read. Since [ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)
 the drain raises one notice when it ends, which says a doubted row as *1 row
 needs a second look.* with *View*, in the place of the type question, and a
 photo that did not attach in a sentence of its own. So steps 2, 4 and 5 no
@@ -26456,7 +26456,7 @@ step 9 `OfflineQueueService.getPendingImages` rejects once; and for step 12
 `online` is dispatched by hand. A wrapper on `NotificationService`'s
 `success`, `info` and `error` logs each notice and calls through, and a
 listener on `process-queued-image` only logs. Since
-ADR 0322
+[ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)
 a drain raises one notice when it ends, in the place of one a receipt, so
 steps 4, 5, 11 and 12 no longer give the receipts' notices as written, and
 [journey 257](#257-one-notice-for-a-drain) reads the one there is. The
@@ -27765,7 +27765,7 @@ more refuses a row: `TransactionService.addTransaction` on the root
 service rejects for *Journey row 3* while a flag is up, and calls through
 otherwise. A
 wrapper on `NotificationService` logs each notice and how long it is given.
-Since ADR 0322
+Since [ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)
 the drain's one notice says a half-landed receipt in other words (*1 queued
 receipt was partly imported and couldn't be finished.*, after the rows that
 landed), so the notices of steps 1 to 3 are no longer as written; what they
@@ -29095,7 +29095,7 @@ English, Japanese and Traditional Chinese at 320 by 700 and text size 1.3;
 the provider, the queueing, the `online` event and, at 320, the receipt
 quota's answer are **diagnostic-grade**, as in
 [journey 225](#225-the-drained-refunds-notice)
-(ADR 0322, [receipt-import.md](receipt-import.md)). The offline queue's drain
+([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md), [receipt-import.md](receipt-import.md)). The offline queue's drain
 raised a notice for every receipt, each taking the place of the one before.
 It now raises one when it ends, which counts the rows, says what stays in the
 queue, and opens the first row that wants a second look.
@@ -29173,7 +29173,7 @@ focus goes as the form closes.
 Traditional Chinese too; the recogniser and the model are
 **diagnostic-grade**, the stand-in of
 [journey 110](#110-the-shipped-parser-on-a-rendered-review-card-diagnostic-grade)
-(ADR 0323, [receipt-import.md](receipt-import.md),
+([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md), [receipt-import.md](receipt-import.md),
 [import-fields.md](import-fields.md)). A total the on-device parser doubted
 was flagged with the same words whatever had made it doubt. The flag now says
 what did. Seven texts, each under its merchant's line and today's date:
