@@ -1237,6 +1237,37 @@ const CLASSES = {
     );
   },
 
+  /**
+   * A purchase paid in cash that prints its currency beside the cash and never
+   * beside the total's own figure or the change: the total bare, or bare over
+   * its tax on one line, whole or with cents.
+   */
+  cashBareBoth(w) {
+    const whole = w.chance(0.5);
+    const total = whole ? w.wholePrice() : w.price();
+    const cash = w.noteOver(total);
+    const change = w.less(cash, total);
+    const text = value => (whole ? w.count(value) : w.bare(value));
+    const tax = w.chance(0.4) ? ` ${w.money(round(Math.max(total * 0.08, w.currency.decimals === 0 ? 1 : 0.01), w.currency.decimals))}` : '';
+    return receipt(w, [`Total ${text(total)}${tax}`, `Cash ${w.money(cash)}`, `Change ${text(change)}`], total);
+  },
+
+  /**
+   * A round total between two bare whole numbers that are no money, the table
+   * above it and the guests below, half of the time ones that add up to it.
+   */
+  tableAndGuests(w) {
+    const total = w.currency.decimals === 0 ? w.int(1, 40) * 100 : w.int(1, 12) * 5;
+    const table = w.int(1, Math.min(total - 1, 60));
+    const guests = w.chance(0.5) ? total - table : w.int(1, 12);
+    const items = w.chance(0.5) ? [`${w.of(ITEMS)} ${w.money(total)}`] : [];
+    return receipt(
+      w,
+      [`Table ${w.count(table)}`, ...items, `Total ${w.money(total)}`, `Guests ${w.count(guests)}`],
+      total,
+    );
+  },
+
   /** A refund whose total prints its minus glued to a katakana label. */
   refundKatakanaLabel(any) {
     return kanaRefund(any, ['トータル', 'ゴウケイ', 'ヘンキン'], KATAKANA_ITEMS);

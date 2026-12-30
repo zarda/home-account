@@ -858,10 +858,13 @@ function isTenderShaped(value: number): boolean {
  * holds those figures, and a count on another line stands with them. One of
  * them pairs with one of the tier's own figures only where the pick stands
  * between the two, as cash stands between a total and its change, and the
- * one printed before the pick is read. A count and the price it counts are
- * printed together, on one side of the pick, and never pair (Item 3 $2.00
- * over Total $5.00). Vocabulary-free on purpose: this reads arithmetic and
- * position, not words.
+ * one printed before the pick is read. Where none of the tier's own pairs so,
+ * two such figures with no mark do, only across the pick: the total above the
+ * cash and the change below it, both bare (Total 12 $0.96, Cash $20.00, Change
+ * 8). There a pick the receipt prints twice as money is no cash but an item and
+ * its total. A count and the price it counts are printed together, on one side
+ * of the pick, and never pair (Item 3 $2.00 over Total $5.00). Vocabulary-free
+ * on purpose: this reads arithmetic and position, not words.
  */
 function tenderedDemotion(
   pick: AmountCandidate,
@@ -885,17 +888,24 @@ function tenderedDemotion(
   }
   if (!bestX) {
     if (!movable) return undefined;
-    const others = [...unmarked, ...counts.filter(c => !pairable.includes(c))];
-    const printedBefore = rest.flatMap(marked =>
-      others
-        .filter(
-          other =>
-            Math.abs(marked.value + other.value - pick.value) <= TENDER_SUM_TOLERANCE &&
-            marked.at < pick.at !== other.at < pick.at,
+    const printedBefore = (some: AmountCandidate[], others: AmountCandidate[]) =>
+      some
+        .flatMap(one =>
+          others
+            .filter(
+              other =>
+                Math.abs(one.value + other.value - pick.value) <= TENDER_SUM_TOLERANCE &&
+                one.at < pick.at !== other.at < pick.at,
+            )
+            .map(other => (one.at < pick.at ? one : other)),
         )
-        .map(other => (marked.at < pick.at ? marked : other)),
+        .filter(c => !c.credit);
+    const repeated = rest.some(c => Math.abs(c.value - pick.value) <= TENDER_SUM_TOLERANCE);
+    const bare = repeated ? [] : [...unmarked, ...counts];
+    return (
+      largestOf(printedBefore(rest, [...unmarked, ...counts.filter(c => !pairable.includes(c))])) ??
+      largestOf(printedBefore(bare, bare))
     );
-    return largestOf(printedBefore.filter(c => !c.credit));
   }
   const largestX = bestX.value;
   const ofLargestX = pairs.filter(([x]) => Math.abs(x.value - largestX) <= TENDER_SUM_TOLERANCE);

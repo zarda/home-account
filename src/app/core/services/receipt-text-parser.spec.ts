@@ -258,8 +258,28 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
-      it('reads the cash where neither the total nor the change is beside a currency mark of its own, the known gap', () => {
-        expect(parseReceiptOcrText('Shop\nTotal 12 $0.96\nCash $20.00\nChange 8')).toEqual(read(20, 0.8));
+      it('pairs a total and a change that both print no currency mark with the cash that stands between them', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Shop\nTotal 12 $0.96\nCash $20.00\nChange 8', 12],
+          ['Shop\nTotal 12\nCash $20.00\nChange 8', 12],
+          ['Shop\nTotal 12.40\nCash $20.00\nChange 7.60', 12.4],
+          ['Shop\nTotal 4\nCash $20.00\nChange 16', 4],
+          ['店\n合計 538\nお預り ¥1,000\nお釣り 462', 538],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'tender' }));
+        }
+        expect(parseReceiptOcrText('Shop\nTotal $20.00\nTable 12\nGuests 8')).toEqual(read(20, 0.8));
+        expect(parseReceiptOcrText('Shop\nTable 12\nGuests 8\nTotal $20.00')).toEqual(read(20, 0.8));
+        expect(parseReceiptOcrText('Shop\nTable 12\nTea $20.00\nTotal $20.00\nGuests 8')).toEqual(read(20, 0.8));
+      });
+
+      it('reads a bare number above a round total as the total where another below completes the sum, graded under the bar, the cost', () => {
+        expect(parseReceiptOcrText('Shop\nTable 12\nTotal $20.00\nGuests 8')).toEqual(
+          jasmine.objectContaining({ amount: 12, amountConfidence: 0.6, amountDemotion: 'tender' }),
+        );
       });
 
       it('reads the total its sign is glued to, and the date printed after it on its line', () => {
