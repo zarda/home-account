@@ -6030,6 +6030,40 @@ describe('ImportWizardComponent', () => {
           expect(notifications.error).not.toHaveBeenCalled();
         }));
 
+        it('says in one notice that a share waits and that an earlier one expired', fakeAsync(() => {
+          mockShareIntake.takeExpired.and.returnValues(1, 0);
+          holdReview();
+
+          shareWhileOpen(shared());
+          shareWhileOpen(shared());
+
+          expect(said().length).toBe(1);
+          expect(said()[0]).toMatch(/^import\.shareWaiting.*import\.shareExpired\.$/);
+          expect(notifications.error).not.toHaveBeenCalled();
+        }));
+
+        it('says a lost share, one that waits and one that expired together, as one notice', fakeAsync(() => {
+          mockShareIntake.takeExpired.and.returnValues(1, 0);
+          holdReview();
+
+          shareWhileOpen(shared(), '1');
+
+          expect(said()).toEqual([]);
+          expect(notifications.error).toHaveBeenCalledTimes(1);
+          expect(notifications.error.calls.mostRecent().args[0])
+            .toMatch(/^import\.shareLost.*import\.shareWaiting.*import\.shareExpired\.$/);
+        }));
+
+        it('says an expired share alone where the one that waits was said before', fakeAsync(() => {
+          holdReview();
+          shareWhileOpen(shared());
+          mockShareIntake.takeExpired.and.returnValues(1, 0);
+
+          shareWhileOpen(shared());
+
+          expect(said()).toEqual([WAITING, 'import.shareExpired']);
+        }));
+
         it('says a lost share where the stash cannot be counted', fakeAsync(() => {
           mockShareIntake.holdPending.and.rejectWith(new Error('stash unavailable'));
           holdReview();

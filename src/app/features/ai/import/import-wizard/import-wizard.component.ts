@@ -683,8 +683,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * the same share again at every activation on iOS, and only a further one
    * is said again. Nothing is said where nothing waits, nor over a page the
    * reader has moved on to, nor once the wizard is free, since the share is
-   * then taken at the next turn. Where only expired shares waited, that is
-   * said instead. A plain visit whose source cannot be counted defers
+   * then taken at the next turn. A share the count found expired is said in
+   * the same notice, or alone where nothing else is to be said: left for the
+   * wizard that opens on the waiting one, it would be raised over what became
+   * of the import. A plain visit whose source cannot be counted defers
    * nothing: it was promised no share, so none can be lost.
    */
   private async deferShare({ plain }: ShareDrain): Promise<void> {
@@ -702,14 +704,15 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     const further = waiting > this.sharesSaidWaiting;
     this.sharesSaidWaiting = Math.min(this.sharesSaidWaiting, waiting);
     if (this.destroyRef.destroyed) return;
-    if (waiting === 0) {
-      this.sayOfShares(this.shareIntake.takeExpired() > 0 ? this.t('import.shareExpired') : undefined);
-    } else if (further && this.shareHeldOff()) {
-      this.sharesSaidWaiting = waiting;
-      this.sayOfShares(this.t('import.shareWaiting', { count: waiting }));
-    } else {
+    if (waiting > 0 && !this.shareHeldOff()) {
       this.sayOfShares();
+      return;
     }
+    if (further) this.sharesSaidWaiting = waiting;
+    this.sayOfShares(
+      further ? this.t('import.shareWaiting', { count: waiting }) : '',
+      this.shareIntake.takeExpired() > 0 ? this.t('import.shareExpired') : ''
+    );
   }
 
   /** Nothing is deferred any more: the source was read, or could not be. */
@@ -721,24 +724,26 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   /**
    * The one notice of a turn at the share source: that files were lost, where
    * that is still to be said, by this wizard's own arrival or by one turned
-   * away at the sign-in or the lock, and `sentence`, that shares wait or have
-   * expired. They are raised together at the end of the turn, since a second
-   * notice would take the first off the screen and have a screen reader hear a
-   * joined sentence twice. A turn whose source has not answered in time has the lost share
-   * said without it, and says only its own sentence when it ends.
+   * away at the sign-in or the lock, and `sentences`, that shares wait or have
+   * expired, an empty one saying nothing. They are raised together at the end
+   * of the turn, since a second notice would take the first off the screen and
+   * have a screen reader hear a joined sentence twice. A turn whose source has
+   * not answered in time has the lost share said without them, and says only
+   * its own sentences when it ends.
    */
-  private sayOfShares(sentence?: string): void {
+  private sayOfShares(...sentences: string[]): void {
+    const said = sentences.filter(Boolean);
     const lost = this.lostUnsaid || lostShareNoted();
     clearTimeout(this.lostWait);
     this.lostWait = undefined;
     this.lostUnsaid = false;
     clearLostShareNote();
-    if (lost && sentence) {
-      this.raiseRoundNotice('error', [this.t('import.shareLost'), sentence]);
+    if (lost && said.length > 0) {
+      this.raiseRoundNotice('error', [this.t('import.shareLost'), ...said]);
     } else if (lost) {
       this.notifications.error(this.t('import.shareLost'));
-    } else if (sentence) {
-      this.raiseRoundNotice('info', [sentence]);
+    } else if (said.length > 0) {
+      this.raiseRoundNotice('info', said);
     }
   }
 
@@ -779,7 +784,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.endDeferral();
-    this.sayOfShares(expired > 0 ? this.t('import.shareExpired') : undefined);
+    this.sayOfShares(expired > 0 ? this.t('import.shareExpired') : '');
     if (accepted.length === 0 && refused.length === 0) return;
     const zone = this.dropzone();
     if (!zone) {

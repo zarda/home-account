@@ -633,15 +633,18 @@ describe('ShareIntakeService', () => {
       expect(notifications.info.calls.allArgs().map(([message]) => message)).toEqual(['import.shareExpired']);
     });
 
-    it('opens the wizard where a claimable share waits beside an expired one, and leaves both to its drain', async () => {
+    it('opens the wizard where a claimable share waits beside an expired one, and leaves the expired one to its drain to say', async () => {
       containerOf(sidecarFile(), stale('old'));
       userId.set('user123');
 
       await service.openIfPending();
 
       expect(router.navigate).toHaveBeenCalledOnceWith(['/import/file'], { queryParams: { source: 'share' } });
-      expect(nativeShare.completePendingShares).not.toHaveBeenCalled();
+      expect(nativeShare.completePendingShares).withContext('the claimable one is not touched').toHaveBeenCalledOnceWith({ ids: ['old'] });
       expect(notifications.info).not.toHaveBeenCalled();
+      const drained = await service.consumeAll();
+      expect(drained.accepted.length).toBe(1);
+      expect(drained.expired).toBe(1);
     });
 
     it('still opens the wizard on a container it can count and not read, for the wizard to say so', async () => {
@@ -680,15 +683,28 @@ describe('ShareIntakeService', () => {
       expect(stash.releaseClaimWindow).toHaveBeenCalledTimes(1);
     });
 
-    it('counts only the shares inside the window as waiting, and takes none of them', async () => {
-      nativeShare.checkPendingShares.and.resolveTo({ count: 2 });
-      nativeShare.consumePendingShares.and.resolveTo({
-        files: [sidecarFile(), sidecarFile({ id: 'stale', receivedAt: String(Date.now() - 31 * 60 * 1000) })]
-      });
+    it('counts only the shares inside the window as waiting, takes none of them, and lets the expired one go for the caller to say with them', async () => {
+      containerOf(sidecarFile(), stale('stale'));
 
       expect(await service.holdPending()).toBe(1);
+
       expect(stash.holdClaimWindow).toHaveBeenCalledTimes(1);
-      expect(nativeShare.completePendingShares).not.toHaveBeenCalled();
+      expect(nativeShare.completePendingShares).toHaveBeenCalledOnceWith({ ids: ['stale'] });
+      expect(service.takeExpired()).toBe(1);
+      const drained = await service.consumeAll();
+      expect(drained.accepted.length).toBe(1);
+      expect(drained.expired).withContext('said already').toBe(0);
+    });
+
+    it('still says how many shares wait where the expired one beside them cannot be completed, and leaves that one to the drain', async () => {
+      containerOf(sidecarFile(), stale('stale'));
+      nativeShare.completePendingShares.and.rejectWith(new Error('container unavailable'));
+
+      expect(await service.holdPending()).toBe(1);
+      expect(service.takeExpired()).toBe(0);
+
+      containerOf(sidecarFile(), stale('stale'));
+      expect((await service.consumeAll()).expired).toBe(1);
     });
 
     it('says nothing waits where every native share is past the window', async () => {
@@ -792,6 +808,7 @@ describe('ShareIntakeService', () => {
             const give = heldBack(nativeShare.consumePendingShares, { files: [sidecarFile(), stale('old')] });
             const read = reads[index][1]();
             await settle();
+            nativeShare.checkPendingShares.and.resolveTo({ count: 0 });
             userId.set(next);
             await settle();
             give();

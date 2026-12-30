@@ -204,9 +204,9 @@ export class ShareIntakeService {
    * For a share the wizard cannot take yet: stops the claim window, then says
    * how many shares wait, none of them taken. Stopped first, since the web
    * stash deletes what is past the window as it counts. Where nothing waits
-   * the window runs on, and a share the count let go is the caller's to say
-   * (`takeExpired`), since no drain follows. A share past the window is not
-   * among those counted, though the native container still lists it.
+   * the window runs on. A share past the window is not among those counted
+   * but let go, and is the caller's to say (`takeExpired`), whether or not
+   * others wait.
    */
   async holdPending(): Promise<number> {
     this.stash.holdClaimWindow();
@@ -255,32 +255,41 @@ export class ShareIntakeService {
    * How many of the files the native container lists are inside the claim
    * window. They are read to learn their age, all of them and whole, so a
    * count taken by the same stopped clock over as many files is not taken
-   * again. Where every one is past the window they are completed here, since
-   * no drain follows to do it. A container that can be listed and not read
+   * again. Those past the window are completed here and counted as expired:
+   * where they are all there is, no drain follows to do it, and beside a
+   * share that waits, a drain that found them only after an import would say
+   * so over what became of that import. A container that can be listed and not read
    * answers how many it lists, where the caller passes `orListed`. A session
    * that ends meanwhile leaves the files as they are: nothing waits for it.
    */
   private async waitingNative(orListed = false): Promise<number> {
     const session = this.authService.userId();
-    const { count: total } = await this.nativeShare.checkPendingShares();
-    if (total === 0 || !this.stands(session)) return 0;
+    const { count: listed } = await this.nativeShare.checkPendingShares();
+    if (listed === 0 || !this.stands(session)) return 0;
     const clock = this.stash.claimClock();
-    if (this.counted?.total === total && this.counted.clock === clock) return this.counted.waiting;
+    if (this.counted?.total === listed && this.counted.clock === clock) return this.counted.waiting;
     let files: SharedIntakeFile[];
     try {
       ({ files } = await this.nativeShare.consumePendingShares());
     } catch (error) {
       if (!orListed) throw error;
       swallowed(error, 'the wizard reads the container again and says what it could not read');
-      return total;
+      return listed;
     }
     if (!this.stands(session)) return 0;
-    const waiting = this.claimable(files).length;
-    if (waiting === 0) {
-      await this.completeNative(files, [], session);
-    } else {
-      this.counted = { total: files.length, clock, waiting };
+    const claimable = this.claimable(files);
+    const expired = files.filter(file => !claimable.includes(file));
+    const waiting = claimable.length;
+    let total = files.length;
+    try {
+      await this.completeNative(expired, [], session);
+      total = waiting;
+    } catch (error) {
+      if (waiting === 0) throw error;
+      swallowed(error, 'the drain of the shares that wait completes the expired ones beside them');
     }
+    if (!this.stands(session)) return 0;
+    if (waiting > 0) this.counted = { total, clock, waiting };
     return waiting;
   }
 
