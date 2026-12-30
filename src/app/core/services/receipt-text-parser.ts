@@ -232,20 +232,34 @@ const OPEN_PARENS = '(\\uFF08';
 const CLOSE_PARENS = ')\\uFF09';
 /**
  * What a minus may follow and still be a mark on the figure: a space, a colon
- * or an equals sign (the last two also in their fullwidth forms), a Han,
- * Hangul, Thai, Devanagari, Hebrew or Arabic letter, where a label and its
- * figure print as one run (合計-1,280, 합계-5,900, รวม-฿500.00, कुल-₹500.00,
- * סה"כ-₪500.00), or an opening parenthesis ((-12.50)). Only the opening one:
+ * or an equals sign (the last two also in their fullwidth forms), a Han or
+ * Hangul character, where a label and its figure print as one run (合計-1,280,
+ * 합계-5,900), or an opening parenthesis ((-12.50)). Only the opening one:
  * after a closing one, the area code of TEL (03)-3461 would read its number as
  * a credit. The scripts are named, not a class of letters: \p{Lo} would take
  * in kana, and OCR hands the katakana long-vowel mark back as a hyphen
  * (コーヒ-480), and a minus glued to a Latin word is a hyphen more often than a
  * mark. That is typography, not a word table (ADR 0008), and it leaves a minus
- * glued to kana a miss.
+ * glued to kana a miss. Four more scripts are read by `JOINED_MINUS`.
  */
-const MINUS_FOLLOWS =
-  `[\\s:\\uFF1A=\\uFF1D\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Thai}\\p{Script=Devanagari}` +
-  `\\p{Script=Hebrew}\\p{Script=Arabic}${OPEN_PARENS}]`;
+const MINUS_FOLLOWS = `[\\s:\\uFF1A=\\uFF1D\\p{Script=Han}\\p{Script=Hangul}${OPEN_PARENS}]`;
+/**
+ * A minus glued to a Thai, Devanagari, Arabic or Hebrew word, with or without
+ * a sign after it (รวม-฿500.00, कुल-₹500.00, סה"כ-₪500.00). Not after a digit
+ * of those scripts, where a dash joins two numbers, and not after a Hebrew
+ * letter that stands alone: that is a prefix, and the language joins it to a
+ * number with a hyphen (ב-₪45.00 is for 45.00).
+ */
+const joinedMinus = (sign: string) =>
+  new RegExp(
+    `(?:(?!\\p{N})[\\p{Script=Thai}\\p{Script=Devanagari}\\p{Script=Arabic}]` +
+      `|[\\p{Script=Hebrew}"'][\\p{Script=Hebrew}])${MINUS}(?<sign>${sign}\\s?)?$`,
+    'u',
+  );
+/** A currency sign right after a figure, or one space from it, that no other figure follows. */
+const SIGN_CLOSES = /^\s?\p{Sc}(?!\s?\d)/u;
+/** Written with cents, and with nothing else that makes a figure money. */
+const HAS_CENTS = /[.,]\d{2}$/;
 /**
  * What must sit right before the figure for it to be negative. A minus counts
  * after the start of the line or any of those, so one glued to a reference
@@ -278,7 +292,7 @@ const negativeBefore = (sign: string) =>
  * a figure (`MARK_BEFORE_FIGURE`, `MARK_AFTER_FIGURE`), and it is how a euro
  * slip prints a refund, which a device hands back with that one space kept.
  * The receipt's own currency code in place of a sign ((16.04 EUR)) is read by
- * `isCreditMarked`, which knows the code. One white-space character may stand
+ * `creditMark`, which knows the code. One white-space character may stand
  * against either parenthesis too (( 16,04 € )), the `gap` of each pattern, and
  * counts only with a sign inside: ( 16.04 ) and ( 2 ) are figures set apart.
  * Nothing wider is read: two spaces leave the figure a purchase's, since the
@@ -303,6 +317,8 @@ const ANY_PARENS = new RegExp(`[${OPEN_PARENS}${CLOSE_PARENS}]`, 'u');
 interface SignPatterns {
   /** What must sit right before a figure for it to be negative. */
   negativeBefore: RegExp;
+  /** A minus glued to a word before a figure (`joinedMinus`), and the figure's sign where one stands between. */
+  joinedMinus: RegExp;
   /**
    * An opening parenthesis right before a figure, or before the figure's sign
    * where the sign is glued to the figure or one space from it, with at most
@@ -347,6 +363,7 @@ function signPatterns(): SignPatterns {
     const sign = known === '' ? '\\p{Sc}' : `(?:${known})?\\p{Sc}`;
     cachedSignPatterns = {
       negativeBefore: negativeBefore(sign),
+      joinedMinus: joinedMinus(sign),
       opensBefore: opensBefore(sign),
       signs: new RegExp(sign, 'gu'),
       oneSign: new RegExp(`^${sign}$`, 'u'),
@@ -387,6 +404,9 @@ const CREDIT_MARK_GRADE = 0.5;
 /** The total printed both marked and unmarked, which leaves it a purchase. */
 const TWINNED_MARK_GRADE = 0.3;
 
+/** How sure a negative mark is: one only a negative figure prints, or one a purchase's own total prints as well. */
+type CreditMark = 'clear' | 'doubtful';
+
 interface AmountCandidate {
   value: number;
   token: string;
@@ -402,6 +422,13 @@ interface AmountCandidate {
   printedBesideCurrency: boolean;
   /** Printed with a negative mark on this figure itself. */
   credit: boolean;
+  /**
+   * That mark is one a purchase prints its own total with as well: a dash that
+   * joins a label to its figure (รวม-฿100.00), or parentheses that hold the
+   * receipt's code or a space (Total (64.79 USD), Total ( $16.04 )). A total
+   * that no surer mark says is negative is asked about.
+   */
+  doubtful: boolean;
   /**
    * Inside parentheses that hold a word as well as the figure, (Reg $15.00):
    * a regular price, a balance or a saving beside the total. It prices no
@@ -941,7 +968,7 @@ function tenderedDemotion(
             )
             .map(other => (one.at < pick.at ? one : other)),
         )
-        .filter(c => !c.credit);
+        .filter(c => !isNegative(c));
     const repeated = rest.some(c => Math.abs(c.value - pick.value) <= TENDER_SUM_TOLERANCE);
     const bare = repeated ? [] : [...unmarked, ...counts];
     return (
@@ -954,7 +981,7 @@ function tenderedDemotion(
   const ofLargestX = pairs.filter(([x]) => Math.abs(x.value - largestX) <= TENDER_SUM_TOLERANCE);
   const around = ofLargestX.filter(([x, y]) => x.at < pick.at !== y.at < pick.at);
   const printedBefore = movable
-    ? largestOf(around.map(([x, y]) => (x.at < pick.at ? x : y)).filter(c => !c.credit))
+    ? largestOf(around.map(([x, y]) => (x.at < pick.at ? x : y)).filter(c => !isNegative(c)))
     : undefined;
   if (!isTenderShaped(largestX)) {
     const printedAfter = ofLargestX.some(([x, y]) => x.at > pick.at && y.at > pick.at);
@@ -981,7 +1008,7 @@ function dottedTotal(
     marked.some(
       change =>
         change.at > cash.at &&
-        !change.credit &&
+        !isNegative(change) &&
         !change.aside &&
         Math.abs(largest.value + change.value - cash.value) <= TENDER_SUM_TOLERANCE,
     );
@@ -1062,7 +1089,9 @@ function discountDemotion(
  *
  * Three figures written like money are no such total. One that carries
  * another mark than the pick does: a balance in accounting parentheses under
- * an unmarked total is no rival to it. One with a short group in its middle
+ * an unmarked total is no rival to it. A mark in doubt
+ * (`AmountCandidate.doubtful`) is no mark here: a dash that joins a total to
+ * its label leaves it the total (Coffee ฿45.00, Cake ฿55.00, รวม-100.00). One with a short group in its middle
  * (Lot 13.01.31), which is a date or a code: money has one decimal mark, after
  * groups of three. And cash: a round figure that a marked figure printed
  * before it and a figure printed after it add up to is the cash between a
@@ -1079,9 +1108,9 @@ function unmarkedTotal(
 ): { read: AmountCandidate | undefined } | undefined {
   const top = Math.max(...tier.map(c => c.value));
   const money = candidates.filter(
-    c => !c.aside && !c.clock && !c.count && !c.credit && (c.besideCurrency || isMoneyShaped(c.token)),
+    c => !c.aside && !c.clock && !c.count && !isNegative(c) && (c.besideCurrency || isMoneyShaped(c.token)),
   );
-  const parts = tier.filter(c => !c.aside && !c.credit);
+  const parts = tier.filter(c => !c.aside && !isNegative(c));
   /** The pairs, one of the tier's figures and one more of money, that add up to this figure. */
   const sumsTo = (total: AmountCandidate): [part: AmountCandidate, added: AmountCandidate][] =>
     parts.flatMap(part =>
@@ -1105,7 +1134,7 @@ function unmarkedTotal(
       isMoneyShaped(c.token) &&
       !SHORT_GROUP_INSIDE.test(c.token) &&
       c.value > top + TENDER_SUM_TOLERANCE &&
-      c.credit === pick.credit &&
+      isNegative(c) === isNegative(pick) &&
       !isCash(c),
   );
   if (larger.length === 0) {
@@ -1114,7 +1143,7 @@ function unmarkedTotal(
   if (!movable) {
     return { read: undefined };
   }
-  return { read: largestOf(larger.filter(total => !total.credit && sumsTo(total).length > 0)) };
+  return { read: largestOf(larger.filter(total => !isNegative(total) && sumsTo(total).length > 0)) };
 }
 
 /** Where a printed number ends on its line. */
@@ -1125,7 +1154,7 @@ function endOf(match: RegExpExecArray): number {
 /** Every figure on a line grouped with plain spaces that accounting parentheses hold whole. */
 function groupedInParens(line: string, marker: string): RegExpExecArray[] {
   return [...line.matchAll(GROUPED_BY_SPACES)].filter(match =>
-    isInAccountingParens(line.slice(0, match.index), match[0], line.slice(endOf(match)), marker),
+    accountingParens(line.slice(0, match.index), match[0], line.slice(endOf(match)), marker) !== undefined,
   );
 }
 
@@ -1160,7 +1189,7 @@ function isOneFigure(lines: string[], marker: string): (value: number, row: numb
       if (!(marked || isMoneyShaped(token)) || grouped.some(whole => start >= whole.index && start < endOf(whole))) {
         return [];
       }
-      const credit = isCreditMarked(line.slice(0, start), token, line.slice(end), marker);
+      const credit = creditMark(line.slice(0, start), token, line.slice(end), marker) !== undefined;
       return [{ row, start, value: toAmount(token) ?? 0, marked, credit }];
     });
   });
@@ -1212,7 +1241,8 @@ function readAmount(lines: string[], marker: string): AmountReading {
       const token = match[0];
       const before = line.slice(0, match.index);
       const after = line.slice(match.index + token.length);
-      const credit = isCreditMarked(before, token, after, marker);
+      const mark = creditMark(before, token, after, marker);
+      const credit = mark !== undefined;
       const aside = !credit && isAside(before, after, marker, opening);
       const clock = CLOCK_BEFORE.test(before) || CLOCK_AFTER.test(after);
       figures.push({
@@ -1222,6 +1252,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
           besideCurrency: printed && !clock,
           printedBesideCurrency: printed,
           credit,
+          doubtful: mark === 'doubtful',
           aside,
           count: false,
           mayBeTotal: WORD_AFTER.test(after),
@@ -1298,7 +1329,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
     }
     const pick = largestOf(tier.of.filter(c => !c.aside)) ?? largest;
     const negativeCopies = candidates.filter(
-      c => c.credit && Math.abs(c.value - pick.value) <= TENDER_SUM_TOLERANCE,
+      c => isNegative(c) && Math.abs(c.value - pick.value) <= TENDER_SUM_TOLERANCE,
     );
     const movable = negativeCopies.length === 0;
     const isNotCopied = negativeCopies.every(c => c === pick);
@@ -1307,7 +1338,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
         ? candidates.filter(
             c =>
               !c.printedBesideCurrency &&
-              !c.credit &&
+              !isNegative(c) &&
               !c.aside &&
               !c.clock &&
               (isMoneyShaped(c.token) || isPlainNumber(c.token)),
@@ -1352,8 +1383,8 @@ function readAmount(lines: string[], marker: string): AmountReading {
 }
 
 /**
- * Whether this figure itself is printed as a negative: a minus or a triangle
- * right before it, or accounting parentheses around it. The mark is read
+ * How this figure itself is printed as a negative, if it is: by a minus or a
+ * triangle right before it, or by accounting parentheses around it. The mark is read
  * against the figure, never the line, so `Item-7 Total $12.50` and a
  * `(-$1.00 saved)` beside the total say nothing about the total.
  *
@@ -1370,26 +1401,54 @@ function readAmount(lines: string[], marker: string): AmountReading {
  * balance in parentheses that outranks the total is a credit at
  * `CREDIT_MARK_GRADE`, and a tax in parentheses under a total is a figure
  * printed negative, which the discount rule takes off the total.
+ *
+ * Three of the prints are how a purchase prints its own total too, and nothing
+ * on the line tells the two apart, so they are marks in doubt: a minus glued
+ * to a word (`joinedMinus`), which counts only where a sign touches the figure
+ * or it is written with cents (חלב-500 ₪12.00 is a size beside its price), the
+ * code in parentheses, and a space inside them. The figure is read as the sure
+ * marks have it read, and its type is asked about (`readDirection`).
  */
-function isCreditMarked(before: string, token: string, after: string, marker: string): boolean {
-  return signPatterns().negativeBefore.test(before) || isInAccountingParens(before, token, after, marker);
+function creditMark(before: string, token: string, after: string, marker: string): CreditMark | undefined {
+  const { negativeBefore: negative, joinedMinus: joined } = signPatterns();
+  if (negative.test(before)) {
+    return 'clear';
+  }
+  const parens = accountingParens(before, token, after, marker);
+  if (parens) {
+    return parens;
+  }
+  const glued = joined.exec(before);
+  const isMoney = !!glued?.groups?.['sign'] || HAS_CENTS.test(token) || SIGN_CLOSES.test(after);
+  return glued && isMoney ? 'doubtful' : undefined;
 }
 
-/** The parentheses half of `isCreditMarked`: the figure, its sign or code, and nothing else inside. */
-function isInAccountingParens(before: string, token: string, after: string, marker: string): boolean {
+/** The parentheses half of `creditMark`: the figure, its sign or code, and nothing else inside. */
+function accountingParens(before: string, token: string, after: string, marker: string): CreditMark | undefined {
   const code = ISO_CODE.test(marker) ? marker : '';
   const codeOpens = code !== '' && new RegExp(`[${OPEN_PARENS}]${code}\\s?$`, 'u').test(before);
   const codeCloses = code !== '' && new RegExp(`^\\s?${code}[${CLOSE_PARENS}]`, 'u').test(after);
   const opens = signPatterns().opensBefore.exec(before);
   const closes = CLOSES_AFTER.exec(after);
   if (!(opens || codeOpens) || !(closes || codeCloses)) {
-    return false;
-  }
-  if (opens?.groups?.['sign'] || closes?.groups?.['sign']) {
-    return true;
+    return undefined;
   }
   const spaced = !!opens?.groups?.['gap'] || !!closes?.groups?.['gap'];
-  return !spaced && (codeOpens || codeCloses || isMoneyShaped(token));
+  if (opens?.groups?.['sign'] || closes?.groups?.['sign']) {
+    return !spaced && opens && closes ? 'clear' : 'doubtful';
+  }
+  if (spaced) {
+    return undefined;
+  }
+  if (codeOpens || codeCloses) {
+    return 'doubtful';
+  }
+  return isMoneyShaped(token) ? 'clear' : undefined;
+}
+
+/** Whether a figure is printed with a mark that no purchase's own total carries. */
+function isNegative(candidate: AmountCandidate): boolean {
+  return candidate.credit && !candidate.doubtful;
 }
 
 /** The largest figure, the first printed where two tie. */
@@ -1575,8 +1634,9 @@ function countsThatMayBeTotal(
  * can repeat its total unmarked on the card line, and a sale can print its
  * tender line as a negative, so the copies have to agree: all marked is a
  * credit, a disagreement stays a purchase graded for a second look, and
- * nothing marked is the plain purchase. An ambiguous total never becomes a
- * credit.
+ * nothing marked is the plain purchase. So does a total whose every mark is
+ * one a purchase prints as well (`AmountCandidate.doubtful`). An ambiguous
+ * total never becomes a credit.
  *
  * "As money" means a figure on a line that prints a currency mark, or one
  * written like money, whatever its line's money made of it: a size on a
@@ -1608,7 +1668,7 @@ function readDirection(
     rival => rival.mayBeTotal || copies.some(copy => copy.row === rival.row),
   );
   const marked = copies.filter(c => c.credit).length;
-  if (marked === copies.length && !rivalled) {
+  if (marked === copies.length && !rivalled && copies.some(c => !c.doubtful)) {
     return { direction: 'credit', directionConfidence: CREDIT_MARK_GRADE };
   }
   return { direction: 'debit', directionConfidence: marked > 0 ? TWINNED_MARK_GRADE : 0 };
