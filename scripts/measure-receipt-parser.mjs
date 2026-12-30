@@ -2052,6 +2052,27 @@ const CLASSES = {
       total,
     );
   },
+
+  /**
+   * A purchase whose date prints its year apart after a word on its line, Date
+   * 2026 1.15, and under it another date, or a card's digits and an amount that
+   * could be one: EC-Karte (1234) 11,24 €.
+   */
+  yearSpacedLabelled(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const money = value => w.currency.trailing(w.bare(value));
+    const date = w.date();
+    const total = dateLikePrice(w);
+    const month = w.chance(0.5) ? pad(date.month) : String(date.month);
+    const own = `${w.of(['Date', 'Datum', '日付'])} ${date.year} ${month}.${pad(date.day)}`;
+    const other = { ...w.date(), year: w.int(2015, 2022) };
+    const under = w.of([
+      () => `Card (${w.count(w.int(1000, 9999))}) ${money(total)}`,
+      () => `Member since ${w.dated(other, ['yyyy-mm-dd', 'yyyy/mm/dd'])}`,
+      () => `Member since ${w.dated(other, ['mm/dd/yyyy', 'dd.mm.yyyy', 'dd.mm.yy'])}`,
+    ])();
+    return dated(receipt(w, [own, `Total ${money(total)}`, under], total), date);
+  },
 };
 
 /** Money in parentheses with the receipt's code and a space against one of them or both. */

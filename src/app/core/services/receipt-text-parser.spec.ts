@@ -815,17 +815,37 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
-      it('reads the date printed whole elsewhere before a four-digit code and its price, and keeps both out of the amount hunt as before', () => {
+      it('reads the date printed whole elsewhere before a four-digit code and its price, graded as doubtful, and keeps both out of the amount hunt as before', () => {
         for (const text of [
           'Shop\nRef 2025 1.10\nTotal $1.10\n2026-01-15',
           'Shop\nRef 2025 1.10\nTotal $1.10\n01/15/2026',
           'Shop\n01/15/2026\nRef 2025 1.10\nTotal $1.10',
         ]) {
           expect(parseReceiptOcrText(text)).withContext(text).toEqual(
-            jasmine.objectContaining({ amount: 1.1, amountConfidence: 0.8, dateConfidence: 0.9 }),
+            jasmine.objectContaining({ amount: 1.1, amountConfidence: 0.8, dateConfidence: 0.3 }),
           );
           expect(dated(text)).withContext(text).toEqual([2026, 1, 15]);
         }
+      });
+
+      it("reads the other date where one with its year apart follows a word on its line, graded as doubtful, since the one that gives way may be the receipt's own", () => {
+        const cases: [text: string, amount: number, date: number[]][] = [
+          ['店\n日付 2026 1.15\n合計 ¥980\n会員登録 2019-04-13', 980, [2019, 4, 13]],
+          ['Shop\nDate: 2025 12.20 14:32\nTotal $9.80\nReturn by 2026-01-20', 9.8, [2026, 1, 20]],
+          ['Shop\nDate 2025 12.20\nTotal $9.80\nMember since 04/13/2019', 9.8, [2019, 4, 13]],
+          ['Laden\nDatum 2026 1.15\nSumme 11,24 €\nEC-Karte (1234) 11,24 €', 11.24, [1234, 11, 24]],
+        ];
+        for (const [text, amount, date] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.8, dateConfidence: 0.3 }));
+          expect(dated(text)).withContext(text).toEqual(date);
+        }
+      });
+
+      it('reads the first date printed whole, not a run of short numbers before it, where a four-digit code and its price give way', () => {
+        const text = 'Shop\nRef 2025 1.10\nLot 5 3 24\n13.04.2019\nTotal $4.00';
+        expect(dated(text)).toEqual([2019, 4, 13]);
       });
 
       it('keeps a date that opens its line with its year apart, graded as doubtful, where another date is printed after it or day first, and gives way to one printed year first above it', () => {
