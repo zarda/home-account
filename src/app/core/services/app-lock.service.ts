@@ -18,6 +18,7 @@ import {
   writeBiometricOptIn,
   writePinRecord
 } from '../utils/app-lock.utils';
+import { isLostShareArrival, noteLostShare } from '../utils/lost-share.utils';
 import { safeAppRoute } from '../utils/notification-route.utils';
 import { derivePinRecord, verifyPin } from '../utils/pin-hash.utils';
 import { appLockEnabled, effectiveAppLockTimeoutMinutes } from '../../models';
@@ -99,6 +100,12 @@ export class AppLockService {
    * read back from that account's stored attempts rather than reset, so a
    * reload cannot clear it; the remembered biometric outcome has no stored
    * record and is cleared.
+   *
+   * The lock screen takes the place of the page it covers in the browser's
+   * history, since the unlock opens that page again: a lost share's address
+   * left under it would say the share was lost a second time on Back. An
+   * arrival overtaken here never reaches its guard, so a lost share is noted
+   * here as the guard notes one it turns away.
    */
   constructor() {
     effect(() => {
@@ -106,7 +113,8 @@ export class AppLockService {
       const url = this.relockTarget();
       if (url.startsWith('/lock') || url.startsWith('/login')) return;
       this.rememberRedirect(url);
-      void this.router.navigate(['/lock']);
+      if (isLostShareArrival(this.router.parseUrl(url).queryParamMap)) noteLostShare();
+      void this.router.navigate(['/lock'], { replaceUrl: true });
     });
 
     effect(() => {

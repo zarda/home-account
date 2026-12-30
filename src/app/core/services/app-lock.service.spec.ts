@@ -15,6 +15,7 @@ import {
   readBiometricOptIn,
   writeBiometricOptIn,
 } from '../utils/app-lock.utils';
+import { LOST_SHARE_STORAGE_KEY } from '../utils/lost-share.utils';
 import { derivePinRecord } from '../utils/pin-hash.utils';
 import { User, UserPreferences, DEFAULT_USER_PREFERENCES } from '../../models';
 import { createMockUser } from './testing/mock-auth.service';
@@ -90,13 +91,14 @@ describe('AppLockService', () => {
     });
 
     currentNavigation = signal<Navigation | null>(null);
-    router = jasmine.createSpyObj<Router>('Router', ['navigate', 'navigateByUrl', 'serializeUrl'], {
+    router = jasmine.createSpyObj<Router>('Router', ['navigate', 'navigateByUrl', 'serializeUrl', 'parseUrl'], {
       url: '/dashboard',
       currentNavigation
     });
     router.navigate.and.resolveTo(true);
     router.navigateByUrl.and.resolveTo(true);
     router.serializeUrl.and.callFake((tree: UrlTree) => tree.toString());
+    router.parseUrl.and.callFake(url => new DefaultUrlSerializer().parse(url));
 
     biometric = {
       available: signal(false),
@@ -185,7 +187,7 @@ describe('AppLockService', () => {
       degrade();
       TestBed.tick();
       expect(service.isLocked()).toBe(true);
-      expect(router.navigate).toHaveBeenCalledWith(['/lock']);
+      expect(router.navigate).toHaveBeenCalledWith(['/lock'], { replaceUrl: true });
       await expectAsync(service.unlockWithPin(PIN)).toBeResolvedTo(true);
 
       recover({ enableAppLock: true });
@@ -598,10 +600,27 @@ describe('AppLockService', () => {
       service.lockNow();
       TestBed.tick();
 
-      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock']);
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock'], { replaceUrl: true });
       expect(service.consumeRedirect())
         .withContext('the tap target, neither the page the relock left nor the default redirect')
         .toBe('/dashboard?bill=r1');
+    });
+
+    it('notes a lost share whose arrival it overtakes, and no other target', () => {
+      const noted = () => sessionStorage.getItem(LOST_SHARE_STORAGE_KEY);
+      sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
+      currentNavigation.set(inFlight('/import/file?source=share'));
+      service.lockNow();
+      TestBed.tick();
+      expect(noted()).withContext('a share that lost nothing').toBeNull();
+
+      currentNavigation.set(inFlight('/import/file?source=share&error=1'));
+      setPreferences({ enableAppLock: false });
+      TestBed.tick();
+      setPreferences({ enableAppLock: true });
+      TestBed.tick();
+      expect(noted()).withContext('a lost share').not.toBeNull();
+      sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
     });
 
     it('refuses a navigation target that is not an app route and remembers the page the router is on', () => {
@@ -611,7 +630,7 @@ describe('AppLockService', () => {
       service.lockNow();
       TestBed.tick();
 
-      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock']);
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock'], { replaceUrl: true });
       expect(service.consumeRedirect())
         .withContext('the page the relock left, never the refused target')
         .toBe('/transactions');
@@ -621,7 +640,7 @@ describe('AppLockService', () => {
       service.lockNow();
       TestBed.tick();
 
-      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock']);
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock'], { replaceUrl: true });
       expect(service.consumeRedirect()).toBe('/transactions');
     });
 
@@ -629,7 +648,7 @@ describe('AppLockService', () => {
       currentNavigation.set(inFlight('/dashboard?bill=r1'));
       service.lockNow();
       TestBed.tick();
-      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock']);
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock'], { replaceUrl: true });
 
       currentNavigation.set(inFlight('/lock'));
       TestBed.tick();
@@ -654,7 +673,7 @@ describe('AppLockService', () => {
       service.lockNow();
       TestBed.tick();
 
-      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock']);
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/lock'], { replaceUrl: true });
       expect(service.consumeRedirect()).toBe('/transactions');
     });
   });

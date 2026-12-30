@@ -1,10 +1,12 @@
-import { TestBed } from '@angular/core/testing';
-import { ApplicationRef, ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Location } from '@angular/common';
+import { ApplicationRef, ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import {
   DefaultUrlSerializer,
   Navigation,
   NavigationEnd,
   Router,
+  RouterOutlet,
   provideRouter
 } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
@@ -17,12 +19,18 @@ import {
   shareRefusal
 } from './share-intake.service';
 import { ShareStashStore, StashedShare } from './share-stash.store';
+import { AppLockService } from './app-lock.service';
 import { AuthService } from './auth.service';
+import { BiometricAuthService } from './biometric-auth.service';
 import { NativeShareService } from './native-share.service';
 import { NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { catalogTranslator } from './testing';
+import { authGuard, lockGuard, publicGuard } from '../guards';
 import { SharedIntakeFile } from '../plugins/share-intake.plugin';
+import { clearAttemptState, clearPinRecord, writePinRecord } from '../utils/app-lock.utils';
+import { LOST_SHARE_STORAGE_KEY } from '../utils/lost-share.utils';
+import { derivePinRecord } from '../utils/pin-hash.utils';
 
 describe('ShareIntakeService', () => {
   let service: ShareIntakeService;
@@ -68,7 +76,11 @@ describe('ShareIntakeService', () => {
     nativeShare.clearPendingShares.and.resolveTo(undefined);
 
     currentNavigation = signal<Navigation | null>(null);
-    router = jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY, currentNavigation });
+    router = jasmine.createSpyObj('Router', ['navigate'], {
+      events: EMPTY,
+      currentNavigation,
+      url: '/dashboard'
+    });
     router.navigate.and.resolveTo(true);
 
     userId = signal<string | null>(null);
@@ -83,6 +95,7 @@ describe('ShareIntakeService', () => {
         { provide: NativeShareService, useValue: nativeShare },
         { provide: Router, useValue: router },
         { provide: AuthService, useValue: { userId } },
+        { provide: AppLockService, useValue: { isLocked: signal(false) } },
         { provide: NotificationService, useValue: notifications },
         { provide: TranslationService, useValue: translation }
       ]
@@ -557,16 +570,24 @@ describe('ShareIntakeService', () => {
       expect(nativeShare.consumePendingShares).not.toHaveBeenCalled();
     });
 
-    it('clears the native container on native', async () => {
+    it('clears the native container on native, and the note of a lost share', async () => {
+      sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, '1');
+
       await service.clearAll();
+
+      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
 
       expect(nativeShare.clearPendingShares).toHaveBeenCalled();
       expect(stash.clearAll).not.toHaveBeenCalled();
     });
   });
 
-  it('clears the web stash on web', async () => {
+  it('clears the web stash on web, and the note of a lost share', async () => {
+    sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, '1');
+
     await service.clearAll();
+
+    expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
 
     expect(stash.clearAll).toHaveBeenCalled();
   });
@@ -610,6 +631,7 @@ describe('ShareIntakeService over a real router', () => {
           useValue: jasmine.createSpyObj('NativeShareService', ['addListener'])
         },
         { provide: AuthService, useValue: { userId } },
+        { provide: AppLockService, useValue: { isLocked: signal(false) } },
         { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['info', 'error']) },
         { provide: TranslationService, useValue: { t: (key: string) => key } }
       ]
@@ -639,5 +661,276 @@ describe('ShareIntakeService over a real router', () => {
     await settled;
 
     expect(router.url).toBe('/import/file?source=share&error=1');
+  });
+});
+
+/** The wizard as far as a lost share goes: it says the sentence for its flags and takes them off the address. */
+@Component({
+  selector: 'app-share-wizard-stub',
+  standalone: true,
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+class StubWizard implements OnInit {
+  private router = inject(Router);
+  private notifications = inject(NotificationService);
+
+  ngOnInit(): void {
+    if (!this.router.url.includes('source=share')) return;
+    if (this.router.url.includes('error=1')) this.notifications.error('import.shareLost');
+    void this.router.navigate(['/import/file'], { replaceUrl: true });
+  }
+}
+
+@Component({
+  selector: 'app-share-shell-stub',
+  standalone: true,
+  imports: [RouterOutlet],
+  template: '<router-outlet />',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+class StubShell {}
+
+describe('ShareIntakeService after a lost share was turned away, over the real guards, lock and router', () => {
+  const LOST = '/import/file?source=share&error=1';
+  const UID = 'lost-share-user';
+  const PIN = '1234';
+
+  interface Reader { id: string; preferences: { enableAppLock: boolean } }
+
+  let stash: jasmine.SpyObj<ShareStashStore>;
+  let notifications: jasmine.SpyObj<NotificationService>;
+  let user: ReturnType<typeof signal<Reader | null>>;
+  let isLoading: ReturnType<typeof signal<boolean>>;
+  let root: ComponentFixture<StubShell>;
+  let router: Router;
+  let location: Location;
+  let lockScreen: Promise<void>;
+  let pin: Awaited<ReturnType<typeof derivePinRecord>>;
+
+  beforeAll(async () => {
+    pin = await derivePinRecord(PIN, 1000);
+  });
+
+  beforeEach(() => {
+    sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
+    writePinRecord(UID, pin);
+    stash = jasmine.createSpyObj('ShareStashStore', ['count', 'consume', 'clearAll', 'releaseClaimWindow', 'takeExpired']);
+    stash.count.and.resolveTo(0);
+    stash.takeExpired.and.returnValue(0);
+    notifications = jasmine.createSpyObj('NotificationService', ['info', 'error']);
+    user = signal<Reader | null>(null);
+    isLoading = signal(false);
+    lockScreen = Promise.resolve();
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'login', component: StubPage, canActivate: [publicGuard] },
+          { path: 'lock', loadComponent: () => lockScreen.then(() => StubPage), canActivate: [lockGuard] },
+          {
+            path: '',
+            component: StubShell,
+            canActivate: [authGuard],
+            canActivateChild: [authGuard],
+            children: [
+              { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+              { path: 'dashboard', component: StubPage },
+              { path: 'budgets', component: StubPage },
+              { path: 'import/file', component: StubWizard }
+            ]
+          }
+        ]),
+        { provide: ShareStashStore, useValue: stash },
+        { provide: NativeShareService, useValue: jasmine.createSpyObj('NativeShareService', ['addListener']) },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: user,
+            userId: computed(() => user()?.id ?? null),
+            isAuthenticated: () => !!user(),
+            isLoading,
+            profileDegraded: signal(false)
+          }
+        },
+        { provide: BiometricAuthService, useValue: { available: signal(false) } },
+        { provide: NotificationService, useValue: notifications },
+        { provide: TranslationService, useValue: { t: (key: string) => key } }
+      ]
+    });
+    router = TestBed.inject(Router);
+    location = TestBed.inject(Location);
+    root = TestBed.createComponent(StubShell);
+    TestBed.inject(ShareIntakeService);
+  });
+
+  afterEach(() => {
+    sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
+    clearPinRecord(UID);
+    clearAttemptState(UID);
+  });
+
+  const said = () => notifications.error.calls.allArgs().map(([message]) => message);
+
+  /** Renders until every navigation, and the guards' own wait on a loading session, has had time to end. */
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 12; i += 1) {
+      TestBed.tick();
+      root.detectChanges();
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+  }
+
+  /** A load of the page at `url`, its history holding that one entry. */
+  async function load(url: string): Promise<void> {
+    location.replaceState(url);
+    router.initialNavigation();
+    await settle();
+  }
+
+  const signIn = (enableAppLock: boolean) => user.set({ id: UID, preferences: { enableAppLock } });
+
+  /** What the lock screen does with a right PIN. */
+  async function unlock(): Promise<void> {
+    const lock = TestBed.inject(AppLockService);
+    expect(await lock.unlockWithPin(PIN)).withContext('unlocked').toBeTrue();
+    await router.navigateByUrl(lock.consumeRedirect());
+    await settle();
+  }
+
+  /**
+   * Goes Back an entry at a time, then to the first entry outright, which a
+   * page that sends the reader on would keep a single step from reaching, and
+   * reads each address on the way.
+   */
+  async function backToTheStart(): Promise<string[]> {
+    const met: string[] = [];
+    const popped = location.subscribe(event => met.push(event.url ?? ''));
+    for (let i = 0; i < 6; i += 1) {
+      location.back();
+      await settle();
+    }
+    for (let steps = 12; steps > 0 && met.length < 100; steps -= 1) {
+      const before = met.length;
+      location.historyGo(-steps);
+      if (met.length > before) break;
+    }
+    await settle();
+    popped.unsubscribe();
+    return met;
+  }
+
+  async function expectSaidOnceAndNoMore(): Promise<void> {
+    expect(said()).toEqual(['import.shareLost']);
+    expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).withContext('the note, for a reload').toBeNull();
+    await router.navigateByUrl('/budgets');
+    const met = await backToTheStart();
+    expect(met.length).withContext('entries Back went to').toBeGreaterThan(0);
+    expect(met.filter(url => url.includes('error=1'))).withContext('addresses Back found').toEqual([]);
+    expect(said()).withContext('after Back').toEqual(['import.shareLost']);
+  }
+
+  it('says a share lost signed out once, on the first page after the sign-in', async () => {
+    await load(LOST);
+    expect(router.url).toBe('/login');
+    expect(said()).withContext('on the sign-in page').toEqual([]);
+
+    signIn(false);
+    TestBed.tick();
+    await router.navigateByUrl('/dashboard');
+    await settle();
+
+    expect(router.url).toBe('/dashboard');
+    await expectSaidOnceAndNoMore();
+  });
+
+  it('says it after the unlock where the sign-in is followed by the lock', async () => {
+    await load(LOST);
+    signIn(true);
+    await router.navigateByUrl('/dashboard');
+    await settle();
+    expect(router.url).toBe('/lock');
+    expect(said()).withContext('on the lock screen').toEqual([]);
+
+    await unlock();
+
+    expect(router.url).toBe('/dashboard');
+    await expectSaidOnceAndNoMore();
+  });
+
+  it('leaves it to the wizard behind the lock where nothing else waits, since the remembered address says it', async () => {
+    signIn(true);
+    await load(LOST);
+    expect(router.url).toBe('/lock');
+
+    await unlock();
+
+    expect(router.url).toBe('/import/file');
+    await expectSaidOnceAndNoMore();
+  });
+
+  it('says it once behind the lock beside an earlier share whose count answers after the redirect', async () => {
+    let answer: (count: number) => void = () => undefined;
+    stash.count.and.returnValue(new Promise<number>(resolve => { answer = resolve; }));
+    signIn(true);
+    await load(LOST);
+    expect(router.url).toBe('/lock');
+    answer(1);
+    await settle();
+    expect(router.url).toBe('/lock');
+
+    await unlock();
+
+    expect(router.url).withContext('the wizard, where the earlier share is listed').toBe('/import/file');
+    await expectSaidOnceAndNoMore();
+  });
+
+  it('says it once where the count answers while the lock screen is still being fetched', async () => {
+    let fetched: () => void = () => undefined;
+    lockScreen = new Promise<void>(resolve => { fetched = resolve; });
+    stash.count.and.resolveTo(1);
+    signIn(true);
+    await load(LOST);
+    fetched();
+    await settle();
+    expect(router.url).toBe('/lock');
+
+    await unlock();
+
+    expect(router.url).toBe('/import/file');
+    await expectSaidOnceAndNoMore();
+  });
+
+  it('says it once behind the lock beside an earlier share whose count answers before the redirect', async () => {
+    isLoading.set(true);
+    stash.count.and.resolveTo(1);
+    signIn(false);
+    await load(LOST);
+    expect(stash.count).withContext('the count, answered with the arrival still held').toHaveBeenCalled();
+    expect(router.url).toBe('/');
+    signIn(true);
+    isLoading.set(false);
+    await settle();
+    expect(router.url).toBe('/lock');
+
+    await unlock();
+
+    expect(router.url).toBe('/import/file');
+    await expectSaidOnceAndNoMore();
+  });
+
+  it('keeps an expired share unsaid on the lock screen, and says it after the unlock joined to the lost one', async () => {
+    stash.takeExpired.and.returnValues(1, 0);
+    await load(LOST);
+    signIn(true);
+    await router.navigateByUrl('/dashboard');
+    await settle();
+    expect(notifications.info).withContext('on the lock screen').not.toHaveBeenCalled();
+
+    await unlock();
+
+    expect(notifications.info).not.toHaveBeenCalled();
+    expect(said().length).toBe(1);
+    expect(said()[0]).toMatch(/^import\.shareLost.*import\.shareExpired$/);
   });
 });

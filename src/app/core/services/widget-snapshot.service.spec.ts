@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { computed, signal } from '@angular/core';
-import { Router, UrlTree } from '@angular/router';
+import { DefaultUrlSerializer, Router, UrlTree } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
 
 import { WidgetSnapshotService } from './widget-snapshot.service';
@@ -178,6 +178,7 @@ describe('WidgetSnapshotService', () => {
                 currentNavigation: signal(null),
                 navigate: jasmine.createSpy('navigate').and.resolveTo(true),
                 serializeUrl: (tree: UrlTree) => tree.toString(),
+                parseUrl: (url: string) => new DefaultUrlSerializer().parse(url),
               },
             },
             {

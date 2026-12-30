@@ -1,7 +1,9 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
+import { filter } from 'rxjs';
 
+import { AppLockService } from './app-lock.service';
 import { AuthService } from './auth.service';
 import { NativeShareService } from './native-share.service';
 import {
@@ -13,7 +15,8 @@ import {
 import { SHARE_CLAIM_WINDOW_MS, ShareStashStore, StashedShare } from './share-stash.store';
 import { TranslationService } from './translation.service';
 import { SharedIntakeFile } from '../plugins/share-intake.plugin';
-import { countSentences } from '../utils/import-review.utils';
+import { countSentences, joinSentences } from '../utils/import-review.utils';
+import { clearLostShareNote, isLostShareArrival, lostShareNoted } from '../utils/lost-share.utils';
 import { swallowed } from '../utils/swallowed.utils';
 
 /**
@@ -91,6 +94,7 @@ export function shareRefusal(file: File): ShareRefusalReason | null {
 @Injectable({ providedIn: 'root' })
 export class ShareIntakeService {
   private authService = inject(AuthService);
+  private appLock = inject(AppLockService);
   private router = inject(Router);
   private stash = inject(ShareStashStore);
   private nativeShare = inject(NativeShareService);
@@ -107,6 +111,10 @@ export class ShareIntakeService {
       if (!userId) return;
       untracked(() => void this.navigateIfPending());
     });
+
+    this.router.events
+      .pipe(filter(event => event instanceof NavigationEnd))
+      .subscribe(({ urlAfterRedirects }) => this.onLanding(urlAfterRedirects));
   }
 
   /**
@@ -247,9 +255,45 @@ export class ShareIntakeService {
     return expired;
   }
 
-  /** Says once that a share waited past its window, where no wizard is opened to say it. */
+  /**
+   * Says once that a share waited past its window, where no wizard is opened
+   * to say it. A reader on their way to a page, or not yet past the sign-in
+   * or the lock, is told on the page they land on.
+   */
   private sayExpired(): void {
-    if (this.takeExpired() > 0) this.say('info', this.translation.t('import.shareExpired'));
+    if (this.router.currentNavigation() || !this.isInside(this.router.url)) return;
+    this.sayLetGo(false);
+  }
+
+  /** Whether the reader is signed in and past the lock, on a page of the app itself. */
+  private isInside(url: string): boolean {
+    return !!this.authService.userId() && !this.appLock.isLocked()
+      && !url.startsWith('/login') && !url.startsWith('/lock');
+  }
+
+  /**
+   * The first page past the sign-in and the lock says what could not be said
+   * before them: a lost share the guard noted as it turned its arrival away,
+   * and one that expired. An address that still carries the lost share's
+   * flags is the remembered arrival, and the wizard it opens says both.
+   */
+  private onLanding(url: string): void {
+    if (!this.isInside(url)) return;
+    const lost = lostShareNoted();
+    if (lost) clearLostShareNote();
+    if (isLostShareArrival(this.router.parseUrl(url).queryParamMap)) return;
+    this.sayLetGo(lost);
+  }
+
+  /** One notice for a lost share and an expired one, since a second would take the first off the screen. */
+  private sayLetGo(lost: boolean): void {
+    const t = (key: string, params?: Record<string, string | number>): string => this.translation.t(key, params);
+    const expired = this.takeExpired() > 0 ? t('import.shareExpired') : '';
+    if (lost) {
+      this.say('error', joinSentences(t, t('import.shareLost'), expired));
+    } else if (expired) {
+      this.say('info', expired);
+    }
   }
 
   /** Raises a notice for the tone's own time and `NOTICE_MS_PER_EXTRA_SENTENCE` more for each sentence past the first. */
@@ -284,7 +328,7 @@ export class ShareIntakeService {
       return;
     }
     const arriving = this.router.currentNavigation()?.extractedUrl.queryParamMap;
-    const lost = arriving?.get('source') === 'share' && arriving.get('error') === '1';
+    const lost = !!arriving && isLostShareArrival(arriving);
     await this.router.navigate(['/import/file'], {
       queryParams: lost ? { source: 'share', error: '1' } : { source: 'share' }
     });
@@ -305,8 +349,10 @@ export class ShareIntakeService {
     });
   }
 
-  /** Everything, both pipelines — the account-deletion cascade's door. */
+  /** Everything, both pipelines and what was still to be said of them — the account-deletion cascade's door. */
   async clearAll(): Promise<void> {
+    clearLostShareNote();
+    this.unsaidExpired = 0;
     if (Capacitor.isNativePlatform()) {
       await this.nativeShare.clearPendingShares();
       return;
