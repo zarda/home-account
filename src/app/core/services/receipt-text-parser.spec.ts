@@ -1415,6 +1415,17 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
+      it('keeps such a bare number the total where a line above or below prints it again as money, whatever its mark', () => {
+        for (const text of [
+          '店\n緑茶 ¥585\n(内税 ¥14) 合計 275\n割引 -¥310\nカード -¥275',
+          '店\n緑茶 ¥176\n送料 ¥13\n割引 -¥47\n合計 (¥129)\n(内税 ¥6) 計 129',
+        ]) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amountConfidence: 0.6, amountDemotion: 'discount', directionConfidence: 0.3 }));
+        }
+      });
+
       it('takes a coupon off the figures above that such a bare number is held against', () => {
         const above = 'Shop\nTea $20.00\nCake $31.00\nCoupon -$9.00';
         expect(parseReceiptOcrText(`${above}\nTotal (incl. tax $3.11) 42`)).toEqual(

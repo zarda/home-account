@@ -446,9 +446,9 @@ interface AmountCandidate {
    * A whole number printed bare beside money on its line: a count, a size or
    * a code (the 24 of Pack of 24 $5.00). Money in labelled parentheses counts
    * where the number stands after it and the receipt prints money elsewhere
-   * outside any ((IVA 5% €9,24) Points 1847), unless one of the figures above
-   * or all of them, with that money or without it, come to the number: a tax
-   * and then the total (Total (tax $3.68) 46).
+   * outside any ((IVA 5% €9,24) Points 1847), unless a figure on another line,
+   * negative or not, or all of those above, with that money or without it,
+   * come to the number: a tax and then the total (Total (tax $3.68) 46).
    */
   count: boolean;
   /**
@@ -1357,7 +1357,8 @@ function readAmount(lines: string[], marker: string): AmountReading {
         !candidate.aside &&
         (sides.before[index] || sides.after[index] || isMoneyShaped(candidate.token)),
     );
-  const printsMoney = printedLines.some(line => moneyOn(line).length > 0);
+  const allMoney = printedLines.flatMap(moneyOn).map(({ candidate }) => candidate.value);
+  const printsMoney = allMoney.length > 0;
   const above: number[] = [];
 
   const candidates: AmountCandidate[] = [];
@@ -1370,7 +1371,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
         ({ candidate, start: at }, index) => signed[index] && candidate.aside && at < start,
       );
       const inside = asides.reduce((sum, { candidate }) => sum + candidate.value, 0);
-      const sums = [above.reduce((sum, figure) => sum + figure, 0), ...above];
+      const sums = [above.reduce((sum, figure) => sum + figure, 0), ...allMoney];
       const isTotal = sums.some(sum =>
         [sum, sum + inside].some(made => Math.abs(made - value) <= TENDER_SUM_TOLERANCE),
       );
