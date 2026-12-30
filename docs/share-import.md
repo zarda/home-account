@@ -130,8 +130,9 @@ file had been dropped on it
      is waiting. It will be added after this import.*, or how many where
      several wait, *3 shared files are waiting. They will be added after this
      import.* (`import.shareWaiting`). iOS offers the same share again at every
-     activation, and the notice is raised again only when more wait. Where
-     the source holds only expired shares it says that instead.
+     activation, and the notice is raised again only when more wait. A share
+     the count finds expired is said in the same notice, after the waiting
+     ones, or alone where nothing else is to be said.
    - **The share is taken when nothing holds it off.** On the open wizard
      that is at the upload step: after a re-pick, which it joins, or once
      the reader has left the card of a run that failed or found nothing. A
@@ -140,7 +141,10 @@ file had been dropped on it
      `ngOnDestroy` waits for the navigation that closed it to end and
      `openIfPending()` opens a fresh wizard on it. That is so after an
      import, confirmed or refused, and however else the reader leaves, so
-     after an import Transactions is seen in passing
+     after an import Transactions is seen in passing. The one exception is a
+     notice's **View**, which ends on Transactions with a row to open
+     (`?tx=`): the wizard opens once the reader leaves `/transactions`, since
+     opened at once it would take the page away while it still reads the row
      ([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md)).
    - While the stash is read, **Process with AI** waits, as it does on a
      run: the guard above is read before the stash answers, so a run
@@ -182,11 +186,14 @@ signed in the whole time is not one
 
 **An expired share is said once, without its name**, which may be another
 account's to read: *A shared file waited too long and wasn't taken. Share it
-again to import it.* (`import.shareExpired`), the same for one or several.
-Both pipelines count what they let go, and `takeExpired()` hands the count
-to one caller. The wizard says it at the end of its turn. Where nothing else
-waits no wizard is opened, and `ShareIntakeService` says it on the page the
-reader is on, or on the first page past the sign-in and the lock.
+again to import it.*, or how many where there are several, *3 shared files
+waited too long and weren't taken. Share them again to import them.*
+(`import.shareExpired`). Both pipelines count what they let go, and
+`takeExpired()` hands the count to one caller. The iOS files past the window
+are completed as they are counted, beside one that waits too. The wizard says
+it at the end of its turn, after the lost and the waiting ones. Where nothing
+else waits no wizard is opened, and `ShareIntakeService` says it on the page
+the reader is on, or on the first page past the sign-in and the lock.
 
 **Nothing is read or deleted without a session.** Counting deletes what is
 expired, and at the sign-in there is nobody to tell, so `navigateIfPending`
