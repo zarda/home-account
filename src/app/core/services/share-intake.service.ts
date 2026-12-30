@@ -115,12 +115,14 @@ export class ShareIntakeService {
    * Every waiting shared file, sorted by shareRefusal() into the accepted and
    * the refused with their reasons; clears the source either way. A share
    * past the claim window is in neither list: it may be another account's,
-   * and its name is not this session's to read.
+   * and its name is not this session's to read. Once they are read the claim
+   * window runs again; a source that could not be read leaves it held.
    */
   async consumeAll(): Promise<ConsumedShares> {
     const files = Capacitor.isNativePlatform()
       ? await this.consumeNative()
       : await this.consumeWeb();
+    this.stash.releaseClaimWindow();
     const consumed: ConsumedShares = { accepted: [], refused: [] };
     for (const file of files) {
       const reason = shareRefusal(file);
@@ -131,6 +133,48 @@ export class ShareIntakeService {
       }
     }
     return consumed;
+  }
+
+  /**
+   * For a share the wizard cannot take yet: stops the claim window, then says
+   * how many shares wait, none of them taken. Stopped first, since the web
+   * stash deletes what is past the window as it counts. Where nothing waits
+   * the window runs on. A share past the window is not among those counted,
+   * though the native container still lists it.
+   */
+  async holdPending(): Promise<number> {
+    this.stash.holdClaimWindow();
+    const waiting = Capacitor.isNativePlatform()
+      ? await this.claimableNativeCount()
+      : await this.stash.count();
+    if (waiting === 0) this.stash.releaseClaimWindow();
+    return waiting;
+  }
+
+  /**
+   * Opens the wizard on a share left waiting by one that has closed. The
+   * caller waits for the navigation that closed it to end: this one would
+   * otherwise replace it. A session that has signed out is left where it is.
+   */
+  async openIfPending(): Promise<void> {
+    if (!this.authService.userId()) return;
+    await this.navigateIfPending();
+  }
+
+  /** The files are read to learn their age: the container's own count is of every file it holds. */
+  private async claimableNativeCount(): Promise<number> {
+    if ((await this.nativeShare.checkPendingShares()).count === 0) return 0;
+    const { files } = await this.nativeShare.consumePendingShares();
+    return this.claimable(files).length;
+  }
+
+  private claimable(files: readonly SharedIntakeFile[]): SharedIntakeFile[] {
+    const now = this.stash.claimClock();
+    return files.filter(file => {
+      const receivedAt = Number(file.receivedAt);
+      return Number.isFinite(receivedAt) && receivedAt > 0
+        && now - receivedAt <= SHARE_CLAIM_WINDOW_MS;
+    });
   }
 
   private async pendingCount(): Promise<number> {
@@ -155,7 +199,10 @@ export class ShareIntakeService {
    */
   private async navigateIfPending(): Promise<void> {
     try {
-      if ((await this.pendingCount()) === 0) return;
+      if ((await this.pendingCount()) === 0) {
+        this.stash.releaseClaimWindow();
+        return;
+      }
     } catch {
       return;
     }
@@ -173,12 +220,7 @@ export class ShareIntakeService {
 
   private async consumeNative(): Promise<File[]> {
     const { files } = await this.nativeShare.consumePendingShares();
-    const now = Date.now();
-    const claimed = files.filter((file: SharedIntakeFile) => {
-      const receivedAt = Number(file.receivedAt);
-      return Number.isFinite(receivedAt) && receivedAt > 0
-        && now - receivedAt <= SHARE_CLAIM_WINDOW_MS;
-    });
+    const claimed = this.claimable(files);
     if (files.length > 0) {
       await this.nativeShare.completePendingShares({ ids: files.map(f => f.id) });
     }

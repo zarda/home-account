@@ -48,17 +48,55 @@ export interface StashedShare {
  * account's uid is invisible, and an ownerless row is visible only while
  * fresh enough to plausibly belong to whoever is signing in now. Expired
  * ownerless rows are deleted in passing rather than surfaced — the policy
- * is documented in docs/share-import.md.
+ * is documented in docs/share-import.md. While `holdClaimWindow` stands, all
+ * three reads measure a row's age to the moment it was taken.
  */
 @Injectable({ providedIn: 'root' })
 export class ShareStashStore {
   private authService = inject(AuthService);
+  /**
+   * When the claim window was stopped, and for which account. In memory only:
+   * an app that is closed while a share waits falls back to the window
+   * itself.
+   */
+  private hold: { userId: string; at: number } | null = null;
 
   constructor() {
     effect(() => {
       const userId = this.authService.userId();
-      untracked(() => void this.publishSessionOwner(userId));
+      untracked(() => {
+        this.standingHold();
+        void this.publishSessionOwner(userId);
+      });
     });
+  }
+
+  /**
+   * Stops the claim window where it stands for the signed-in account, while
+   * the wizard holds a review a share has to wait for. A window already
+   * stopped stays where it first stopped, so a later share cannot restart it
+   * for an earlier one.
+   */
+  holdClaimWindow(): void {
+    const userId = this.authService.userId();
+    if (!userId || this.standingHold()) return;
+    this.hold = { userId, at: Date.now() };
+  }
+
+  /** Lets the claim window run again: the shares it was held for are taken, or none waits. */
+  releaseClaimWindow(): void {
+    this.hold = null;
+  }
+
+  /** The moment a share's age is measured to: now, or when the window was stopped. */
+  claimClock(): number {
+    return this.standingHold()?.at ?? Date.now();
+  }
+
+  /** The hold, while the account that took it is the one signed in; any other account ends it. */
+  private standingHold(): { userId: string; at: number } | null {
+    if (this.hold && this.hold.userId !== this.authService.userId()) this.hold = null;
+    return this.hold;
   }
 
   private async open(): Promise<IDBPDatabase> {
@@ -92,7 +130,7 @@ export class ShareStashStore {
     try {
       const tx = db.transaction(SHARE_STASH_STORE, 'readwrite');
       const rows = (await tx.store.getAll()) as StashedShare[];
-      const now = Date.now();
+      const now = this.claimClock();
       const userId = this.authService.userId();
       for (const row of rows) {
         if (this.isExpired(row, now)) void tx.store.delete(row.id);
@@ -117,7 +155,7 @@ export class ShareStashStore {
     try {
       const tx = db.transaction(SHARE_STASH_STORE, 'readwrite');
       const rows = (await tx.store.getAll()) as StashedShare[];
-      const now = Date.now();
+      const now = this.claimClock();
       const userId = this.authService.userId();
       const consumed: StashedShare[] = [];
       for (const row of rows) {

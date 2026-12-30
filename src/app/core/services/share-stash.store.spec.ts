@@ -148,6 +148,96 @@ describe('ShareStashStore', () => {
     });
   });
 
+  describe('the claim window, held while a review holds the share', () => {
+    const MINUTE = 60 * 1000;
+    let start: number;
+    let now: jasmine.Spy;
+
+    beforeEach(() => {
+      start = Date.now();
+      now = spyOn(Date, 'now').and.returnValue(start);
+    });
+
+    /** Moves the clock to `minutes` after the case began. */
+    const at = (minutes: number) => now.and.returnValue(start + minutes * MINUTE);
+
+    it('keeps and gives up a share that was inside the window when the hold began, however long the review takes', async () => {
+      await seed('waiting', { userId: undefined, receivedAt: start - 20 * MINUTE });
+      store.holdClaimWindow();
+      at(120);
+
+      expect(await store.count()).withContext('counted').toBe(1);
+      expect((await store.readAll()).map(r => r.id)).withContext('read').toEqual(['waiting']);
+      expect(await rawIds()).withContext('neither read deletes it').toEqual(['waiting']);
+      expect((await store.consume()).map(r => r.id)).withContext('taken').toEqual(['waiting']);
+      expect(await rawIds()).toEqual([]);
+    });
+
+    it('brings no share back that was past the window when the hold began', async () => {
+      await seed('stale', { userId: undefined, receivedAt: start - 31 * MINUTE });
+      store.holdClaimWindow();
+
+      expect(await store.count()).toBe(0);
+      expect(await rawIds()).toEqual([]);
+    });
+
+    it('stays where it first stopped when a second share is deferred', async () => {
+      await seed('first', { userId: undefined, receivedAt: start - 20 * MINUTE });
+      store.holdClaimWindow();
+      at(60);
+      await seed('second', { userId: undefined, receivedAt: start + 60 * MINUTE });
+      store.holdClaimWindow();
+      at(120);
+
+      expect((await store.consume()).map(r => r.id).sort()).toEqual(['first', 'second']);
+    });
+
+    it('runs again once released', async () => {
+      await seed('waiting', { userId: undefined, receivedAt: start - 20 * MINUTE });
+      store.holdClaimWindow();
+      at(120);
+      store.releaseClaimWindow();
+
+      expect(await store.consume()).toEqual([]);
+      expect(await rawIds()).toEqual([]);
+    });
+
+    it('runs again for another account, and is not held again when the first returns', async () => {
+      await seed('waiting', { userId: undefined, receivedAt: start - 20 * MINUTE });
+      store.holdClaimWindow();
+      at(120);
+      const held = store.claimClock();
+      userId.set('user-b');
+
+      expect(held).withContext('the clock while the account that held it is signed in').toBe(start);
+      expect(store.claimClock()).withContext('the clock for another account').toBe(start + 120 * MINUTE);
+
+      userId.set('user-a');
+
+      expect(store.claimClock()).withContext('the clock once the first is back').toBe(start + 120 * MINUTE);
+      expect(await store.count()).toBe(0);
+    });
+
+    it('is let go by the change of account itself, with nothing read in between', async () => {
+      store.holdClaimWindow();
+      at(120);
+      userId.set('user-b');
+      await settle();
+      userId.set('user-a');
+      await settle();
+
+      expect(store.claimClock()).toBe(start + 120 * MINUTE);
+    });
+
+    it('is not held for a signed-out session', () => {
+      userId.set(null);
+      store.holdClaimWindow();
+      at(120);
+
+      expect(store.claimClock()).toBe(start + 120 * MINUTE);
+    });
+  });
+
   describe('the session row', () => {
     it('publishes the signed-in account for the worker to stamp', async () => {
       userId.set('user-a');

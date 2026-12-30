@@ -41,7 +41,10 @@ describe('ShareIntakeService', () => {
   }
 
   beforeEach(() => {
-    stash = jasmine.createSpyObj('ShareStashStore', ['count', 'consume', 'clearAll']);
+    stash = jasmine.createSpyObj('ShareStashStore', [
+      'count', 'consume', 'clearAll', 'holdClaimWindow', 'releaseClaimWindow', 'claimClock'
+    ]);
+    stash.claimClock.and.callFake(() => Date.now());
     stash.count.and.resolveTo(0);
     stash.consume.and.resolveTo([]);
     stash.clearAll.and.resolveTo(undefined);
@@ -158,6 +161,65 @@ describe('ShareIntakeService', () => {
     await settle();
 
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  describe('openIfPending', () => {
+    it('opens the wizard on a share that waits', async () => {
+      userId.set('user123');
+      await settle();
+      stash.releaseClaimWindow.calls.reset();
+      stash.count.and.resolveTo(1);
+
+      await service.openIfPending();
+
+      expect(router.navigate).toHaveBeenCalledOnceWith(['/import/file'], { queryParams: { source: 'share' } });
+      expect(stash.releaseClaimWindow).withContext('the window stays held until the share is taken').not.toHaveBeenCalled();
+    });
+
+    it('goes nowhere when nothing waits, and lets the window run again', async () => {
+      userId.set('user123');
+      await settle();
+      stash.releaseClaimWindow.calls.reset();
+
+      await service.openIfPending();
+
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(stash.releaseClaimWindow).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes nowhere for a session that has signed out', async () => {
+      stash.count.and.resolveTo(1);
+
+      await service.openIfPending();
+
+      expect(stash.count).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('holdPending', () => {
+    it('stops the claim window before it counts, and says how many shares wait', async () => {
+      stash.count.and.resolveTo(2);
+
+      expect(await service.holdPending()).toBe(2);
+      expect(stash.holdClaimWindow).toHaveBeenCalledBefore(stash.count);
+      expect(stash.releaseClaimWindow).not.toHaveBeenCalled();
+    });
+
+    it('holds no window when nothing waits', async () => {
+      expect(await service.holdPending()).toBe(0);
+      expect(stash.releaseClaimWindow).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('lets the claim window run again once the shares are taken, and keeps it held when the stash cannot be read', async () => {
+    stash.consume.and.rejectWith(new Error('stash unavailable'));
+    await expectAsync(service.consumeAll()).toBeRejected();
+    expect(stash.releaseClaimWindow).withContext('after a failed read').not.toHaveBeenCalled();
+
+    stash.consume.and.resolveTo([]);
+    await service.consumeAll();
+    expect(stash.releaseClaimWindow).withContext('after a drain').toHaveBeenCalledTimes(1);
   });
 
   it('consumes the visible stash rows into files', async () => {
@@ -332,6 +394,48 @@ describe('ShareIntakeService', () => {
       expect(await service.consumeAll()).toEqual({ accepted: [], refused: [] });
     });
 
+    it('claims a share that was inside the window when a review stopped it, and none that was already past it', async () => {
+      const heldAt = Date.now() - 2 * 60 * 60 * 1000;
+      stash.claimClock.and.returnValue(heldAt);
+      nativeShare.consumePendingShares.and.resolveTo({
+        files: [
+          sidecarFile({ id: 'in', name: 'in.jpg', receivedAt: String(heldAt - 29 * 60 * 1000) }),
+          sidecarFile({ id: 'out', name: 'out.jpg', receivedAt: String(heldAt - 31 * 60 * 1000) }),
+          sidecarFile({ id: 'later', name: 'later.jpg', receivedAt: String(heldAt + 60 * 1000) })
+        ]
+      });
+
+      expect(named(await service.consumeAll()).accepted).toEqual(['in.jpg', 'later.jpg']);
+      expect(nativeShare.completePendingShares).toHaveBeenCalledOnceWith({ ids: ['in', 'out', 'later'] });
+      expect(stash.releaseClaimWindow).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts only the shares inside the window as waiting, and takes none of them', async () => {
+      nativeShare.checkPendingShares.and.resolveTo({ count: 2 });
+      nativeShare.consumePendingShares.and.resolveTo({
+        files: [sidecarFile(), sidecarFile({ id: 'stale', receivedAt: String(Date.now() - 31 * 60 * 1000) })]
+      });
+
+      expect(await service.holdPending()).toBe(1);
+      expect(stash.holdClaimWindow).toHaveBeenCalledTimes(1);
+      expect(nativeShare.completePendingShares).not.toHaveBeenCalled();
+    });
+
+    it('says nothing waits where every native share is past the window', async () => {
+      nativeShare.checkPendingShares.and.resolveTo({ count: 1 });
+      nativeShare.consumePendingShares.and.resolveTo({
+        files: [sidecarFile({ receivedAt: String(Date.now() - 31 * 60 * 1000) })]
+      });
+
+      expect(await service.holdPending()).toBe(0);
+      expect(nativeShare.completePendingShares).not.toHaveBeenCalled();
+    });
+
+    it('reads no file off the device when the container is empty', async () => {
+      expect(await service.holdPending()).toBe(0);
+      expect(nativeShare.consumePendingShares).not.toHaveBeenCalled();
+    });
+
     it('clears the native container on native', async () => {
       await service.clearAll();
 
@@ -362,7 +466,7 @@ describe('ShareIntakeService over a real router', () => {
   let openGuard: () => void;
 
   beforeEach(() => {
-    stash = jasmine.createSpyObj('ShareStashStore', ['count', 'consume', 'clearAll']);
+    stash = jasmine.createSpyObj('ShareStashStore', ['count', 'consume', 'clearAll', 'releaseClaimWindow']);
     stash.count.and.resolveTo(0);
     userId = signal<string | null>(null);
 
