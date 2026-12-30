@@ -25846,6 +25846,12 @@ returned it, the lane that read it and what the parser reads from it,
 and #604 stays open. No step was driven on 2026-12-26, and the journey
 wrote nothing.
 
+**2026-12-30: the condition is met, and the journey is still not run.**
+[ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)
+takes a rule for this text, and the parser's spec reads 538 from it at 0.6,
+flagged as cash tendered. So there is a card to read now: with no model, -¥538
+with the amount flagged.
+
 ### 223. A doubted reading's sentence, by keyboard
 
 **Emulators**, as Alex on `/import/file` and `/transactions`, at 1024 by
@@ -29491,7 +29497,10 @@ the morning half reads it, and builds nothing.
    catch-all here being *Other*. Shot: `d4-scan-jp-en.png`. Not passed on
    2026-11-27 for the total: the tendered 現金 ¥1,000 was read
    ([the ledger's F41](ui-audit/ledger-2026-11.md#f41-the-on-device-read-of-the-japanese-fixture-takes-the-tendered-cash-for-its-total)),
-   as D7 and D8 read it again.
+   as D7 and D8 read it again. A rule for the text the device returns landed on
+   2026-12-30, which reads 538 with the amount flagged
+   ([ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md));
+   no build that carries it has been scanned with.
    And the device's sentence was not reached on either card that day: both
    stood on the catch-all with the unplaced sentence
    ([The runs on record](#the-runs-on-record)).
@@ -29738,9 +29747,12 @@ tap, could press the button under it.
    - `refund-euro`. **Pass:** *HARBOUR SUPPLIES*, +€16.04 EUR, Income with
      the type flag.
    - `refund-tender`. Recorded as read.
-   - `jp`. A pass is セブン-イレブン, -¥538 JPY, an expense. No parser rule
-     has landed for the text the device returns, so any other card is
-     recorded, not passed.
+   - `jp`. A pass is セブン-イレブン, -¥538 JPY, an expense. On 2026-12-26 no
+     parser rule had landed for the text the device returns, so any other card
+     was recorded, not passed. One has since 2026-12-30
+     ([ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)),
+     and from then on a pass also has the amount flagged. **Not run on a build
+     that carries it**, which is what #604 waits for.
 3. **A long press on a flag.** On the `refund` card, untouched since its
    scan, a press held 1.5 s on the type flag's icon. **Pass:** after the
    lift its sentence stands, *Double-check income or expense — the scan
