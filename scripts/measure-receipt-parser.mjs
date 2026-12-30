@@ -333,6 +333,9 @@ const UNSPACED_YEAR_LAST_FORMATS = YEAR_LAST_FORMATS.filter(name => !name.includ
 
 const NOTES = {
   USD: [5, 10, 20, 50, 100, 200, 500],
+  THB: [20, 50, 100, 500, 1000],
+  INR: [20, 50, 100, 200, 500],
+  ILS: [20, 50, 100, 200],
   EUR: [5, 10, 20, 50, 100, 200, 500],
   JPY: [500, 1000, 2000, 5000, 10000, 20000, 50000],
   KRW: [1000, 5000, 10000, 50000, 100000],
@@ -473,8 +476,8 @@ const signBefore = (code, sign) => ({
 
 /**
  * What a receipt prints in four scripts that part a label from its figure
- * with no space: its currency, and its words for a total, an item, a discount
- * and a reference.
+ * with no space: its currency, and its words for a total, an item, a discount,
+ * a reference, a tax, cash and change.
  */
 const GLUED_SCRIPTS = [
   {
@@ -483,6 +486,9 @@ const GLUED_SCRIPTS = [
     items: ['ชาเย็น', 'กาแฟ', 'ข้าวผัด', 'นมสด', 'น้ำดื่ม'],
     discounts: ['ส่วนลด', 'คูปอง'],
     references: ['เลขที่', 'โต๊ะ', 'ใบเสร็จ', 'คิว'],
+    tax: 'ภาษี',
+    cash: 'เงินสด',
+    change: 'เงินทอน',
   },
   {
     currency: signBefore('INR', '₹'),
@@ -490,6 +496,9 @@ const GLUED_SCRIPTS = [
     items: ['चाय', 'दूध', 'रोटी', 'कॉफ़ी', 'चावल'],
     discounts: ['छूट', 'कूपन'],
     references: ['बिल', 'रसीद', 'टेबल', 'क्रमांक'],
+    tax: 'कर',
+    cash: 'नकद',
+    change: 'वापसी',
   },
   {
     currency: signBefore('ILS', '₪'),
@@ -497,6 +506,9 @@ const GLUED_SCRIPTS = [
     items: ['קפה', 'חלב', 'לחם', 'תה', 'עוגה'],
     discounts: ['הנחה', 'קופון'],
     references: ['חשבון', 'קבלה', 'שולחן', 'הזמנה'],
+    tax: 'מע"מ',
+    cash: 'מזומן',
+    change: 'עודף',
   },
   {
     currency: signBefore('USD', '$'),
@@ -504,6 +516,9 @@ const GLUED_SCRIPTS = [
     items: ['قهوة', 'شاي', 'حليب', 'خبز', 'أرز'],
     discounts: ['خصم', 'قسيمة'],
     references: ['فاتورة', 'رقم', 'طاولة', 'إيصال'],
+    tax: 'ضريبة',
+    cash: 'نقد',
+    change: 'الباقي',
   },
 ];
 
@@ -1503,6 +1518,164 @@ const CLASSES = {
     return receipt(
       w,
       [...list.map(item => leader(item.name, money(item.price))), leader('Total', shape === 2 ? w.money(total) : money(total)), ...paid],
+      total,
+    );
+  },
+
+  /** A refund in the same four scripts whose sign is drawn for each line, so its total prints one or its items do. */
+  refundGluedPerLine(any) {
+    const script = any.of(GLUED_SCRIPTS);
+    const w = any.printing(script.currency);
+    const money = value => (w.chance(0.5) ? w.money(value) : w.bare(value));
+    const list = Array.from({ length: w.int(1, 2) }, () => ({ name: w.of(script.items), price: w.price() }));
+    const total = sum(w, list);
+    const lines = list.map(item => `${item.name} ${money(item.price)}`);
+    return asRefund(receipt(w, [...lines, `${w.of(script.totals)}-${money(total)}`], total));
+  },
+
+  /**
+   * A purchase in the same four scripts that joins its total to the label with
+   * a dash, its items joined so or not, the sign drawn for each line, a tax or
+   * the cash and its change under it, joined so as well.
+   */
+  purchaseDashedTotal(any) {
+    const script = any.of(GLUED_SCRIPTS);
+    const w = any.printing(script.currency);
+    const money = value => (w.chance(0.7) ? w.money(value) : w.bare(value));
+    const list = Array.from({ length: w.int(1, 3) }, () => ({ name: w.of(script.items), price: w.price() }));
+    const total = sum(w, list);
+    const mark = w.chance(0.5) ? '-' : ' ';
+    const lines = list.map(item => `${item.name}${mark}${money(item.price)}`);
+    const cash = w.noteOver(total);
+    const after = w.of([
+      () => [],
+      () => [`${script.tax}-${money(w.tax(total))}`],
+      () => [`${script.cash}-${money(cash)}`, `${script.change}-${money(w.less(cash, total))}`],
+    ])();
+    return receipt(w, [...lines, `${w.of(script.totals)}-${money(total)}`, ...after], total);
+  },
+
+  /**
+   * A purchase in the same four scripts whose total is printed apart from its
+   * label, and whose cash is joined to its own with a dash: round or not, its
+   * change joined so or not.
+   */
+  purchaseDashedCash(any) {
+    const script = any.of(GLUED_SCRIPTS);
+    const w = any.printing(script.currency);
+    const total = w.chance(0.5) ? w.roundPrice() : w.price();
+    const cash = w.noteOver(total);
+    const lines = w.chance(0.5) ? [`${w.of(script.items)} ${w.money(total)}`] : [];
+    return receipt(
+      w,
+      [
+        ...lines,
+        `${w.of(script.totals)} ${w.money(total)}`,
+        `${script.cash}-${w.money(cash)}`,
+        `${script.change}${w.chance(0.5) ? '-' : ' '}${w.money(w.less(cash, total))}`,
+      ],
+      total,
+    );
+  },
+
+  /**
+   * A purchase in the same four scripts with a whole number glued to a word on
+   * a line that prints a price: a size, a card's digits, a queue number.
+   */
+  purchaseNumberedLine(any) {
+    const script = any.of(GLUED_SCRIPTS);
+    const w = any.printing(script.currency);
+    const list = Array.from({ length: w.int(1, 2) }, () => ({ name: w.of(script.items), price: w.price() }));
+    const total = sum(w, list);
+    const glued = w.int(0, list.length);
+    const label = (word, index) => (index === glued ? `${word}-${w.count(w.int(1, 9999))}` : word);
+    const lines = list.map((item, index) => `${label(item.name, index)} ${w.money(item.price)}`);
+    return receipt(w, [...lines, `${label(w.of([...script.totals, ...script.references]), list.length)} ${w.money(total)}`], total);
+  },
+
+  /**
+   * A Hebrew purchase that joins a one-letter word to a figure with a hyphen,
+   * as the language spells it before a number: a total or a payment of so
+   * much, or so many for so much.
+   */
+  purchaseHebrewPrefix(any) {
+    const script = GLUED_SCRIPTS[2];
+    const w = any.printing(script.currency);
+    const list = Array.from({ length: w.int(1, 3) }, () => ({ name: w.of(script.items), price: w.price() }));
+    const lines = list.map(item =>
+      w.chance(0.3) ? `${item.name} ${w.count(w.int(2, 5))} ב-${w.money(item.price)}` : `${item.name} ${w.money(item.price)}`,
+    );
+    const total = sum(w, list);
+    const paid = w.of(['סה"כ לתשלום ב-', 'שולם ב-', 'סה"כ ל-', 'סה"כ ']);
+    return receipt(w, [...lines, `${paid}${w.money(total)}`], total);
+  },
+
+  /**
+   * A purchase whose own total is printed in parentheses with the receipt's
+   * code, or with a space inside them: alone, under its items and a tax, or
+   * as a second currency under a total whose own mark is no sign.
+   */
+  purchaseTotalInParens(w) {
+    const { code } = w.currency;
+    const coded = w.chance(0.5);
+    const held = value => (coded ? w.of([`(${w.bare(value)} ${code})`, `(${code} ${w.bare(value)})`]) : spacedParens(w, value));
+    const money = value => (coded ? `${w.bare(value)} ${code}` : w.money(value));
+    const list = items(w, w.int(0, 2));
+    const subtotal = list.length > 0 ? sum(w, list) : w.price();
+    const lines = list.map(item => `${item.name} ${money(item.price)}`);
+    if (list.length === 0 && w.chance(0.4)) {
+      const own = round(subtotal * (w.int(150, 900) / 100), 2);
+      return receipt(w, [`Total ${w.bare(own)} ${w.of(['zł', 'лв', 'kr'])}`, held(subtotal)], own);
+    }
+    const tax = w.chance(0.4) ? w.tax(subtotal) : 0;
+    return receipt(
+      w,
+      [...lines, ...(tax > 0 ? [`Tax ${money(tax)}`] : []), `Total ${held(w.plus(subtotal, tax))}`],
+      w.plus(subtotal, tax),
+    );
+  },
+
+  /**
+   * A purchase that prints something other than its total in those two prints:
+   * the cash over its change, the tax over its net, or the regular price.
+   */
+  purchaseOtherInParens(w) {
+    const { code } = w.currency;
+    const coded = w.chance(0.5);
+    const held = value => (coded ? w.of([`(${w.bare(value)} ${code})`, `(${code} ${w.bare(value)})`]) : spacedParens(w, value));
+    const money = value => (coded ? `${w.bare(value)} ${code}` : w.money(value));
+    const total = w.chance(0.4) ? w.roundPrice() : w.price();
+    const cash = w.noteOver(total);
+    const tax = w.tax(total);
+    const lines = w.of([
+      () => [`Total ${money(total)}`, `Cash ${held(cash)}`, `Change ${money(w.less(cash, total))}`],
+      () => [`Total ${money(total)}`, `Tax ${held(tax)}`, `Net ${money(w.less(total, tax))}`],
+      () => [`Item ${held(w.plus(total, w.price()))} ${money(total)}`, `Total ${money(total)}`],
+    ])();
+    return receipt(w, lines, total);
+  },
+
+  /**
+   * A purchase that prints a figure of a thousand or more, grouped with a
+   * plain space, in accounting parentheses beside a smaller total: a regular
+   * price above it or on its item's line, a balance under it with the items it
+   * came from above or not, or the total in another currency.
+   */
+  purchaseGroupedBeside(w) {
+    const list = Array.from({ length: w.int(0, 3) }, () => ({ name: w.of(ITEMS), price: w.chance(0.5) ? thousands(w) : w.price() }));
+    const total = list.length > 0 ? sum(w, list) : w.price();
+    const other = round(w.of([Math.max(total, 1000) * (w.int(102, 300) / 100), total + 1000 + w.price()]), w.currency.decimals);
+    const held = spaceGrouped(w, other);
+    const lines = list.map(item => `${item.name} ${w.money(item.price)}`);
+    const last = `Total ${w.money(total)}`;
+    return receipt(
+      w,
+      w.of([
+        () => [...lines, `Was ${held}`, last],
+        () => [...lines, last, `Balance ${held}`],
+        () => [`Item ${held} ${w.money(total)}`, last],
+        () => [...lines, `${last} ${held.replace(w.currency.sign, w.currency.sign === '€' ? '₴' : '€')}`],
+      ])(),
       total,
     );
   },
