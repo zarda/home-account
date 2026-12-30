@@ -1513,7 +1513,7 @@ describe('parseReceiptOcrText', () => {
         );
         expect(
           parseReceiptOcrText('Shop\nJacket 59.99 USD\nTax 4.80 USD\nTotal (USD 64.79)'),
-        ).toEqual(graded(64.79, 0.8, 'debit', 0));
+        ).toEqual(graded(64.79, 0.8, 'credit', 0.5));
       });
 
       it('reads a figure printed negative inside labelled parentheses as the total, never an aside', () => {
@@ -1741,6 +1741,33 @@ describe('parseReceiptOcrText', () => {
           .withContext(`${line}: grouped with a narrow or a no-break space, the figure is whole`)
           .toEqual(reading(1234.56, 'credit', 0.5));
       }
+    });
+
+    it("reads parentheses around a figure and the receipt's own currency code as a credit", () => {
+      for (const text of [
+        'REFUND\nTotal (16.04 EUR)',
+        'REFUND\nTotal (EUR 16.04)',
+        'REFUND\nTotal (16.04EUR)',
+        'REFUND\nTotal （16.04 EUR）',
+        'REFUND\nMilk 7.02 EUR\nBread 9.02 EUR\n(16.04 EUR)',
+        'REFUND\nTotal ($16.04 USD)',
+      ]) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(16.04, 'credit', 0.5));
+      }
+      expect(parseReceiptOcrText('返品\n合計 (1280 JPY)')).toEqual(reading(1280, 'credit', 0.5));
+    });
+
+    it("keeps a purchase a purchase beside another currency's code in parentheses, or a word that is no code", () => {
+      expect(parseReceiptOcrText('Laden\nSumme 16,04 EUR (17.50 USD)')).toEqual(
+        jasmine.objectContaining({ amount: 16.04, direction: 'debit', directionConfidence: 0.3 }),
+      );
+      expect(parseReceiptOcrText('Shop\nTotal $16.04 (REG 18.00)')).toEqual(
+        jasmine.objectContaining({ amount: 16.04, direction: 'debit', directionConfidence: 0.3 }),
+      );
+    });
+
+    it("asks about the type of a purchase whose card line repeats its total in parentheses with the receipt's code", () => {
+      expect(parseReceiptOcrText('Laden\nSumme 16,04 EUR\nKarte (16,04 EUR)')).toEqual(reading(16.04, 'debit', 0.3));
     });
 
     it('reads a euro refund slip whose total alone stands in spaced accounting parentheses as a credit', () => {
@@ -2010,15 +2037,13 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
-      it("reads no credit from a space against either parenthesis, two spaces before the sign, the receipt's currency code, or a figure grouped with a plain space, the known gap", () => {
+      it("reads no credit from a space against either parenthesis, two spaces before the sign, or a figure grouped with a plain space, the known gap", () => {
         const cases: [text: string, amount: number][] = [
           ['REFUND\nTotal ( 16,04 € )', 16.04],
           ['REFUND\nTotal (16,04 € )', 16.04],
           ['REFUND\nTotal ( 16,04 €)', 16.04],
           ['REFUND\nTotal (16,04  €)', 16.04],
           ['REFUND\nTotal (€  16,04)', 16.04],
-          ['REFUND\nTotal (16.04 EUR)', 16.04],
-          ['REFUND\nTotal (EUR 16.04)', 16.04],
           ['REFUND\nTotal (1 234,56 €)', 234.56],
         ];
         for (const [text, amount] of cases) {
@@ -2044,6 +2069,10 @@ describe('parseReceiptOcrText', () => {
       it('reads a lone price a dash joins to a Thai or Han item as a credit where no total is printed, the known gap', () => {
         expect(parseReceiptOcrText('ร้าน\nกาแฟ-฿45.00')).toEqual(reading(45, 'credit', 0.5));
         expect(parseReceiptOcrText('店\n緑茶-¥480')).toEqual(reading(480, 'credit', 0.5));
+      });
+
+      it("reads a regular price in parentheses with the receipt's code that outranks the total as a credit, the known gap", () => {
+        expect(parseReceiptOcrText('Laden\nSumme 12,50 EUR\nStatt (15,00 EUR)')).toEqual(reading(15, 'credit', 0.5));
       });
 
       it('reads a lone parenthesised figure as a credit, the known gap', () => {

@@ -976,6 +976,53 @@ const CLASSES = {
     }
     return receipt(w, [...lines, `${w.of(script.totals)} ${money(total)}`], total);
   },
+
+  /** A refund whose total stands in parentheses with the receipt's currency code, after the figure or before it. */
+  refundCodeParens(w) {
+    const { code } = w.currency;
+    const coded = value => `${w.bare(value)} ${code}`;
+    const list = items(w, w.int(0, 2));
+    const total = list.length > 0 ? sum(w, list) : w.price();
+    const minus = w.chance(0.5) ? '-' : '';
+    const lines = list.map(item => `${item.name} ${minus}${coded(item.price)}`);
+    const last = w.chance(0.7) ? `(${coded(total)})` : `(${code} ${w.bare(total)})`;
+    return asRefund(receipt(w, [...lines, w.chance(0.8) ? `Total ${last}` : last], total));
+  },
+
+  /**
+   * A purchase that prints a figure and a currency code in parentheses: its
+   * total again, a discount, its tax, or its total in another currency, with
+   * the receipt's own money printed with the code or with the sign.
+   */
+  purchaseCodeParens(w) {
+    const { code } = w.currency;
+    const coded = value => `${w.bare(value)} ${code}`;
+    const list = items(w, w.int(1, 3));
+    const subtotal = sum(w, list);
+    const shape = w.int(0, 4);
+    if (shape === 4) {
+      const lines = list.map(item => `${item.name} ${w.money(item.price)}`);
+      const other = CURRENCIES.find(each => each.code !== code && each.decimals === 2);
+      const note = w.plus(subtotal, w.tax(subtotal)).toFixed(2);
+      return receipt(w, [...lines, `Total ${w.money(subtotal)} (${note} ${other.code})`], subtotal);
+    }
+    const lines = list.map(item => `${item.name} ${coded(item.price)}`);
+    if (shape === 0) {
+      return receipt(w, [...lines, `Total ${coded(subtotal)}`, `Card (${coded(subtotal)})`], subtotal);
+    }
+    if (shape === 1) {
+      const saving = round(Math.max(subtotal * (w.int(5, 60) / 100), 0.01), w.currency.decimals);
+      const total = w.less(subtotal, saving);
+      return receipt(w, [...lines, `Discount (${coded(saving)})`, `Total ${coded(total)}`], total);
+    }
+    if (shape === 2) {
+      const tax = w.tax(subtotal);
+      const total = w.plus(subtotal, tax);
+      return receipt(w, [...lines, `Tax (${coded(tax)})`, `Total ${coded(total)}`], total);
+    }
+    const foreign = w.currency.code === 'JPY' ? '16.04 EUR' : '2,480 JPY';
+    return receipt(w, [...lines, `Total ${coded(subtotal)} (${foreign})`], subtotal);
+  },
 };
 
 /** Items, an optional subtotal, a saving printed one of three ways, an optional tax, the total. */
