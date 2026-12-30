@@ -419,4 +419,5 @@ connection.
   *Narrowed by
   [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
   the notice that took its place was measured at 320 by 700 and text size
-  1.3 in the three languages, not in view and before it named a photo.*
+  1.3 in the three languages, with and without the image limit's photo
+  sentence, not in view.*

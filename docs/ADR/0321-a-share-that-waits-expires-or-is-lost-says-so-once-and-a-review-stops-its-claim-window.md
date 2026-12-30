@@ -90,9 +90,11 @@ have claimed it when the hold began.
 ### A share that waits is said once and taken when the review ends
 
 - **One notice for each count.** *A shared file is waiting. It will be added
-  after this import.* (`import.shareWaiting`). iOS offers the same files
-  again at every activation, so the notice is raised again only when more
-  shares wait than the last one spoke for.
+  after this import.*, or *3 shared files are waiting. They will be added
+  after this import.* (`import.shareWaiting`; the Japanese and Traditional
+  Chinese sentences always name the count). iOS offers the same files again
+  at every activation, so the notice is raised again only when more shares
+  wait than the last one spoke for.
 - **On the open wizard**, a share waits until nothing holds it off and the
   reader is at the upload step: after a re-pick, or a run that failed or
   found nothing, once its card has been left. It joins what is listed.
@@ -212,7 +214,9 @@ before.
 Journeys 254, 255 and 256 of [../e2e.md](../e2e.md) were run on 2026-12-30 on
 the tree at `d7f52467`, in a hidden pane, so what they read is the DOM. All
 three held. 254 found the further history entry each arrival pushed, which
-was fixed after it in `c8f0b6d3`; that fix has not been read in a browser.
+was fixed after it in `c8f0b6d3`. A second run the same day, on the tree at
+`afd09ccb`, read the fix by real presses, not in view: three arrivals added
+no entry and one Back left the wizard.
 
 ## What was rejected
 
@@ -237,10 +241,12 @@ was fixed after it in `c8f0b6d3`; that fix has not been read in a browser.
 - **From 0039**: its window ran from the share alone. It now stops under the
   three bounds above. A container of nothing but expired files is completed
   when it is counted, where 0039 left it for the next drain.
-- **From 0289**: its reasons for leaving a deferred share were that the
-  sentence had to be true first and that the window could break it. The drain
-  after a review and the stopped window answer both. Its fourth reason, the
-  extension driven on the simulator, is still owed.
+- **From 0289**: it gave four reasons for leaving a deferred share. The
+  first, that it is an iOS case with one narrow path on the web, stands and
+  is no longer taken as a reason to leave it. The second and third, that the
+  sentence had to be true first and that the window could break it, are
+  answered by the drain after a review and the stopped window. The fourth,
+  the extension driven on the simulator, is still owed.
 - **From #697**: the lost share is also noted by the app lock and by the
   wizard, which the issue did not ask for. The guard alone lost it where the
   lock's redirect came first.

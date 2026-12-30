@@ -770,7 +770,9 @@ the sentence is already up during the hold.
   *2026-12-30: narrowed by
   [0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md):
   a case scrolls the form under its open type sentence, which stays open under
-  its toggle. The card's is still unread.*
+  its toggle. On the card, journey 223's run of 2026-12-30 read it out of view:
+  the control scrolled away and the sentence stayed open where it was. Not
+  fixed, and no case scrolls the card under one.*
 - **An open sentence can cover the line above its control.** The card's
   three ask for the place above, and the date, currency and type buttons
   stand in the row under the description and the amount. At 320 by 568

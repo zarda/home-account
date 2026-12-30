@@ -44,8 +44,10 @@ Amends 0142's one snackbar a receipt, and the notices
 and
 [0306](0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)
 gave a receipt that failed. Both rejected waiting for the reads and then
-saying how the sync went, because a read can hang. A cap on the wait answers
-that here, for the drain's notice alone.
+saying how the sync went: a sync cannot await its receipts, a reconnect has
+no page to report to, and a read can hang. Here the drain speaks and not the
+sync, which answers the first two, and a cap on the wait answers the third,
+for the drain's notice alone.
 
 Keeps [0301](0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)'s
 owner, who alone is told; [0065](0065-an-attempt-is-recorded-where-it-runs.md)'s
@@ -135,9 +137,9 @@ asks once more, and opens nothing for another account.
 
 | What the pass did | Tone | Action |
 |---|---|---|
-| any receipt failed | error, announced assertively | none |
-| none failed, a row needs a second look | info | **View** |
-| none failed or doubted, a row or a photo was left out | info | none |
+| a receipt that failed is said | error, announced assertively | none |
+| no failure said, a row needs a second look | info | **View** |
+| no failure said and no row doubted, a row or a photo was left out | info | none |
 | otherwise | success | none |
 
 A pass that only skipped something stays an info notice, as it was: a loss
@@ -228,9 +230,9 @@ at 628, 8px above the bottom bar, its button whole:
 | one refused | 158px | 236px | 158px |
 | eight sentences, raised by hand | 350px, the label scrolling | 350px, the label scrolling | 340px, no scroll |
 
-Two faults it met were fixed after it and have not been read in a browser: the
-photos counted as transactions (`c413600e`), and the focus that *View*'s form
-dropped (`0d5458c7`).
+Two faults it met were fixed after it: the photos counted as transactions
+(`c413600e`), and the focus that *View*'s form dropped (`0d5458c7`). A second
+run the same day, on the tree at `afd09ccb`, read both fixes, not in view.
 
 ## What was rejected
 
@@ -240,9 +242,9 @@ dropped (`0d5458c7`).
 - **A view of every row a pass landed**, which #699 asks *View* for. The page
   opens one row by its id and has no filter for a set of them. *View* goes to
   the first doubted row and the count says how many there are.
-- **Waiting for every read with no cap.** It is what 0292 and 0306 refused,
-  for a reason that stands: one read that hangs would keep the word on all
-  the others.
+- **Waiting for every read with no cap.** Of the reasons 0292 and 0306 gave
+  against waiting, one stands against this: one read that hangs would keep
+  the word on all the others.
 - **Counting the tries instead of the receipts.** Built first. A receipt that
   failed and then landed in the same pass was said to stay in the queue.
 - **Asking once about a row, whatever the receipt did next.** Built, and taken
@@ -282,9 +284,12 @@ dropped (`0d5458c7`).
 
 ## Known gaps
 
-- **A notice that holds a photo's sentence was not measured.** The boxes above
-  were read before those sentences existed. A label stops at half the window's
-  height and scrolls from there, so it is expected to stay inside.
+- **Only the image limit's photo sentence was measured.** On the tree at
+  `afd09ccb`, at 320 by 700 and text size 1.3, a notice with it stood from 8
+  to 312 across and ended at 628 in the three languages, 106 to 236px high,
+  and 288px in English with a refused receipt too. The sentences for a refused
+  upload and for a skipped transaction were not read in a browser. A label
+  stops at half the window's height and scrolls from there.
 - **Nothing was read in view.** The window was hidden, and *Sync Now*, the 30 s
   cap, *View* in Japanese and Traditional Chinese and the longest message out
   of a real drain were not driven in a browser.

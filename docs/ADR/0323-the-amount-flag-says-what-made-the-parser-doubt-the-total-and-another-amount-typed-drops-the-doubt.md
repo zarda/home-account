@@ -153,7 +153,9 @@ disputed kept the general sentence. 16 over 15 on the card, and 33.33 in the
 form, took the flag away; `15.00` over 15 left it.
 
 It also read the form's flag at 40 by 16. The target was fixed after it
-(`13304da5`) and has not been read in a browser.
+(`13304da5`). A second run the same day, on the tree at `afd09ccb`, read the
+amount's and the date's flags at 40 by 24 each, hit 11px above and below their
+middle, with the fields unmoved, not in view.
 
 ## What was rejected
 
@@ -172,8 +174,9 @@ It also read the form's flag at 40 by 16. The target was fixed after it
 
 ## Departures
 
-- **From 0190**: *the device speaks first* holds against a cloud reason alone.
-  The parser's own is read before the general sentence.
+- **From 0190**: a device row was given its general sentence before any reason
+  was looked at. That holds against a cloud reason alone now; the parser's own
+  is read before the general sentence.
 - **From 0206**: its table of the sites that drop a reason gains the form's
   amount.
 

@@ -97,7 +97,7 @@ specs read it there.
 | Read | Initial total | Over the 2,442,000 |
 |---|---|---|
 | `0acee073`, where the growth was read | 2,571,554 bytes | 129,554 |
-| `c413600e`, the last code this record stands on | 2,575,593 bytes | 133,593 |
+| `c413600e`, the last code read | 2,575,593 bytes | 133,593 |
 
 Against `ef8f7e73`, the last tree read under the warning, the first of the two
 is 129,801 bytes larger. Two builds of that older tree part the growth: 70,614
@@ -161,6 +161,7 @@ it.
   covers the line above its control.
 - **What the 4,039 bytes between the two readings are made of was not read.**
   All of them are JavaScript.
+- **The code that followed `c413600e` on this branch was not measured.**
 - **Of Firebase Auth's share, what is the package's change and what the
   builder's was not told apart**, nor which code of `chart.js` the newer
   builder keeps.
