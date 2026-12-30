@@ -70,6 +70,7 @@ import {
 } from '../../../../core/services/testing';
 import { ThemeService } from '../../../../core/services/theme.service';
 import { blankImportRow, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
+import { LOST_SHARE_STORAGE_KEY } from '../../../../core/utils/lost-share.utils';
 import { AIErrorInfo, AI_QUEUE_WRITE_FAILED, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
 
 function attemptStub() {
@@ -248,10 +249,11 @@ describe('ImportWizardComponent', () => {
     mockDuplicateService.findWithinBatchDuplicates.and.returnValue([]);
     mockDuplicateService.checkDuplicates.and.resolveTo([]);
 
-    mockShareIntake = jasmine.createSpyObj('ShareIntakeService', ['consumeAll', 'holdPending', 'openIfPending']);
+    mockShareIntake = jasmine.createSpyObj('ShareIntakeService', ['consumeAll', 'holdPending', 'openIfPending', 'takeExpired', 'sayLostShareLater']);
     mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [], expired: 0 });
     mockShareIntake.holdPending.and.resolveTo(1);
     mockShareIntake.openIfPending.and.resolveTo();
+    mockShareIntake.takeExpired.and.returnValue(0);
     attempts = attemptStub();
     analytics = jasmine.createSpyObj<AnalyticsService>('AnalyticsService', ['trackReceiptConfirm']);
     params$ = new BehaviorSubject(convertToParamMap({}));
@@ -474,7 +476,64 @@ describe('ImportWizardComponent', () => {
       tick();
 
       expect(notifications.info).not.toHaveBeenCalled();
+      expect(notifications.error).withContext('one notice, so one announcement').toHaveBeenCalledTimes(1);
       expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired$/);
+    }));
+
+    it('gives the joined notice the time its four sentences take to read', fakeAsync(() => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en'));
+      mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [], expired: 1 });
+
+      arriveWith({ source: 'share', error: '1' });
+      tick();
+
+      expect(notifications.error.calls.mostRecent().args[1]).toEqual({ durationMs: 11000 });
+    }));
+
+    describe('a lost share noted before the sign-in or the lock', () => {
+      beforeEach(() => sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, '1'));
+      afterEach(() => sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY));
+
+      for (const { arrival, params } of [
+        { arrival: 'a plain visit', params: {} },
+        { arrival: 'an earlier share', params: { source: 'share' } },
+        { arrival: 'its own remembered address', params: { source: 'share', error: '1' } }
+      ]) {
+        it(`is said by the wizard that is the first page, on ${arrival}, in one notice with the expired share its drain finds`, fakeAsync(() => {
+          mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [], expired: 1 });
+
+          arriveWith(params as Record<string, string>);
+          tick();
+
+          expect(notifications.info).not.toHaveBeenCalled();
+          expect(notifications.error).toHaveBeenCalledTimes(1);
+          expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired$/);
+          expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
+        }));
+      }
+
+      it('is said on a plain visit whose stash cannot be read', fakeAsync(() => {
+        mockShareIntake.consumeAll.and.rejectWith(new Error('stash unavailable'));
+
+        arriveWith({});
+        tick();
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
+      }));
+    });
+
+    it('leaves a lost share it had no time to say to the next page', fakeAsync(() => {
+      const answer = holdConsumeAll();
+      arriveWith({ source: 'share', error: '1' });
+      expect(mockShareIntake.sayLostShareLater).not.toHaveBeenCalled();
+
+      fixture.destroy();
+
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(mockShareIntake.sayLostShareLater).toHaveBeenCalledTimes(1);
+      answer({ accepted: [], refused: [], expired: 0 });
+      tick();
+      expect(notifications.error).withContext('once the stash answers').not.toHaveBeenCalled();
     }));
 
     it('leaves the URL alone on a plain visit', () => {
@@ -5631,10 +5690,58 @@ describe('ImportWizardComponent', () => {
           mockShareIntake.holdPending.and.resolveTo(1);
           shareWhileOpen(shared(), '1');
 
+          expect(notifications.error).withContext('so the lost sentence is announced once').toHaveBeenCalledTimes(1);
           expect(notifications.error.calls.mostRecent().args[0])
             .withContext('one notice, since a second would take the first off the screen')
             .toMatch(/^import\.shareLost.*import\.shareWaiting$/);
           expect(said()).toEqual([]);
+        }));
+
+        it('says a lost share and an expired one in one notice where only expired ones waited', fakeAsync(() => {
+          mockShareIntake.holdPending.and.resolveTo(0);
+          mockShareIntake.takeExpired.and.returnValues(1, 0);
+          holdReview();
+
+          shareWhileOpen(shared(), '1');
+
+          expect(said()).toEqual([]);
+          expect(notifications.error).toHaveBeenCalledTimes(1);
+          expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired$/);
+        }));
+
+        it('says an expired share alone where only expired ones waited', fakeAsync(() => {
+          mockShareIntake.holdPending.and.resolveTo(0);
+          mockShareIntake.takeExpired.and.returnValues(1, 0);
+          holdReview();
+
+          shareWhileOpen(shared());
+
+          expect(said()).toEqual(['import.shareExpired']);
+          expect(notifications.error).not.toHaveBeenCalled();
+        }));
+
+        it('says a lost share where the stash cannot be counted', fakeAsync(() => {
+          mockShareIntake.holdPending.and.rejectWith(new Error('stash unavailable'));
+          holdReview();
+
+          shareWhileOpen(shared(), '1');
+
+          expect(notifications.error).toHaveBeenCalledOnceWith(LOST);
+        }));
+
+        it('calls nothing lost on a plain visit held off by an earlier run, where the stash cannot be opened', fakeAsync(() => {
+          mockShareIntake.holdPending.and.rejectWith(new Error('stash unavailable'));
+          mockShareIntake.consumeAll.calls.reset();
+          mockShareIntake.consumeAll.and.rejectWith(new Error('stash unavailable'));
+          mockImportService.isProcessing.set(true);
+          openOn({});
+          expect(mockShareIntake.holdPending).toHaveBeenCalledTimes(1);
+
+          mockImportService.isProcessing.set(false);
+          settleDrain();
+
+          expect(notifications.error).not.toHaveBeenCalled();
+          expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
         }));
 
         it('says nothing of waiting where the stash cannot be counted, and still drains once free', fakeAsync(() => {
@@ -5739,6 +5846,22 @@ describe('ImportWizardComponent', () => {
             expect(mockShareIntake.openIfPending).toHaveBeenCalledTimes(1);
           }));
 
+          it('opens one after a refused import sent the reader to the history', fakeAsync(() => {
+            const real = holdReview();
+            shareWhileOpen(shared());
+            real.stepper.selectedIndex = 1;
+            real.selectedTransactionIds.set(new Set(mockTransactions.map(t => t.id)));
+            mockImportService.confirmImport.and.rejectWith(new Error('refused'));
+
+            void real.confirmImport();
+            tick();
+            expect(mockRouter.navigate).toHaveBeenCalledWith(['/import/history'], { replaceUrl: true });
+            realFixture.destroy();
+            events$.next(new NavigationEnd(2, '/import/history', '/import/history'));
+
+            expect(mockShareIntake.openIfPending).toHaveBeenCalledTimes(1);
+          }));
+
           it('opens none where no share was deferred, or the one deferred was taken since', fakeAsync(() => {
             const real = holdReview();
             shareWhileOpen(shared());
@@ -5787,6 +5910,26 @@ describe('ImportWizardComponent', () => {
           expect(notifications.info.calls.allArgs().map(([message]) => message)).toEqual(['import.shareWaiting']);
           expect(realFixture.componentInstance.extractedTransactions()).toEqual(mockTransactions);
         } finally {
+          history.replaceState(state, '');
+        }
+      }));
+
+      it('says a noted lost share over a handed-over review, though a plain visit there drains nothing', fakeAsync(() => {
+        const state = history.state as unknown;
+        sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, '1');
+        mockShareIntake.holdPending.and.resolveTo(0);
+        mockShareIntake.consumeAll.calls.reset();
+        try {
+          history.replaceState({
+            importResult: { ...mockImportResult, transactions: mockTransactions },
+            fromCamera: true
+          }, '');
+          openOn({});
+
+          expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
+          expect(mockShareIntake.consumeAll).not.toHaveBeenCalled();
+        } finally {
+          sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
           history.replaceState(state, '');
         }
       }));
