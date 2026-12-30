@@ -1770,6 +1770,26 @@ describe('parseReceiptOcrText', () => {
       expect(parseReceiptOcrText('Laden\nSumme 16,04 EUR\nKarte (16,04 EUR)')).toEqual(reading(16.04, 'debit', 0.3));
     });
 
+    it('reads accounting parentheses with a space against either of them as a credit where a sign is inside', () => {
+      for (const line of [
+        'Total ( 16,04 € )',
+        'Total (16,04 € )',
+        'Total ( 16,04 €)',
+        'Total ( $16.04 )',
+        'Total ( $ 16.04 )',
+        'Total (US$16.04 )',
+        'Total （ 16.04€ ）',
+        'Total (\u00A0€16,04\u00A0)',
+      ]) {
+        expect(parseReceiptOcrText(`REFUND\n${line}`)).withContext(line).toEqual(reading(16.04, 'credit', 0.5));
+      }
+    });
+
+    it('reads no credit from a figure set apart by spaces in parentheses with no sign inside', () => {
+      expect(parseReceiptOcrText('Shop\nTotal ( 16.04 )')).toEqual(reading(16.04, 'debit', 0));
+      expect(parseReceiptOcrText('Shop\nMilk ( 2 ) $16.04')).toEqual(reading(16.04, 'debit', 0));
+    });
+
     it('reads a euro refund slip whose total alone stands in spaced accounting parentheses as a credit', () => {
       for (const text of [
         'REFUND\nTotal (16,04 €)',
@@ -2037,13 +2057,12 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
-      it("reads no credit from a space against either parenthesis, two spaces before the sign, or a figure grouped with a plain space, the known gap", () => {
+      it("reads no credit from two spaces before the sign, a space against a parenthesis with no sign inside, or a figure grouped with a plain space, the known gap", () => {
         const cases: [text: string, amount: number][] = [
-          ['REFUND\nTotal ( 16,04 € )', 16.04],
-          ['REFUND\nTotal (16,04 € )', 16.04],
-          ['REFUND\nTotal ( 16,04 €)', 16.04],
           ['REFUND\nTotal (16,04  €)', 16.04],
           ['REFUND\nTotal (€  16,04)', 16.04],
+          ['REFUND\nTotal (  16,04 €  )', 16.04],
+          ['REFUND\nTotal ( 16.04 EUR )', 16.04],
           ['REFUND\nTotal (1 234,56 €)', 234.56],
         ];
         for (const [text, amount] of cases) {

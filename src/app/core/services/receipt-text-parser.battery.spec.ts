@@ -327,7 +327,7 @@ const ADR_0286: readonly Row[] = [
   ['C188', 'Laden\nSumme 16,04 €\nMwSt 19% (2,56 €)\nNetto 13,48 €', 'purchase', 16.04, '13.48 0.6 count debit 0', '='],
   ['C189', 'Laden\nSumme 16,04 €\nMwSt (2,56 €)\nNetto 13,48 €', 'purchase', 16.04, '13.48 0.6 discount debit 0', '='],
   ['C190', 'REFUND\nTotal (16.04 EUR)', 'refund', 16.04, '16.04 0.8 credit 0.5', '='],
-  ['C191', 'REFUND\nTotal ( 16,04 € )', 'refund', 16.04, '16.04 0.8 debit 0', '='],
+  ['C191', 'REFUND\nTotal ( 16,04 € )', 'refund', 16.04, '16.04 0.8 credit 0.5', '='],
   ['C192', 'REFUND\nTotal (1 234,56 €)', 'refund', 1234.56, '234.56 0.8 debit 0', '='],
   ['C193', 'REFUND\nLatte ¥3,183\nBento ¥4,887\n(Refund -¥8,070)', 'refund', 8070, '4887 0.6 tender debit 0', '='],
   ['C194', 'HARBOUR SUPPLIES\n2026-09-28 14:32\nREFUND\nMooring rope 10m\nSubtotal\nTax 7%\nTOTAL\nReturned to card ending 4242\n(14,99 €)\n(14,99 €)\n(1,05 €)\n(16,04 €)', 'refund', 16.04, '16.04 0.8 credit 0.5', '='],
@@ -340,7 +340,8 @@ const ADR_0286: readonly Row[] = [
  * printed in a way the parser once read as a purchase, and the purchases that
  * print the same marks. C197 to C203 print a minus glued to a Thai, a
  * Devanagari, a Hebrew or an Arabic label; C204 to C208 a figure and the
- * receipt's own currency code in parentheses.
+ * receipt's own currency code in parentheses; C209 to C212 a space against the
+ * parentheses, a refund's with a sign inside.
  */
 const ISSUE_700: readonly Row[] = [
   ['C197', 'คืนเงิน\nชาเย็น ฿180.00\nข้าวผัด ฿320.00\nรวม-฿500.00', 'refund', 500, '500 0.8 credit 0.5', '='],
@@ -355,6 +356,10 @@ const ISSUE_700: readonly Row[] = [
   ['C206', 'Laden\nMilch 16,04 EUR\nSumme 16,04 EUR\nKarte (16,04 EUR)', 'purchase', 16.04, '16.04 0.8 debit 0.3', '='],
   ['C207', 'Laden\nJacke 59,99 EUR\nRabatt (10,00 EUR)\nSumme 49,99 EUR', 'purchase', 49.99, '49.99 0.6 discount debit 0', '='],
   ['C208', 'Laden\nSumme 16,04 EUR (17.50 USD)', 'purchase', 16.04, '16.04 0.6 aside debit 0.3', '='],
+  ['C209', 'REFUND\nMilk $7.02\nBread $9.02\nTotal ( $16.04 )', 'refund', 16.04, '16.04 0.8 credit 0.5', '='],
+  ['C210', '返品\n合計 （ ¥1,280 ）', 'refund', 1280, '1280 0.8 credit 0.5', '='],
+  ['C211', 'Shop\nMilk ( 2 ) $16.04\nTotal $16.04', 'purchase', 16.04, '16.04 0.8 debit 0', '='],
+  ['C212', 'Shop\nTotal ( 16.04 )', 'purchase', 16.04, '16.04 0.5 debit 0', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */
@@ -518,14 +523,14 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issue #700)', () =>
   });
 
   it('leaves silent only the rows ADR 0286 records as known gaps', () => {
-    expect(score(ADR_0286, 'joined').silent).toEqual(['C191', 'C192']);
-    expect(score(ADR_0286, 'split').silent).toEqual(['C191', 'C192']);
+    expect(score(ADR_0286, 'joined').silent).toEqual(['C192']);
+    expect(score(ADR_0286, 'split').silent).toEqual(['C192']);
   });
 
   it('leaves silent in the stricter sense only the rows ADR 0286 records', () => {
-    expect(silentStrictly(ADR_0286, 'joined')).toEqual(['C187', 'C191', 'C192', 'C193']);
+    expect(silentStrictly(ADR_0286, 'joined')).toEqual(['C187', 'C192', 'C193']);
     expect(silentStrictly(ADR_0286, 'split')).toEqual([
-      'C182', 'C184', 'C187', 'C191', 'C192', 'C193',
+      'C182', 'C184', 'C187', 'C192', 'C193',
     ]);
   });
 

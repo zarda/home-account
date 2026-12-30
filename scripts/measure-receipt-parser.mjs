@@ -1023,7 +1023,53 @@ const CLASSES = {
     const foreign = w.currency.code === 'JPY' ? '16.04 EUR' : '2,480 JPY';
     return receipt(w, [...lines, `Total ${coded(subtotal)} (${foreign})`], subtotal);
   },
+
+  /** A refund whose total stands in accounting parentheses with a space inside one of them or both. */
+  refundSpacedParens(w) {
+    const list = items(w, w.int(0, 2));
+    const total = list.length > 0 ? sum(w, list) : w.price();
+    const lines = list.map(item => `${item.name} ${w.chance(0.5) ? w.money(item.price) : w.minus(item.price)}`);
+    const last = spacedParens(w, total);
+    return asRefund(receipt(w, [...lines, w.chance(0.8) ? `Total ${last}` : last], total));
+  },
+
+  /**
+   * A purchase that prints parentheses with a space inside: its total again, a
+   * discount, its tax, a count beside each price, or the total with no
+   * currency mark.
+   */
+  purchaseSpacedParens(w) {
+    const list = items(w, w.int(1, 3));
+    const subtotal = sum(w, list);
+    const shape = w.int(0, 4);
+    const lines = list.map(item =>
+      shape === 3 ? `${item.name} ( ${w.count(w.int(1, 48))} ) ${w.money(item.price)}` : `${item.name} ${w.money(item.price)}`,
+    );
+    if (shape === 0) {
+      return receipt(w, [...lines, `Total ${w.money(subtotal)}`, `Card ${spacedParens(w, subtotal)}`], subtotal);
+    }
+    if (shape === 1) {
+      const saving = round(Math.max(subtotal * (w.int(5, 60) / 100), 0.01), w.currency.decimals);
+      const total = w.less(subtotal, saving);
+      return receipt(w, [...lines, `Discount ${spacedParens(w, saving)}`, `Total ${w.money(total)}`], total);
+    }
+    if (shape === 2) {
+      const tax = w.tax(subtotal);
+      const total = w.plus(subtotal, tax);
+      return receipt(w, [...lines, `Tax ${spacedParens(w, tax)}`, `Total ${w.money(total)}`], total);
+    }
+    if (shape === 3) {
+      return receipt(w, [...lines, `Total ${w.money(subtotal)}`], subtotal);
+    }
+    return receipt(w, [...lines, `Total ${w.money(subtotal)}`, `Points ( ${w.count(w.int(1000, 9999))} )`], subtotal);
+  },
 };
+
+/** Money in accounting parentheses with a space against the opening one, the closing one or both. */
+function spacedParens(w, value) {
+  const money = w.chance(0.5) ? w.money(value) : w.chance(0.5) ? `${w.currency.sign}${w.bare(value)}` : `${w.bare(value)} ${w.currency.sign}`;
+  return w.of([`( ${money} )`, `( ${money})`, `(${money} )`]);
+}
 
 /** Items, an optional subtotal, a saving printed one of three ways, an optional tax, the total. */
 function discount(w, form) {

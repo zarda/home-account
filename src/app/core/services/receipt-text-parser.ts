@@ -263,13 +263,19 @@ const negativeBefore = (sign: string) =>
  * a figure (`MARK_BEFORE_FIGURE`, `MARK_AFTER_FIGURE`), and it is how a euro
  * slip prints a refund, which a device hands back with that one space kept.
  * The receipt's own currency code in place of a sign ((16.04 EUR)) is read by
- * `isCreditMarked`, which knows the code. Nothing wider is read: a space
- * against either parenthesis (( 16,04 € )) and two spaces leave the figure a
- * purchase's, since the wider the pattern the nearer it comes to a count or a
- * note in parentheses beside a price.
+ * `isCreditMarked`, which knows the code. One white-space character may stand
+ * against either parenthesis too (( 16,04 € )), the `gap` of each pattern, and
+ * counts only with a sign inside: ( 16.04 ) and ( 2 ) are figures set apart.
+ * Nothing wider is read: two spaces leave the figure a purchase's, since the
+ * wider the pattern the nearer it comes to a count or a note in parentheses
+ * beside a price.
  */
-const opensBefore = (sign: string) => new RegExp(`[${OPEN_PARENS}](?:(${sign})\\s?)?$`, 'u');
-const CLOSES_AFTER = new RegExp(`^(?:\\s?(\\p{Sc}))?[${CLOSE_PARENS}]`, 'u');
+const opensBefore = (sign: string) =>
+  new RegExp(`[${OPEN_PARENS}](?<gap>\\s)?(?:(?<sign>${sign})\\s?)?$`, 'u');
+const CLOSES_AFTER = new RegExp(
+  `^(?:\\s?(?<sign>\\p{Sc}))?(?<gap>\\s)?[${CLOSE_PARENS}]`,
+  'u',
+);
 /**
  * The parentheses a figure sits inside: the last opening one before it that
  * nothing closes, and the first closing one after it that nothing opens.
@@ -284,7 +290,8 @@ interface SignPatterns {
   negativeBefore: RegExp;
   /**
    * An opening parenthesis right before a figure, or before the figure's sign
-   * where the sign is glued to the figure or one space from it.
+   * where the sign is glued to the figure or one space from it, with at most
+   * one space after the parenthesis.
    */
   opensBefore: RegExp;
   /** Every sign with its capitals: the US of US$ is money, not a word. */
@@ -1158,7 +1165,8 @@ function readAmount(lines: string[], marker: string): AmountReading {
  * `CLOSES_AFTER`): ($12.50), (US$ 12.50), (16,04 €). The code the receipt's
  * currency was read from stands in a sign's place, (16.04 EUR), (EUR 16.04),
  * and no other code does: (16.04 USD) on a receipt in euros is a note in
- * another currency, an aside. With no sign or code inside they
+ * another currency, an aside. A space may stand against either parenthesis
+ * where a sign is inside: ( $16.04 ). With no sign or code inside they
  * count only around a figure written like money, so (12.50) is a credit and
  * the 100 of Points (100) is not. The same typography on a figure that is not
  * a refund reads as one too, and is asked about: a regular price or a points
@@ -1178,7 +1186,11 @@ function isCreditMarked(before: string, token: string, after: string, marker: st
   if (!(opens || codeOpens) || !(closes || codeCloses)) {
     return false;
   }
-  return codeOpens || codeCloses || !!opens?.[1] || !!closes?.[1] || isMoneyShaped(token);
+  if (opens?.groups?.['sign'] || closes?.groups?.['sign']) {
+    return true;
+  }
+  const spaced = !!opens?.groups?.['gap'] || !!closes?.groups?.['gap'];
+  return !spaced && (codeOpens || codeCloses || isMoneyShaped(token));
 }
 
 /** The largest figure, the first printed where two tie. */
