@@ -26371,8 +26371,10 @@ The run of 2026-12-30, on the tree at `afd09ccb`, in
 [journey 259](#259-four-earlier-journeys-read-again), read the six steps.
 Steps 1, 3 and 6 passed as written, step 6 on all six rows, but for two
 reads not made: the preference `autoSync` by name, which the six drains at
-`online` show on, and the providers after the last reload. Steps 2, 4 and 5
-read the notice there is since ADR 0322, each once, the text of the one
+`online` show on, and the providers after the last reload. Step 3's notice
+was read as *1 transaction imported*, with no stop: the stop the step asks for
+came in `90487678e`, after this run, and no browser run has read it. Steps 2,
+4 and 5 read the notice there is since ADR 0322, each once, the text of the one
 snackbar, with *View* and the announcer adding that it opens the row:
 
 | Language | The answer | The notice | Up for |
@@ -29081,13 +29083,18 @@ the wizard's own entry current, each arrival said its notice once, and the
 review kept its card. One Back of the browser's own left the wizard: the page
 went to `/transactions` and on to a fresh wizard listing the three files, the
 stash empty. The next Back went to `/transactions` and stayed there. DOM-grade:
-the window was off screen and the frames came with the screenshots alone. The
-notice says *A shared file is waiting* where three are.
+the window was off screen and the frames came with the screenshots alone.
+
+On that tree the notice said *A shared file is waiting* where three were. Since
+`151fb55b1`, later on 2026-12-30, it names the count, *3 shared files are
+waiting. They will be added after this import.*, which specs hold and no
+browser run has read.
 
 Not read: the share target's POST and the worker's redirect; the native
 container and the iOS Share Extension, since no device or simulator was
 driven; a review longer than the 30-minute claim window; Japanese and
-Traditional Chinese; a real press; and the journey in view, which is owed.
+Traditional Chinese; a real press on any step but 4; and the journey in view, which is
+owed.
 
 **What stays in the specs, and why.** `share-stash.store.spec.ts` holds the
 stopped claim window, which a journey would have to wait half an hour for.
@@ -29268,8 +29275,10 @@ the window off screen and the frames coming with the screenshots alone.
   real **Enter** on *View*, *Cancel* and *Save Changes*, each focused from the
   console, the same, the button matching `:focus-visible` with its ring drawn.
 
-Seen and left: the photos' sentence ends with no stop where it is the last,
-after a sentence that has one.
+On that tree the photos' sentence ended with no stop where it was the last,
+after a sentence that has one. Since `90487678e`, later on 2026-12-30, every
+notice of a drain ends with its language's stop, as step 3 asks; specs hold it
+and no browser run has read it.
 
 **Found and left: the notice over the select bar.** On `/transactions` at 320
 and 1.3, with rows being selected and the page at its top, the box covered
@@ -29397,7 +29406,8 @@ each screenshot ([In a hidden pane](#in-a-hidden-pane)). So every reading is
 of the DOM, with the frames a screenshot drew. The keys were real presses
 through the pane, as were *Process with AI*, *Continue* and the form's opening
 and *Cancel*; the loads, the hand-offs, the scans, the queueing and the
-language switches were scripted.
+language switches were scripted. Journey 225's step 3 was read before its
+notice had a stop.
 
 **Found, not fixed: an open sentence stays behind when its page scrolls.**
 Journey 223's step 9: the control scrolls away and its sentence stays open
