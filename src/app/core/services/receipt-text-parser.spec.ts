@@ -1111,10 +1111,12 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('Shop\n(15) 01.2026\nTotal 12,10 €').dateConfidence).toBe(0.9);
       });
 
-      it('reads the total beside a price after a count in parentheses that is a balance, a regular price, an item over a total with no sign, or a total paid with cash of twice as much', () => {
+      it('reads the total beside a price after a count in parentheses that is a balance, a regular price, what the total and a saving or a tip come to, an item over a total with no sign, or a total paid with cash of twice as much', () => {
         const cases: [text: string, amount: number, grade: number][] = [
           ['Laden\nTotal 5,00 €\nSaldo (3) 11,20 €', 5, 0.8],
           ['Laden\nSumme 10,00 €\nstatt (2) 12,10 €', 10, 0.8],
+          ['Laden\nSumme 10,00 €\nSie sparen 2,10 €\nstatt (2) 12,10 €', 10, 0.8],
+          ['Laden\nSumme 10,00 €\nTrinkgeld 2,10 €\nTisch (2) 12,10 €', 10, 0.8],
           ['Laden\nTee 6,00 €\nKuchen 5,00 €\nSumme 11,00 €\nSaldo (3) 11,20 €', 11, 0.8],
           ['Laden\nKaffee (2) 12,10 €\nRabatt 2,10\nSumme 10,00', 10, 0.5],
           ['Laden\nTotal 5\nSaldo (3) 11,20 €', 5, 0.3],

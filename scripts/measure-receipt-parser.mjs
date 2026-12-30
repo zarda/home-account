@@ -1932,6 +1932,31 @@ const CLASSES = {
       null,
     );
   },
+
+  /**
+   * A purchase that prints a saving or a tip under its total and then what the
+   * two come to, a count in parentheses before it: Summe 10,00 € and Sie sparen
+   * 2,10 € over statt (2) 12,10 €.
+   */
+  countedRegular(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const money = value => w.currency.trailing(w.bare(value));
+    const whole = dateLikePrice(w);
+    const part = round(Math.max(whole * (w.int(5, 45) / 100), 0.01), 2);
+    const total = w.less(whole, part);
+    return dated(
+      receipt(
+        w,
+        [
+          `Total ${money(total)}`,
+          `${w.of(['You saved', 'Tip', 'Old balance'])} ${money(part)}`,
+          `${w.of(['Regular', 'Table', 'New balance'])} (${w.count(w.int(1, 12))}) ${money(whole)}`,
+        ],
+        total,
+      ),
+      null,
+    );
+  },
 };
 
 /** Money in parentheses with the receipt's code and a space against one of them or both. */
