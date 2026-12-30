@@ -316,6 +316,37 @@ describe('NativeReceiptService', () => {
         expect(transaction.fieldConfidence).toEqual({ amount: 0.8, date: 0.9, type: 0.5 });
       });
 
+      for (const [print, total, amount, currency] of [
+        ['a minus glued to a Thai label', 'รวม-฿500.00', 500, 'THB'],
+        ["the receipt's own currency code in parentheses", 'Total (16.04 EUR)', 16.04, 'EUR'],
+        ['a space against accounting parentheses', 'Total ( $16.04 )', 16.04, 'USD'],
+        ['digits grouped with a plain space in accounting parentheses', 'Total (1 234,56 €)', 1234.56, 'EUR'],
+      ] as const) {
+        it(`files a refund slip whose total prints ${print} as income, graded for review`, async () => {
+          visionMock.recognizeText.and.resolveTo({ ...ocrResult, text: `REFUND\n2026-01-15\n${total}` });
+
+          const transaction = (await service.processImage(imageFile())).transactions[0];
+
+          expect(transaction.type).toBe('income');
+          expect(transaction.amount).toBe(amount);
+          expect(transaction.currency).toBe(currency);
+          expect(transaction.fieldConfidence).toEqual({ amount: 0.8, date: 0.9, type: 0.5 });
+          expect(transaction.fieldConfidence!.type).toBeLessThan(VERIFY_FIELD_THRESHOLD);
+        });
+      }
+
+      it('keeps a refund whose round total loses to an item an expense whose type is asked about', async () => {
+        visionMock.recognizeText.and.resolveTo({
+          ...ocrResult,
+          text: 'REFUND\n2026-01-15\nLatte ¥3,183\nBento ¥4,887\n(Refund -¥8,070)',
+        });
+
+        const transaction = (await service.processImage(imageFile())).transactions[0];
+
+        expect(transaction.type).toBe('expense');
+        expect(transaction.fieldConfidence).toEqual({ amount: 0.6, date: 0.9, type: 0.3 });
+      });
+
       it('keeps a purchase whose coupon prints a minus an expense with no type grade', async () => {
         visionMock.recognizeText.and.resolveTo({
           ...ocrResult,
