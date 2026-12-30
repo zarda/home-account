@@ -836,6 +836,10 @@ build went otherwise:
   the receipt's notice now asks about a type the reader doubted on a row that
   landed. It still writes unreviewed, with no grade, no success record and no
   event.*
+  *Narrowed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  the drain's one notice counts the rows with a doubted type, amount or date,
+  and *View* opens the first.*
 - **A failed read-back sends no event.** The wizard reports from the record it
   read back; a confirm whose rows landed and whose read-back failed reports
   nothing.

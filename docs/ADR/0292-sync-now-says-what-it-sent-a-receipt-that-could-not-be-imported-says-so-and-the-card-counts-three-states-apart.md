@@ -202,6 +202,12 @@ in Traditional Chinese 「佇列中的收據無法匯入。它會留在佇列中
 「佇列中的收據試了 {{tries}} 次仍無法匯入。請重新掃描。」. Each is two sentences in the
 three languages, so each is up for 7000 ms.
 
+*Amended by
+[0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+both keys are gone. The receipts that failed are counted in the one notice of
+their drain, and those out of tries read `aiPage.queueOutOfTries`. *Sync Now*
+still speaks first and waits for no read.*
+
 - **It comes from the drain, not the page.** The drain runs on a reconnect
   as well, with the page closed, and it alone knows how a receipt ended.
 - **It says *imported*, not *read*.** The same path takes a read that found
@@ -491,6 +497,9 @@ painted; a screen reader.
   its own and each replaces the one before, so of three failures a reader may
   see only the last. 0290 lists it for its question. The card's count is what
   stays.
+  *Closed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  a drain raises one notice, which counts the receipts that failed.*
 - **A notice nobody pressed for ends a waiting *Undo*.** Another notice in
   the *Undo* notice's place makes the delete at once
   ([0203](0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
