@@ -229,6 +229,7 @@ export class NativeReceiptService {
         date: parsed.dateConfidence,
         ...(verdict.grade !== undefined ? { type: verdict.grade } : {}),
       },
+      ...(parsed.amountDemotion ? { fieldDoubt: { amount: parsed.amountDemotion } } : {}),
       categoryAttempted: false,
     };
   }

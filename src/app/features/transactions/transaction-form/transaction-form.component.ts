@@ -405,7 +405,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   /**
    * Why a grade of the last scan is under the bar where the app stamped it
    * and no reader measured it: a cloud date nothing could read, an amount
-   * summed from the lines read. The flag then says why and quotes no
+   * summed from the lines read, or a device total its parser doubted. The flag then says why and quotes no
    * percentage (verifyFieldTooltip). Set with scanFieldConfidence on every
    * scan, and cleared with it.
    */
@@ -1698,7 +1698,8 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
    * card: its grade is the device reader's policy rather than a measurement
    * (ADR 0162), and a percentage would report a reading nothing took. A
    * scan read on the device grades its amount and date by policy too, so
-   * their doubt names the scan; a cloud grade the app stamped itself says
+   * their doubt names the scan, or the parser's reason for doubting the
+   * total where it gave one; a cloud grade the app stamped itself says
    * why (scanFieldDoubt); only a doubt a cloud model reported quotes its
    * confidence. That choice is the card's too, in
    * `fieldDoubtSentence`; the form joins its not-today sentence after it.

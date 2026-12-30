@@ -2,7 +2,7 @@
  * The review step's corrections, kept pure so the card that offers them and
  * the wizard that gates Continue and Import on the answers cannot disagree.
  */
-import { CategorizedImportTransaction, FieldConfidence, FieldDoubt, gradeNeedsVerification, ImagePositionMetadata, ImportCurrencyTotals, ImportWarning, roundToMinorUnit } from '../../models';
+import { AmountBasis, AmountDemotion, CategorizedImportTransaction, FieldConfidence, FieldDoubt, gradeNeedsVerification, ImagePositionMetadata, ImportCurrencyTotals, ImportWarning, roundToMinorUnit } from '../../models';
 import { QUEUED_RECEIPT_KEYS } from './ai-error.utils';
 import { dayKey } from './transaction-date.utils';
 import { normalizeTags } from './tag.utils';
@@ -354,6 +354,25 @@ export function sumByCurrency(
   }));
 }
 
+/** What each of the device's parser's reasons for doubting a total says. */
+const DEMOTION_SENTENCES: Record<AmountDemotion, string> = {
+  tender: 'import.verifyAmountTender',
+  aside: 'import.verifyAmountAside',
+  count: 'import.verifyAmountCount',
+  discount: 'import.verifyAmountDiscount',
+  unmarked: 'import.verifyAmountUnmarked',
+};
+
+/** What each of consolidation's reasons for doubting a cloud amount says. */
+const BASIS_SENTENCES: Record<AmountBasis, string> = {
+  itemSum: 'import.verifyAmountItemSum',
+  totalDisagrees: 'import.verifyAmountTotalDisagrees',
+};
+
+function isDemotion(reason: AmountBasis | AmountDemotion): reason is AmountDemotion {
+  return reason in DEMOTION_SENTENCES;
+}
+
 /**
  * What a flagged amount or date says, on the review card and in the
  * transaction form alike (ADR 0171). The sentence chooses on where the grade
@@ -362,7 +381,8 @@ export function sumByCurrency(
  *
  * A scan read on the device grades both fields by policy, the parser's tiers
  * and demotions and the cross-check's 0.5 and 0.8, so its doubt names the
- * scan. A cloud row's grade is its model's own, except the ones the app
+ * scan, except an amount the text parser demoted: the reason it gave speaks
+ * first, since it says what to check the figure against. A cloud row's grade is its model's own, except the ones the app
  * stamped itself, which `doubt` names: an amount that is the sum of the
  * lines read, a printed total far from that sum, a date nothing read. Those
  * say why, since "only 50% sure" and "only 0% sure" were the app's policy
@@ -378,11 +398,15 @@ export function fieldDoubtSentence(
   confidence: number | undefined,
   doubt?: FieldDoubt | null,
 ): string {
+  const reason = field === 'amount' ? doubt?.amount : undefined;
+  if (reason && isDemotion(reason)) {
+    return t(DEMOTION_SENTENCES[reason]);
+  }
   if (readOnDevice || (confidence === undefined && !doubt?.[field])) {
     return t(field === 'amount' ? 'import.verifyAmountOnDevice' : 'import.verifyDateOnDevice');
   }
-  if (field === 'amount' && doubt?.amount) {
-    return t(doubt.amount === 'itemSum' ? 'import.verifyAmountItemSum' : 'import.verifyAmountTotalDisagrees');
+  if (reason) {
+    return t(BASIS_SENTENCES[reason]);
   }
   if (field === 'date' && doubt?.date) {
     return t('import.verifyDateUnread');
