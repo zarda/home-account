@@ -414,6 +414,8 @@ function writer(random, currency = CURRENCIES[Math.floor(random() * CURRENCIES.l
     plus: (a, b) => round(a + b, currency.decimals),
     less: (a, b) => round(a - b, currency.decimals),
     figures: () => [...printed],
+    /** The same draws in a currency the class names, for a class that prints its own. */
+    printing: named => writer(random, named),
   };
 }
 
@@ -455,6 +457,54 @@ function styledItems(w, howMany, negative = false) {
 }
 
 const clock = w => `${pad(w.int(0, 23))}:${pad(w.int(0, 59))}`;
+
+/** A currency that prints its sign glued before a figure with cents, for a class that draws its own. */
+const signBefore = (code, sign) => ({
+  code,
+  sign,
+  decimals: 2,
+  print: text => `${sign}${text}`,
+  spaced: text => `${sign} ${text}`,
+  trailing: text => `${text} ${code}`,
+  mark: '.',
+  group: ',',
+});
+
+/**
+ * What a receipt prints in four scripts that part a label from its figure
+ * with no space: its currency, and its words for a total, an item, a discount
+ * and a reference.
+ */
+const GLUED_SCRIPTS = [
+  {
+    currency: signBefore('THB', '฿'),
+    totals: ['รวม', 'ยอดรวม', 'รวมทั้งสิ้น', 'ยอดสุทธิ'],
+    items: ['ชาเย็น', 'กาแฟ', 'ข้าวผัด', 'นมสด', 'น้ำดื่ม'],
+    discounts: ['ส่วนลด', 'คูปอง'],
+    references: ['เลขที่', 'โต๊ะ', 'ใบเสร็จ', 'คิว'],
+  },
+  {
+    currency: signBefore('INR', '₹'),
+    totals: ['कुल', 'कुल राशि', 'योग'],
+    items: ['चाय', 'दूध', 'रोटी', 'कॉफ़ी', 'चावल'],
+    discounts: ['छूट', 'कूपन'],
+    references: ['बिल', 'रसीद', 'टेबल', 'क्रमांक'],
+  },
+  {
+    currency: signBefore('ILS', '₪'),
+    totals: ['סה"כ', 'סך הכל', 'סה״כ לתשלום'],
+    items: ['קפה', 'חלב', 'לחם', 'תה', 'עוגה'],
+    discounts: ['הנחה', 'קופון'],
+    references: ['חשבון', 'קבלה', 'שולחן', 'הזמנה'],
+  },
+  {
+    currency: signBefore('USD', '$'),
+    totals: ['المجموع', 'الإجمالي', 'الصافي'],
+    items: ['قهوة', 'شاي', 'حليب', 'خبز', 'أرز'],
+    discounts: ['خصم', 'قسيمة'],
+    references: ['فاتورة', 'رقم', 'طاولة', 'إيصال'],
+  },
+];
 
 /**
  * The classes. Each is one shape a rule of the parser has to tell from its
@@ -881,6 +931,50 @@ const CLASSES = {
       out.push(`Cash ${w.bare(cash)}`, `Change ${w.bare(w.less(cash, total))}`);
     }
     return receipt(w, out, total);
+  },
+
+  /** A refund whose total prints its minus glued to a Thai, Devanagari, Hebrew or Arabic label. */
+  refundGluedLabel(any) {
+    const script = any.of(GLUED_SCRIPTS);
+    const w = any.printing(script.currency);
+    const signed = w.chance(0.8);
+    const money = value => (signed ? w.money(value) : w.bare(value));
+    const list = Array.from({ length: w.int(0, 2) }, () => ({ name: w.of(script.items), price: w.price() }));
+    const total = list.length > 0 ? sum(w, list) : w.price();
+    const shape = w.int(0, 2);
+    const lines = list.map(item =>
+      shape === 0
+        ? `${item.name} ${money(item.price)}`
+        : shape === 1
+          ? `${item.name} -${money(item.price)}`
+          : `${item.name}-${money(item.price)}`,
+    );
+    return asRefund(receipt(w, [...lines, `${w.of(script.totals)}-${money(total)}`], total));
+  },
+
+  /**
+   * A purchase in the same four scripts that prints a minus glued to a word:
+   * a reference, a discount, or a dash between an item and its price. Its
+   * total is printed under them, unmarked.
+   */
+  purchaseGluedLabel(any) {
+    const script = any.of(GLUED_SCRIPTS);
+    const w = any.printing(script.currency);
+    const signed = w.chance(0.8);
+    const money = value => (signed ? w.money(value) : w.bare(value));
+    const list = Array.from({ length: w.int(1, 3) }, () => ({ name: w.of(script.items), price: w.price() }));
+    const dashed = w.chance(0.3);
+    const lines = list.map(item => `${item.name}${dashed ? '-' : ' '}${money(item.price)}`);
+    let total = sum(w, list);
+    if (w.chance(0.4)) {
+      const saving = round(Math.max(total * (w.int(5, 60) / 100), 0.01), 2);
+      total = w.less(total, saving);
+      lines.push(`${w.of(script.discounts)}-${money(saving)}`);
+    }
+    if (w.chance(0.6)) {
+      lines.unshift(`${w.of(script.references)}-${w.count(w.int(1, 99999))}`);
+    }
+    return receipt(w, [...lines, `${w.of(script.totals)} ${money(total)}`], total);
   },
 };
 

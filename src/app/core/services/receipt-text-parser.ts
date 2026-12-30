@@ -215,18 +215,20 @@ const OPEN_PARENS = '(\\uFF08';
 const CLOSE_PARENS = ')\\uFF09';
 /**
  * What a minus may follow and still be a mark on the figure: a space, a colon
- * or an equals sign (the last two also in their fullwidth forms), a Han or
- * Hangul letter, where a label and its figure print as one run (合計-1,280,
- * 합계-5,900), or an opening parenthesis ((-12.50)). Only the opening one:
+ * or an equals sign (the last two also in their fullwidth forms), a Han,
+ * Hangul, Thai, Devanagari, Hebrew or Arabic letter, where a label and its
+ * figure print as one run (合計-1,280, 합계-5,900, รวม-฿500.00, कुल-₹500.00,
+ * סה"כ-₪500.00), or an opening parenthesis ((-12.50)). Only the opening one:
  * after a closing one, the area code of TEL (03)-3461 would read its number as
- * a credit. Two scripts are named, not a class of letters:
- * \p{Lo} would take in kana, and OCR hands the katakana long-vowel mark back
- * as a hyphen (コーヒ-480). That is typography, not a word table (ADR 0008),
- * and it leaves a minus glued to kana, Thai, Arabic, Hebrew or Devanagari a
- * miss.
+ * a credit. The scripts are named, not a class of letters: \p{Lo} would take
+ * in kana, and OCR hands the katakana long-vowel mark back as a hyphen
+ * (コーヒ-480), and a minus glued to a Latin word is a hyphen more often than a
+ * mark. That is typography, not a word table (ADR 0008), and it leaves a minus
+ * glued to kana a miss.
  */
 const MINUS_FOLLOWS =
-  `[\\s:\\uFF1A=\\uFF1D\\p{Script=Han}\\p{Script=Hangul}${OPEN_PARENS}]`;
+  `[\\s:\\uFF1A=\\uFF1D\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Thai}\\p{Script=Devanagari}` +
+  `\\p{Script=Hebrew}\\p{Script=Arabic}${OPEN_PARENS}]`;
 /**
  * What must sit right before the figure for it to be negative. A minus counts
  * after the start of the line or any of those, so one glued to a reference

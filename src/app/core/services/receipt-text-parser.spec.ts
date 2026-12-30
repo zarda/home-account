@@ -1659,6 +1659,31 @@ describe('parseReceiptOcrText', () => {
       expect(parseReceiptOcrText('Shop\n합계-5,900')).toEqual(reading(5900, 'credit', 0.5));
     });
 
+    it('reads a minus glued to a Thai, Devanagari, Hebrew or Arabic label as a credit', () => {
+      for (const text of [
+        'คืนเงิน\nรวม-฿500.00',
+        'คืนเงิน\nรวม-500.00',
+        'คืนเงิน\nรวมทั้งสิ้น-฿500.00',
+        'वापसी\nकुल-₹500.00',
+        'वापसी\nकुल राशि-₹500.00',
+        'זיכוי\nסה"כ-₪500.00',
+        'استرداد\nالإجمالي-$500.00',
+      ]) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(500, 'credit', 0.5));
+      }
+    });
+
+    it('takes a discount printed with a minus glued to a Thai label off the total it leaves', () => {
+      expect(parseReceiptOcrText('ร้าน\nกาแฟ ฿100.00\nส่วนลด-฿20.00\nรวม ฿80.00')).toEqual(
+        jasmine.objectContaining({ amount: 80, amountConfidence: 0.6, direction: 'debit', directionConfidence: 0 }),
+      );
+    });
+
+    it('asks about the type where a dash joins an item to a price its total repeats, in Thai as in Han', () => {
+      expect(parseReceiptOcrText('ร้าน\nกาแฟ-฿45.00\nรวม ฿45.00')).toEqual(reading(45, 'debit', 0.3));
+      expect(parseReceiptOcrText('店\n緑茶-¥480\n合計 ¥480')).toEqual(reading(480, 'debit', 0.3));
+    });
+
     it('reads a minus inside an opening parenthesis as a credit', () => {
       expect(parseReceiptOcrText('Shop\n(-12.50)')).toEqual(reading(12.5, 'credit', 0.5));
       expect(parseReceiptOcrText('Shop\n(-$12.50)')).toEqual(reading(12.5, 'credit', 0.5));
@@ -2007,6 +2032,18 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('REFUND\nTotal (16,04 Euro)')).toEqual(reading(16.04, 'debit', 0.3));
         expect(parseReceiptOcrText('返品\n合計 (1,280円)')).toEqual(reading(1280, 'debit', 0.3));
         expect(parseReceiptOcrText('返品\n合計 (1,280 円)')).toEqual(reading(1280, 'debit', 0.3));
+      });
+
+      it('reads a reference joined by a dash to a Hebrew word as a credit where nothing is printed as money, as after a Han word, the known gap', () => {
+        expect(parseReceiptOcrText('חנות\nחשבון-55943\nסה"כ 980')).toEqual(
+          jasmine.objectContaining({ amount: 55943, amountConfidence: 0.3, direction: 'credit', directionConfidence: 0.5 }),
+        );
+        expect(parseReceiptOcrText('חנות\nחשבון-55943\nסה"כ ₪980')).toEqual(reading(980, 'debit', 0));
+      });
+
+      it('reads a lone price a dash joins to a Thai or Han item as a credit where no total is printed, the known gap', () => {
+        expect(parseReceiptOcrText('ร้าน\nกาแฟ-฿45.00')).toEqual(reading(45, 'credit', 0.5));
+        expect(parseReceiptOcrText('店\n緑茶-¥480')).toEqual(reading(480, 'credit', 0.5));
       });
 
       it('reads a lone parenthesised figure as a credit, the known gap', () => {

@@ -2,8 +2,8 @@ import { parseReceiptOcrText } from './receipt-text-parser';
 
 /**
  * The receipt battery ADR 0185 scored its copy and restatement rules on, with
- * the counterexamples ADR 0185 and ADR 0186 found and the rows ADR 0286 added,
- * and every reading recorded:
+ * the counterexamples ADR 0185 and ADR 0186 found and the rows ADR 0286 and
+ * issue #700 added, and every reading recorded:
  * the amount, its grade, the rule that demoted it where one did, the direction
  * and its grade. Each text is read twice: joined, as Vision hands a line back,
  * and split, where every line that is not an ISO date line becomes its label
@@ -335,6 +335,22 @@ const ADR_0286: readonly Row[] = [
   ['C196', 'Shop\n10:15:26 01/15/2026 Total $5.00', 'purchase', 5, '5 0.8 debit 0', '='],
 ];
 
+/**
+ * The rows of issue #700, from C197: refund totals whose negative mark is
+ * printed in a way the parser once read as a purchase, and the purchases that
+ * print the same marks. C197 to C203 print a minus glued to a Thai, a
+ * Devanagari, a Hebrew or an Arabic label.
+ */
+const ISSUE_700: readonly Row[] = [
+  ['C197', 'คืนเงิน\nชาเย็น ฿180.00\nข้าวผัด ฿320.00\nรวม-฿500.00', 'refund', 500, '500 0.8 credit 0.5', '='],
+  ['C198', 'वापसी\nकुल राशि-₹1,234.50', 'refund', 1234.5, '1234.5 0.8 credit 0.5', '='],
+  ['C199', 'זיכוי\nסה"כ-₪64.79', 'refund', 64.79, '64.79 0.8 credit 0.5', '='],
+  ['C200', 'استرداد\nالإجمالي-64.79', 'refund', 64.79, '64.79 0.5 credit 0.5', '='],
+  ['C201', 'ร้าน\nกาแฟ ฿100.00\nส่วนลด-฿20.00\nรวม ฿80.00', 'purchase', 80, '80 0.6 discount debit 0', '='],
+  ['C202', 'חנות\nחשבון-55943\nקפה ₪12.00\nסה"כ ₪12.00', 'purchase', 12, '12 0.8 debit 0', '='],
+  ['C203', 'חנות\nחשבון-55943\nסה"כ 980', 'purchase', 980, '55943 0.3 credit 0.5', '='],
+];
+
 /** Every line that is not an ISO date line becomes its label and its last figure. */
 function split(text: string): string {
   return text
@@ -412,7 +428,7 @@ function silentStrictly(rows: readonly Row[], layout: Layout): string[] {
   });
 }
 
-describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286)', () => {
+describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issue #700)', () => {
   beforeEach(() => {
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(2026, 9, 30, 12));
@@ -433,6 +449,10 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286)', () => {
 
     it(`reads the rows of ADR 0286 as recorded, ${layout}`, () => {
       expect(moved(ADR_0286, layout)).toEqual([]);
+    });
+
+    it(`reads the rows of issue #700 as recorded, ${layout}`, () => {
+      expect(moved(ISSUE_700, layout)).toEqual([]);
     });
   }
 
@@ -501,5 +521,15 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286)', () => {
     expect(silentStrictly(ADR_0286, 'split')).toEqual([
       'C182', 'C184', 'C187', 'C190', 'C191', 'C192', 'C193',
     ]);
+  });
+
+  it('leaves none of the rows of issue #700 silent', () => {
+    expect(score(ISSUE_700, 'joined').silent).toEqual([]);
+    expect(score(ISSUE_700, 'split').silent).toEqual([]);
+  });
+
+  it('leaves silent in the stricter sense only the rows of issue #700 it records', () => {
+    expect(silentStrictly(ISSUE_700, 'joined')).toEqual(['C203']);
+    expect(silentStrictly(ISSUE_700, 'split')).toEqual(['C203']);
   });
 });
