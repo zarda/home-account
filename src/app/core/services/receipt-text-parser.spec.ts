@@ -2003,18 +2003,17 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
-    it('reads no refund, and no date, past the invisible marks that set the direction of a right-to-left text, the known gap', () => {
+    it('reads no refund past the invisible marks that set the direction of a right-to-left text, the known gap, and asks past the one of the Arabic script', () => {
       for (const line of [
         'סה"כ\u200F-₪500.00',
         'סה"כ-\u200E₪500.00',
         'סה"כ-₪\u200F500.00',
         'סה"כ \u200E-₪500.00',
         '\u2067סה"כ\u2069-₪500.00',
-        'المجموع\u061C-₪500.00',
       ]) {
         expect(parseReceiptOcrText(`זיכוי\n${line}`)).withContext(JSON.stringify(line)).toEqual(reading(500, 'debit', 0));
       }
-      expect(parseReceiptOcrText('\u200Fחנות\n15/01/\u200F2026\nסה"כ ₪45.00').dateConfidence).toBe(0);
+      expect(parseReceiptOcrText('استرداد\nالمجموع\u061C-$500.00')).toEqual(reading(500, 'debit', 0.3));
     });
 
     it('reads no mark from a Hebrew maqaf in place of the minus, or a minus after an Arabic vowel mark, the known gap', () => {

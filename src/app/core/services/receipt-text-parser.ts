@@ -187,8 +187,6 @@ const RUNS_ON_AS_A_FIGURE = /^[.,]\d/u;
 /** A two-digit-year date read year first because day first it would lie ahead. */
 const YEAR_FIRST_GUESS_GRADE = 0.3;
 
-/** The invisible marks a right-to-left text sets its direction with, which print nothing. */
-const BIDI_CONTROL = /\p{Bidi_Control}/gu;
 const CURRENCY_SIGN = /\p{Sc}/u;
 /** A currency code and nothing else: what `marker` holds where no sign named the currency. */
 const ISO_CODE = /^\p{Lu}{3}$/u;
@@ -517,8 +515,7 @@ interface AmountReading {
  * either. A date read across a line break leaves the break where it was, so
  * the line after it is not read as part of the line before.
  */
-export function parseReceiptOcrText(printed: string): ParsedReceiptText {
-  const text = printed.replace(BIDI_CONTROL, '');
+export function parseReceiptOcrText(text: string): ParsedReceiptText {
   const { currency, confidence: currencyConfidence, marker } = readCurrency(text);
   const { date, confidence: dateConfidence, matched, others } = readDate(text, marker);
 
