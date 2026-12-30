@@ -80,7 +80,7 @@ import { locationSlot } from '../../../core/utils/import-dto.utils';
 import { quotedTransactionName } from '../../../core/utils/transaction-display.utils';
 import { countryDisplayName, currencyReasonKey, localeRegion, suggestCurrency } from '../../../core/utils/currency-suggestion.utils';
 import { readCountryCode } from '../../../core/utils/receipt-extraction.utils';
-import { countTypeAnswers, datedToday, fieldDoubtSentence, joinSentences, readerFlaggedType, withoutFieldConfidence } from '../../../core/utils/import-review.utils';
+import { countTypeAnswers, datedToday, fieldDoubtSentence, joinSentences, readerFlaggedType, withoutFieldConfidence, withoutFieldDoubt } from '../../../core/utils/import-review.utils';
 import { CurrencyChoiceSessionService } from '../../../core/services/currency-choice-session.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { normalizeTag, normalizeTags } from '../../../core/utils/tag.utils';
@@ -389,7 +389,8 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   /**
    * How clearly the scan read the amount and date, when it could say, and the
    * type where the receipt spoke to it. Any type change drops the type's
-   * grade: the type standing after it is the user's answer.
+   * grade, and another amount typed drops the amount's: what stands after
+   * either is the user's answer.
    */
   scanFieldConfidence = signal<FieldConfidence | null>(null);
 
@@ -405,9 +406,10 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
   /**
    * Why a grade of the last scan is under the bar where the app stamped it
    * and no reader measured it: a cloud date nothing could read, an amount
-   * summed from the lines read, or a device total its parser doubted. The flag then says why and quotes no
-   * percentage (verifyFieldTooltip). Set with scanFieldConfidence on every
-   * scan, and cleared with it.
+   * summed from the lines read, or a device total its parser doubted. The
+   * flag then says why and quotes no percentage (verifyFieldTooltip). Set
+   * with scanFieldConfidence on every scan, and cleared with it; the
+   * amount's goes with its grade.
    */
   scanFieldDoubt = signal<FieldDoubt | null>(null);
 
@@ -823,7 +825,11 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
 
     this.splitTotal.set(Number(transaction?.amount) || 0);
     this.form.get('amount')?.valueChanges.subscribe((amount) => {
-      this.splitTotal.set(Number(amount) || 0);
+      const total = Number(amount) || 0;
+      if (total !== this.splitTotal()) {
+        this.dropAmountDoubt();
+      }
+      this.splitTotal.set(total);
     });
 
     this.goalIdSignal.set(transaction?.goalId || null);
@@ -1718,6 +1724,16 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
     }
     const notToday = t('import.dateNotTodayTooltip', { date: this.localeFormat.formatDate(anotherDay) });
     return this.readerDoubts(field) ? joinSentences(t, doubt, notToday) : notToday;
+  }
+
+  /**
+   * The amount moved, so the scan's grade of it and the reason for that
+   * grade go, as on the review card: the figure standing is the user's. A
+   * scan moves it too, and sets its own grades after the patch.
+   */
+  private dropAmountDoubt(): void {
+    this.scanFieldConfidence.update(grades => withoutFieldConfidence(grades ?? undefined, 'amount') ?? null);
+    this.scanFieldDoubt.update(doubt => withoutFieldDoubt(doubt ?? undefined, 'amount') ?? null);
   }
 
   private onDateEdited(value: unknown): void {
