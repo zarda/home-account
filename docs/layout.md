@@ -735,8 +735,10 @@ The longest notices are an offline drain's. In a browser at 320 by 700 and text
 size 1.3, out of view, one of two sentences with *View* was 80px tall in en and
 tc and 106px in ja, one that also said a receipt failed 158px and 236px, and
 one of eight sentences, raised by hand, 340 to 350px with its label scrolling
-in en and ja; each stood from 8 to 312px and ended 8px above the bar. A notice
-that names a photo is longer, and was not measured. On `/transactions` in that
+in en and ja; each stood from 8 to 312px and ended 8px above the bar. One that
+says two photos were past the image limit was 184px tall in en, 210px in ja and
+106px in tc; with a doubted row and *View* 210, 236 and 158px; and with a
+refused receipt too 288px in en, between the same edges. On `/transactions` in that
 window, with rows being selected and the page at its top, such a notice covers
 most of the selection bar's buttons until it leaves or the page scrolls: that
 bar sticks to the top of the page as it scrolls and is not fixed at its foot,
