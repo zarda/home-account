@@ -709,9 +709,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     if (further) this.sharesSaidWaiting = waiting;
+    const expired = this.shareIntake.takeExpired();
     this.sayOfShares(
       further ? this.t('import.shareWaiting', { count: waiting }) : '',
-      this.shareIntake.takeExpired() > 0 ? this.t('import.shareExpired') : ''
+      expired > 0 ? this.t('import.shareExpired', { count: expired }) : ''
     );
   }
 
@@ -784,7 +785,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.endDeferral();
-    this.sayOfShares(expired > 0 ? this.t('import.shareExpired') : '');
+    this.sayOfShares(expired > 0 ? this.t('import.shareExpired', { count: expired }) : '');
     if (accepted.length === 0 && refused.length === 0) return;
     const zone = this.dropzone();
     if (!zone) {

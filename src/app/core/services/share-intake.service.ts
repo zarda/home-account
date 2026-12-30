@@ -382,7 +382,8 @@ export class ShareIntakeService {
   /** One notice for a lost share and an expired one, since a second would take the first off the screen. */
   private sayLetGo(lost: boolean): void {
     const t = (key: string, params?: Record<string, string | number>): string => this.translation.t(key, params);
-    const expired = this.takeExpired() > 0 ? t('import.shareExpired') : '';
+    const count = this.takeExpired();
+    const expired = count > 0 ? t('import.shareExpired', { count }) : '';
     if (lost) {
       this.say('error', joinSentences(t, t('import.shareLost'), expired));
     } else if (expired) {

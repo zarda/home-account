@@ -459,7 +459,7 @@ describe('ImportWizardComponent', () => {
         arriveWith({});
         tick();
 
-        expect(notifications.info).toHaveBeenCalledOnceWith(t('import.shareExpired'), { durationMs: 5000 });
+        expect(notifications.info).toHaveBeenCalledOnceWith(t('import.shareExpired', { count: 2 }), { durationMs: 5000 });
         expect(notifications.error).not.toHaveBeenCalled();
       }));
     }
@@ -6040,6 +6040,29 @@ describe('ImportWizardComponent', () => {
           expect(said().length).toBe(1);
           expect(said()[0]).toMatch(/^import\.shareWaiting.*import\.shareExpired\.$/);
           expect(notifications.error).not.toHaveBeenCalled();
+        }));
+
+        it('says how many wait and how many expired, each by its own count, and the expired alone the same way', fakeAsync(() => {
+          mockTranslationService.t.and.callFake(catalogTranslator('en'));
+          mockShareIntake.takeExpired.and.returnValues(2, 3);
+          holdReview();
+
+          shareWhileOpen(shared());
+          mockShareIntake.holdPending.and.resolveTo(0);
+          shareWhileOpen(shared());
+
+          expect(said()).toEqual([
+            "A shared file is waiting. It will be added after this import. 2 shared files waited too long and weren't taken. Share them again to import them.",
+            "3 shared files waited too long and weren't taken. Share them again to import them."
+          ]);
+        }));
+
+        it('says how many a drain found expired', fakeAsync(() => {
+          mockTranslationService.t.and.callFake(catalogTranslator('en'));
+
+          shareWhileOpen({ accepted: [], refused: [], expired: 4 });
+
+          expect(said()).toEqual(["4 shared files waited too long and weren't taken. Share them again to import them."]);
         }));
 
         it('says a lost share, one that waits and one that expired together, as one notice', fakeAsync(() => {

@@ -232,7 +232,23 @@ describe('ShareIntakeService', () => {
         await service.openIfPending();
 
         expect(router.navigate).not.toHaveBeenCalled();
-        expect(notifications.info).toHaveBeenCalledOnceWith(t('import.shareExpired'), { durationMs: 5000 });
+        expect(notifications.info).toHaveBeenCalledOnceWith(t('import.shareExpired', { count: 1 }), { durationMs: 5000 });
+      });
+    }
+
+    for (const [locale, three] of [
+      ['en', "3 shared files waited too long and weren't taken. Share them again to import them."],
+      ['ja', '共有されたファイル3件は時間が経ちすぎたため、取り込まれませんでした。もう一度共有してインポートしてください。'],
+      ['tc', '有 3 個分享的檔案等候過久，未能接收。請再分享一次以匯入。']
+    ] as const) {
+      it(`says how many, where there are three, in ${locale}`, async () => {
+        translation.t.and.callFake(catalogTranslator(locale));
+        stash.takeExpired.and.returnValues(3, 0);
+        userId.set('user123');
+
+        await settle();
+
+        expect(notifications.info).toHaveBeenCalledOnceWith(three, { durationMs: 5000 });
       });
     }
 

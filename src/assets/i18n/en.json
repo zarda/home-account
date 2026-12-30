@@ -1477,7 +1477,10 @@
       "one": "A shared file is waiting. It will be added after this import.",
       "other": "{{count}} shared files are waiting. They will be added after this import."
     },
-    "shareExpired": "A shared file waited too long and wasn't taken. Share it again to import it.",
+    "shareExpired": {
+      "one": "A shared file waited too long and wasn't taken. Share it again to import it.",
+      "other": "{{count}} shared files waited too long and weren't taken. Share them again to import them."
+    },
     "scanJoined": {
       "one": "Added {{count}} row from the new scan to this review",
       "other": "Added {{count}} rows from the new scan to this review"
