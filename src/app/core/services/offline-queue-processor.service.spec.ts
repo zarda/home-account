@@ -1153,18 +1153,64 @@ describe('OfflineQueueProcessorService', () => {
       });
     });
 
-    it('asks again in the notice of a replay that finds the doubted row already landed', async () => {
-      ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
+    describe('over a doubted row that a later pass finds in the ledger', () => {
+      const STAYS = '1 queued receipt was partly imported and couldn\'t be finished. It stays in the queue for another try.';
+      const inLedger = new Set<string>();
+      let refused: string | null;
 
-      dispatchImage('img_34');
-      await waitFor(() => noticeCount() === 1);
-      transactions.hasTransaction.and.resolveTo(true);
-      dispatchImage('img_34');
-      await waitFor(() => noticeCount() === 2);
+      beforeEach(() => {
+        inLedger.clear();
+        refused = 'Kiosk';
+        transactions.hasTransaction.and.callFake(async (id: string) => inLedger.has(id));
+        transactions.addTransaction.and.callFake(async (dto, opts) => {
+          if (dto.description === refused) throw new Error('Firestore down');
+          inLedger.add(opts!.id!);
+          return opts!.id!;
+        });
+        ai.processReceipt.and.resolveTo(processingResult([doubtedRefund(), extracted({ description: 'Kiosk' })]));
+      });
 
-      expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
-      const words = '1 transaction imported. 1 row needs a second look.';
-      expect(raised()).toEqual({ ...NOTHING, withAction: [words, words] });
+      async function pass(id: string): Promise<void> {
+        const before = noticeCount();
+        dispatchImage(id);
+        await waitFor(() => noticeCount() === before + 1);
+      }
+
+      it('asks about it once, in the pass that wrote it, however often the receipt then fails', async () => {
+        await pass('img_34');
+        await pass('img_34');
+
+        expect(raised()).toEqual({
+          ...NOTHING, error: [`1 transaction imported. 1 row needs a second look. ${STAYS}`, STAYS],
+        });
+      });
+
+      it('does not ask again once the receipt lands', async () => {
+        await pass('img_34');
+        refused = null;
+        await pass('img_34');
+
+        expect(raised().success).toEqual(['2 transactions imported']);
+        expect(raised().withAction).toEqual([]);
+      });
+
+      it('counts one that is first doubted by a later read of a failing receipt', async () => {
+        ai.processReceipt.and.resolveTo(processingResult([
+          extracted({ description: 'Harbour Supplies' }), extracted({ description: 'Kiosk' }),
+        ]));
+        await pass('img_34');
+        ai.processReceipt.and.resolveTo(processingResult([doubtedRefund(), extracted({ description: 'Kiosk' })]));
+        await pass('img_34');
+
+        expect(raised().error).toEqual([`1 transaction imported. ${STAYS}`, `1 row needs a second look. ${STAYS}`]);
+      });
+
+      it('asks about one that a try handed back for its owner had written and told nobody of', async () => {
+        inLedger.add(await queueRowTxId({ id: 'img_34', rowSeed: undefined }, 0));
+        await pass('img_34');
+
+        expect(raised().error).toEqual([`1 row needs a second look. ${STAYS}`]);
+      });
     });
 
     for (const [locale, message, view, announcement] of [

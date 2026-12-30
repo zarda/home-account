@@ -120,6 +120,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
   private openPass: DrainPass | null = null;
   /** Every pass with a receipt still being read, the open one and those past their cap. */
   private passes = new Set<DrainPass>();
+  /** The rows a notice has already asked for a second look at, by row id, since the app was opened. */
+  private askedAbout = new Set<string>();
 
   /**
    * Counts the receipt into its pass before anything is awaited: a sync
@@ -225,6 +227,12 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * tries are told apart, none of their rows in before some, because a new
    * scan of a half-landed receipt would write its landed rows twice.
    *
+   * A row needs a second look where the pass wrote it or is the first to doubt
+   * it. One an earlier notice asked about and this pass only found in the
+   * ledger is not counted, or a receipt that keeps failing would ask about the
+   * same row on every try. A row whose doubt was never said, its owner gone
+   * before the notice or the app closed, is still asked about.
+   *
    * No receipt is said to stay in a queue that holds nothing: it was cleared
    * while the pass was still reading. The rows written stay counted, and with
    * none there is nothing to say. A queue closed for an upgrade counts 0 over
@@ -247,7 +255,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
     const ended = (end: ReceiptEnd): number => receipts.filter((receipt) => receipt.end === end).length;
     const importedRows = receipts.reduce((sum, receipt) => sum + receipt.imported, 0);
     const skipped = receipts.reduce((sum, receipt) => sum + receipt.skipped, 0);
-    const doubted = receipts.flatMap((receipt) => [...receipt.doubted]);
+    const doubted = receipts.flatMap((receipt) =>
+      [...receipt.doubted].filter((row) => receipt.written.has(row) || !this.askedAbout.has(row)));
     const emptied = !this.queue.closedForUpgrade()
       && this.queue.pendingCount() + this.queue.readingCount() === 0;
     const staying = emptied ? 0 : ended('staying');
@@ -275,6 +284,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
     );
     const message = join(imported, toCheck, failures);
     if (!message) return;
+    for (const row of doubted) this.askedAbout.add(row);
     const extraMs = Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;
 
     if (failures) {
@@ -577,8 +587,9 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * the type, graded the amount under the bar (`gradeNeedsVerification`), or
    * left a date that was resolved to drain time. A row an earlier pass wrote
    * is among them on a replay, because the doubt is read off what the reader
-   * answered this pass and the ledger keeps none, and a refused row never is,
-   * since there is nothing in the ledger to look at.
+   * answered this pass and the ledger keeps none; `say` leaves out the ones
+   * already asked about. A refused row never is, since there is nothing in the
+   * ledger to look at.
    */
   private async createTransactions(
     item: { id: string; rowSeed: string | undefined; owner: string },
