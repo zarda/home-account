@@ -1104,6 +1104,32 @@ const CLASSES = {
     const phone = shape === 4 ? [`Tel (${w.int(100, 999)} ${w.int(100, 999)} ${w.int(100, 999)})`] : [];
     return receipt(w, [...phone, ...lines, `Total ${w.money(subtotal)}`], subtotal);
   },
+
+  /**
+   * A refund whose round total, printed negative, is what two of its items
+   * printed with no minus add up to: a sum cash and its change make too.
+   */
+  refundRoundTotal(w) {
+    const total = w.roundPrice();
+    const first = round(total * (w.int(20, 80) / 100) + (w.currency.decimals === 0 ? 1 : 0.01), w.currency.decimals);
+    const lines = [first, w.less(total, first)].map(price => `${w.of(ITEMS)} ${w.money(price)}`);
+    const last = [() => w.parens(total), () => `(Refund ${w.minus(total)})`, () => `Total ${w.minus(total)}`, () => `Total ${w.parens(total)}`];
+    return asRefund(receipt(w, [...lines, w.of(last)()], total));
+  },
+
+  /** A purchase paid in cash whose cash, or whose change, is printed negative. */
+  purchaseNegativeCash(w) {
+    const total = w.chance(0.3) ? w.roundPrice() : w.price();
+    const cash = w.noteOver(total);
+    const change = w.less(cash, total);
+    const lines = w.chance(0.5) ? [`Item ${w.money(total)}`] : [];
+    const paid = w.of([
+      () => [`Cash ${w.minus(cash)}`, `Change ${w.money(change)}`],
+      () => [`Cash ${w.parens(cash)}`, `Change ${w.money(change)}`],
+      () => [`Cash ${w.money(cash)}`, `Change ${w.minus(change)}`],
+    ])();
+    return receipt(w, [...lines, `Total ${w.money(total)}`, ...paid], total);
+  },
 };
 
 /** Money in accounting parentheses with a space against the opening one, the closing one or both. */

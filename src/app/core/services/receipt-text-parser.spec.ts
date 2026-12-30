@@ -1927,6 +1927,36 @@ describe('parseReceiptOcrText', () => {
       );
     });
 
+    it("asks about the type where the cash-tendered rule reads an item in place of a refund's round total, the amount still wrong and flagged", () => {
+      const cases: [text: string, amount: number][] = [
+        ['REFUND\nLatte ¥3,183\nBento ¥4,887\n(Refund -¥8,070)', 4887],
+        ['REFUND\nTea -¥3,587\nLatte ¥4,638\n(¥8,225)', 4638],
+        ['REFUND\nTea $7.20\nLatte $12.80\nTotal -$20.00', 12.8],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(
+            jasmine.objectContaining({
+              amount,
+              amountConfidence: 0.6,
+              amountDemotion: 'tender',
+              direction: 'debit',
+              directionConfidence: 0.3,
+            }),
+          );
+      }
+    });
+
+    it('asks about the type of a purchase whose cash is printed negative, the cost', () => {
+      expect(parseReceiptOcrText('Shop\nTotal $43.10\nCash -$50.00\nChange $6.90')).toEqual(
+        reading(43.1, 'debit', 0.3),
+      );
+      expect(parseReceiptOcrText('Shop\nTotal $43.10\nCash $50.00\nChange -$6.90')).toEqual(
+        reading(43.1, 'debit', 0),
+      );
+    });
+
     it('reads the refund slip as the device returns it, and its tender line as a twin', () => {
       const slip =
         'HARBOUR SUPPLIES\n2026-09-28 14:32\nREFUND\nMooring rope 10m -$12.99\nSubtotal -$12.99\n' +

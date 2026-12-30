@@ -71,7 +71,8 @@ export interface ParsedReceiptText {
    * mark is typography rather than a word saying so: 0.5 for a credit; 0.3
    * when the same figure is printed both marked and unmarked, or marked where
    * a count might have been the total, or when the figure read is a labelled
-   * aside or the reading passed one, where `direction` stays 'debit';
+   * aside or the reading passed one, or when the cash-tendered rule read past
+   * a figure printed negative, where `direction` stays 'debit';
    * 0 when nothing marks it, the purchase every receipt is by default. It is
    * not folded into the combined `confidence`, so it moves no routing
    * decision.
@@ -1165,13 +1166,14 @@ function readAmount(lines: string[], marker: string): AmountReading {
       winner.aside ||
       pick.value < largest.value ||
       candidates.some(c => c.aside && Math.abs(c.value - winner.value) <= TENDER_SUM_TOLERANCE);
+    const passedCredit = tendered !== undefined && pick.credit;
     const unasked = direction === 'debit' && directionConfidence === 0;
     return {
       amount: winner.value,
       confidence: demotion ? tier.confidence * DEMOTION_FACTOR : tier.confidence,
       ...(demotion ? { demotion } : {}),
       direction,
-      directionConfidence: besideAside && unasked ? TWINNED_MARK_GRADE : directionConfidence,
+      directionConfidence: (besideAside || passedCredit) && unasked ? TWINNED_MARK_GRADE : directionConfidence,
     };
   }
 
