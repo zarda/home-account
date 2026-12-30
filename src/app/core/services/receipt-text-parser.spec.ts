@@ -1948,6 +1948,30 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
+    it('reads the total beside a larger figure grouped with plain spaces in parentheses: a balance, a regular price, another currency, or a count and its price', () => {
+      const cases: [text: string, amount: number, grade: number][] = [
+        ['Shop\nTea 600,00 €\nCake 500,00 €\nTotal 1.100,00 €\nBalance (2 050,00 €)', 1100, 0.8],
+        ['Shop\nPen 1.200,00 €\nTotal 1.200,00 €\nBalance (2 400,00 €)', 1200, 0.8],
+        ['Laden\nSumme 99,00 €\nGuthaben (1 050,00 €)', 99, 0.8],
+        ['Laden\nStatt (1 100,00 €)\nSumme 990,00 €', 990, 0.8],
+        ['Laden\nJacke (1 500,00 €) 1.200,00 €\nSumme 1.200,00 €', 1200, 0.8],
+        ['Shop\nTotal 250,00 € (10 200 ₴)', 250, 0.8],
+        ['Laden\nWein (6 250 €) 250 €\nSumme 250 €', 250, 0.8],
+        ['Shop\nTickets (3 150.00) 450.00\nTotal 450.00', 450, 0.5],
+      ];
+      for (const [text, amount, grade] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount, amountConfidence: grade, direction: 'debit', directionConfidence: 0 }));
+      }
+    });
+
+    it('reads one of two equal items over a refund total grouped with plain spaces, which an item and its total look the same as, the known gap', () => {
+      expect(parseReceiptOcrText('REFUND\nTea 600,00 €\nTea 600,00 €\nTotal (1 200,00 €)')).toEqual(
+        reading(600, 'debit', 0),
+      );
+    });
+
     it('reads a count and a price of three digits as one figure where every other figure is a bare whole number, the known gap', () => {
       expect(parseReceiptOcrText('Shop\nTea (2 150 JPY) 300\nTotal 300')).toEqual(reading(2150, 'credit', 0.5));
     });

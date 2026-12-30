@@ -1130,16 +1130,19 @@ function groupedInParens(line: string, marker: string): RegExpExecArray[] {
 /**
  * Whether a figure grouped with plain spaces in accounting parentheses, at the
  * row and the place it is printed at, is one figure by what the receipt prints
- * as money outside them. (2 150,00 €) may be a count and a price as well, and what two
- * or more at 150.00 come to is always less than the 2,150 the two make read
- * as one, so a total under that figure tells the two prints apart. A figure is
- * one where some other that is not negative is as large, or where those printed
- * before it, negative or not, come to as much, as a refund's items come to its
- * total. Where every other is negative, or none is printed, nothing says it is
- * two. Outside figures are those a sign or the code touches and those written
- * like money. One of the second kind that is larger, with no mark of its own,
- * says it is two: the figure in parentheses would outrank it by its mark
- * alone (Tea (2 150 KRW) 300, Cake 9,200, Total 9,500).
+ * as money outside them. (2 150,00 €) may be a count and a price as well, and
+ * what two or more at 150.00 come to is always less than the 2,150 the two make
+ * read as one, so a total under that figure tells the two prints apart. A
+ * figure is one where some other that is not negative is as large, or where
+ * those printed before it, negative or not, come to it, as a refund's items
+ * come to its total. That they come to more says nothing: a total and its items
+ * do over a balance (Tea 600.00, Cake 500.00, Total 1,100.00, Balance (2 050,00
+ * €)), and where one of them is what the others come to, it is that total.
+ * Where every other is negative, or none is printed, nothing says it is two.
+ * Outside figures are those a sign or the code touches and those written like
+ * money. One of the second kind that is larger, with no mark of its own, says
+ * it is two: the figure in parentheses would outrank it by its mark alone (Tea
+ * (2 150 KRW) 300, Cake 9,200, Total 9,500).
  */
 function isOneFigure(lines: string[], marker: string): (value: number, row: number, at: number) => boolean {
   const outside = lines.flatMap((line, row) => {
@@ -1166,9 +1169,14 @@ function isOneFigure(lines: string[], marker: string): (value: number, row: numb
     }
     const before = outside
       .filter(figure => figure.row < row || (figure.row === row && figure.start < at))
-      .reduce((total, figure) => total + figure.value, 0);
-    const most = Math.max(before, ...positive.map(figure => figure.value));
-    return positive.length === 0 || value <= most + TENDER_SUM_TOLERANCE;
+      .map(figure => figure.value);
+    const sum = before.reduce((total, figure) => total + figure, 0);
+    const holdsTotal = Math.abs(sum - 2 * Math.max(0, ...before)) <= TENDER_SUM_TOLERANCE;
+    return (
+      positive.length === 0 ||
+      (!holdsTotal && Math.abs(value - sum) <= TENDER_SUM_TOLERANCE) ||
+      positive.some(figure => value <= figure.value + TENDER_SUM_TOLERANCE)
+    );
   };
 }
 
