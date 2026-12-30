@@ -872,7 +872,11 @@ list it keeps is empty:
   `aria-hidden="false"` carries a literal `tabindex`, so its sentence opens
   for the keyboard: MatTooltip opens on focus, and an icon takes none by
   itself. The form's amount and date flags, and the review card's amount flag
-  beside an open amount field, carry `tabindex="0"`; at rest the card's flag
+  beside an open amount field, carry `tabindex="0"`. The form's two are targets
+  24px tall, padded out from a 16px glyph and drawn back by a negative margin
+  so that nothing in the field moves
+  ([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md)); no rule here measures that, and
+  a case in the form's spec does. At rest the card's flag
   is a hidden icon inside the amount button
   ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). An icon under an open `<ng-template>` is exempt — the
   wizard's seal icon is stamped into a step header that is already the
@@ -1210,7 +1214,15 @@ list it keeps is empty:
   value. Nothing is frozen. The run reads *Checked 6 hidden tooltip icon(s)
   inside a control across 107 template(s): 0 of them stand in a control that
   does not open them*
-  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md));
+  ([ADR 0288](ADR/0288-a-control-opens-its-hidden-flags-sentence-when-the-keyboard-reaches-it.md)).
+  The same icon shares its control with no second tooltip, another flag's or
+  any element's, at any depth, whether the control opens the flag or not:
+  the directive opens the first it finds and leaves the other shut
+  (`scanSecondTooltips`). Two that stand in arms of one `@if` or `@switch`
+  never show together and pass. The run reads *Checked the same 6 hidden
+  tooltip icon(s) for a second tooltip in their control: 0 of them stand
+  beside one*
+  ([ADR 0327](ADR/0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md));
 - an `app-loading-spinner` inside a `<button>`, an `<a>` or an element with
   a literal `role="button"`, the thirteenth rule's three, at any depth, carries exactly `[inControl]="true"`
   and a `message`, bound or literal, so the control says its busy words once
@@ -1293,10 +1305,11 @@ of another kind: an element with another control's literal role, `link`,
 and a `mat-expansion-panel-header`. The fourteenth
 cannot see a hidden flag inside no control; a bound `aria-hidden`; a tooltip
 icon with no `aria-hidden` attribute at all, which `MatIcon` hides itself; a
-second tooltip in one control, of which the directive opens the first; a
-component that carries the attribute and does not list the directive in its
-imports, which its spec holds when it renders the component with its own
-imports; a flag in an `<ng-template>` written outside the control that stamps
+second tooltip that stands on the control itself, or that an `@for` round one
+flag stamps; two flags in arms of an `@if` inside an `@for`, which different
+items can show at once; a component that carries the attribute and does not
+list the directive in its imports, which its spec holds when it renders the
+component with its own imports; a flag in an `<ng-template>` written outside the control that stamps
 it, which the directive does not find either; or a role bound or set by a
 host. The fifteenth cannot see a bound message that is empty when drawn,
 from a method, a signal or a ternary; a bound label that is empty when
@@ -1765,7 +1778,13 @@ sentence only through the accessible name (*Known gaps*).
 
 A flagged amount or date is named the same way: by why it is doubted, with a
 percentage only where a model reported one
-([receipt-import.md](receipt-import.md)).
+([receipt-import.md](receipt-import.md)). An amount the device's text parser
+doubted says what made it doubt, a figure set aside as cash, one in
+parentheses, a count, a discount or a missing currency mark, in the name of the
+card's amount button and of the form's flag, which is also the tooltip each
+opens. In the form, another amount typed takes the flag away, and its tab stop
+with it, while focus is in the field
+([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md)).
 
 ## A filter date says why it is refused
 
@@ -2393,7 +2412,10 @@ leaves. The tooltip stays on the icon
   MatTooltip's long-press delay, 500 ms unless its default options name
   another, has its default prevented where the browser allows it, and the
   click is that default. A quick tap on the flag still presses the control,
-  and a long press anywhere else in the control is the control's own.
+  and a long press anywhere else in the control is the control's own. The
+  start of a touch goes with the flag it landed on: once that flag leaves, or
+  another takes its place in the same render, a lift on the flag that stands
+  there keeps its default ([ADR 0327](ADR/0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md)).
 - **The form's type flag asks for the place below its segment**
   (`matTooltipPosition="below"`), where the card's three ask for the place
   above. Material closes an open tooltip that is reported clipped by a scroll
@@ -2405,9 +2427,9 @@ leaves. The tooltip stays on the icon
   scrolled and focus comes back up to the toggle. That it can shut itself
   there too is read from Material's code, and was not seen.
 
-Pinned in `open-flag-tooltip.directive.spec.ts`, 26 cases on a button, a
+Pinned in `open-flag-tooltip.directive.spec.ts`, 28 cases on a button, a
 button toggle and a control that holds two buttons, twelve for the keyboard
-and fourteen for a finger held on the flag, and at the sites:
+and sixteen for a finger held on the flag, and at the sites:
 
 - `transaction-preview-table.component.spec.ts`, under *a hidden flag's
   sentence, opened by the control that holds it*, holds the card's three
@@ -2417,8 +2439,10 @@ and fourteen for a finger held on the flag, and at the sites:
   the date button*.
 - `transaction-form.component.spec.ts`, under *the type flag's sentence,
   opened by the checked segment*, holds both segments, and the place below by
-  *stands inside the form's scroll area with room above it left unused:
-  Material closes an open tooltip that its scroll container clips*.
+  *stays open and inside the form's scroll area as the toggle scrolls up to
+  its top edge: Material closes an open tooltip that its scroll container
+  comes to clip*, which fails with the sentence asked for above
+  ([ADR 0327](ADR/0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md)).
   `transaction-form.suggestions.spec.ts` holds that the form as it ships
   lists the directive.
 - On the emulators, `import-wizard.smoke.spec.ts` opens the card's three
@@ -2856,6 +2880,30 @@ highlighted and no second form opens
 ([routes.md](routes.md#tx-action-date-and-showall),
 [ADR 0258](ADR/0258-view-reaches-its-row-through-the-filters-in-one-history-entry-and-one-form.md)).
 
+**Focus goes to the row once the form *View* opened closes.** The notice that
+held the button is gone by then, and focus used to fall to the page. Once the
+dialog has closed and the list has settled, since a save can move the row,
+`TransactionsComponent` asks the list (`rowOpened`) to give focus to the row's
+menu button, or to its checkbox while rows are being selected; where the row is
+not listed, focus goes to the page's heading. Focus the reader has put on
+another control is left there. It holds for every form a `?tx=` link opens. A
+form opened from the row itself hands focus back to the row as it did. Held in
+`transactions.component.spec.ts`, under *a form a View opened*
+([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
+
+**An offline drain says once what it did.** The receipts a sync hands over
+together raise one notice when the last of them ends, or at 30 s, where each
+used to raise its own in the place of the one before
+([receipt-import.md](receipt-import.md#offline-capture-and-the-queue)). It is
+announced assertively where a receipt failed and politely otherwise, and stays
+up two seconds longer for each sentence past its first. Where rows need a
+second look and no receipt failed it carries **View**, which opens the first of
+them, and what is heard goes on *View opens it.* or, over several rows, *View
+opens the first of them.* (`import.drainedActionOpensFirst`). A notice that
+says a receipt failed has nothing to press but *Close*, and its rows to check
+are a count
+([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
+
 A save that lands after its waiting form was closed says nothing more:
 offline, Cancel has already said the save will land
 ([page-states.md](page-states.md)), and by then the reader may be on any
@@ -2863,10 +2911,10 @@ page. A save that lands with the waiting form still open closes it and says
 what was saved.
 
 **A notice with an action is heard once, and names its action and its
-length.** Two notices carry an action in place of Close: a deleted
-transaction's *Undo*, described here, and a saved transaction's *View*,
-above. A deleted transaction's notice stays while its delete waits out its
-window
+length.** Three notices carry an action in place of Close: a deleted
+transaction's *Undo*, described here, and a saved transaction's *View* and an
+offline drain's, above. A deleted transaction's notice stays while its delete
+waits out its window
 ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
 The window is the reader's (WCAG 2.2.1): Settings' *Time to undo a delete*
 offers *10 seconds*, the default, *30 seconds*, *2 minutes* and *Until I
@@ -5063,7 +5111,7 @@ so 11 are left, four of them drag states.
   to rest*;
   [ADR 0243](ADR/0243-the-phone-headers-off-screen-class-is-its-own-and-its-tooltips-wait-for-it-to-come-to-rest.md)).
 - A hidden flag's sentence: `open-flag-tooltip.directive.spec.ts` holds the
-  directive, 26 cases: opened by a focus that draws an indicator and by no
+  directive, 28 cases: opened by a focus that draws an indicator and by no
   other, closed by Escape and as focus leaves, a flag that arrives or leaves
   under a resting focus, the control's name and its missing description, axe
   with the sentence open, and the lift of a long press on the flag, whose

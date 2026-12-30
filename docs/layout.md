@@ -731,6 +731,18 @@ window 340px wide that Material does not mark as a handset's a short notice
 stands from 8 to 332px, and in one 568px wide and 320px tall, a phone on
 its side, it is 344px wide in the window's middle.
 
+The longest notices are an offline drain's. In a browser at 320 by 700 and text
+size 1.3, out of view, one of two sentences with *View* was 80px tall in en and
+tc and 106px in ja, one that also said a receipt failed 158px and 236px, and
+one of eight sentences, raised by hand, 340 to 350px with its label scrolling
+in en and ja; each stood from 8 to 312px and ended 8px above the bar. A notice
+that names a photo is longer, and was not measured. On `/transactions` in that
+window, with rows being selected and the page at its top, such a notice covers
+most of the selection bar's buttons until it leaves or the page scrolls: that
+bar sticks to the top of the page as it scrolls and is not fixed at its foot,
+so nothing lifts a notice over it
+([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
+
 **A tap under the notice's pane reaches the bar wherever the bar shows.**
 The lift is a margin inside the notice's overlay pane, so the pane reaches
 down over the bar: over all of it on a portrait phone, where Material makes
