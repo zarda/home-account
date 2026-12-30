@@ -18,8 +18,8 @@ import { VisionOcrService } from './vision-ocr.service';
 import { AppleIntelligenceService } from './apple-intelligence.service';
 import { NativeReceiptService } from './native-receipt.service';
 import { catalogTranslator } from './testing/catalog-translator';
+import { echoKey } from './testing/translation-stub';
 import { createCategory } from './testing/test-data';
-import { joinSentences } from '../utils/import-review.utils';
 import { opaqueRowId } from '../utils/opaque-id.utils';
 import { defaultCategories } from '../utils/category-merge.utils';
 import { Category, VERIFY_FIELD_THRESHOLD } from '../../models';
@@ -169,7 +169,7 @@ describe('OfflineQueueProcessorService', () => {
     actionNotice = jasmine.createSpyObj<ActionNotice>('ActionNotice', ['onAction', 'afterDismissed', 'onHold', 'dismiss']);
     notifications.withAction.and.returnValue(actionNotice);
     translation = jasmine.createSpyObj<TranslationService>('TranslationService', ['t']);
-    translation.t.and.callFake((key: string) => key);
+    translation.t.and.callFake(echoKey);
     attempts = attemptStub();
     categories = signal([
       createCategory({ id: 'food', type: 'expense' }),
@@ -295,7 +295,7 @@ describe('OfflineQueueProcessorService', () => {
 
       expect(transactions.addTransaction).toHaveBeenCalledTimes(2);
       expect(translation.t).toHaveBeenCalledWith('settings.transactionsImported', { count: 2 });
-      expect(notifications.success).toHaveBeenCalledWith('settings.transactionsImported');
+      expect(notifications.success).toHaveBeenCalledWith('settings.transactionsImported.');
     });
 
     it('falls back to the catch-all category when the model suggested none', async () => {
@@ -411,7 +411,7 @@ describe('OfflineQueueProcessorService', () => {
       );
       expect(notifications.success).not.toHaveBeenCalled();
       expect(notifications.error).toHaveBeenCalledOnceWith(
-        'import.drainedReceiptsStay', { durationMs: NOTIFICATION_DURATION_MS.error },
+        'import.drainedReceiptsStay.', { durationMs: NOTIFICATION_DURATION_MS.error },
       );
     });
 
@@ -445,8 +445,8 @@ describe('OfflineQueueProcessorService', () => {
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_6', 'failed', 'Firestore down', 1);
       expect(notifications.success).not.toHaveBeenCalled();
       expect(notifications.error).toHaveBeenCalledOnceWith(
-        'settings.transactionsImportedcommon.sentenceSeparatorimport.drainedReceiptsPartlyStay',
-        { durationMs: NOTIFICATION_DURATION_MS.error },
+        'settings.transactionsImported. import.drainedReceiptsPartlyStay.',
+        { durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE },
       );
       expect(translation.t).toHaveBeenCalledWith('settings.transactionsImported', { count: 1 });
       expect(translation.t).toHaveBeenCalledWith('import.drainedReceiptsPartlyStay', { count: 1 });
@@ -514,7 +514,7 @@ describe('OfflineQueueProcessorService', () => {
       expect(translation.t).toHaveBeenCalledWith('import.importPhotosFailed', { count: 1 });
       expect(translation.t).not.toHaveBeenCalledWith('settings.transactionsImportedPartial', jasmine.anything());
       expect(notifications.info).toHaveBeenCalledOnceWith(
-        joinSentences((key) => key, 'settings.transactionsImported', 'import.importPhotosFailed'), jasmine.anything(),
+        'settings.transactionsImported. import.importPhotosFailed.', jasmine.anything(),
       );
       expect(notifications.success).not.toHaveBeenCalled();
     });
@@ -610,7 +610,7 @@ describe('OfflineQueueProcessorService', () => {
       expect(notifications.info).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
       expect(notifications.error).toHaveBeenCalledOnceWith(
-        'import.drainedReceiptsStay', { durationMs: NOTIFICATION_DURATION_MS.error },
+        'import.drainedReceiptsStay.', { durationMs: NOTIFICATION_DURATION_MS.error },
       );
     });
 
@@ -635,7 +635,7 @@ describe('OfflineQueueProcessorService', () => {
         'settings.transactionsImportedPartial', { count: 2, skipped: 1 },
       );
       expect(notifications.info).toHaveBeenCalledOnceWith(
-        'settings.transactionsImportedPartial', { durationMs: NOTIFICATION_DURATION_MS.info },
+        'settings.transactionsImportedPartial.', { durationMs: NOTIFICATION_DURATION_MS.info },
       );
       expect(attempts.handle.succeeded).toHaveBeenCalled();
     });
@@ -658,7 +658,7 @@ describe('OfflineQueueProcessorService', () => {
       expect(notifications.info).not.toHaveBeenCalled();
       expect(notifications.success).not.toHaveBeenCalled();
       expect(notifications.error).toHaveBeenCalledOnceWith(
-        'import.drainedReceiptsStay', { durationMs: NOTIFICATION_DURATION_MS.error },
+        'import.drainedReceiptsStay.', { durationMs: NOTIFICATION_DURATION_MS.error },
       );
     });
 
@@ -1074,7 +1074,7 @@ describe('OfflineQueueProcessorService', () => {
       peeked();
       await waitFor(() => noticeCount() > 0);
 
-      expect(raised()).toEqual({ ...NOTHING, success: ['2 transactions imported'] });
+      expect(raised()).toEqual({ ...NOTHING, success: ['2 transactions imported.'] });
     });
 
     it('says only how many it imported, as a success, when no receipt of the pass failed and no row was doubted', async () => {
@@ -1089,7 +1089,7 @@ describe('OfflineQueueProcessorService', () => {
       await waitFor(() => noticeCount() > 0);
       await settle();
 
-      expect(notifications.success).toHaveBeenCalledOnceWith('6 transactions imported');
+      expect(notifications.success).toHaveBeenCalledOnceWith('6 transactions imported.');
       expect(noticeCount()).toBe(1);
     });
 
@@ -1104,9 +1104,9 @@ describe('OfflineQueueProcessorService', () => {
     }
 
     for (const [locale, sentence] of [
-      ['en', '2 transactions imported. The transactions were saved, but 2 receipt photos were not attached — image storage limit reached'],
-      ['ja', '2件の取引をインポートしました。取引は保存されましたが、画像の保存上限に達したため、レシート写真2枚は添付されませんでした'],
-      ['tc', '已匯入 2 筆交易。交易已儲存，但已達圖片儲存上限，2 張收據照片未附加'],
+      ['en', '2 transactions imported. The transactions were saved, but 2 receipt photos were not attached — image storage limit reached.'],
+      ['ja', '2件の取引をインポートしました。取引は保存されましたが、画像の保存上限に達したため、レシート写真2枚は添付されませんでした。'],
+      ['tc', '已匯入 2 筆交易。交易已儲存，但已達圖片儲存上限，2 張收據照片未附加。'],
     ] as const) {
       it(`says photos past the image limit as photos, no transaction skipped, up for its second sentence, in ${locale}`, async () => {
         translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
@@ -1195,7 +1195,7 @@ describe('OfflineQueueProcessorService', () => {
       dispatchImage('img_33');
       await waitFor(() => noticeCount() > 0);
 
-      expect(raised()).toEqual({ ...NOTHING, info: ['1 transaction imported, 1 skipped'] });
+      expect(raised()).toEqual({ ...NOTHING, info: ['1 transaction imported, 1 skipped.'] });
     });
 
     it('adds the photos two receipts lost into the one count', async () => {
@@ -1453,7 +1453,7 @@ describe('OfflineQueueProcessorService', () => {
         await waitFor(() => noticeCount() > 0);
         await settle();
 
-        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported'] });
+        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported.'] });
       });
     }
 
@@ -1493,7 +1493,7 @@ describe('OfflineQueueProcessorService', () => {
         await waitFor(() => noticeCount() > 0);
         await settle();
 
-        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported'] });
+        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported.'] });
       });
     });
 
@@ -1579,7 +1579,7 @@ describe('OfflineQueueProcessorService', () => {
         await waitFor(marks(2));
         await settle();
 
-        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported'] });
+        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported.'] });
       });
 
       it('still says the receipt stays when the counts read 0 because the queue closed for an upgrade, its entries still on disk', async () => {
@@ -1641,7 +1641,7 @@ describe('OfflineQueueProcessorService', () => {
         answer('hangs', [extracted(), extracted()]);
         await waitForFrozenClock(marks(2));
         await drained();
-        expect(raised()).withContext('the late result').toEqual({ ...NOTHING, withAction: first, success: ['2 transactions imported'] });
+        expect(raised()).withContext('the late result').toEqual({ ...NOTHING, withAction: first, success: ['2 transactions imported.'] });
 
         jasmine.clock().tick(2 * DRAIN_NOTICE_CAP_MS);
         expect(noticeCount()).withContext('and nothing after it').toBe(2);
@@ -1673,7 +1673,7 @@ describe('OfflineQueueProcessorService', () => {
         expect(raised()).withContext('as it lands').toEqual(NOTHING);
         jasmine.clock().tick(DRAIN_NOTICE_CAP_MS);
 
-        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported'] });
+        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported.'] });
       });
 
       it('takes the receipts of a second sync into the open pass', async () => {
@@ -1690,7 +1690,7 @@ describe('OfflineQueueProcessorService', () => {
         await waitForFrozenClock(marks(2));
         await drained();
 
-        expect(raised()).toEqual({ ...NOTHING, success: ['2 transactions imported'] });
+        expect(raised()).toEqual({ ...NOTHING, success: ['2 transactions imported.'] });
       });
 
       describe('and a second sync hands a receipt that failed over again', () => {
@@ -1771,7 +1771,7 @@ describe('OfflineQueueProcessorService', () => {
 
           await triedTwice(rows, rows);
 
-          expect(raised()).toEqual({ ...NOTHING, success: ['2 transactions imported'] });
+          expect(raised()).toEqual({ ...NOTHING, success: ['2 transactions imported.'] });
         });
 
         it('counts a doubted row once when both tries read it', async () => {
@@ -1811,7 +1811,7 @@ describe('OfflineQueueProcessorService', () => {
         await waitForFrozenClock(marks(1));
         await drained();
 
-        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported'] });
+        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported.'] });
       });
 
       it('leaves no cap running once every receipt has answered, nor once the service is gone', async () => {
@@ -1830,7 +1830,7 @@ describe('OfflineQueueProcessorService', () => {
 
         jasmine.clock().tick(2 * DRAIN_NOTICE_CAP_MS);
 
-        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported'] });
+        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported.'] });
       });
     });
   });
@@ -2308,7 +2308,7 @@ describe('OfflineQueueProcessorService', () => {
 
         expect(transactions.addTransaction).toHaveBeenCalledTimes(1);
         expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'completed']]);
-        expect(notifications.success).toHaveBeenCalledOnceWith('settings.transactionsImported');
+        expect(notifications.success).toHaveBeenCalledOnceWith('settings.transactionsImported.');
       });
     });
 

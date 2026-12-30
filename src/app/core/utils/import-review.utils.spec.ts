@@ -4,6 +4,7 @@ import {
   type TypeFlagRow,
   answerTypeFlag,
   blankImportRow,
+  closeSentence,
   countSentences,
   countTypeAnswers,
   datedToday,
@@ -644,6 +645,26 @@ describe('import-review.utils', () => {
         .toBe('日付は 2026年1月15日 です — このままにしますか？このレシートの日付は今日ではありません。');
       expect(joinSentences(catalogTranslator('tc'), '要改用 KRW 嗎？ ', '從收據上讀到的'))
         .toBe('要改用 KRW 嗎？從收據上讀到的');
+    });
+  });
+
+  describe('closeSentence', () => {
+    for (const [locale, closed] of [['en', 'Saved.'], ['ja', 'Saved。'], ['tc', 'Saved。']] as const) {
+      it(`ends a text that carries no stop with the ${locale} one, no space after it, and counts the same sentences`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+
+        expect(closeSentence(t, 'Saved')).toBe(closed);
+        expect(closeSentence(t, 'Saved ')).toBe(closed);
+        expect(countSentences(closeSentence(t, 'Saved'))).toBe(countSentences('Saved'));
+      });
+    }
+
+    it('adds no second stop to a text that ends in one, asks or exclaims, and none to one that holds no words', () => {
+      const t = catalogTranslator('en', { strict: true });
+
+      for (const text of ['Saved.', '保存しました。', 'Keep it?', '要改用嗎？', 'Saved!', '已儲存！', '']) {
+        expect(closeSentence(t, text)).withContext(text).toBe(text);
+      }
     });
   });
 

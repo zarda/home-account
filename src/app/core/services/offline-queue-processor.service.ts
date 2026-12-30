@@ -25,7 +25,7 @@ import { ReceiptAttemptService } from './receipt-attempt.service';
 import { CategoryService } from './category.service';
 import { ProcessedTransaction } from './ai-types';
 import { imageMetadataOf, resolveImportDate, toCreateTransactionDTO } from '../utils/import-dto.utils';
-import { countSentences, joinSentences, readerFlaggedType } from '../utils/import-review.utils';
+import { closeSentence, countSentences, joinSentences, readerFlaggedType } from '../utils/import-review.utils';
 import { planReceiptAttachments } from '../utils/receipt-attachment.utils';
 import { gradeCategorySuggestion } from '../utils/categorization.utils';
 import { baseCurrencyOf, CreateTransactionDTO, gradeNeedsVerification, ImagePositionMetadata } from '../../models';
@@ -304,7 +304,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
       counted('aiPage.queueOutOfTries', ended('spent'), { tries: MAX_RETRY_COUNT }),
       counted('aiPage.queuePartlyOutOfTries', ended('partlySpent'), { tries: MAX_RETRY_COUNT }),
     );
-    const message = join(imported, photos, toCheck, failures);
+    const message = closeSentence(t, join(imported, photos, toCheck, failures));
     if (!message) return;
     for (const row of doubted) this.askedAbout.add(row);
     const extraMs = Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;

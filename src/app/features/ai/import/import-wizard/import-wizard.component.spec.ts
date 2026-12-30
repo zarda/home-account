@@ -69,7 +69,7 @@ import {
   expectStandsAtShellEdge,
 } from '../../../../core/services/testing';
 import { ThemeService } from '../../../../core/services/theme.service';
-import { blankImportRow, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
+import { blankImportRow, closeSentence, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
 import { LOST_SHARE_STORAGE_KEY, noteLostShare } from '../../../../core/utils/lost-share.utils';
 import { AIErrorInfo, AI_QUEUE_WRITE_FAILED, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
 
@@ -477,7 +477,7 @@ describe('ImportWizardComponent', () => {
 
       expect(notifications.info).not.toHaveBeenCalled();
       expect(notifications.error).withContext('one notice, so one announcement').toHaveBeenCalledTimes(1);
-      expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired$/);
+      expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired\.$/);
     }));
 
     it('gives the joined notice the time its four sentences take to read', fakeAsync(() => {
@@ -507,7 +507,7 @@ describe('ImportWizardComponent', () => {
 
           expect(notifications.info).not.toHaveBeenCalled();
           expect(notifications.error).toHaveBeenCalledTimes(1);
-          expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired$/);
+          expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired\.$/);
           expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
         }));
       }
@@ -1921,7 +1921,7 @@ describe('ImportWizardComponent', () => {
       tick();
 
       expect(notifications.info).toHaveBeenCalledOnceWith(
-        joinSentences(echoKey, 'import.importComplete', 'import.importPhotosSkipped'),
+        closeSentence(echoKey, joinSentences(echoKey, 'import.importComplete', 'import.importPhotosSkipped')),
         { durationMs: 5000 }
       );
       expect(mockTranslationService.t).toHaveBeenCalledWith('import.importPhotosSkipped', { count: 2 });
@@ -1931,6 +1931,25 @@ describe('ImportWizardComponent', () => {
     }));
 
     const ja = catalogTranslator('ja');
+
+    it('ends the last of a notice\'s sentences with a stop where its string has none', fakeAsync(() => {
+      mockTranslationService.t.and.callFake(catalogTranslator('en'));
+      mockImportService.confirmImport.and.returnValue(Promise.resolve({
+        id: 'history1', userId: 'user1', importedAt: { seconds: 0 } as never,
+        source: 'image' as const, fileType: 'receipt_image' as const,
+        fileName: 'r.png', fileSize: 10, transactionCount: 2, successCount: 2,
+        skippedCount: 0, errorCount: 0, totalIncome: 0, totalExpenses: 5,
+        duplicatesSkipped: 0, status: 'completed' as const, receiptsSkipped: 2
+      }));
+
+      component.confirmImport();
+      tick();
+
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        'Successfully imported 2 transactions. The transactions were saved, but 2 receipt photos were not attached — image storage limit reached.',
+        { durationMs: 5000 },
+      );
+    }));
 
     it('raises a two-part notice in ja as one snackbar joined by 。', fakeAsync(() => {
       mockTranslationService.t.and.callFake(ja);
@@ -1946,7 +1965,7 @@ describe('ImportWizardComponent', () => {
       tick();
 
       expect(notifications.info).toHaveBeenCalledOnceWith(
-        `${ja('import.importComplete', { count: 2 })}。${ja('import.importPhotosSkipped', { count: 2 })}`,
+        `${ja('import.importComplete', { count: 2 })}。${ja('import.importPhotosSkipped', { count: 2 })}。`,
         { durationMs: 5000 }
       );
       expect(notifications.info.calls.mostRecent().args[0]).not.toContain('. ');
@@ -1965,7 +1984,7 @@ describe('ImportWizardComponent', () => {
       tick();
 
       expect(notifications.info).toHaveBeenCalledOnceWith(
-        joinSentences(echoKey, 'import.importComplete', 'import.importPhotosFailed'),
+        closeSentence(echoKey, joinSentences(echoKey, 'import.importComplete', 'import.importPhotosFailed')),
         { durationMs: 5000 }
       );
       expect(mockTranslationService.t).toHaveBeenCalledWith('import.importPhotosFailed', { count: 1 });
@@ -2021,7 +2040,7 @@ describe('ImportWizardComponent', () => {
       tick();
 
       expect(notifications.error).toHaveBeenCalledOnceWith(
-        joinSentences(
+        closeSentence(echoKey, joinSentences(
           echoKey,
           joinSentences(
             echoKey,
@@ -2029,7 +2048,7 @@ describe('ImportWizardComponent', () => {
             'import.importPhotosSkipped'
           ),
           'import.importPhotosFailed'
-        ),
+        )),
         { durationMs: 11000 }
       );
       expect(notifications.info).not.toHaveBeenCalled();
@@ -2620,7 +2639,7 @@ describe('ImportWizardComponent', () => {
       expect(row.importAttempts).toBe(2);
       expect(row.importFailure).toBe('import.rowFailedConnection');
       expect(notifications.error).toHaveBeenCalledOnceWith(
-        joinSentences(echoKey, 'import.importPartial', 'import.importPartialSetAside'),
+        closeSentence(echoKey, joinSentences(echoKey, 'import.importPartial', 'import.importPartialSetAside')),
         { durationMs: 7000 }
       );
       expect(mockTranslationService.t)
@@ -2650,7 +2669,7 @@ describe('ImportWizardComponent', () => {
 
       expect(component.extractedTransactions().every(t => !t.selected)).toBeTrue();
       expect(notifications.error).toHaveBeenCalledOnceWith(
-        joinSentences(echoKey, 'import.importPartial', 'import.importPartialSetAside'),
+        closeSentence(echoKey, joinSentences(echoKey, 'import.importPartial', 'import.importPartialSetAside')),
         { durationMs: 7000 }
       );
       expect(mockTranslationService.t)
@@ -5780,7 +5799,7 @@ describe('ImportWizardComponent', () => {
           expect(notifications.error).withContext('so the lost sentence is announced once').toHaveBeenCalledTimes(1);
           expect(notifications.error.calls.mostRecent().args[0])
             .withContext('one notice, since a second would take the first off the screen')
-            .toMatch(/^import\.shareLost.*import\.shareWaiting$/);
+            .toMatch(/^import\.shareLost.*import\.shareWaiting\.$/);
           expect(said()).toEqual([]);
         }));
 
@@ -5800,7 +5819,7 @@ describe('ImportWizardComponent', () => {
           tick(2 * LOST_SHARE_WAIT_MS);
 
           expect(live.announce).toHaveBeenCalledTimes(1);
-          expect(live.announce.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareWaiting$/);
+          expect(live.announce.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareWaiting\.$/);
           expect(live.announce.calls.mostRecent().args[1]).toBe('assertive');
           spoken.destroy();
         }));
@@ -5814,7 +5833,7 @@ describe('ImportWizardComponent', () => {
 
           expect(said()).toEqual([]);
           expect(notifications.error).toHaveBeenCalledTimes(1);
-          expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired$/);
+          expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareExpired\.$/);
         }));
 
         it('says an expired share alone where only expired ones waited', fakeAsync(() => {

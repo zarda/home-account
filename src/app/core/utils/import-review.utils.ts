@@ -494,6 +494,24 @@ export function sentenceLead(
 }
 
 /**
+ * A text ended with the reader's own stop, `common.sentenceSeparator` without
+ * the space it carries in en, where its last sentence was written with none.
+ * joinSentences leaves its second half as written, so a notice whose last
+ * sentence carries no stop in the catalog would end bare after sentences that
+ * do. A text that already ends in a stop, a question mark or an exclamation
+ * mark is returned as it is, and so is one that holds no words. The callers:
+ * - the offline queue's notice for what a pass of its drain did;
+ * - the import wizard's notice for a confirm round, where it holds more than
+ *   one sentence.
+ */
+export function closeSentence(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  text: string,
+): string {
+  return !text.trim() || /[.。!！?？]\s*$/.test(text) ? text : text.trimEnd() + t('common.sentenceSeparator').trimEnd();
+}
+
+/**
  * Where a sentence ends: at a full-width stop wherever it stands, since
  * Japanese and Chinese put no space after one, and at a Latin stop only
  * before whitespace or the end, so the dots inside a figure or a dotted

@@ -928,7 +928,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     await queue.syncQueue();
     await waitFor(() => notices.success.calls.any());
 
-    expect(notices.success.calls.allArgs()).withContext('the notice once the rest landed').toEqual([['2 transactions imported']]);
+    expect(notices.success.calls.allArgs()).withContext('the notice once the rest landed').toEqual([['2 transactions imported.']]);
     expect(await storedStatus(id)).withContext('the entry in the queue\'s own store').toBe('completed');
     expect([await stored(451.11), await stored(451.22)]).withContext('the two rows in the ledger, each once').toEqual([1, 1]);
   }, 45000);
@@ -1029,7 +1029,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     });
     await waitFor(() => notices.success.calls.any());
 
-    expect(notices.success.calls.allArgs()).withContext('the read receipt\'s own notice, after it').toEqual([['1 transaction imported']]);
+    expect(notices.success.calls.allArgs()).withContext('the read receipt\'s own notice, after it').toEqual([['1 transaction imported.']]);
     expect(await storedStatus(spent)).withContext('the receipt out of tries, which no read was asked for').toBe('failed');
     expect(ai.processReceipt).withContext('reads asked for').toHaveBeenCalledTimes(1);
   }, 45000);

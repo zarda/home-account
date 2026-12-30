@@ -59,6 +59,7 @@ import { errorCode } from '../../../../core/utils/firebase-error.utils';
 import {
   ReviewNotices,
   aiFailureLine,
+  closeSentence,
   countSentences,
   importFailureKey,
   joinSentences,
@@ -1844,12 +1845,16 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * each sentence past the first, so the last is still on screen to be read. The sentences
    * are counted in the joined text rather than taken one a part, since a
    * part can carry two (`import.importPhotosFailed` does, in en and ja). An
-   * empty part is no sentence and adds no time.
+   * empty part is no sentence and adds no time. A notice of several sentences
+   * ends each with a stop, the last included; one of a single sentence stands
+   * as its string is written.
    */
   private raiseRoundNotice(tone: NotificationTone, parts: readonly string[]): void {
-    const message = parts.reduce((lead, next) => joinSentences((k, p) => this.t(k, p), lead, next), '');
-    const durationMs =
-      NOTIFICATION_DURATION_MS[tone] + Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;
+    const t = (key: string, params?: Record<string, string | number>): string => this.t(key, params);
+    const joined = parts.reduce((lead, next) => joinSentences(t, lead, next), '');
+    const sentences = countSentences(joined);
+    const message = sentences > 1 ? closeSentence(t, joined) : joined;
+    const durationMs = NOTIFICATION_DURATION_MS[tone] + Math.max(0, sentences - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;
     this.notifications[tone](message, { durationMs });
   }
 
