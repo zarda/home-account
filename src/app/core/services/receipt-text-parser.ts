@@ -920,9 +920,12 @@ function tenderedDemotion(
  * unmarked after the pick (Item $3.00, Coupon -$1.00, Total $2.00), or is
  * that figure once one more, printed after the pick, is added back, a tax
  * under the discount or a second item (Subtotal $5.30, Coupon -$1.00, Tax
- * $0.34, Total $4.64). The figure left is read; where several fit, the
- * largest. The discount is printed after the pick, never before it: a
- * refund's total printed negative above its cash is no discount on the cash.
+ * $0.34, Total $4.64). Where nothing fits the pick alone, the figures printed
+ * above it are added to it first: the pick may be the dearest of several items
+ * and not the first (Bread $1.10, Milk $4.80, Coupon -$1.50, Total $4.40).
+ * The figure left is read; where several fit, the largest. The discount is
+ * printed after the pick, never before it: a refund's total printed negative
+ * above its cash is no discount on the cash.
  *
  * The reading moves only where `movable` holds; where it does not, the pick
  * is kept and still graded under the bar, since the sum says it may not be
@@ -939,21 +942,26 @@ function discountDemotion(
   const discounts = after.filter(c => c.credit);
   const unmarked = after.filter(c => !c.credit && !c.aside);
   const adds = (sum: number, to: AmountCandidate) => Math.abs(sum - to.value) <= TENDER_SUM_TOLERANCE;
-  const left = discounts.flatMap(discount => {
-    const less = pick.value - discount.value;
-    const direct = unmarked.filter(total => adds(less, total));
-    if (direct.length > 0) return direct;
-    return unmarked.flatMap(added =>
-      unmarked.filter(
-        total =>
-          total !== added &&
-          total.at > discount.at &&
-          total.at > added.at &&
-          adds(less + added.value, total),
-      ),
-    );
-  });
-  const total = largestOf(left);
+  const leftOf = (whole: number) =>
+    discounts.flatMap(discount => {
+      const less = whole - discount.value;
+      const direct = unmarked.filter(total => adds(less, total));
+      if (direct.length > 0) return direct;
+      return unmarked.flatMap(added =>
+        unmarked.filter(
+          total =>
+            total !== added &&
+            total.at > discount.at &&
+            total.at > added.at &&
+            adds(less + added.value, total),
+        ),
+      );
+    });
+  const above = tier
+    .filter(c => c.at < pick.at && !c.credit && !c.aside)
+    .reduce((sum, c) => sum + c.value, 0);
+  const total =
+    largestOf(leftOf(pick.value)) ?? (above > 0 ? largestOf(leftOf(pick.value + above)) : undefined);
   if (total) return movable ? total : pick;
   return undefined;
 }

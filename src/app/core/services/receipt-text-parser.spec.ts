@@ -374,13 +374,21 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('REFUND\nTotal -$15.00\nCash $20.00\nChange $5.00')).toEqual(read(20, 0.8));
       });
 
-      it('reads the item where the saving prints no mark of its own, or the larger item is not the first, the known gap', () => {
+      it('reads the item where the saving prints no mark of its own, the known gap', () => {
+        expect(parseReceiptOcrText('Shop\nItem 1 $3.00\nYou saved $1.00\nTotal $2.00')).toEqual(read(3, 0.8));
+      });
+
+      it('adds the items printed above the larger one before the discount leaves the total, graded under the bar', () => {
         const cases: [text: string, amount: number][] = [
-          ['Shop\nItem 1 $3.00\nYou saved $1.00\nTotal $2.00', 3],
-          ['Shop\nBread $1.10\nMilk $4.80\nCoupon -$1.50\nTotal $4.40', 4.8],
+          ['Shop\nBread $1.10\nMilk $4.80\nCoupon -$1.50\nTotal $4.40', 4.4],
+          ['Shop\nBread $1.10\nPen $0.50\nMilk $4.80\nCoupon ($2.40)\nTotal $4.00', 4],
+          ['Shop\nBread $1.10\nMilk $4.80\nCoupon -$1.50\nTax $0.35\nTotal $4.75', 4.75],
+          ['Shop\nBread $1.10\nMilk $4.80\nPen $0.50\nCoupon -$2.40\nTotal $4.00', 4],
         ];
         for (const [text, amount] of cases) {
-          expect(parseReceiptOcrText(text)).withContext(text).toEqual(read(amount, 0.8));
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'discount' }));
         }
       });
 

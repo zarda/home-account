@@ -1189,6 +1189,54 @@ const CLASSES = {
     return receipt(w, [...lines, `Total ${w.money(total)}`, ...paid], total);
   },
 
+  /**
+   * A discount printed negative under two or three items whose dearest is not
+   * the first, with no subtotal, a tax under it or none.
+   */
+  discountLaterItem(w) {
+    const list = items(w, w.int(2, 3)).sort((a, b) => a.price - b.price);
+    if (list.length === 3 && w.chance(0.5)) {
+      list.push(...list.splice(1, 1));
+    }
+    const subtotal = sum(w, list);
+    const saving = round(Math.max(subtotal * (w.int(5, 80) / 100), w.currency.decimals === 0 ? 1 : 0.01), w.currency.decimals);
+    const after = w.less(subtotal, saving);
+    const tax = w.chance(0.3) ? w.tax(after) : 0;
+    const total = w.plus(after, tax);
+    return receipt(
+      w,
+      [
+        ...list.map(item => `${item.name} ${w.money(item.price)}`),
+        `${w.of(['Coupon', 'Discount', 'Points'])} ${w.chance(0.5) ? w.minus(saving) : w.parens(saving)}`,
+        ...(tax > 0 ? [`Tax ${w.money(tax)}`] : []),
+        `Total ${w.money(total)}`,
+      ],
+      total,
+    );
+  },
+
+  /**
+   * A purchase whose gift card or points are taken off under its total: what
+   * is left to pay is printed below them, and the total stands above.
+   */
+  paidPartByCard(w) {
+    const list = items(w, w.int(1, 3));
+    const total = sum(w, list);
+    const part = w.chance(0.3) ? total : round(Math.max(total * (w.int(10, 90) / 100), w.currency.decimals === 0 ? 1 : 0.01), w.currency.decimals);
+    const left = w.less(total, part);
+    return receipt(
+      w,
+      [
+        ...list.map(item => `${item.name} ${w.money(item.price)}`),
+        `Total ${w.money(total)}`,
+        `${w.of(['Gift card', 'Points'])} ${w.chance(0.5) ? w.minus(part) : w.parens(part)}`,
+        ...(left > 0 ? [`Card ${w.money(left)}`] : []),
+        ...(w.chance(0.3) ? [`Points left ${w.money(w.price())}`] : []),
+      ],
+      total,
+    );
+  },
+
   /** A refund whose total prints its minus glued to a katakana label. */
   refundKatakanaLabel(any) {
     return kanaRefund(any, ['トータル', 'ゴウケイ', 'ヘンキン'], KATAKANA_ITEMS);

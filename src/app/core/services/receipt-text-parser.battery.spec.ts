@@ -3,7 +3,7 @@ import { parseReceiptOcrText } from './receipt-text-parser';
 /**
  * The receipt battery ADR 0185 scored its copy and restatement rules on, with
  * the counterexamples ADR 0185 and ADR 0186 found and the rows ADR 0286 and
- * issue #700 added, and every reading recorded:
+ * issues #700 and #701 added, and every reading recorded:
  * the amount, its grade, the rule that demoted it where one did, the direction
  * and its grade. Each text is read twice: joined, as Vision hands a line back,
  * and split, where every line that is not an ISO date line becomes its label
@@ -377,6 +377,15 @@ const ISSUE_700: readonly Row[] = [
   ['C222', 'Shop\nItem $5.00\nTotal (ALL$ 15.00)', 'purchase', 15, '15 0.8 credit 0.5', '5 0.6 unmarked debit 0'],
 ];
 
+/**
+ * The rows of issue #701, from C223: totals and dates a shape of the print
+ * kept from being read, each beside a print that a rule for it could mistake.
+ */
+const ISSUE_701: readonly Row[] = [
+  ['C223', 'Shop\nBread $1.10\nMilk $4.80\nCoupon -$1.50\nTotal $4.40', 'purchase', 4.4, '4.4 0.6 discount debit 0', '='],
+  ['C224', 'Shop\nBread $1.10\nMilk $4.80\nTotal $5.90\nGift card -$1.50\nCard $4.40', 'purchase', 5.9, '4.4 0.6 discount debit 0', '='],
+];
+
 /** Every line that is not an ISO date line becomes its label and its last figure. */
 function split(text: string): string {
   return text
@@ -454,7 +463,7 @@ function silentStrictly(rows: readonly Row[], layout: Layout): string[] {
   });
 }
 
-describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issue #700)', () => {
+describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issues #700 and #701)', () => {
   beforeEach(() => {
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(2026, 9, 30, 12));
@@ -479,6 +488,10 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issue #700)', () =>
 
     it(`reads the rows of issue #700 as recorded, ${layout}`, () => {
       expect(moved(ISSUE_700, layout)).toEqual([]);
+    });
+
+    it(`reads the rows of issue #701 as recorded, ${layout}`, () => {
+      expect(moved(ISSUE_701, layout)).toEqual([]);
     });
   }
 
@@ -559,5 +572,10 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issue #700)', () =>
     expect(silentStrictly(ISSUE_700, 'split')).toEqual([
       'C203', 'C205', 'C214', 'C219', 'C220', 'C221',
     ]);
+  });
+
+  it('leaves silent in the stricter sense only the rows of issue #701 it records', () => {
+    expect(silentStrictly(ISSUE_701, 'joined')).toEqual([]);
+    expect(silentStrictly(ISSUE_701, 'split')).toEqual([]);
   });
 });
