@@ -426,6 +426,8 @@ const ISSUE_701: readonly Row[] = [
  * figure grouped with plain spaces: that regular price, a balance under a
  * refund's total, and a count of one before the price a bare total repeats.
  * C256 prints such a count and price under a dearer item, with a discount.
+ * C257 prints its cash twice under a bare total after a labelled tax; split, the
+ * total stands alone on its line, and the cash is read, the known gap.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -451,6 +453,7 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C254', 'Storno\nSumme -150,00 €\nGuthaben (1 050,00 €)', 'refund', 150, '150 0.8 credit 0.5', '='],
   ['C255', 'Shop\nLatte (1 118 KRW) 118\nTotal 118', 'purchase', 118, '118 0.8 debit 0', '='],
   ['C256', 'Shop\nCake 1.891,44 €\nTea (1 410,00 €)\nCoupon -575,36 €\nTotal 1.726,08 €', 'purchase', 1726.08, '1726.08 0.6 discount debit 0', '='],
+  ['C257', 'Shop\nTotal (Tax $3.68) 46\nPaid $50.00\nCash $50.00\nChange 4', 'purchase', 46, '46 0.6 tender debit 0', '50 0.8 debit 0'],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */
@@ -565,8 +568,8 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issues #700 and #70
       expect(moved(BESIDE_THE_TOTAL, layout)).toEqual([]);
     });
 
-    it(`leaves silent only the one of those rows it records, ${layout}`, () => {
-      expect(silentStrictly(BESIDE_THE_TOTAL, layout)).toEqual(layout === 'split' ? ['C250'] : []);
+    it(`leaves silent only those of them that print a bare total after a labelled tax, split, ${layout}`, () => {
+      expect(silentStrictly(BESIDE_THE_TOTAL, layout)).toEqual(layout === 'split' ? ['C250', 'C257'] : []);
     });
   }
 

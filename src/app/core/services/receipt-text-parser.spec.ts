@@ -1631,6 +1631,18 @@ describe('parseReceiptOcrText', () => {
       expect('amountDemotion' in parseReceiptOcrText('Shop\n$100\n$8\n$108')).toBeFalse();
     });
 
+    it('reads the bare total after a tax in parentheses where the cash it was paid with is printed twice and the change bare, flagged', () => {
+      const cases: [text: string, amount: number][] = [
+        ['Shop\nTotal (Tax $3.68) 46\nPaid $50.00\nCash $50.00\nChange 4', 46],
+        ['Bar\nTotal (IVA 1,00 €) 11\nEfectivo 20,00 €\nEfectivo 20,00 €\nCambio 9', 11],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'tender', direction: 'debit' }));
+      }
+    });
+
     it('names the first rule that moved the reading: an aside, then a count, then the cash tendered, then a discount, then a missing mark', () => {
       const cases: [text: string, amount: number, amountDemotion: string][] = [
         ['Shop\nItem $3.00\nCoupon -$1.00\nTotal $2.00', 2, 'discount'],

@@ -2014,6 +2014,23 @@ const CLASSES = {
     const item = `${w.of(ITEMS)} ${held}${w.chance(0.6) ? ` ${w.count(total)}` : ''}`;
     return receipt(w, [item, `Total ${w.count(total)}`], total);
   },
+
+  /**
+   * A purchase whose total is a bare whole number after its tax in parentheses,
+   * over cash printed twice and a change with no mark: Total (Tax $3.68) 46,
+   * Paid $50.00, Cash $50.00, Change 4.
+   */
+  taxAsideCashTwice(w) {
+    const total = w.currency.decimals === 0 ? w.int(100, 9800) : w.int(3, 180);
+    const cash = w.noteOver(total);
+    const lines = w.chance(0.3) ? [`${w.of(ITEMS)} ${w.money(w.price())}`] : [];
+    const paid = w.chance(0.8) ? [`Paid ${w.money(cash)}`] : [];
+    return receipt(
+      w,
+      [...lines, `Total (Tax ${w.money(w.tax(total))}) ${w.count(total)}`, ...paid, `Cash ${w.money(cash)}`, `Change ${w.count(cash - total)}`],
+      total,
+    );
+  },
 };
 
 /** Money in parentheses with the receipt's code and a space against one of them or both. */
