@@ -16,7 +16,7 @@ import { SHARE_CLAIM_WINDOW_MS, ShareStashStore, StashedShare } from './share-st
 import { TranslationService } from './translation.service';
 import { SharedIntakeFile } from '../plugins/share-intake.plugin';
 import { countSentences, joinSentences } from '../utils/import-review.utils';
-import { clearLostShareNote, isLostShareArrival, lostShareNoted } from '../utils/lost-share.utils';
+import { clearLostShareNote, isLostShareArrival, lostShareNoted, noteLostShare } from '../utils/lost-share.utils';
 import { swallowed } from '../utils/swallowed.utils';
 
 /**
@@ -45,6 +45,9 @@ export const SHARED_FILE_ACCEPT_EXTENSIONS = ['.csv', '.pdf', '.png', '.jpg', '.
  * a receipt photo has been compressed.
  */
 export const IMPORT_FILE_MAX_BYTES = 10 * 1024 * 1024;
+
+/** The import wizard's own address, the page a share is taken on. */
+const WIZARD_PATH = '/import/file';
 
 /** Why the share gate turns a file away. */
 export type ShareRefusalReason = 'tooLarge' | 'backup' | 'type' | 'empty';
@@ -104,12 +107,25 @@ export class ShareIntakeService {
   private unsaidExpired = 0;
   /** The native ids already counted as expired: two reads can meet one file before either completes it. */
   private expiredIds = new Set<string>();
+  /**
+   * What the native container held when its files were last read, and the
+   * claim clock they were read by. While a review stops that clock the answer
+   * cannot change until the container does.
+   */
+  private counted: { total: number; clock: number; waiting: number } | null = null;
+  /** Drains still reading the source, each of which says what it finds expired. */
+  private drains = 0;
+  /** The account last signed in, to tell a sign-out or a change of account from a session starting. */
+  private lastUserId: string | null = null;
 
   constructor() {
     effect(() => {
       const userId = this.authService.userId();
-      if (!userId) return;
-      untracked(() => void this.navigateIfPending());
+      untracked(() => {
+        if (this.lastUserId && this.lastUserId !== userId) this.forgetUnsaid();
+        this.lastUserId = userId;
+        void this.navigateIfPending();
+      });
     });
 
     this.router.events
@@ -147,9 +163,13 @@ export class ShareIntakeService {
    * window runs again; a source that could not be read leaves it held.
    */
   async consumeAll(): Promise<ConsumedShares> {
-    const files = Capacitor.isNativePlatform()
-      ? await this.consumeNative()
-      : await this.consumeWeb();
+    let files: File[];
+    this.drains += 1;
+    try {
+      files = Capacitor.isNativePlatform() ? await this.consumeNative() : await this.consumeWeb();
+    } finally {
+      this.drains -= 1;
+    }
     this.stash.releaseClaimWindow();
     const consumed: ConsumedShares = { accepted: [], refused: [], expired: this.takeExpired() };
     for (const file of files) {
@@ -167,19 +187,16 @@ export class ShareIntakeService {
    * For a share the wizard cannot take yet: stops the claim window, then says
    * how many shares wait, none of them taken. Stopped first, since the web
    * stash deletes what is past the window as it counts. Where nothing waits
-   * the window runs on, and a share the count let go is said here, since no
-   * drain follows. A share past the window is not among those counted,
-   * though the native container still lists it.
+   * the window runs on, and a share the count let go is the caller's to say
+   * (`takeExpired`), since no drain follows. A share past the window is not
+   * among those counted, though the native container still lists it.
    */
   async holdPending(): Promise<number> {
     this.stash.holdClaimWindow();
     const waiting = Capacitor.isNativePlatform()
-      ? await this.claimableNativeCount()
+      ? await this.waitingNative((await this.nativeShare.checkPendingShares()).count)
       : await this.stash.count();
-    if (waiting === 0) {
-      this.stash.releaseClaimWindow();
-      this.sayExpired();
-    }
+    if (waiting === 0) this.stash.releaseClaimWindow();
     return waiting;
   }
 
@@ -189,15 +206,45 @@ export class ShareIntakeService {
    * otherwise replace it. A session that has signed out is left where it is.
    */
   async openIfPending(): Promise<void> {
-    if (!this.authService.userId()) return;
     await this.navigateIfPending();
   }
 
-  /** The files are read to learn their age: the container's own count is of every file it holds. */
-  private async claimableNativeCount(): Promise<number> {
-    if ((await this.nativeShare.checkPendingShares()).count === 0) return 0;
-    const { files } = await this.nativeShare.consumePendingShares();
-    return this.claimable(files).length;
+  /**
+   * Leaves a lost share a closing wizard had not said yet to the page the
+   * reader lands on. A session that has ended leaves nothing: the next one
+   * may be another account's.
+   */
+  sayLostShareLater(): void {
+    if (this.authService.userId()) noteLostShare();
+  }
+
+  /**
+   * How many of the `total` files the native container lists are inside the
+   * claim window. They are read to learn their age, all of them and whole, so
+   * a count taken by the same stopped clock over as many files is not taken
+   * again. Where every one is past the window they are completed here, since
+   * no drain follows to do it. A container that cannot be read answers
+   * `unreadable`, where the caller names one.
+   */
+  private async waitingNative(total: number, unreadable?: number): Promise<number> {
+    if (total === 0) return 0;
+    const clock = this.stash.claimClock();
+    if (this.counted?.total === total && this.counted.clock === clock) return this.counted.waiting;
+    let files: SharedIntakeFile[];
+    try {
+      ({ files } = await this.nativeShare.consumePendingShares());
+    } catch (error) {
+      if (unreadable === undefined) throw error;
+      swallowed(error, 'the wizard reads the container again and says what it could not read');
+      return unreadable;
+    }
+    const waiting = this.claimable(files).length;
+    if (waiting === 0) {
+      await this.completeNative(files, []);
+    } else {
+      this.counted = { total, clock, waiting };
+    }
+    return waiting;
   }
 
   private claimable(files: readonly SharedIntakeFile[]): SharedIntakeFile[] {
@@ -214,24 +261,13 @@ export class ShareIntakeService {
   }
 
   /**
-   * How many native shares the wizard would find to take. Where every one is
-   * past the claim window they are completed here, since no wizard opens to
-   * do it. A container that can be counted and not read answers its own
-   * count, so the wizard opens and says the share was lost.
+   * How many native shares the wizard would find to take. A container that
+   * can be counted and not read answers its own count, so the wizard opens
+   * and says the share was lost.
    */
   private async pendingNativeCount(): Promise<number> {
     const { count } = await this.nativeShare.checkPendingShares();
-    if (count === 0) return 0;
-    let files: SharedIntakeFile[];
-    try {
-      ({ files } = await this.nativeShare.consumePendingShares());
-    } catch (error) {
-      swallowed(error, 'the wizard reads the container again and says what it could not read');
-      return count;
-    }
-    const waiting = this.claimable(files).length;
-    if (waiting === 0) await this.completeNative(files, []);
-    return waiting;
+    return this.waitingNative(count, count);
   }
 
   /** Lets every file read off the container go, and counts those that were not claimed. */
@@ -240,6 +276,7 @@ export class ShareIntakeService {
     claimed: readonly SharedIntakeFile[]
   ): Promise<void> {
     if (files.length === 0) return;
+    this.counted = null;
     await this.nativeShare.completePendingShares({ ids: files.map(f => f.id) });
     for (const { id } of files.filter(file => !claimed.includes(file))) {
       if (this.expiredIds.has(id)) continue;
@@ -248,8 +285,14 @@ export class ShareIntakeService {
     }
   }
 
+  /** What was still to be said of a share, dropped: the account it would be said to is gone. */
+  private forgetUnsaid(): void {
+    clearLostShareNote();
+    this.takeExpired();
+  }
+
   /** The expired shares nobody has been told of, from both pipelines, told to this caller only. */
-  private takeExpired(): number {
+  takeExpired(): number {
     const expired = this.unsaidExpired + this.stash.takeExpired();
     this.unsaidExpired = 0;
     return expired;
@@ -258,9 +301,11 @@ export class ShareIntakeService {
   /**
    * Says once that a share waited past its window, where no wizard is opened
    * to say it. A reader on their way to a page, or not yet past the sign-in
-   * or the lock, is told on the page they land on.
+   * or the lock, is told on the page they land on, and a drain still reading
+   * tells it itself.
    */
   private sayExpired(): void {
+    if (this.drains > 0) return;
     if (this.router.currentNavigation() || !this.isInside(this.router.url)) return;
     this.sayLetGo(false);
   }
@@ -274,14 +319,13 @@ export class ShareIntakeService {
   /**
    * The first page past the sign-in and the lock says what could not be said
    * before them: a lost share the guard noted as it turned its arrival away,
-   * and one that expired. An address that still carries the lost share's
-   * flags is the remembered arrival, and the wizard it opens says both.
+   * and one that expired. The wizard says both itself, in one notice with
+   * what its own turn at the source finds, so a landing there says nothing.
    */
   private onLanding(url: string): void {
-    if (!this.isInside(url)) return;
+    if (!this.isInside(url) || url.split(/[?#]/)[0] === WIZARD_PATH) return;
     const lost = lostShareNoted();
     if (lost) clearLostShareNote();
-    if (isLostShareArrival(this.router.parseUrl(url).queryParamMap)) return;
     this.sayLetGo(lost);
   }
 
@@ -316,8 +360,16 @@ export class ShareIntakeService {
    * settled address: that address is still empty during a first navigation,
    * and on any other page it would carry that page's parameters into the
    * wizard.
+   *
+   * Where that arrival, or the page this leaves, is at the address that says
+   * files were lost, the wizard takes its place in the browser's history, or
+   * Back would say it again.
+   *
+   * Without a session nothing is read: the reader could not be told what the
+   * count let go, and the sign-in asks again.
    */
   private async navigateIfPending(): Promise<void> {
+    if (!this.authService.userId()) return;
     try {
       if ((await this.pendingCount()) === 0) {
         this.stash.releaseClaimWindow();
@@ -329,8 +381,10 @@ export class ShareIntakeService {
     }
     const arriving = this.router.currentNavigation()?.extractedUrl.queryParamMap;
     const lost = !!arriving && isLostShareArrival(arriving);
-    await this.router.navigate(['/import/file'], {
-      queryParams: lost ? { source: 'share', error: '1' } : { source: 'share' }
+    const standing = isLostShareArrival(this.router.parseUrl(this.router.url).queryParamMap);
+    await this.router.navigate([WIZARD_PATH], {
+      queryParams: lost ? { source: 'share', error: '1' } : { source: 'share' },
+      ...(lost || standing ? { replaceUrl: true } : {})
     });
   }
 
@@ -351,8 +405,8 @@ export class ShareIntakeService {
 
   /** Everything, both pipelines and what was still to be said of them — the account-deletion cascade's door. */
   async clearAll(): Promise<void> {
-    clearLostShareNote();
-    this.unsaidExpired = 0;
+    this.forgetUnsaid();
+    this.counted = null;
     if (Capacitor.isNativePlatform()) {
       await this.nativeShare.clearPendingShares();
       return;

@@ -29,7 +29,7 @@ import { catalogTranslator } from './testing';
 import { authGuard, lockGuard, publicGuard } from '../guards';
 import { SharedIntakeFile } from '../plugins/share-intake.plugin';
 import { clearAttemptState, clearPinRecord, writePinRecord } from '../utils/app-lock.utils';
-import { LOST_SHARE_STORAGE_KEY } from '../utils/lost-share.utils';
+import { LOST_SHARE_STORAGE_KEY, clearLostShareNote, lostShareNoted } from '../utils/lost-share.utils';
 import { derivePinRecord } from '../utils/pin-hash.utils';
 
 describe('ShareIntakeService', () => {
@@ -76,11 +76,12 @@ describe('ShareIntakeService', () => {
     nativeShare.clearPendingShares.and.resolveTo(undefined);
 
     currentNavigation = signal<Navigation | null>(null);
-    router = jasmine.createSpyObj('Router', ['navigate'], {
+    router = jasmine.createSpyObj('Router', ['navigate', 'parseUrl'], {
       events: EMPTY,
       currentNavigation,
       url: '/dashboard'
     });
+    router.parseUrl.and.callFake(url => new DefaultUrlSerializer().parse(url));
     router.navigate.and.resolveTo(true);
 
     userId = signal<string | null>(null);
@@ -144,7 +145,22 @@ describe('ShareIntakeService', () => {
     await settle();
 
     expect(router.navigate).toHaveBeenCalledOnceWith(['/import/file'], {
-      queryParams: { source: 'share', error: '1' }
+      queryParams: { source: 'share', error: '1' },
+      replaceUrl: true
+    });
+  });
+
+  it('takes the place of a standing address that says files were lost, whose own strip it can overtake', async () => {
+    (Object.getOwnPropertyDescriptor(router, 'url')!.get as jasmine.Spy).and.returnValue('/import/file?source=share&error=1');
+    currentNavigation.set(inFlight('/import/file'));
+    stash.count.and.resolveTo(1);
+    userId.set('user123');
+
+    await settle();
+
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/import/file'], {
+      queryParams: { source: 'share' },
+      replaceUrl: true
     });
   });
 
@@ -214,13 +230,73 @@ describe('ShareIntakeService', () => {
       expect((await service.consumeAll()).expired).toBe(1);
     });
 
-    it('is said when a review that would hold a share finds only expired ones', async () => {
+    it('is left for the review that asked, where a hold finds only expired ones', async () => {
       stash.takeExpired.and.returnValues(1, 0);
       userId.set('user123');
 
       expect(await service.holdPending()).toBe(0);
 
-      expect(notifications.info).toHaveBeenCalledTimes(1);
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(service.takeExpired()).toBe(1);
+      expect(service.takeExpired()).toBe(0);
+    });
+
+    it('is left for a drain that is still reading, whose own notice it would otherwise replace', async () => {
+      let read: (rows: StashedShare[]) => void = () => undefined;
+      stash.consume.and.returnValue(new Promise<StashedShare[]>(resolve => { read = resolve; }));
+      stash.takeExpired.and.returnValues(1, 0);
+      userId.set('user123');
+      const drain = service.consumeAll();
+
+      await service.openIfPending();
+      expect(notifications.info).not.toHaveBeenCalled();
+
+      read([]);
+      expect((await drain).expired).toBe(1);
+    });
+  });
+
+  describe('what is still to be said of a share, as the account changes', () => {
+    beforeEach(() => sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY));
+    afterEach(() => sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY));
+
+    for (const { change, next } of [{ change: 'a sign-out', next: null }, { change: 'another account', next: 'user456' }]) {
+      it(`is dropped at ${change}`, async () => {
+        userId.set('user123');
+        await settle();
+        sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, '1');
+        let expired = 1;
+        stash.takeExpired.and.callFake(() => {
+          const taken = expired;
+          expired = 0;
+          return taken;
+        });
+
+        userId.set(next);
+        await settle();
+
+        expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(service.takeExpired()).toBe(0);
+      });
+    }
+
+    it('outlives a session that starts, which is how a reload or a sign-in looks', async () => {
+      sessionStorage.setItem(LOST_SHARE_STORAGE_KEY, '1');
+
+      userId.set('user123');
+      await settle();
+
+      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBe('1');
+    });
+
+    it('is left to the next page by a wizard that closed before saying it, and to nobody once the session has ended', async () => {
+      service.sayLostShareLater();
+      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
+
+      userId.set('user123');
+      service.sayLostShareLater();
+      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBe('1');
     });
   });
 
@@ -497,6 +573,28 @@ describe('ShareIntakeService', () => {
       expect(notifications.info.calls.allArgs().map(([message]) => message)).toEqual(['import.shareExpired']);
     });
 
+    it('leaves a container of expired shares alone while signed out, and says them once after the sign-in', async () => {
+      containerOf(stale('old'));
+      let activated: () => void = () => undefined;
+      nativeShare.addListener.and.callFake(async (_event, listener) => {
+        activated = listener as () => void;
+        return { remove: async () => undefined };
+      });
+      await service.init();
+
+      activated();
+      await settle();
+      await settle();
+      expect(nativeShare.consumePendingShares).not.toHaveBeenCalled();
+      expect(nativeShare.completePendingShares).not.toHaveBeenCalled();
+
+      userId.set('user123');
+      await settle();
+      await settle();
+      expect(nativeShare.completePendingShares).toHaveBeenCalledOnceWith({ ids: ['old'] });
+      expect(notifications.info.calls.allArgs().map(([message]) => message)).toEqual(['import.shareExpired']);
+    });
+
     it('opens the wizard where a claimable share waits beside an expired one, and leaves both to its drain', async () => {
       containerOf(sidecarFile(), stale('old'));
       userId.set('user123');
@@ -562,7 +660,64 @@ describe('ShareIntakeService', () => {
       });
 
       expect(await service.holdPending()).toBe(0);
-      expect(nativeShare.completePendingShares).not.toHaveBeenCalled();
+      expect(nativeShare.completePendingShares).toHaveBeenCalledOnceWith({ ids: ['e1'] });
+      expect(service.takeExpired()).withContext('for the review to say').toBe(1);
+    });
+
+    describe('while a review holds a share', () => {
+      let held: number | null;
+
+      beforeEach(() => {
+        held = null;
+        let now = Date.now();
+        stash.claimClock.and.callFake(() => held ?? (now += 1));
+        stash.holdClaimWindow.and.callFake(() => { held ??= now; });
+        stash.releaseClaimWindow.and.callFake(() => { held = null; });
+        userId.set('user123');
+      });
+
+      /** One activation of the app: the count that opens the wizard, then the wizard's own. */
+      async function activate(): Promise<number> {
+        await service.openIfPending();
+        return service.holdPending();
+      }
+
+      it('reads no file at a second activation, by either count', async () => {
+        containerOf(sidecarFile(), stale('old'));
+        expect(await activate()).toBe(1);
+        nativeShare.consumePendingShares.calls.reset();
+        router.navigate.calls.reset();
+
+        expect(await activate()).toBe(1);
+
+        expect(nativeShare.consumePendingShares).not.toHaveBeenCalled();
+        expect(router.navigate).withContext('the wizard is still sent the share').toHaveBeenCalledTimes(1);
+      });
+
+      it('reads the files again for a further share', async () => {
+        containerOf(sidecarFile());
+        await activate();
+        nativeShare.consumePendingShares.calls.reset();
+        containerOf(sidecarFile(), sidecarFile({ id: 'e2' }));
+
+        expect(await activate()).toBe(2);
+
+        expect(nativeShare.consumePendingShares).toHaveBeenCalledTimes(1);
+      });
+
+      it('reads the files again once the held ones were taken, or cleared', async () => {
+        for (const empty of [() => service.consumeAll(), () => service.clearAll()]) {
+          containerOf(sidecarFile());
+          held = Date.now();
+          await activate();
+          const clock = held;
+          await empty();
+          held = clock;
+          containerOf(stale('old'));
+
+          expect(await service.holdPending()).toBe(0);
+        }
+      });
     });
 
     it('reads no file off the device when the container is empty', async () => {
@@ -664,7 +819,7 @@ describe('ShareIntakeService over a real router', () => {
   });
 });
 
-/** The wizard as far as a lost share goes: it says the sentence for its flags and takes them off the address. */
+/** The wizard as far as a lost share goes: it says the sentence for its flags or for the note, and takes the flags off the address. */
 @Component({
   selector: 'app-share-wizard-stub',
   standalone: true,
@@ -676,8 +831,9 @@ class StubWizard implements OnInit {
   private notifications = inject(NotificationService);
 
   ngOnInit(): void {
+    if (this.router.url.includes('error=1') || lostShareNoted()) this.notifications.error('import.shareLost');
+    clearLostShareNote();
     if (!this.router.url.includes('source=share')) return;
-    if (this.router.url.includes('error=1')) this.notifications.error('import.shareLost');
     void this.router.navigate(['/import/file'], { replaceUrl: true });
   }
 }
@@ -917,6 +1073,86 @@ describe('ShareIntakeService after a lost share was turned away, over the real g
 
     expect(router.url).toBe('/import/file');
     await expectSaidOnceAndNoMore();
+  });
+
+  it('says it once where an earlier share opens the wizard in place of the arrival, signed in and unlocked', async () => {
+    isLoading.set(true);
+    stash.count.and.resolveTo(1);
+    signIn(false);
+    await load(LOST);
+    expect(router.url).withContext('the arrival, still held').toBe('/');
+
+    isLoading.set(false);
+    await settle();
+
+    expect(router.url).toBe('/import/file');
+    await expectSaidOnceAndNoMore();
+  });
+
+  it('says it once where an earlier share is counted as the wizard takes the flags off the address', async () => {
+    let answer: (count: number) => void = () => undefined;
+    stash.count.and.returnValue(new Promise<number>(resolve => { answer = resolve; }));
+    signIn(false);
+    notifications.error.and.callFake(() => answer(1));
+    await load(LOST);
+
+    expect(router.url).withContext('sent there again, for the earlier share').toBe('/import/file?source=share');
+    await expectSaidOnceAndNoMore();
+  });
+
+  it('says nothing to a second account that signs in after the one whose share was lost', async () => {
+    stash.takeExpired.and.returnValues(1, 0);
+    signIn(true);
+    await load(LOST);
+    expect(router.url).toBe('/lock');
+
+    user.set(null);
+    await router.navigateByUrl('/login');
+    await settle();
+    user.set({ id: 'second-reader', preferences: { enableAppLock: false } });
+    TestBed.tick();
+    await router.navigateByUrl('/dashboard');
+    await settle();
+
+    expect(router.url).toBe('/dashboard');
+    expect(said()).toEqual([]);
+    expect(notifications.info).not.toHaveBeenCalled();
+  });
+
+  it('leaves the page an ordinary relock covers under the lock screen, where Back reaches it and the unlock opens it', async () => {
+    signIn(true);
+    const lock = TestBed.inject(AppLockService);
+    await lock.unlockWithPin(PIN);
+    await load('/dashboard');
+    await router.navigateByUrl('/budgets');
+    await settle();
+    lock.lockNow();
+    await settle();
+    expect(router.url).toBe('/lock');
+
+    location.back();
+    await settle();
+
+    expect(router.url).toBe('/lock');
+    await unlock();
+    expect(router.url).toBe('/budgets');
+  });
+
+  it('leaves a noted lost share and an expired one to the wizard where that is the first page', async () => {
+    stash.takeExpired.and.returnValues(1, 0);
+    await load(LOST);
+    signIn(false);
+    await settle();
+    let noted = false;
+    notifications.error.and.callFake(() => { noted = lostShareNoted(); });
+
+    await router.navigateByUrl('/import/file');
+    await settle();
+
+    expect(noted).withContext('the note, as the wizard speaks').toBeTrue();
+    expect(said()).toEqual(['import.shareLost']);
+    expect(notifications.info).not.toHaveBeenCalled();
+    expect(TestBed.inject(ShareIntakeService).takeExpired()).withContext('still there for the wizard').toBe(1);
   });
 
   it('keeps an expired share unsaid on the lock screen, and says it after the unlock joined to the lost one', async () => {
