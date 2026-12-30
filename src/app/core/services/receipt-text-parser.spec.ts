@@ -1814,6 +1814,27 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
+    it('reads a mark past the invisible marks that set the direction of a right-to-left text', () => {
+      for (const line of [
+        'סה"כ\u200F-₪500.00',
+        'סה"כ-\u200E₪500.00',
+        'סה"כ-₪\u200F500.00',
+        '\u2067סה"כ\u2069-₪500.00',
+        'المجموع\u061C-₪500.00',
+      ]) {
+        expect(parseReceiptOcrText(`זיכוי\n${line}`)).withContext(JSON.stringify(line)).toEqual(reading(500, 'debit', 0.3));
+      }
+      expect(parseReceiptOcrText('זיכוי\nסה"כ \u200E-₪500.00')).toEqual(reading(500, 'credit', 0.5));
+      expect(parseReceiptOcrText('\u200Fחנות\n15/01/\u200F2026\nסה"כ ₪45.00')).toEqual(
+        jasmine.objectContaining({ merchant: 'חנות', amount: 45, dateConfidence: 0.9 }),
+      );
+    });
+
+    it('reads no mark from a Hebrew maqaf in place of the minus, or a minus after an Arabic vowel mark, the known gap', () => {
+      expect(parseReceiptOcrText('זיכוי\nסה"כ\u05BE₪500.00')).toEqual(reading(500, 'debit', 0));
+      expect(parseReceiptOcrText('استرداد\nالمجموع\u064F-$500.00')).toEqual(reading(500, 'debit', 0));
+    });
+
     it('takes a discount printed with a minus glued to a Thai label off the total it leaves', () => {
       expect(parseReceiptOcrText('ร้าน\nกาแฟ ฿100.00\nส่วนลด-฿20.00\nรวม ฿80.00')).toEqual(
         jasmine.objectContaining({ amount: 80, amountConfidence: 0.6, direction: 'debit', directionConfidence: 0 }),
