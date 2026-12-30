@@ -1171,19 +1171,31 @@ function groupedInParens(line: string, marker: string): RegExpExecArray[] {
  * as money outside them. (2 150,00 €) may be a count and a price as well, and
  * what two or more at 150.00 come to is always less than the 2,150 the two make
  * read as one, so a total under that figure tells the two prints apart. A
- * figure is one where some other that is not negative is as large, or where
- * those printed before it, negative or not, come to it, as a refund's items
- * come to its total. That they come to more says nothing: a total and its items
- * do over a balance (Tea 600.00, Cake 500.00, Total 1,100.00, Balance (2 050,00
- * €)), and where one of them is what the others come to, it is that total.
- * Where every other is negative, or none is printed, nothing says it is two.
+ * figure is one where some other that is neither negative nor a labelled aside
+ * is as large, or where those printed before it, negative or not, come to it
+ * and no figure that is not negative is printed after it, as a refund's items
+ * come to its total. A figure after it may be the total, and the one in
+ * parentheses the subtotal or the regular price it was reduced from (Table
+ * 600.00, Chair 450.00, Regular (1 050,00 €), Total 990.00). That they come to
+ * more says nothing: a total and its items do over a balance (Tea 600.00, Cake
+ * 500.00, Total 1,100.00, Balance (2 050,00 €)), and where one of them is what
+ * the others come to, it is that total. Where every other is negative, or none
+ * is printed, nothing says it is two but its last group printed again: a count
+ * of one before its price (Hotel (1 250,00 €) over VISA -250.00). A mark a
+ * purchase's own total prints as well does not make a figure negative here.
  * Outside figures are those a sign or the code touches and those written like
  * money. One of the second kind that is larger, with no mark of its own, says
  * it is two: the figure in parentheses would outrank it by its mark alone (Tea
  * (2 150 KRW) 300, Cake 9,200, Total 9,500).
  */
-function isOneFigure(lines: string[], marker: string): (value: number, row: number, at: number) => boolean {
+function isOneFigure(
+  lines: string[],
+  marker: string,
+): (value: number, lastGroup: number, row: number, at: number) => boolean {
+  let opening = '';
   const outside = lines.flatMap((line, row) => {
+    const opened = opening;
+    opening = UNCLOSED_OPEN.exec(line)?.[0] ?? '';
     const grouped = groupedInParens(line, marker);
     const figures: PlacedFigure[] = [...line.matchAll(NUMBER_TOKEN)].map(match => ({
       candidate: { token: match[0] },
@@ -1196,12 +1208,14 @@ function isOneFigure(lines: string[], marker: string): (value: number, row: numb
       if (!(marked || isMoneyShaped(token)) || grouped.some(whole => start >= whole.index && start < endOf(whole))) {
         return [];
       }
-      const credit = creditMark(line.slice(0, start), token, line.slice(end), marker) !== undefined;
-      return [{ row, start, value: toAmount(token) ?? 0, marked, credit }];
+      const negative = creditMark(line.slice(0, start), token, line.slice(end), marker) === 'clear';
+      const aside = !negative && isAside(line.slice(0, start), line.slice(end), marker, opened);
+      return [{ row, start, value: toAmount(token) ?? 0, marked, negative, aside }];
     });
   });
-  const positive = outside.filter(figure => !figure.credit);
-  return (value, row, at) => {
+  const positive = outside.filter(figure => !figure.negative);
+  return (value, lastGroup, row, at) => {
+    const same = (one: number, other: number) => Math.abs(one - other) <= TENDER_SUM_TOLERANCE;
     if (positive.some(figure => !figure.marked && figure.value > value + TENDER_SUM_TOLERANCE)) {
       return false;
     }
@@ -1209,11 +1223,12 @@ function isOneFigure(lines: string[], marker: string): (value: number, row: numb
       .filter(figure => figure.row < row || (figure.row === row && figure.start < at))
       .map(figure => figure.value);
     const sum = before.reduce((total, figure) => total + figure, 0);
-    const holdsTotal = Math.abs(sum - 2 * Math.max(0, ...before)) <= TENDER_SUM_TOLERANCE;
+    const holdsTotal = same(sum, 2 * Math.max(0, ...before));
+    const isLast = !positive.some(figure => figure.row > row || (figure.row === row && figure.start > at));
     return (
-      positive.length === 0 ||
-      (!holdsTotal && Math.abs(value - sum) <= TENDER_SUM_TOLERANCE) ||
-      positive.some(figure => value <= figure.value + TENDER_SUM_TOLERANCE)
+      (positive.length === 0 && !outside.some(figure => same(figure.value, lastGroup))) ||
+      (isLast && !holdsTotal && same(value, sum)) ||
+      positive.some(figure => !figure.aside && value <= figure.value + TENDER_SUM_TOLERANCE)
     );
   };
 }
@@ -1225,8 +1240,14 @@ function isOneFigure(lines: string[], marker: string): (value: number, row: numb
  * a sign, the receipt's code nor cents, (2 500) stays two numbers, and so does
  * a figure `isOne` turns down (`isOneFigure`).
  */
-function numbersOn(line: string, marker: string, isOne: (value: number, at: number) => boolean): RegExpExecArray[] {
-  const grouped = groupedInParens(line, marker).filter(match => isOne(toAmount(match[0]) ?? 0, match.index));
+function numbersOn(
+  line: string,
+  marker: string,
+  isOne: (value: number, lastGroup: number, at: number) => boolean,
+): RegExpExecArray[] {
+  const grouped = groupedInParens(line, marker).filter(match =>
+    isOne(toAmount(match[0]) ?? 0, toAmount(match[0].slice(match[0].lastIndexOf(' '))) ?? 0, match.index),
+  );
   const others = [...line.matchAll(NUMBER_TOKEN)].filter(
     match => !grouped.some(whole => match.index >= whole.index && match.index < endOf(whole)),
   );
@@ -1240,7 +1261,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
   for (const [row, line] of lines.entries()) {
     const printed = CURRENCY_SIGN.test(line) || (marker !== '' && line.includes(marker));
     const figures: PrintedFigure[] = [];
-    for (const match of numbersOn(line, marker, (value, at) => oneFigure(value, row, at))) {
+    for (const match of numbersOn(line, marker, (value, lastGroup, at) => oneFigure(value, lastGroup, row, at))) {
       const value = toAmount(match[0]);
       if (value === undefined || value <= 0) {
         continue;

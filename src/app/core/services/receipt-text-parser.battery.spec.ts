@@ -406,7 +406,9 @@ const ISSUE_701: readonly Row[] = [
  * #701 look for as the total itself, from C234: a regular price a dash joins
  * to its word inside parentheses (C234). C235 and C236 print the total in a
  * way a refund does too, and negative on the card line. C237 to C239 print
- * such a total, or such an item, about a discount.
+ * such a total, or such an item, about a discount. C240 to C242 print a figure
+ * grouped with plain spaces: what the items come to over a reduced total, a
+ * balance under a total with its code, and a count of one before its price.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -415,6 +417,9 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C237', 'ร้าน\nกาแฟ ฿67.00\nส่วนลด -฿9.00\nรวม-฿58.00', 'purchase', 58, '58 0.6 discount debit 0.3', '='],
   ['C238', 'ร้าน\nกาแฟ-฿67.00\nส่วนลด -฿9.00\nรวม ฿58.00', 'purchase', 58, '58 0.6 discount debit 0', '='],
   ['C239', 'REFUND\nTea 33.00 EUR\nCake 0.95 EUR\nCoupon -8.48 EUR\nTotal (25.47 EUR)\nVISA -25.47 EUR', 'refund', 25.47, '25.47 0.6 discount debit 0.3', '='],
+  ['C240', 'Laden\nTisch 600,00 €\nStuhl 450,00 €\nRegulär (1 050,00 €)\nSumme 990,00 €', 'purchase', 990, '990 0.8 debit 0', '='],
+  ['C241', 'Laden\nSumme (500,00 EUR)\nGuthaben (2 050,00 €)', 'purchase', 500, '500 0.8 debit 0.3', '='],
+  ['C242', 'Laden\nHotel (1 250,00 €)\nVISA -250,00 €', 'purchase', 250, '250 0.8 debit 0.3', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */

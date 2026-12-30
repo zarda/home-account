@@ -2042,12 +2042,35 @@ describe('parseReceiptOcrText', () => {
         ['Shop\nTotal 250,00 € (10 200 ₴)', 250, 0.8],
         ['Laden\nWein (6 250 €) 250 €\nSumme 250 €', 250, 0.8],
         ['Shop\nTickets (3 150.00) 450.00\nTotal 450.00', 450, 0.5],
+        ['Laden\nTisch 600,00 €\nStuhl 450,00 €\nRegulär (1 050,00 €)\nSumme 990,00 €', 990, 0.8],
+        ['Boutique\nVeste 700,00 €\nRobe 500,00 €\nPrix normal (1 200,00 €)\nTotal 960,00 €', 960, 0.8],
       ];
       for (const [text, amount, grade] of cases) {
         expect(parseReceiptOcrText(text))
           .withContext(text)
           .toEqual(jasmine.objectContaining({ amount, amountConfidence: grade, direction: 'debit', directionConfidence: 0 }));
       }
+    });
+
+    it('reads the total beside a larger figure grouped with plain spaces in parentheses where the total stands in a print a refund shares, and asks about its type', () => {
+      for (const text of [
+        'Laden\nSumme (500,00 EUR)\nGuthaben (2 050,00 €)',
+        'Laden\nStatt (2 050,00 €)\nSumme ( 500,00 € )',
+      ]) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(500, 'debit', 0.3));
+      }
+    });
+
+    it('takes no labelled aside for proof that a smaller figure grouped with plain spaces in parentheses is one: the total is read, flagged', () => {
+      const text = 'Shop\nTea (Reg 3.000,00 €) 1.500,00 €\nTotal 1.500,00 €\nBalance (2 189,45 €)';
+      expect(parseReceiptOcrText(text)).toEqual(
+        jasmine.objectContaining({ amount: 1500, amountConfidence: 0.6, amountDemotion: 'aside', direction: 'debit' }),
+      );
+    });
+
+    it('reads a count of one and its price of three digits apart in parentheses where the card line prints that price negative, and asks about the type', () => {
+      expect(parseReceiptOcrText('Laden\nHotel (1 250,00 €)\nVISA -250,00 €')).toEqual(reading(250, 'debit', 0.3));
+      expect(parseReceiptOcrText('REFUND\nTotal (1 250,00 €)\nVISA -1.250,00 €')).toEqual(reading(1250, 'credit', 0.5));
     });
 
     it('reads one of two equal items over a refund total grouped with plain spaces, which an item and its total look the same as, the known gap', () => {
