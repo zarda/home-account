@@ -56,23 +56,25 @@ export interface ParsedReceiptText {
   amountDemotion?: 'tender' | 'aside' | 'count' | 'discount' | 'unmarked';
   /**
    * Which way the winning total moved, read from typography alone: 'credit'
-   * when every copy of that figure carries a negative mark and nothing argues
-   * with them, 'debit' otherwise. The copies are the figures of its value the
-   * receipt prints as money when the total was read as money, and every
-   * figure of its value when it was read from the plain numbers. A count that
-   * might have been the total carries no mark, and keeps the reading a debit
-   * where it shares a line with a copy (Total 12 Tax -$0.96) or stands where a
-   * total does (Coupon -$3.00 over Tax $1.00 Total 12). A mark on any other
-   * figure — a discount, a coupon, the change — says nothing about the total.
+   * when every copy of that figure carries a negative mark no purchase's own
+   * total prints and nothing argues with them, 'debit' otherwise. The copies
+   * are the figures of its value the receipt prints as money when the total was
+   * read as money, and every figure of its value when it was read from the
+   * plain numbers. A count that might have been the total carries no mark, and
+   * keeps the reading a debit where it shares a line with a copy (Total 12 Tax
+   * -$0.96) or stands where a total does (Coupon -$3.00 over Tax $1.00 Total
+   * 12). A mark on any other figure — a discount, a coupon, the change — says nothing about the total.
    */
   direction: 'credit' | 'debit';
   /**
    * 0–1, and always under the bar that sends a field for review, because a
    * mark is typography rather than a word saying so: 0.5 for a credit; 0.3
    * when the same figure is printed both marked and unmarked, or marked where
-   * a count might have been the total, or when the figure read is a labelled
-   * aside or the reading passed one, or when the cash-tendered rule read past
-   * a figure printed negative, where `direction` stays 'debit';
+   * a count might have been the total, or with a mark a purchase prints its
+   * own total with as well (a dash that joins a label to its figure, the
+   * receipt's code or a space inside the parentheses), or when the figure read
+   * is a labelled aside or the reading passed one, or when the cash-tendered
+   * rule read past a figure printed negative, where `direction` stays 'debit';
    * 0 when nothing marks it, the purchase every receipt is by default. It is
    * not folded into the combined `confidence`, so it moves no routing
    * decision.
@@ -428,7 +430,7 @@ interface AmountCandidate {
    * That mark is one a purchase prints its own total with as well: a dash that
    * joins a label to its figure (รวม-฿100.00), or parentheses that hold the
    * receipt's code or a space (Total (64.79 USD), Total ( $16.04 )). A total
-   * that no surer mark says is negative is asked about.
+   * printed so on any of its lines is asked about.
    */
   doubtful: boolean;
   /**
@@ -1639,9 +1641,11 @@ function countsThatMayBeTotal(
  * can repeat its total unmarked on the card line, and a sale can print its
  * tender line as a negative, so the copies have to agree: all marked is a
  * credit, a disagreement stays a purchase graded for a second look, and
- * nothing marked is the plain purchase. So does a total whose every mark is
- * one a purchase prints as well (`AmountCandidate.doubtful`). An ambiguous
- * total never becomes a credit.
+ * nothing marked is the plain purchase. So does a total with a copy whose mark
+ * is one a purchase prints as well (`AmountCandidate.doubtful`), however sure
+ * the others are: that copy may be the purchase's own total, and the sure one
+ * its tender line (Total (64.79 USD) over VISA -64.79 USD). An ambiguous total
+ * never becomes a credit.
  *
  * "As money" means a figure on a line that prints a currency mark, or one
  * written like money, whatever its line's money made of it: a size on a
@@ -1673,7 +1677,7 @@ function readDirection(
     rival => rival.mayBeTotal || copies.some(copy => copy.row === rival.row),
   );
   const marked = copies.filter(c => c.credit).length;
-  if (marked === copies.length && !rivalled && copies.some(c => !c.doubtful)) {
+  if (marked === copies.length && !rivalled && copies.every(c => !c.doubtful)) {
     return { direction: 'credit', directionConfidence: CREDIT_MARK_GRADE };
   }
   return { direction: 'debit', directionConfidence: marked > 0 ? TWINNED_MARK_GRADE : 0 };

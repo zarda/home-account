@@ -2382,6 +2382,21 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('Shop\nTOTAL 14 Card -$14')).toEqual(reading(14, 'debit', 0.3));
       });
 
+      it('asks about the type of a total in a print a purchase shares whose card line prints it negative, a purchase and a refund alike', () => {
+        for (const text of [
+          'Shop\nTotal (USD 64.79)\nVISA -64.79 USD',
+          'Shop\nTotal ( $64.79 )\nCard -$64.79',
+          'Laden\nSumme (64,79 EUR)\nEC-Karte -64,79 EUR',
+          'ร้าน\nรวม-฿64.79\nบัตร -฿64.79',
+          'חנות\nסה"כ-₪64.79\nכרטיס -₪64.79',
+          'दुकान\nकुल-₹64.79\nकार्ड -₹64.79',
+          'متجر\nالمجموع-$64.79\nبطاقة -$64.79',
+          'REFUND\nTotal (64.79 USD)\nVISA -64.79 USD',
+        ]) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(64.79, 'debit', 0.3));
+        }
+      });
+
       it("keeps a purchase twinned when a count of its total's value shares a line with money", () => {
         expect(parseReceiptOcrText('Shop\nCard -$14\nTOTAL 14 Tax $1.04')).toEqual(
           reading(14, 'debit', 0.3),
