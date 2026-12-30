@@ -108,9 +108,11 @@ export class ShareIntakeService {
   /** The native ids already counted as expired: two reads can meet one file before either completes it. */
   private expiredIds = new Set<string>();
   /**
-   * What the native container held when its files were last read, and the
+   * How many files the native container gave when it was last read, and the
    * claim clock they were read by. While a review stops that clock the answer
-   * cannot change until the container does.
+   * cannot change until the container does. The files are counted and not the
+   * listing before them, since the read itself removes an entry it cannot
+   * make out.
    */
   private counted: { total: number; clock: number; waiting: number } | null = null;
   /** Drains still reading the source, each of which says what it finds expired. */
@@ -242,7 +244,7 @@ export class ShareIntakeService {
     if (waiting === 0) {
       await this.completeNative(files, []);
     } else {
-      this.counted = { total, clock, waiting };
+      this.counted = { total: files.length, clock, waiting };
     }
     return waiting;
   }

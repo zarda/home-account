@@ -705,6 +705,18 @@ describe('ShareIntakeService', () => {
         expect(nativeShare.consumePendingShares).toHaveBeenCalledTimes(1);
       });
 
+      it('reads the files again for a further share that brings the count back to what it was before the last read swept a broken entry', async () => {
+        nativeShare.checkPendingShares.and.resolveTo({ count: 2 });
+        nativeShare.consumePendingShares.and.resolveTo({ files: [sidecarFile()] });
+        expect(await service.holdPending()).toBe(1);
+        nativeShare.consumePendingShares.calls.reset();
+        containerOf(sidecarFile(), sidecarFile({ id: 'e2' }));
+
+        expect(await service.holdPending()).toBe(2);
+
+        expect(nativeShare.consumePendingShares).toHaveBeenCalledTimes(1);
+      });
+
       it('reads the files again once the held ones were taken, or cleared', async () => {
         for (const empty of [() => service.consumeAll(), () => service.clearAll()]) {
           containerOf(sidecarFile());
