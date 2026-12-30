@@ -2227,6 +2227,67 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
   );
 
   it(
+    'an on-device scan of a refund slip whose total groups its digits with a plain space in accounting parentheses reaches the review card as income for the whole figure, with its type flagged and its amount not',
+    async () => {
+      const { rows, fixture } = await reviewOnDevice(
+        'REFUND\n2026-01-15\nCoat 734,56 €\nBoots 500,00 €\nTotal (1 234,56 €)',
+        'refund-grouped.jpg'
+      );
+      const host = fixture.nativeElement as HTMLElement;
+      const t = TestBed.inject(TranslationService);
+      expect(fixture.componentInstance.stepper.selectedIndex).toBe(2);
+      expect(host.querySelectorAll('.transaction-card').length).toBe(1);
+
+      expect(host.querySelector('.amount-text')?.textContent?.trim())
+        .withContext('the figure the card shows, whole and led by an income sign').toMatch(/^\+\D*1,?234\.56$/);
+      expect(host.querySelector('.amount-section .verify-flag'))
+        .withContext('the amount was read off the print').toBeNull();
+
+      const toggle = host.querySelector('.type-toggle');
+      expect(toggle?.classList.contains('income')).withContext('the toggle stands on income').toBeTrue();
+      expect(toggle?.textContent).toContain(t.t('common.income'));
+      expect(toggle?.querySelector('.verify-flag'))
+        .withContext('the parentheses are no measurement, so the type is asked about').not.toBeNull();
+      expect(toggle?.getAttribute('aria-label')?.startsWith(t.t('import.verifyType')))
+        .withContext("the toggle is named by the flag's sentence first").toBeTrue();
+
+      expect(rows[0].fieldConfidence).toEqual({ amount: 0.8, date: 0.9, type: 0.5 });
+
+      await leaveReview(fixture);
+    },
+    30000
+  );
+
+  it(
+    "an on-device scan of a refund slip whose total stands in parentheses with the receipt's own currency code reaches the review card as an expense, with its type flagged and asked about",
+    async () => {
+      const { rows, fixture } = await reviewOnDevice('REFUND\n2026-01-15\nTotal (16.04 EUR)', 'refund-code.jpg');
+      const host = fixture.nativeElement as HTMLElement;
+      const t = TestBed.inject(TranslationService);
+      expect(fixture.componentInstance.stepper.selectedIndex).toBe(2);
+      expect(host.querySelectorAll('.transaction-card').length).toBe(1);
+
+      expect(host.querySelector('.amount-text')?.textContent?.trim())
+        .withContext('the figure the card shows, led by a spending sign').toMatch(/^-\D*16\.04$/);
+      expect(host.querySelector('.amount-section .verify-flag'))
+        .withContext('the amount was read off the print').toBeNull();
+
+      const toggle = host.querySelector('.type-toggle');
+      expect(toggle?.classList.contains('expense'))
+        .withContext('a purchase prints the same, so the row is filed as one').toBeTrue();
+      expect(toggle?.querySelector('.verify-flag'))
+        .withContext('the spending is not silent: its type is asked about').not.toBeNull();
+      expect(toggle?.getAttribute('aria-label')?.startsWith(t.t('import.verifyType')))
+        .withContext("the toggle is named by the flag's sentence first").toBeTrue();
+
+      expect(rows[0].fieldConfidence).toEqual({ amount: 0.8, date: 0.9, type: 0.3 });
+
+      await leaveReview(fixture);
+    },
+    30000
+  );
+
+  it(
     'an on-device scan whose date is printed before a time of hours and minutes reaches the review card on the day printed, 15 January 2026',
     async () => {
       const { rows, fixture } = await reviewOnDevice('Harbour Supplies\n01/15/2026 10:15\nTotal: $12.50');
