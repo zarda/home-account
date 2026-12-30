@@ -1,6 +1,6 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ErrorHandler, Injector, OnDestroy, OnInit, ViewChild, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ErrorHandler, Injector, OnDestroy, OnInit, ViewChild, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { concatMap, filter, from, tap } from 'rxjs';
+import { Subject, concatMap, filter, from, map, merge, take, tap } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { MatStepperModule, MatStepper } from '@angular/material/stepper';
@@ -80,6 +80,14 @@ interface HandOffState {
 }
 
 type HandOff = HandOffState & { importResult: ImportResult };
+
+/** One turn at the share source: what its failure to be read may still say. */
+interface ShareDrain {
+  /** The arrival's `error=1` has already said that files were lost. */
+  lostSaid: boolean;
+  /** Nobody is known to have shared, so a source that cannot be read is no lost share. */
+  plain: boolean;
+}
 
 @Component({
   selector: 'app-import-wizard',
@@ -187,7 +195,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private waitingHandOffs: HandOff[] = [];
   /** The review `ngOnInit` read is not on the step yet: `ngAfterViewInit` puts it there a task later. */
-  private firstHandOffSettling = false;
+  private firstHandOffSettling = signal(false);
   /** The warnings behind the rows on the review step, as `showReviewNotices` last took them. */
   private reviewWarnings: readonly ImportWarning[] = [];
   /**
@@ -324,6 +332,18 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * empty the rows the run had appended: Process waits on it as on a run.
    */
   shareDraining = signal(false);
+  /** The upload step is the one shown, as the stepper last reported. */
+  atUpload = signal(true);
+  /**
+   * A share arrived while the wizard could not take it and waits at its
+   * source. Raised before the source is counted, so a wizard that closes
+   * during the count still answers for it, and lowered where nothing waits.
+   */
+  private shareDeferred = signal(false);
+  /** How many waiting shares the last notice spoke for, so an arrival of the same ones says nothing. */
+  private sharesSaidWaiting = 0;
+  /** The turns at the share source that no address asks for: a plain visit's, and a deferred share's. */
+  private drainRequests = new Subject<ShareDrain>();
   isImporting = signal(false);
   /**
    * Re-checks still waiting on their stored-history read. Import waits on
@@ -399,6 +419,25 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.queuedOfflineCount() === 0 &&
     this.selectedFiles().length > 0
   );
+  /**
+   * A share cannot be taken now: taking one empties the rows, so it waits
+   * for a review, for the run or the write that leads to one or out of it,
+   * and for a handed-over review not on its step yet.
+   */
+  private shareHeldOff = computed(() =>
+    this.firstHandOffSettling() || this.isImporting() || this.processingBusy()
+    || this.extractedTransactions().length > 0
+  );
+  /**
+   * Takes a deferred share once nothing holds it off and the reader is at
+   * the upload step: a re-pick emptied the review, or a run ended with no
+   * rows. The card such a run leaves on the next step stands until the
+   * reader has left it.
+   */
+  private takeDeferredShare = effect(() => {
+    if (!this.shareDeferred() || !this.atUpload() || this.shareHeldOff()) return;
+    untracked(() => this.drainRequests.next({ lostSaid: false, plain: false }));
+  });
   /**
    * Selected receipt rows still owing a date answer. "Today" is read at
    * recompute time, so a review left open across midnight is judged
@@ -544,6 +583,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   /**
    * Opens the categories read the category selector needs. That read stays
    * open while its listener lives, so it must not outlive the wizard.
+   *
+   * Every turn at the share source goes through the one queue here, so no
+   * two read it at once: a share's arrival, a plain visit's one turn, and a
+   * deferred share's. A visit that opens on a handed-over review takes none.
    */
   ngOnInit(): void {
     this.categoryService.loadCategories()
@@ -554,7 +597,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     const state = history.state as HandOffState | undefined;
 
     if (state?.importResult && state?.fromCamera) {
-      this.firstHandOffSettling = true;
+      this.firstHandOffSettling.set(true);
       this.holdHandOff({ ...state, importResult: state.importResult });
     }
 
@@ -563,17 +606,22 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(() => this.onNavigationEnd());
 
-    this.route.queryParamMap.pipe(
+    const plainVisit = this.route.snapshot.queryParamMap.get('source') !== 'share' && !this.firstHandOffSettling();
+    const arrivals = this.route.queryParamMap.pipe(
       filter(p => p.get('source') === 'share'),
       tap(p => {
         if (p.get('error') === '1') this.notifications.error(this.t('import.shareLost'));
         this.stripShareParams();
       }),
-      concatMap(p => from(
-        this.consumeSharedFiles(p.get('error') === '1').catch((error: unknown) => this.errorHandler.handleError(error))
+      map((p): ShareDrain => ({ lostSaid: p.get('error') === '1', plain: false }))
+    );
+    merge(arrivals, this.drainRequests).pipe(
+      concatMap(drain => from(
+        this.consumeSharedFiles(drain).catch((error: unknown) => this.errorHandler.handleError(error))
       )),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe();
+    if (plainVisit) this.drainRequests.next({ lostSaid: false, plain: true });
   }
 
   /**
@@ -589,28 +637,70 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  private async consumeSharedFiles(lostAlreadySaid: boolean): Promise<void> {
-    if (this.isImporting() || this.processingBusy() || this.extractedTransactions().length > 0) return;
+  private async consumeSharedFiles(drain: ShareDrain): Promise<void> {
+    if (this.shareHeldOff()) {
+      await this.deferShare(drain.lostSaid);
+      return;
+    }
     this.shareDraining.set(true);
     try {
-      await this.drainShares(lostAlreadySaid);
+      await this.drainShares(drain);
     } finally {
       this.shareDraining.set(false);
       this.takeWaitingHandOffs();
     }
   }
 
-  private async drainShares(lostAlreadySaid: boolean): Promise<void> {
+  /**
+   * Leaves a share at its source and says that it waits, once: the app sends
+   * the same share again at every activation on iOS, and only a further one
+   * is said again. Nothing is said where nothing waits, nor over a page the
+   * reader has moved on to, nor once the wizard is free, since the share is
+   * then taken at the next turn. A lost share's sentence is joined to this
+   * one, which would otherwise take it off the screen.
+   */
+  private async deferShare(lostSaid: boolean): Promise<void> {
+    this.shareDeferred.set(true);
+    let waiting: number;
+    try {
+      waiting = await this.shareIntake.holdPending();
+    } catch (error) {
+      swallowed(error, 'a source that cannot be counted is not said to hold anything, and is read once the wizard is free');
+      return;
+    }
+    if (waiting === 0) this.shareDeferred.set(false);
+    const further = waiting > this.sharesSaidWaiting;
+    this.sharesSaidWaiting = Math.min(this.sharesSaidWaiting, waiting);
+    if (!further || this.destroyRef.destroyed || !this.shareHeldOff()) return;
+    this.sharesSaidWaiting = waiting;
+    if (lostSaid) {
+      this.raiseRoundNotice('error', [this.t('import.shareLost'), this.t('import.shareWaiting')]);
+    } else {
+      this.raiseRoundNotice('info', [this.t('import.shareWaiting')]);
+    }
+  }
+
+  /** Nothing is deferred any more: the source was read, or could not be. */
+  private endDeferral(): void {
+    this.shareDeferred.set(false);
+    this.sharesSaidWaiting = 0;
+  }
+
+  private async drainShares({ lostSaid, plain }: ShareDrain): Promise<void> {
     let accepted: File[];
     let refused: RefusedShare[];
     try {
       ({ accepted, refused } = await this.shareIntake.consumeAll());
-    } catch {
-      if (!lostAlreadySaid) {
+    } catch (error) {
+      this.endDeferral();
+      if (plain) {
+        swallowed(error, 'a plain visit was promised no share, so a source it cannot read is nothing lost');
+      } else if (!lostSaid) {
         this.notifications.error(this.t('import.shareLost'));
       }
       return;
     }
+    this.endDeferral();
     if (accepted.length === 0 && refused.length === 0) return;
     const zone = this.dropzone();
     if (!zone) {
@@ -629,7 +719,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
           this.stepper.selectedIndex = 2;
         }
         this.scrollShellToTop();
-        this.firstHandOffSettling = false;
+        this.firstHandOffSettling.set(false);
         this.takeWaitingHandOffs();
       });
     }
@@ -705,7 +795,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   private takeWaitingHandOffs(): void {
     if (
-      this.destroyRef.destroyed || this.firstHandOffSettling || this.runInFlight() || this.isImporting()
+      this.destroyRef.destroyed || this.firstHandOffSettling() || this.runInFlight() || this.isImporting()
       || this.shareDraining()
     ) return;
     for (const handOff of this.waitingHandOffs.splice(0)) {
@@ -951,8 +1041,18 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     document.querySelector('.main-container')?.scrollTo({ top: 0 });
   }
 
+  /**
+   * A share still deferred outlives the wizard, whichever way the reader
+   * left: a fresh wizard opens on it once the navigation that closed this one
+   * has ended, and not before, since the two would replace each other.
+   */
   ngOnDestroy(): void {
     this.revokePreviews();
+    if (!this.shareDeferred()) return;
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      take(1)
+    ).subscribe(() => void this.shareIntake.openIfPending());
   }
 
   onFilesSelected(files: File[]): void {
@@ -1655,9 +1755,9 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * A confirm round's one notice: its parts joined, up for the tone's own
-   * duration and `NOTICE_MS_PER_EXTRA_SENTENCE` more for each sentence
-   * past the first, so the last is still on screen to be read. The sentences
+   * A confirm round's one notice, or a waiting share's: its parts joined, up
+   * for the tone's own duration and `NOTICE_MS_PER_EXTRA_SENTENCE` more for
+   * each sentence past the first, so the last is still on screen to be read. The sentences
    * are counted in the joined text rather than taken one a part, since a
    * part can carry two (`import.importPhotosFailed` does, in en and ja). An
    * empty part is no sentence and adds no time.

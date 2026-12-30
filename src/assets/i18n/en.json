@@ -1473,6 +1473,7 @@
     },
     "importSavedHistoryUnavailable": "Import finished, but the summary could not be loaded. See Import History for details.",
     "shareLost": "The shared files couldn't be received. Share them again to import them.",
+    "shareWaiting": "A shared file is waiting. It will be added after this import.",
     "scanJoined": {
       "one": "Added {{count}} row from the new scan to this review",
       "other": "Added {{count}} rows from the new scan to this review"

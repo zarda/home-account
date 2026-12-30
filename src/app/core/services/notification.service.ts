@@ -57,7 +57,7 @@ export const NOTIFICATION_DURATION_MS: Readonly<Record<NotificationTone, number>
 /**
  * How much longer a notice stays up for each sentence past its first, since a
  * tone's own duration is sized for one: the import wizard's notice for a
- * confirm round, the camera's for a queued capture while Auto-sync is off,
+ * confirm round and for a share that waits, the camera's for a queued capture while Auto-sync is off,
  * the offline queue's for a drained receipt whose type its reader doubted
  * and for one it could not import,
  * the AI settings page's for what a Sync Now sent, the security settings'
