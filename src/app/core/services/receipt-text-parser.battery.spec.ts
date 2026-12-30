@@ -418,7 +418,8 @@ const ISSUE_701: readonly Row[] = [
  * the cost of the cash rule on a refund: its register and store come to it.
  * C250 prints a bare total after a labelled tax, its discount under it and its
  * card line negative; split, the total stands alone on its line, and the item
- * is read, the known gap.
+ * is read, the known gap. C251 prints its total again after the cash and the
+ * change, a tax rate in parentheses before it.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -438,6 +439,7 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C248', 'REFUND\nTotal ( 16.04 EUR )', 'refund', 16.04, '16.04 0.8 debit 0.3', '='],
   ['C249', 'REFUND\nReg 4\nTotal -$20.00\nStore 16', 'refund', 20, '4 0.6 tender debit 0.3', '='],
   ['C250', '店\n緑茶 ¥585\n(内税 ¥14) 合計 275\n割引 -¥310\nカード -¥275', 'purchase', 275, '275 0.6 discount debit 0.3', '585 0.8 debit 0'],
+  ['C251', 'Laden\nSumme 10,00 €\nBar 50,00 €\nRückgeld 40,00 €\nBrutto (7%) 10,00 €', 'purchase', 10, '10 0.6 tender debit 0', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */

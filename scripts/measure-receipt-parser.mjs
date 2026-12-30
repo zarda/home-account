@@ -1904,6 +1904,34 @@ const CLASSES = {
       receipt(w, [`Register ${w.count(first)}`, `Total ${w.minus(total)}`, `Store ${w.count(second)}`], total),
     );
   },
+
+  /**
+   * A purchase paid in cash that prints its total again after the change, a tax
+   * rate or a count of its items in parentheses before it: Brutto (7%) 10,00 €
+   * under Rückgeld 40,00 €.
+   */
+  countedAfterCash(any) {
+    const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[1]]));
+    const money = value => w.currency.trailing(w.bare(value));
+    const total = w.chance(0.6) ? w.int(1, 12) : dateLikePrice(w);
+    const cash = w.noteOver(total);
+    const held = w.chance(0.5) ? `${w.count(w.of([5, 7, 19]))}%` : w.count(w.int(1, 12));
+    const lines = w.chance(0.4) ? [`${w.of(ITEMS)} ${money(total)}`] : [];
+    return dated(
+      receipt(
+        w,
+        [
+          ...lines,
+          `Total ${money(total)}`,
+          `Cash ${money(cash)}`,
+          `Change ${money(w.less(cash, total))}`,
+          `${w.of(['Brutto', 'Umsatz', 'Artikel'])} (${held}) ${money(total)}`,
+        ],
+        total,
+      ),
+      null,
+    );
+  },
 };
 
 /** Money in parentheses with the receipt's code and a space against one of them or both. */

@@ -1145,6 +1145,21 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
+      it('reads the total under a round cash and its change where the total is printed again after them, a tax rate or a count in parentheses before it', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Laden\nSumme 10,00 €\nBar 50,00 €\nRückgeld 40,00 €\nBrutto (7%) 10,00 €', 10],
+          ['Laden\nSumme 5,00 €\nBar 20,00 €\nRückgeld 15,00 €\nUmsatz (7%) 5,00 €', 5],
+          ['Laden\nSumme 5,00 €\nBar 20,00 €\nRückgeld 15,00 €\nArtikel (2) 5,00 €', 5],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'tender', dateConfidence: 0.3 }),
+            );
+        }
+      });
+
       it('leaves the price of an item after a count in parentheses to the date, flagged, where a saving with no mark and the total follow it', () => {
         expect(parseReceiptOcrText('Shop\nKaffee (2) 12,10 €\nYou saved 2,10 €\nTotal 10,00 €')).toEqual(
           jasmine.objectContaining({ amount: 10, amountConfidence: 0.8, dateConfidence: 0.3 }),
