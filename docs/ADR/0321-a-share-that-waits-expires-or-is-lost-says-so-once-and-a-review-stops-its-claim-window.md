@@ -94,7 +94,10 @@ have claimed it when the hold began.
   after this import.* (`import.shareWaiting`; the Japanese and Traditional
   Chinese sentences always name the count). iOS offers the same files again
   at every activation, so the notice is raised again only when more shares
-  wait than the last one spoke for.
+  wait than the last one spoke for. A share found expired beside those that
+  wait is said in the same notice: the lost one's sentence first, where there
+  is one, then the waiting ones', then the expired ones'. Where the waiting
+  ones were said before, the expired is said alone.
 - **On the open wizard**, a share waits until nothing holds it off and the
   reader is at the upload step: after a re-pick, or a run that failed or
   found nothing, once its card has been left. It joins what is listed.
@@ -104,6 +107,10 @@ have claimed it when the hold began.
   refused, the page's arrow, the browser's Back or any link. It takes the
   reader off the page they went to, Transactions after an import, once. The
   alternative was a share that waits for a reload, which is the defect.
+- **A notice's *View* is let through first.** Where the closing navigation
+  ends on Transactions with a row to open (`?tx=`), the wizard opens on the
+  share once the reader leaves that page. Opened at once, it would take the
+  page away while it still reads the row.
 - **A plain visit takes its turn at the source too**, so a share left there
   by an earlier page is found without a flag. Nobody promised that visit a
   share, so a source it cannot read is not called lost. A visit that opens
@@ -119,16 +126,21 @@ since the container gives its files up only when they are completed.
 ### An expired share is counted, and said once with no name
 
 `import.shareExpired`: *A shared file waited too long and wasn't taken.
-Share it again to import it.* Both pipelines count what they let go and hand
-the count to one caller (`takeExpired`), so a file met by two reads is said
-once. The sentence is the same for one file or several, and names none:
-0186's reason stands, that the file may be another account's.
+Share it again to import it.*, or *3 shared files waited too long and weren't
+taken. Share them again to import them.* The Japanese and Traditional Chinese
+sentences always name the count. Both pipelines count what they let go and
+hand the count to one caller (`takeExpired`), so a file met by two reads is
+said once. The sentence names no file: 0186's reason stands, that it may be
+another account's.
 
 A container that holds only expired files is completed and said on the page
-the reader is on, and no wizard opens on it. The files have to be read whole
-to learn their age, so the answer is kept while the hold's clock and the
-number of files stand, and a further activation during a review reads
-nothing.
+the reader is on, and no wizard opens on it. Expired files beside one that
+waits are completed as the waiting ones are counted. Left to the drain after
+the import, they would be said over what became of that import. Where that
+completion fails, the waiting ones are still counted and the drain completes
+the expired. The files have to be read whole to learn their age, so the answer
+is kept while the hold's clock and the number of files stand, and a further
+activation during a review reads nothing.
 
 ### A lost share is noted as it is turned away
 
@@ -204,12 +216,16 @@ before.
   wizard on the share once the navigation that closed this one has ended, and
   once only* and *has a screen reader hear a lost share beside an earlier one
   that waits once, both sentences together*, over the app's own notification
-  and announcer services.
+  and announcer services; *says a lost share, one that waits and one that
+  expired together, as one notice*; and, over a real router, *View pressed on
+  a notice over a review that holds a share*.
 - On the emulators, `import-wizard.smoke.spec.ts`, *says a share stashed
   during a held review waits, and lands it in the upload area once the review
   is* confirmed, refused and left; and `routes-arrival.smoke.spec.ts`, *says a
   share lost while signed out once, on the first page after the sign-in, and
-  not again on a move or Back*.
+  not again on a move or Back* and *opens a stored row's form from a drain's
+  View pressed on a wizard whose review holds a share, and the wizard on that
+  share only once the reader leaves /transactions*.
 
 Journeys 254, 255 and 256 of [../e2e.md](../e2e.md) were run on 2026-12-30 on
 the tree at `d7f52467`, in a hidden pane, so what they read is the DOM. All
@@ -255,7 +271,8 @@ no entry and one Back left the wizard.
 
 - After an import, a reader with a share waiting sees Transactions only in
   passing. Leaving by the error card's **Go to settings** brings the wizard
-  back once too.
+  back once too. Leaving by a notice's *View* does not: the row opens, and the
+  wizard comes when the reader goes on to another page.
 - The lost-share notice comes when the source has answered, or after 4 s, and
   no longer at the moment of arrival.
 - The first activation of a review reads every waiting iOS file twice, once

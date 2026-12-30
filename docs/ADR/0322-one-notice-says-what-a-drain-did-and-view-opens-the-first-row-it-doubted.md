@@ -152,7 +152,10 @@ stands still while the notice is hovered or holds focus.
 of a saved transaction's *View*. A screen reader is told what it opens:
 *View opens it.*, or *View opens the first of them.*
 (`import.drainedActionOpensFirst`) over several rows. The first is the first
-receipt filed, not the first queued.
+receipt filed, not the first queued. Pressed over a review in the import wizard
+that holds a waiting share, it opens the row all the same, and the wizard comes
+back for the share once the reader leaves Transactions
+([0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md)).
 
 **Focus returns to the row once the form closes.** The notice, which held the
 button, is gone by then, and focus fell to the page. The list is asked to
