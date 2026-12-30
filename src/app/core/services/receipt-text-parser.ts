@@ -1142,8 +1142,8 @@ function discountDemotion(
  * up to it, as a subtotal and its tax, or two items, make a total. And only
  * where `movable` holds and the figure is printed unmarked, as every reading
  * moved on position is. Otherwise the pick is kept. `passedMark` says that a
- * larger figure not read carries a mark in doubt, which may be a refund's own
- * total (Tax ฿5.67, รวม-56.72), and has the type asked about.
+ * larger figure carries a mark in doubt, which may be a refund's own total
+ * passed over (Tax ฿5.67, รวม-56.72), and has the type asked about.
  *
  * Three figures written like money are no such total. One that carries
  * another mark than the pick does: a balance in accounting parentheses under
@@ -1201,7 +1201,7 @@ function unmarkedTotal(
   const read = movable
     ? largestOf(larger.filter(total => !isNegative(total) && sumsTo(total).length > 0))
     : undefined;
-  return { read, passedMark: larger.some(c => c.credit && c !== read) };
+  return { read, passedMark: larger.some(c => c.credit) };
 }
 
 /** Where a printed number ends on its line. */
