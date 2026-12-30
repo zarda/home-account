@@ -696,8 +696,8 @@ From 0189:
    measured.
    *Narrowed by
    [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
-   a run that also holds a parenthesis is no date where no smaller figure of
-   money is printed after it, and C168 reads 12.10. A price in a run with no
+   a run that also holds a parenthesis is no date where the other money printed
+   leaves its price the total, and C168 reads 12.10. A price in a run with no
    parenthesis, or over a tax, still reads as a date.*
 8. **A date whose year wrapped with no mark beside the break** (`28.09`
    over `26`, C149 split). Pin: the third text of *reads no date across a
@@ -768,9 +768,10 @@ From 0189:
   *Narrowed by
   [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md):
   the receipt's own code, and one space against either parenthesis with a sign
-  inside, ask about the type, and a figure grouped with a plain space reads
-  whole and as a credit. Two spaces, and a space with no sign inside, read as
-  before.*
+  or that code inside, ask about the type, and a figure grouped with a plain
+  space reads whole and as a credit where the rest of the receipt leaves it one
+  figure, though not over its tax or beside a unit price. Two spaces, and a
+  space with neither inside, read as before.*
 - **Split**, a sign printed before its figure is parted from it, and the
   refund reads as a purchase graded 0 with its amount at 0.5 (C182, C184),
   before and after.

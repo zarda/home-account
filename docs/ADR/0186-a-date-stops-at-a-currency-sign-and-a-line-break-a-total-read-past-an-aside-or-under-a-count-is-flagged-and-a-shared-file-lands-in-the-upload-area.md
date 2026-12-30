@@ -1269,7 +1269,8 @@ break had read the receipt right:
   *Narrowed by
   [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
   C168 reads its price. The run is no date where it also holds a parenthesis
-  and no smaller figure of money is printed after it.*
+  and the other money printed leaves its price the total: all of it after
+  repeats that price, and what stands before repeats it or comes to it.*
 - **The same run, where a payment line repeats the total, turns the
   direction instead**, with the amount right. With the total's own figure in
   the run, its sign spaced from it, the payment line's copy alone decides the
@@ -1344,7 +1345,8 @@ break had read the receipt right:
   *Closed by
   [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
   the bare figure is a count where the receipt prints money elsewhere, and C169
-  reads 184.73 at 0.6. It stays money where the figures above come to it.*
+  reads 184.73 at 0.6. It stays money where the figures above come to it, or
+  another line prints it as an amount.*
 
 On the model lane:
 
@@ -1520,8 +1522,9 @@ each is pinned.
   four-digit code before a price with no sign as a date, the known gap'.
   *Narrowed by
   [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
-  it is graded 0.3 as a date, so the date is asked, and it gives way to a date
-  printed whole.*
+  it is graded 0.3 as a date, so the date is asked, and after a word, as
+  here, it gives way to a date printed whole. One that opens its line does
+  not.*
 
 0147's gap '0013's demotion still has no say over the model's figure'
 narrows: a disagreement with a cash-tendered pick read beside a currency mark

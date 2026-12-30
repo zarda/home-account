@@ -453,7 +453,8 @@ Silent, pinned, and unchanged by this record:
   *Narrowed by
   [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
   C168 reads 12.10 at 0.8. The run is no date where it also holds a parenthesis
-  and no smaller figure of money is printed after it.*
+  and the other money printed leaves its price the total: all of it after
+  repeats that price, and what stands before repeats it or comes to it.*
 - A date whose year wrapped with no mark beside the break (`28.09` over
   `26`, C149 split).
 - A two-digit-year date printed year first whose day-first reading is a day
