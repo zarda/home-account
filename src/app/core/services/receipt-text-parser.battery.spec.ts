@@ -401,6 +401,15 @@ const ISSUE_701: readonly Row[] = [
   ['C233', 'Shop\nTotal $20.00\nTax $8.00\n·12\n·3', 'purchase', 20, '12 0.6 tender debit 0', '='],
 ];
 
+/**
+ * Receipts that print, beside the total, a figure the rules of issues #700 and
+ * #701 look for as the total itself, from C234: a regular price a dash joins
+ * to its word inside parentheses (C234).
+ */
+const BESIDE_THE_TOTAL: readonly Row[] = [
+  ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
+];
+
 /** Every line that is not an ISO date line becomes its label and its last figure. */
 function split(text: string): string {
   return text
@@ -507,6 +516,14 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issues #700 and #70
 
     it(`reads the rows of issue #701 as recorded, ${layout}`, () => {
       expect(moved(ISSUE_701, layout)).toEqual([]);
+    });
+
+    it(`reads the rows that print such a figure beside the total as recorded, ${layout}`, () => {
+      expect(moved(BESIDE_THE_TOTAL, layout)).toEqual([]);
+    });
+
+    it(`leaves none of those rows silent, ${layout}`, () => {
+      expect(silentStrictly(BESIDE_THE_TOTAL, layout)).toEqual([]);
     });
   }
 

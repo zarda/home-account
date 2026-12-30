@@ -1556,6 +1556,18 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
+    it('reads the total beside a regular price or a balance in parentheses that a dash joins to its word, in Thai, Hebrew, Devanagari and Arabic, flagged', () => {
+      const cases: [text: string, amount: number][] = [
+        ['ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 120],
+        ['חנות\nסה"כ ₪120.00\n(יתרה-₪850.00)', 120],
+        ['दुकान\nचाय ₹120.00 (एमआरपी-₹150.00)\nकुल ₹120.00', 120],
+        ['متجر\nشاي (السعر-$150.00) $120.00\nالمجموع $120.00', 120],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(graded(amount, 0.6, 'debit', 0.3));
+      }
+    });
+
     it('reads an aside in fullwidth parentheses, in any script', () => {
       expect(parseReceiptOcrText('店\n合計 ¥1,280\n（定価 ¥1,580）')).toEqual(
         graded(1280, 0.6, 'debit', 0.3),

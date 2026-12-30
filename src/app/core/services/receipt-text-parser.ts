@@ -1245,8 +1245,8 @@ function readAmount(lines: string[], marker: string): AmountReading {
       const before = line.slice(0, match.index);
       const after = line.slice(match.index + token.length);
       const mark = creditMark(before, token, after, marker);
-      const credit = mark !== undefined;
-      const aside = !credit && isAside(before, after, marker, opening);
+      const aside = mark !== 'clear' && isAside(before, after, marker, opening);
+      const credit = mark !== undefined && !aside;
       const clock = CLOCK_BEFORE.test(before) || CLOCK_AFTER.test(after);
       figures.push({
         candidate: {
@@ -1255,7 +1255,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
           besideCurrency: printed && !clock,
           printedBesideCurrency: printed,
           credit,
-          doubtful: mark === 'doubtful',
+          doubtful: credit && mark === 'doubtful',
           aside,
           count: false,
           mayBeTotal: WORD_AFTER.test(after),
@@ -1474,7 +1474,9 @@ function largestOf(candidates: AmountCandidate[]): AmountCandidate | undefined {
  * lost its last mark. One carried from the line before is closed by the end
  * of the figure's line only where that line holds no word, as the second half
  * of (Reg over $15.00 does: a line with a label of its own is a new line of
- * the receipt.
+ * the receipt. A figure a sure mark prints negative is no aside, (Refund
+ * -$64.79), and one a dash joins to its word is, (ปกติ-฿150.00): that mark is in
+ * doubt, and a regular price or a balance prints it.
  */
 function isAside(before: string, after: string, marker: string, opening: string): boolean {
   const { signs } = signPatterns();
