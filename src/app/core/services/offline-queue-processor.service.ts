@@ -225,6 +225,12 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * tries are told apart, none of their rows in before some, because a new
    * scan of a half-landed receipt would write its landed rows twice.
    *
+   * No receipt is said to stay in a queue that holds nothing: it was cleared
+   * while the pass was still reading. The rows written stay counted, and with
+   * none there is nothing to say. A queue closed for an upgrade counts 0 over
+   * entries still on disk, so there the sentence stands. One cleared and filled
+   * again before the notice is not told apart from one never cleared.
+   *
    * With a failure among them it is an error notice with nothing to press.
    * With rows to check and no failure it carries *View*, which opens the first
    * of them, since nobody was asked before they were written. Otherwise it
@@ -242,8 +248,10 @@ export class OfflineQueueProcessorService implements OnDestroy {
     const importedRows = receipts.reduce((sum, receipt) => sum + receipt.imported, 0);
     const skipped = receipts.reduce((sum, receipt) => sum + receipt.skipped, 0);
     const doubted = receipts.flatMap((receipt) => [...receipt.doubted]);
-    const staying = ended('staying');
-    const partlyStaying = ended('partlyStaying');
+    const emptied = !this.queue.closedForUpgrade()
+      && this.queue.pendingCount() + this.queue.readingCount() === 0;
+    const staying = emptied ? 0 : ended('staying');
+    const partlyStaying = emptied ? 0 : ended('partlyStaying');
 
     const t = (key: string, params?: Record<string, string | number>): string => this.translation.t(key, params);
     const counted = (key: string, count: number, params: Record<string, number> = {}): string =>
@@ -266,6 +274,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
       counted('aiPage.queuePartlyOutOfTries', ended('partlySpent'), { tries: MAX_RETRY_COUNT }),
     );
     const message = join(imported, toCheck, failures);
+    if (!message) return;
     const extraMs = Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;
 
     if (failures) {

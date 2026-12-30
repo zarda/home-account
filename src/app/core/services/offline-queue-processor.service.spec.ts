@@ -36,6 +36,15 @@ function categoryServiceDouble(categories: Signal<Category[]>) {
   };
 }
 
+/**
+ * What the drain's notice asks the queue before it says a receipt stays there:
+ * how many entries wait or failed, how many are being read, and whether the
+ * database is closed, when both counts read 0 over entries still on disk.
+ */
+function queueCounts() {
+  return { pendingCount: signal(1), readingCount: signal(0), closedForUpgrade: signal(false) };
+}
+
 function attemptStub() {
   const handle = jasmine.createSpyObj<ReceiptAttempt>('ReceiptAttempt', ['succeeded', 'failed', 'queued']);
   const service = jasmine.createSpyObj<ReceiptAttemptService>('ReceiptAttemptService', ['begin']);
@@ -115,6 +124,7 @@ function dispatchImage(id: string): void {
 describe('OfflineQueueProcessorService', () => {
   let processor: OfflineQueueProcessorService;
   let queue: jasmine.SpyObj<OfflineQueueService>;
+  let counts: ReturnType<typeof queueCounts>;
   let ai: jasmine.SpyObj<AIStrategyService>;
   let transactions: jasmine.SpyObj<TransactionService>;
   let notifications: jasmine.SpyObj<NotificationService>;
@@ -136,6 +146,8 @@ describe('OfflineQueueProcessorService', () => {
     ]);
     queue.updateImageStatus.and.resolveTo(true);
     queue.peekQueuedImage.and.callFake(async (id: string) => queuedImage({ id }));
+
+    counts = queueCounts();
 
     userId = signal<string | null>('user-a');
 
@@ -166,7 +178,7 @@ describe('OfflineQueueProcessorService', () => {
     TestBed.configureTestingModule({
       providers: [
         OfflineQueueProcessorService,
-        { provide: OfflineQueueService, useValue: queue },
+        { provide: OfflineQueueService, useValue: Object.assign(queue, counts) },
         { provide: AIStrategyService, useValue: ai },
         { provide: TransactionService, useValue: transactions },
         { provide: NotificationService, useValue: notifications },
@@ -1380,6 +1392,95 @@ describe('OfflineQueueProcessorService', () => {
       expect(raised()).toEqual({ ...NOTHING, withAction: ['2 transactions imported. 1 row needs a second look.'] });
     });
 
+    describe('over a queue cleared while a read is out', () => {
+      const STAYS = '1 queued receipt couldn\'t be imported. It stays in the queue for another try.';
+      let answer: ReturnType<typeof heldReads>;
+      let onDisk: boolean;
+
+      beforeEach(() => {
+        answer = heldReads();
+        onDisk = true;
+        queue.updateImageStatus.and.callFake(async () => onDisk);
+        spyOn(console, 'warn');
+      });
+
+      const marks = (count: number) => () => queue.updateImageStatus.calls.count() === count;
+
+      /** What Clear Queue leaves: no entry, so no mark lands and every count reads 0. */
+      function clearQueue(): void {
+        onDisk = false;
+        counts.pendingCount.set(0);
+        counts.readingCount.set(0);
+      }
+
+      /** Fails one receipt beside a read that is still out. */
+      async function failsBesideAHeldRead(first: ProcessedTransaction[] | Error): Promise<void> {
+        dispatchImage('fails');
+        dispatchImage('held');
+        await waitFor(readsOut(2));
+        answer('fails', first);
+        await waitFor(marks(1));
+        await settle();
+      }
+
+      it('says nothing of a receipt that failed before the clear, when no row was written', async () => {
+        await failsBesideAHeldRead(new Error('AI unavailable'));
+        clearQueue();
+        answer('held', new Error('AI unavailable'));
+        await waitFor(marks(2));
+        await settle();
+
+        expect(raised()).toEqual(NOTHING);
+      });
+
+      it('says nothing of a receipt removed during its second try, whose first try failed', async () => {
+        await failsBesideAHeldRead(new Error('AI unavailable'));
+        dispatchImage('fails');
+        await waitFor(readsOut(3));
+        clearQueue();
+        answer('fails', new Error('AI unavailable'));
+        answer('held', new Error('AI unavailable'));
+        await waitFor(marks(3));
+        await settle();
+
+        expect(raised()).toEqual(NOTHING);
+      });
+
+      it('says only the row that was written, of a receipt left half imported', async () => {
+        transactions.addTransaction.and.callFake((dto) =>
+          dto.description === 'Kiosk' ? Promise.reject(new Error('Firestore down')) : Promise.resolve('new-id'));
+        await failsBesideAHeldRead([extracted(), extracted({ description: 'Kiosk' })]);
+        clearQueue();
+        answer('held', new Error('AI unavailable'));
+        await waitFor(marks(2));
+        await settle();
+
+        expect(raised()).toEqual({ ...NOTHING, success: ['1 transaction imported'] });
+      });
+
+      it('still says the receipt stays when the counts read 0 because the queue closed for an upgrade, its entries still on disk', async () => {
+        await failsBesideAHeldRead(new Error('AI unavailable'));
+        clearQueue();
+        counts.closedForUpgrade.set(true);
+        answer('held', new Error('AI unavailable'));
+        await waitFor(marks(2));
+        await settle();
+
+        expect(raised()).toEqual({ ...NOTHING, error: [STAYS] });
+      });
+
+      it('still says the receipt stays while the only entry counted is one being read', async () => {
+        await failsBesideAHeldRead(new Error('AI unavailable'));
+        counts.pendingCount.set(0);
+        counts.readingCount.set(1);
+        answer('held', [extracted()]);
+        await waitFor(marks(2));
+        await settle();
+
+        expect(raised()).toEqual({ ...NOTHING, error: [`1 transaction imported. ${STAYS}`] });
+      });
+    });
+
     describe('while a read hangs', () => {
       let answer: ReturnType<typeof heldReads>;
 
@@ -2441,7 +2542,7 @@ describe('OfflineQueueProcessorService: a key saved while Sync Now drains', () =
       providers: [
         OfflineQueueProcessorService,
         AIStrategyService,
-        { provide: OfflineQueueService, useValue: queue },
+        { provide: OfflineQueueService, useValue: Object.assign(queue, queueCounts()) },
         { provide: TransactionService, useValue: transactions },
         { provide: NotificationService, useValue: notifications },
         { provide: TranslationService, useValue: translation },
