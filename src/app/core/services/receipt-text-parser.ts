@@ -1035,7 +1035,9 @@ function dottedTotal(
  * and not the first (Bread $1.10, Milk $4.80, Coupon -$1.50, Total $4.40).
  * The figure left is read; where several fit, the largest. The discount is
  * printed after the pick, never before it: a refund's total printed negative
- * above its cash is no discount on the cash.
+ * above its cash is no discount on the cash. A mark in doubt
+ * (`AmountCandidate.doubtful`) makes a figure a discount, and leaves it an
+ * item or a total as well: รวม-฿58.00 under ฿67.00 less ฿9.00 is the total.
  *
  * The reading moves only where `movable` holds; where it does not, the pick
  * is kept and still graded under the bar, since the sum says it may not be
@@ -1047,10 +1049,10 @@ function discountDemotion(
   tier: AmountCandidate[],
   movable: boolean,
 ): AmountCandidate | undefined {
-  if (pick.credit || pick.aside) return undefined;
+  if (isNegative(pick) || pick.aside) return undefined;
   const after = tier.filter(c => c.at > pick.at);
   const discounts = after.filter(c => c.credit);
-  const unmarked = after.filter(c => !c.credit && !c.aside);
+  const unmarked = after.filter(c => !isNegative(c) && !c.aside);
   const adds = (sum: number, to: AmountCandidate) => Math.abs(sum - to.value) <= TENDER_SUM_TOLERANCE;
   const leftOf = (whole: number) =>
     discounts.flatMap(discount => {
@@ -1068,7 +1070,7 @@ function discountDemotion(
       );
     });
   const above = tier
-    .filter(c => c.at < pick.at && !c.credit && !c.aside)
+    .filter(c => c.at < pick.at && !isNegative(c) && !c.aside)
     .reduce((sum, c) => sum + c.value, 0);
   const total =
     largestOf(leftOf(pick.value)) ?? (above > 0 ? largestOf(leftOf(pick.value + above)) : undefined);

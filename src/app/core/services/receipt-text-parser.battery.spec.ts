@@ -405,12 +405,16 @@ const ISSUE_701: readonly Row[] = [
  * Receipts that print, beside the total, a figure the rules of issues #700 and
  * #701 look for as the total itself, from C234: a regular price a dash joins
  * to its word inside parentheses (C234). C235 and C236 print the total in a
- * way a refund does too, and negative on the card line.
+ * way a refund does too, and negative on the card line. C237 to C239 print
+ * such a total, or such an item, about a discount.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
   ['C235', 'Shop\nTotal (USD 64.79)\nVISA -64.79 USD', 'purchase', 64.79, '64.79 0.8 debit 0.3', '='],
   ['C236', 'ร้าน\nรวม-฿100.00\nบัตร -฿100.00', 'purchase', 100, '100 0.8 debit 0.3', '='],
+  ['C237', 'ร้าน\nกาแฟ ฿67.00\nส่วนลด -฿9.00\nรวม-฿58.00', 'purchase', 58, '58 0.6 discount debit 0.3', '='],
+  ['C238', 'ร้าน\nกาแฟ-฿67.00\nส่วนลด -฿9.00\nรวม ฿58.00', 'purchase', 58, '58 0.6 discount debit 0', '='],
+  ['C239', 'REFUND\nTea 33.00 EUR\nCake 0.95 EUR\nCoupon -8.48 EUR\nTotal (25.47 EUR)\nVISA -25.47 EUR', 'refund', 25.47, '25.47 0.6 discount debit 0.3', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */

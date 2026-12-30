@@ -1853,6 +1853,31 @@ describe('parseReceiptOcrText', () => {
       );
     });
 
+    it('reads the total a discount leaves where the total or the item stands in a print a purchase and a refund share, flagged', () => {
+      const cases: [text: string, amount: number, directionConfidence: number][] = [
+        ['ร้าน\nกาแฟ ฿67.00\nส่วนลด -฿9.00\nรวม-฿58.00', 58, 0.3],
+        ['Shop\nTea 18.00 EUR\nCoupon -2.00 EUR\nTotal (16.00 EUR)', 16, 0.3],
+        ['Shop\nTea $18.00\nCoupon -$2.00\nTotal ( $16.00 )', 16, 0.3],
+        ['Shop\nTea $3.10\nCake $15.20\nCoupon -$6.00\nTotal ( $12.30 )', 12.3, 0.3],
+        ['Shop\nCake ( $2.00 )\nTea $18.00\nCoupon -$3.00\nTotal $17.00', 17, 0],
+        ['ร้าน\nกาแฟ-฿67.00\nส่วนลด -฿9.00\nรวม ฿58.00', 58, 0],
+        ['REFUND\nTea 33.00 EUR\nCake 0.95 EUR\nCoupon -8.48 EUR\nTotal (25.47 EUR)\nVISA -25.47 EUR', 25.47, 0.3],
+      ];
+      for (const [text, amount, directionConfidence] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(
+            jasmine.objectContaining({
+              amount,
+              amountConfidence: 0.6,
+              amountDemotion: 'discount',
+              direction: 'debit',
+              directionConfidence,
+            }),
+          );
+      }
+    });
+
     it('asks about the type where a dash joins an item to a price its total repeats, in Thai as in Han', () => {
       expect(parseReceiptOcrText('ร้าน\nกาแฟ-฿45.00\nรวม ฿45.00')).toEqual(reading(45, 'debit', 0.3));
       expect(parseReceiptOcrText('店\n緑茶-¥480\n合計 ¥480')).toEqual(reading(480, 'debit', 0.3));
