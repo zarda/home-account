@@ -135,8 +135,8 @@ export interface ActionNotice {
  * must persist (e.g. budget alerts) belongs in inline UI, not here.
  *
  * One exception: the notice with an action (`withAction`), which a deleted
- * transaction's Undo and a saved transaction's View use. Material is given no
- * duration for it, since Material's would run out under the pointer or with
+ * transaction's Undo, a saved transaction's View and the offline drain's View
+ * use. Material is given no duration for it, since Material's would run out under the pointer or with
  * focus on the action. It stays until its caller takes it down, as the Undo's
  * does, whose caller runs the window itself; or for the length its caller
  * names, held while the notice is hovered or focused.

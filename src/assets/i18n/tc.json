@@ -1570,6 +1570,7 @@
     "drainedActionOpensFirst": "按「{{action}}」即可開啟第一筆。",
     "drainedReceiptsStay": "佇列中的 {{count}} 張收據無法匯入。收據會留在佇列中，等待再試一次。",
     "drainedReceiptsPartlyStay": "佇列中的 {{count}} 張收據只匯入了部分交易，未能完成。收據會留在佇列中，等待再試一次。",
+    "drainedReceiptsUnfinishedStay": "佇列中的 {{count}} 張收據未能完整匯入。收據會留在佇列中，等待再試一次。",
     "errorQueueWritePartial": "部分圖片無法儲存以稍後處理。已成功儲存的圖片仍在裝置上，恢復連線後將自動處理。",
     "errorInvalidKey": "AI 的 API 金鑰無效或已過期。請在「設定 → AI 處理」中更新。",
     "errorAnswerIncomplete": "在讀完這張收據前就達到輸出上限。請再試一次，或減少一次上傳的相片數量。",

@@ -1570,6 +1570,7 @@
     "drainedActionOpensFirst": "「{{action}}」で最初の取引を開けます。",
     "drainedReceiptsStay": "キューの領収書{{count}}件を取り込めませんでした。もう一度試せるよう、キューに残ります。",
     "drainedReceiptsPartlyStay": "キューの領収書{{count}}件は一部の取引だけ取り込まれ、最後まで完了できませんでした。もう一度試せるよう、キューに残ります。",
+    "drainedReceiptsUnfinishedStay": "キューの領収書{{count}}件は、最後まで取り込めませんでした。もう一度試せるよう、キューに残ります。",
     "errorQueueWritePartial": "一部の画像を後で処理するために保存できませんでした。保存できた画像は端末に残っており、オンラインに戻ると処理されます。",
     "errorInvalidKey": "AIのAPIキーが無効か期限切れです。設定 → AI処理 で更新してください。",
     "errorAnswerIncomplete": "レシートを読み終える前に出力の上限に達しました。もう一度、または写真の枚数を減らしてお試しください。",

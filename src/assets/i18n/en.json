@@ -1723,6 +1723,10 @@
       "one": "{{count}} queued receipt was partly imported and couldn't be finished. It stays in the queue for another try.",
       "other": "{{count}} queued receipts were partly imported and couldn't be finished. They stay in the queue for another try."
     },
+    "drainedReceiptsUnfinishedStay": {
+      "one": "{{count}} queued receipt couldn't be fully imported. It stays in the queue for another try.",
+      "other": "{{count}} queued receipts couldn't be fully imported. They stay in the queue for another try."
+    },
     "errorQueueWritePartial": "Some images could not be saved for later. The ones that were saved are on your device and will be processed when you are back online.",
     "errorInvalidKey": "Your AI API key is invalid or expired. Update it in Settings → AI Processing.",
     "errorAnswerIncomplete": "The reader ran out of room before it finished this receipt. Try again, or with fewer photos at a time.",
