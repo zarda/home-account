@@ -59,6 +59,15 @@ of it can be read as the amount, flagged
 ([receipt-import.md](receipt-import.md#where-the-amount-comes-from),
 [ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)).
 
+Two runs that look like a date may hold a price instead. A four-digit number
+before a figure with two decimals (`2025 1.10`) is a code and its price or a
+year apart from its month and day, and nothing tells them apart: it is graded
+0.3, under the bar, so the date is asked about, and it gives way to a date
+printed whole. And a run that holds a whole price before its currency sign and
+a parenthesis (`(2) 12,10 €`) is a count and a price, and no date, where no
+smaller figure of money is printed after it
+([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
+
 A day that leaves the app and comes back — the transactions page's `date` query
 param is the one that exists — is written with `dayKey` and read with
 `parseDayKey`. They are exact inverses; a private copy of either half is how

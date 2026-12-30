@@ -145,8 +145,28 @@ be printed with no mark (`Total 9` over `Cash $10` and `Change $1`;
 as money, a count on another line included, pairs with one it does, where they
 add up to the cash and the cash stands between them, and the one printed before
 the cash is read, flagged as cash tendered. A count and the price it counts
-stand on one side, so they never pair. Reading arithmetic and position rather
-than words is what keeps this workable on a receipt in any language.
+stand on one side, so they never pair. Where that finds no pair either, two
+figures that both print no mark pair the same way, across the cash
+(`Total 12 $0.96` over `Cash $20.00` and `Change 8` reads 12, flagged), unless
+the cash is printed twice as money, which makes it a price and its total.
+Reading arithmetic and position rather than words is what keeps this workable
+on a receipt in any language
+([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
+
+One print puts the total after the change with no mark at all: a price column
+that text recognition returns after every label, with a middle dot where each
+currency sign was printed (`·538` under `現金 ¥1,000` and `お釣り ¥462`). A dot is a
+bullet or a leader as often as it is a sign, so it makes no figure money. The
+largest figure that exactly one dot touches is read as the total only where it
+and a marked change printed after the cash come to the cash, flagged as cash
+tendered
+([ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)).
+
+Cash printed negative gives way to the total as any cash does, the total round
+or not (`Total $43.10`, `Cash -$50.00`, `Change $6.90` reads 43.10, flagged).
+Where the rule for cash reads past a figure printed negative, that figure may
+as well have been a refund's round total, so the type is asked about too
+([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
 
 Where no cash was tendered, the largest figure may be what a discount was taken
 from: an item or a subtotal printed above a coupon, a gift card, a deposit or
@@ -156,7 +176,12 @@ printed after it: the largest figure less the discount is another figure
 printed unmarked below (`Item $3.00`, `Coupon -$1.00`, `Total $2.00`;
 `小計 ¥749`, `値引 -¥100`, `合計 ¥649`), or is that figure once one more is added
 back, a tax under the discount or a second item (`Subtotal $5.30`,
-`Coupon -$1.00`, `Tax $0.34`, `Total $4.64`). The figure left is the amount,
+`Coupon -$1.00`, `Tax $0.34`, `Total $4.64`). Where the largest figure less the
+discount leaves nothing the receipt prints, the items printed above it are
+added to it first, so the dearest need not stand first (`Bread $1.10`,
+`Milk $4.80`, `Coupon -$1.50`, `Total $4.40` reads 4.40;
+[ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
+The figure left is the amount,
 flagged. No label is read, so a saving printed with no mark of its own
 (`You saved $1.00`) is one more priced line, and the limits below list it.
 
@@ -181,7 +206,9 @@ printed bare is not seen, and the limits below list it
 
 Which figures on a line are money is read figure by figure. A figure is money
 where a currency sign or the receipt's code touches it, or where it is written
-with cents or grouping. A sign printed between two figures belongs to the one it
+with cents or grouping. Digits grouped with a plain space are two figures,
+since a space also parts a count from its price, except inside accounting
+parentheses (below). A sign printed between two figures belongs to the one it
 is printed against, else to the one written like money; where nothing on the
 line tells the two apart, the one the receipt prints again as money on another
 line owns it (`Item 24 $ 5` over `Total $ 5` reads 5), and where neither is
@@ -190,7 +217,12 @@ money. A whole
 number printed bare beside such a figure is a count, a size or a code
 (`Pack of 24 $5.00`, `SKU 1234 $1.45`, `緑茶 500ml ¥151`), not the line's money,
 even where it repeats that money's value (`TOTAL 14 Card -$14`), and it falls to
-the plain numbers. The parts of a time printed with plain colons (`14:32`,
+the plain numbers. So is one printed after a labelled aside that holds the only
+money on its line (`(IVA 5% €9,24) Points 1847`), where the receipt prints money
+elsewhere, unless the figures above say it is the total: one of them, or their
+sum, equals it, with the aside's money added or not (`Tea $23.00` and
+`Bread $23.00` over `Total (incl. tax $3.68) 46` reads 46;
+[ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)). The parts of a time printed with plain colons (`14:32`,
 `10:15:26`) are neither money nor a count, though on a receipt with no
 currency mark they stand among the plain numbers, and the limits below say
 what that costs.
@@ -260,7 +292,10 @@ one printed beside it (`Total $5.15 01/15/26`, `Total $ 5.15 01/15/26`). A price
 is no part of a date at all: the date reader is told which figures a sign or the
 receipt's code touches, glued or one space away, and turns down a run that would
 cut one or hold one whole behind its sign (`2 x 5,10 10,20 €` is no date in
-2010). Where a run is turned down, or makes a date without being written whole,
+2010). A run that holds a whole price before its sign is no date either where it
+also holds a parenthesis, which marks a count, and no smaller figure of money is
+printed after it: `Summe (2) 12,10 €` is 12.10
+([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)). Where a run is turned down, or makes a date without being written whole,
 the search starts again just after its first number, so the date printed after a
 price is the one read (`Milch 2 € 13 24.07.24` is 26.00 on 24 July 2024), and a
 date written whole, two short numbers and a year on one mark printed twice, is
@@ -298,7 +333,12 @@ hunt, since only what reads as a date leaves it
 Any other mark or space may still part a date's numbers, so a count and a price
 with no sign between them (`Milk 1 3.25`, `Brot 1 2,10 €`) still read as a date,
 graded 0.3 or 0.5, and drop out of the amount hunt: under a total line the
-amount is right, and alone the receipt reads no amount, flagged.
+amount is right, and alone the receipt reads no amount, flagged. So does a
+four-digit number before a figure with two decimals (`Ref 2025 1.10`). It may be
+a code and its price or a year apart from its month and day, as `2026 1.15` is,
+so it is graded 0.3 and asked about, and gives way to a date the receipt prints
+whole
+([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
 
 The parser also says **which way the money moved**, and reads that from
 typography as well. A minus, an East Asian accounting triangle (`▲`, `△`) or
@@ -309,18 +349,44 @@ the figure, glued to it or one white-space character from it (`(16,04 €)`,
 `(€ 16,04)`, `(US$ 16.04)`); with no sign inside, only around a figure written
 like money. The one character may be a plain, no-break, thin or ideographic
 space, or any other but a line feed. It is how a euro slip can print a refund,
-and Vision, read on the simulator over a picture of one, kept that one space.
-Nothing wider is taken: a space against either parenthesis (`( 16,04 € )`), two
-spaces between the sign and the figure, the receipt's code in place of a sign
-(`(16.04 EUR)`), or a figure grouped with a plain space (`(1 234,56 €)`, which
-reads 234.56) is a plain purchase with nothing asked
+and Vision, read on the simulator over a picture of one, kept that one space
 ([ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)).
+Inside them digits grouped with a plain space are one figure, where it carries a
+sign, the receipt's code or cents: `(1 234,56 €)` is a credit of 1,234.56. They
+stay a count and a price where the figures outside say so, as where a larger
+total stands without them (`Tea (2 150,00 €)` over `Total 300,00 €` reads 300).
+Two spaces between the sign and the figure make no mark.
+
+**Some marks are doubtful**: a refund and a purchase print them alike, so they
+file nothing and ask. The row stays a purchase and its type is graded 0.3. There
+are three:
+
+- a minus glued to a Thai, Devanagari, Hebrew or Arabic label (`รวม-฿500.00`),
+  which is also a dash between an item and its price (`กาแฟ-฿45.00`). It counts
+  where a sign touches the figure or the figure has two decimals, and in Hebrew
+  only after two letters or a quotation mark, since a prefix of one letter is
+  joined to a figure by a hyphen (`ב-₪45.00`);
+- the receipt's own currency code inside the parentheses (`(16.04 EUR)`,
+  `($16.04 USD)`), which a purchase prints as well (`Total (USD 64.79)`). Another
+  currency's code marks nothing;
+- one space against either parenthesis where a sign stands inside
+  (`( 16,04 € )`). With no sign inside there is no mark.
+
+Where the receipt prints the same figure again with a sure mark, the credit
+stands. A doubtful one still counts as printed negative for a discount. The cost
+is that a shopper whose receipts print this way is asked about the type of a
+plain purchase; read as credits, the same marks filed those purchases as income
+([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
 A minus counts after the start of a line, a space, a colon or an equals sign, an
 opening parenthesis, or a Han or Hangul label printed in one run with its figure
 (`=-12.50`, `(-12.50)`, `合計-1,280`, `합계-5,900`); not glued to kana, whose
-long-vowel mark OCR hands back as a hyphen (`コーヒ-480`), nor to a Latin letter or
+long-vowel mark OCR hands back as a hyphen (`コーヒ-480`), nor, but as a doubtful
+mark, to one of the four scripts above, nor to a Latin letter or
 a digit (`SKU-1234`), nor after a closing parenthesis (`TEL (03)-3461`)
 ([ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md)).
+The invisible characters that set the direction of a right-to-left text are
+taken out before anything is read, so one between a label, its minus and its
+sign hides no mark.
 A word such as *REFUND* is never read, in any language; nor is a mark on any
 other figure, a coupon or the change; nor a dash that is not a minus — the
 closing dash of `¥10,000-`, the gap in `Latte - $4.50`, the hyphens of a phone
@@ -2177,9 +2243,12 @@ warning beside it.
   negative inside labelled parentheses or in accounting ones, loses to an item
   printed with no minus (`Latte ¥3,183` and `Bento ¥4,887` over
   `(Refund -¥8,070)`), which reads the item as the total of a cash receipt, its
-  amount flagged and its type not; a total over its tax in accounting
+  amount flagged and its type asked about; a total over its tax in accounting
   parentheses and its net (`Summe 16,04 €`, `MwSt (2,56 €)`, `Netto 13,48 €`),
-  which reads the net, the tax taken for a discount; a discount in accounting
+  which reads the net, the tax taken for a discount, as a tax with the receipt's
+  code or a space in its parentheses does (`MwSt (2,56 EUR)`); a gift card taken
+  off under a total (`Total $5.90`, `Gift card -$1.50`, `Card $4.40`), which reads
+  what the card paid; a discount in accounting
   parentheses that equals the total (`Discount (69,95 €)` over `Total 69,95 €`),
   which reads the total and asks about the type as well; a right total over a
   larger figure written like money with no mark (`Points balance 1,847`), which
@@ -2199,16 +2268,25 @@ warning beside it.
   purchase the model totals right under a larger figure in accounting
   parentheses, its amount flagged and its type asked about; a bare number
   printed above a round total with a later figure that completes the sum
-  (`Table 12` over `Total $20.00` and `Tip $8.00`), which reads the bare number;
+  (`Table 12` over `Total $20.00` and `Tip $8.00`, or over a bare `Guests 8`), or a
+  number behind a bullet that does (`·12` after `Total $20.00` and `Tax $8.00`),
+  which reads the bare number; a regular price or another figure in parentheses
+  with the receipt's code (`Statt (15,00 EUR)`), whose type is asked about, though
+  where it outranks the total it is read in its place with no flag on the
+  amount;
   and a count that is the total plus a price (`Item 13 $1.00` over
   `Total $12.00`), which reads the total. Others are read silently — a wrong
   amount with no flag on it, a refund filed as a plain purchase, or a purchase
   filed as income with only its type asked about, as every device reading of
-  income is: a minus Vision did not read, and a minus glued to kana or to a
-  Thai, Arabic, Hebrew or Devanagari label, which leave a refund a plain
-  purchase; a refund in parentheses wider than the one space the rule takes
-  (`( 16,04 € )`, `(16.04 EUR)`, `(1 234,56 €)`), which is a plain purchase too;
-  one in parentheses whose sign OCR put on another line than its figure, which
+  income is: a minus Vision did not read, a minus glued to kana or to a Hebrew
+  prefix of one letter, a Hebrew maqaf in the minus's place, a minus after an
+  Arabic vowel mark and one before the receipt's code (`Total -EUR 16.04`), which
+  leave a refund a plain purchase; a refund in parentheses with two spaces before
+  the sign, or with a space against them and no sign inside, which is a plain
+  purchase too; a refund total grouped with plain spaces in parentheses, over two
+  equal items that make it, which reads one item, or over items that come to
+  less, which reads its last groups; a lone price a dash joins to a Han item, or a
+  size glued to a Han word (`卓-55 ¥12`), read as a credit; one in parentheses whose sign OCR put on another line than its figure, which
   reads as a purchase with its amount flagged and its type not, or, over items
   printed negative, as a refund of the largest item; a restated or labelled
   figure in parentheses, or one whose label stands outside them (`Was ($79.99)`,
@@ -2217,8 +2295,7 @@ warning beside it.
   credit, and a saving larger than the total, printed negative, which reads as a
   credit, or with no mark, which reads as the total; a saving printed with no
   mark of its own that takes the total under a priced item (`You saved $1.00`),
-  or a discount under a larger item that is not the first and prints no
-  subtotal, which reads the item; a points line on a receipt that prints no
+  which reads the item; a points line on a receipt that prints no
   currency sign, read as a credit; a reference number glued to a Han label
   (`伝票-1234`) where it wins the amount from the plain numbers, read as a credit;
   an aside whose parentheses OCR printed as brackets, or a regular price printed
@@ -2228,8 +2305,7 @@ warning beside it.
   `Tax $0.96`), which reads the smaller figure; any of the bare-total shapes
   with the total split onto a line of its own; a total printed as a bare whole
   number beside signed lines (`合計 3点 980` over `内税 ¥72`), which reads a signed
-  figure; the cash where neither the total nor the change is beside a currency
-  mark of its own, where an item equals the change, or where the cash is printed
+  figure; the cash where an item equals the change, or where the cash is printed
   above the total; a currency sign spaced from two bare figures on a receipt of
   one priced line, or split from them onto lines of its own, which reads both as
   money (`Item 24 $ 5` reads 24), and, split, a price parted from its sign or
@@ -2238,12 +2314,10 @@ warning beside it.
   whose day and month read as money; a date glued after a currency sign
   (`€15.01.26`), which is not read, and which, day first with dots, reads as one
   figure of money (1501.26); a run that only looks like a date and holds a whole
-  price before the sign after it (`Summe (2) 12,10 €`), which reads another
-  figure; a two-digit-year date printed year first whose day-first reading is a
-  day that has been (`26.10.15`), which is read day first, under the bar; a bare
-  figure on a line whose only money is a labelled aside (`Points 1847` beside
-  `(IVA 5% €9,24)`); and a four-digit code before a price with no sign
-  (`Ref 2025 1.10`), which reads as a date. On the model lane, a model that
+  price before the sign after it, with no parenthesis (`Summe 2 12,10 €`) or with
+  a tax or another smaller price under it (`Summe (2) 12,10 €` over
+  `MwSt 1,93 €`), which reads another figure; and a two-digit-year date printed year first whose day-first reading is a
+  day that has been (`26.10.15`), which is read day first, under the bar. On the model lane, a model that
   reads the same wrong figure as the parser is lifted to 0.8 where the parser
   read it at 0.8, or where the cash-tendered sum picked it; on a receipt that
   prints a currency code and no sign, a model that shares the parser's weak pick
@@ -2255,23 +2329,30 @@ warning beside it.
   [ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md),
   [ADR 0188](ADR/0188-a-total-is-read-by-where-its-figures-are-printed-under-a-discount-past-round-cash-and-beside-an-unmarked-change-and-the-parser-is-measured-by-a-harness-that-is-kept.md),
   [ADR 0189](ADR/0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md)
+  [ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md),
+  [ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md),
+  [ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)
   and
-  [ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)
-  list them, with the evidence for keeping each reading.
-- **The device reads the Japanese test receipt as the cash handed over.** `jp`
+  [ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)
+  list them, with the evidence for keeping each reading. A flag for the bare
+  whole-number total was measured and not taken: it also flags the store number
+  over a total that reads right, and #701 holds the question.
+- **The Japanese test receipt's card has not been read again on the device.** `jp`
   of the [model probe](model-probe/README.md) prints 合計 ¥538 over 現金 ¥1,000 and
-  お釣り ¥462, and its card reads -¥1,000 with no flag on the amount. Vision
+  お釣り ¥462, and its card read -¥1,000 on the simulator, with no flag on the
+  amount, on 27 November and on 25 and 26 December 2026. Vision
   returns the picture's price column apart from its labels, after every other
   line, with a middle dot where each of the column's six yen signs is printed,
-  so the total is `·538`, on the text's last line. To the parser that is a
-  figure with no currency mark printed after the cash and its change, and the
-  rules for cash pair no such figure. Either fault alone reads 538, flagged. The
+  so the total is `·538`, on the text's last line. From that text the parser now
+  reads 538, flagged as cash tendered, where it read 1,000. No build that
+  carries the rule has scanned the picture. The
   simulator reports Apple's on-device model available and the model fails to
   generate, so every scan of this picture whose lane was read was structured by
-  the regex lane, and how the model lane reads it is not known. No rule is taken
-  for it and no case pins the reading; the text stands in
-  [ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md), and
-  #604 stays open.
+  the regex lane, and how the model lane reads it is not known. The text stands
+  in [ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md)
+  and in the parser's spec, the rule in
+  [ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md),
+  and #604 stays open for the card.
 - **Auto-sync turned in one tab reaches another at that tab's next load,**
   since each tab reads the preferences as it opens
   ([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
