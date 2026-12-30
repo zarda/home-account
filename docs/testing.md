@@ -646,10 +646,10 @@ to a receipt nobody wrote down. `scripts/measure-receipt-parser.mjs` does
 ([ADR 0188](ADR/0188-a-total-is-read-by-where-its-figures-are-printed-under-a-discount-past-round-cash-and-beside-an-unmarked-change-and-the-parser-is-measured-by-a-harness-that-is-kept.md),
 [ADR 0189](ADR/0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md),
 [ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)):
-it generates seeded receipts, ninety classes built for the rules that have
-gone wrong before, six mixed sets of 40,000 and one fixed set of
+it generates seeded receipts, a hundred and one classes built for the rules that
+have gone wrong before, six mixed sets of 40,000 and one fixed set of
 40,000, and reads each on two versions of the parser, joined and split.
-Sixteen of the classes print a date the class knows, or none, and are judged on
+Nineteen of the classes print a date the class knows, or none, and are judged on
 the date as well.
 
 ```bash
@@ -695,16 +695,23 @@ mark. With those purchases added, the same rules turned 88,180 right readings
 silent in one run. Narrowed until a run found none, they were tried on receipts
 the classes still did not print, a balance, a regular price, a card line or a
 discount beside such a mark, and with fifteen classes of those the run found
-39,060. Narrowed again, it finds none
+39,060. Narrowed again until a run found none, they were tried a third time, on
+sums the classes did not print, a total and its saving, an old balance and a new
+one, cash printed twice, and with eleven classes of those the run found 43,425.
+Two of the rules were then cut to what no sum decides, one was taken out, and it
+finds none
 ([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
 So a rule that reads a new print starts with its victims: a class for the receipt
 it is for, one for each receipt that prints the same and means something else,
 and one for each figure that can stand beside the total in that print. A receipt
 found by hand or by a sweep outside the harness becomes a class before the rule
-is changed for it. Four runs that print the same rows are one measurement
-repeated: they say that the zone and the day order move nothing, and add no
-receipt. A run that refuses to measure (below) prints no row and no last line,
-and exits 1.
+is changed for it. The last line at zero is no proof: three times it stood there,
+or one receipt off, over rules that were wrong, and sweeps outside the classes
+still found three receipts in a million and a half. Write such a sweep for a
+parser change as well, on receipts drawn with none of the rules in mind. Four
+runs that print the same rows are one measurement repeated: they say that the
+zone and the day order move nothing, and add no receipt. A run that refuses to
+measure (below) prints no row and no last line, and exits 1.
 
 **The model lane is graded by the lane's own module.**
 `src/app/core/utils/receipt-amount-grade.utils.ts` holds the device lane's
@@ -775,10 +782,10 @@ puts no line between the two halves of a wrapped date.
 
 A reading the harness cannot generate is still pinned by a spec: its classes
 never print a count that is twice a repeated price, and a pin was what caught
-a rule flagging `Item 12 $6.00` over `Total $6.00`. They print none of the
-invisible characters that set the direction of a right-to-left text either, so
-the rule that takes those out is held by one case and measured by no run
-([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
+a rule flagging `Item 12 $6.00` over `Total $6.00`. Nor do they print a refund
+with a subtotal in doubtful parentheses over cash printed twice, which a sweep
+found and a case pins
+([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
 
 ## The stub-template rule
 

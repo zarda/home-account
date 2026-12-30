@@ -1482,7 +1482,13 @@ the failure happens
   a refund slip whose total stands in accounting parentheses, a space after its
   sign, reaches the review card as income, with its type flagged and its amount
   not*; *an on-device scan whose date is printed before a time of hours and
-  minutes reaches the review card on the day printed, 15 January 2026*). They
+  minutes reaches the review card on the day printed, 15 January 2026*). A case
+  there of a total whose digits a plain space groups in accounting parentheses
+  prints that total alone (*an on-device scan of a refund slip whose total alone
+  is printed and groups its digits with a plain space in accounting parentheses
+  reaches the review card as income for the whole figure, with its type flagged
+  and its amount not*). It says nothing of a slip that prints its items above
+  such a total, which the parser reads as a purchase of the dearest item. They
   prove what the app makes of a text, and not that a device returns it. That is
   read only in the native build. D7, on the iPhone simulator on 25 December,
   printed what Vision returned for four receipts of the model probe's page. The
