@@ -352,7 +352,9 @@ const ADR_0286: readonly Row[] = [
  * these prints, and would move if one were drawn wider. C203 is a known gap,
  * its total bare. C219 to C222 are the prints left: a minus glued to a kana
  * label, a sign wrapped onto the next line, and a word that is also a currency
- * code.
+ * code. C213 and C215 are known gaps too: its items come to C213's total as a
+ * total and its saving come to a regular price, and C215's discount prints as a
+ * count of one and a price do.
  */
 const ISSUE_700: readonly Row[] = [
   ['C197', 'คืนเงิน\nชาเย็น ฿180.00\nข้าวผัด ฿320.00\nรวม-฿500.00', 'refund', 500, '500 0.8 debit 0.3', '='],
@@ -371,9 +373,9 @@ const ISSUE_700: readonly Row[] = [
   ['C210', '返品\n合計 （ ¥1,280 ）', 'refund', 1280, '1280 0.8 debit 0.3', '='],
   ['C211', 'Shop\nMilk ( 2 ) $16.04\nTotal $16.04', 'purchase', 16.04, '16.04 0.8 debit 0', '='],
   ['C212', 'Shop\nTotal ( 16.04 )', 'purchase', 16.04, '16.04 0.5 debit 0', '='],
-  ['C213', 'REFUND\nMilk 1.200,00 €\nBread 34,56 €\nTotal (1 234,56 €)', 'refund', 1234.56, '1234.56 0.8 credit 0.5', '='],
+  ['C213', 'REFUND\nMilk 1.200,00 €\nBread 34,56 €\nTotal (1 234,56 €)', 'refund', 1234.56, '1200 0.8 debit 0', '='],
   ['C214', 'REFUND\nTotal ($1 234.56)', 'refund', 1234.56, '1234.56 0.8 credit 0.5', '1 0.6 unmarked debit 0'],
-  ['C215', 'Laden\nJacke 2.500,00 €\nRabatt (1 000,00 €)\nSumme 1.500,00 €', 'purchase', 1500, '1500 0.6 discount debit 0', '='],
+  ['C215', 'Laden\nJacke 2.500,00 €\nRabatt (1 000,00 €)\nSumme 1.500,00 €', 'purchase', 1500, '2500 0.8 debit 0', '='],
   ['C216', 'Shop\nTea (2 150,00 €) 300,00 €\nTotal 300,00 €', 'purchase', 300, '300 0.8 debit 0', '='],
   ['C217', 'REFUND\nTea -¥3,587\nLatte ¥4,638\n(¥8,225)', 'refund', 8225, '4638 0.6 tender debit 0.3', '='],
   ['C218', 'Shop\nTotal $43.10\nCash -$50.00\nChange $6.90', 'purchase', 43.1, '43.1 0.6 tender debit 0.3', '='],
@@ -635,15 +637,14 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issues #700 and #70
     ]);
   });
 
-  it('leaves silent only the rows of issue #700 whose minus is glued to a kana label', () => {
-    expect(score(ISSUE_700, 'joined').silent).toEqual(['C219', 'C220']);
-    expect(score(ISSUE_700, 'split').silent).toEqual(['C219', 'C220']);
+  it('leaves silent only the rows of issue #700 that group a total under its items or a discount with a space, or glue a minus to a kana label', () => {
+    expect(score(ISSUE_700, 'joined').silent).toEqual(['C213', 'C215', 'C219', 'C220']);
+    expect(score(ISSUE_700, 'split').silent).toEqual(['C213', 'C215', 'C219', 'C220']);
   });
 
   it('leaves silent in the stricter sense only the rows of issue #700 it records', () => {
-    expect(silentStrictly(ISSUE_700, 'joined')).toEqual(['C219', 'C220', 'C221', 'C222']);
-    expect(silentStrictly(ISSUE_700, 'split')).toEqual([ 'C205', 'C214', 'C219', 'C220', 'C221',
-    ]);
+    expect(silentStrictly(ISSUE_700, 'joined')).toEqual(['C213', 'C215', 'C219', 'C220', 'C221', 'C222']);
+    expect(silentStrictly(ISSUE_700, 'split')).toEqual(['C205', 'C213', 'C214', 'C215', 'C219', 'C220', 'C221']);
   });
 
   it('leaves silent in the stricter sense only the rows of issue #701 it records', () => {

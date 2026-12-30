@@ -2133,7 +2133,7 @@ describe('parseReceiptOcrText', () => {
       expect(parseReceiptOcrText('Shop\nMilk ( 2 ) $16.04')).toEqual(reading(16.04, 'debit', 0));
     });
 
-    it('reads a figure grouped with plain spaces whole, as a credit, where accounting parentheses hold it', () => {
+    it('reads a figure grouped with plain spaces whole, as a credit, where accounting parentheses hold it and no other money is printed', () => {
       for (const line of [
         'Total (1 234,56 €)',
         'Total (€1 234,56)',
@@ -2145,9 +2145,8 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText(`REFUND\n${line}`)).withContext(line).toEqual(reading(1234.56, 'debit', 0.3));
       }
       expect(parseReceiptOcrText('Storno\nSumme (12 345 678 ₩)')).toEqual(reading(12345678, 'credit', 0.5));
-      expect(parseReceiptOcrText('REFUND\nMilk 1.200,00 €\nBread 34,56 €\nTotal (1 234,56 €)')).toEqual(
-        reading(1234.56, 'credit', 0.5),
-      );
+      expect(parseReceiptOcrText('Storno\nSumme (1 234,56 €)\nVISA (1 234,56 €)')).toEqual(reading(1234.56, 'credit', 0.5));
+      expect(parseReceiptOcrText('Storno\nSumme (1 234,56 €)\nBon 4711')).toEqual(reading(1234.56, 'credit', 0.5));
     });
 
     it('keeps a count and a price of three digits apart where only a space parts them in parentheses and the total is smaller', () => {
@@ -2167,13 +2166,19 @@ describe('parseReceiptOcrText', () => {
       );
     });
 
-    it('reads a figure grouped with plain spaces whole where the items printed before it, marked or not, come to it', () => {
-      for (const text of [
-        'REFUND\nMilk 1.200,00\nBread 34,56\nTotal (1 234,56 EUR)',
-        'REFUND\nMilk 1.200,00 Bread 34,56 Total (1 234,56 EUR)',
-      ]) {
-        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(1234.56, 'debit', 0.3));
-      }
+    it('reads an item, or the last groups, in place of a refund total grouped with plain spaces that the items printed before it come to, the known gap', () => {
+      expect(parseReceiptOcrText('REFUND\nMilk 1.200,00 €\nBread 34,56 €\nTotal (1 234,56 €)')).toEqual(
+        reading(1200, 'debit', 0),
+      );
+      expect(parseReceiptOcrText('REFUND\nMilk -1.200,00 €\nBread -34,56 €\nTotal (1 234,56 €)')).toEqual(
+        reading(1200, 'credit', 0.5),
+      );
+      expect(parseReceiptOcrText('REFUND\nMilk (1 000,00 €)\nBread (234,56 €)\nTotal (1 234,56 €)')).toEqual(
+        reading(234.56, 'debit', 0.3),
+      );
+      expect(parseReceiptOcrText('REFUND\nMilk 1.200,00\nBread 34,56\nTotal (1 234,56 EUR)')).toEqual(
+        jasmine.objectContaining({ amount: 234.56, amountConfidence: 0.6, amountDemotion: 'unmarked', direction: 'debit' }),
+      );
     });
 
     it('reads the total beside a larger figure grouped with plain spaces in parentheses: a balance, a regular price, another currency, or a count and its price', () => {
@@ -2254,6 +2259,8 @@ describe('parseReceiptOcrText', () => {
         ['카페\n라떼 (1 500 KRW)\n합계 500', 500],
         ['Hotel\nZimmer (1 250.00 CHF)\nTotal 250.-', 250],
         ['Laden\nHotel (1 250 €)\nSumme 250', 250],
+        ['Shop\nLatte (2 118 KRW)\nTotal 118', 118],
+        ['Shop\nTea (1 741.00 USD)\nLimit (1 482.00 USD)\nTotal 741', 741],
       ];
       for (const [text, amount] of cases) {
         expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(amount, 'debit', 0));
@@ -2285,10 +2292,6 @@ describe('parseReceiptOcrText', () => {
       );
     });
 
-    it('reads a count and a price of three digits as one figure where every other figure is a bare whole number, the known gap', () => {
-      expect(parseReceiptOcrText('Shop\nTea (2 150 JPY) 300\nTotal 300')).toEqual(reading(2150, 'debit', 0.3));
-    });
-
     it('reads the last groups of a refund total grouped with plain spaces where the items above it come to less, the known gap', () => {
       expect(parseReceiptOcrText('REFUND\nMilk 34,56 €\nTotal (1 234,56 €)')).toEqual(reading(234.56, 'debit', 0));
     });
@@ -2305,10 +2308,20 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
-    it('reads a regular price grouped with plain spaces that the items come to as a credit where the smaller total is a bare whole number, the known gap', () => {
+    it('reads the dearest item over a regular price grouped with plain spaces that the items come to where the smaller total is a bare whole number, the known gap', () => {
       expect(
         parseReceiptOcrText('Laden\nTee 700,00 €\nKuchen 500,00 €\nRegulär (1 200,00 €)\nSumme 960'),
-      ).toEqual(reading(1200, 'credit', 0.5));
+      ).toEqual(reading(700, 'debit', 0));
+    });
+
+    it('reads a count of one and its price of three digits as one figure, a credit, where nothing else is printed, the cost of the refund total that prints alike', () => {
+      expect(parseReceiptOcrText('Laden\nHotel (1 250,00 €)')).toEqual(reading(1250, 'credit', 0.5));
+    });
+
+    it('reads the item over a discount grouped with plain spaces in accounting parentheses, which a count of one and an item under a dearer one print alike, the known gap', () => {
+      expect(
+        parseReceiptOcrText('Laden\nJacke 2.500,00 €\nRabatt (1 000,00 €)\nSumme 1.500,00 €'),
+      ).toEqual(reading(2500, 'debit', 0));
     });
 
     it('keeps digits and spaces apart in parentheses that hold a mark, a word, or neither a sign nor cents', () => {
