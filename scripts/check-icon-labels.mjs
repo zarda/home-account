@@ -1170,6 +1170,12 @@
  *     and on an element that is no control it opens none.
  *   - **Only the whole attribute counts** (OPENS_FLAG): a longer name, or the
  *     name inside another attribute's value, is not it.
+ *   - **One tooltip to a control** (scanSecondTooltips). The directive opens
+ *     one MatTooltip, the first its query finds at any depth in the control,
+ *     so a control with two flags, or with a flag beside another element's
+ *     tooltip, opens one sentence and leaves the other shut. Such a flag is
+ *     a hit whether its control opens it or not, unless the two stand in
+ *     arms that never render at once (exclusiveArms).
  *
  * What it cannot see, each limit with what to do about it:
  *
@@ -1182,10 +1188,10 @@
  *     hides it all the same: a tooltip icon with neither a name nor the
  *     attribute passes every rule here, in a control or out of one. Write
  *     `aria-hidden="true"` on a flag that stands in a control.
- *   - **A second tooltip in one control** is not counted. The directive opens
- *     one MatTooltip to a control, the first its query finds there, so a
- *     control with two flags, or with a flag beside another tooltip, passes
- *     here and opens one sentence. Keep one tooltip to a control.
+ *   - **A second tooltip that a repeat stamps, or one on the control
+ *     itself**, is not counted: an `@for` around the flag is one tag here,
+ *     and a tooltip on the control is no part of what the directive's query
+ *     reads in it. Keep one tooltip to a control.
  *   - **The attribute is read, not the component's imports.** A component
  *     that carries `appOpenFlagTooltip` in its template and leaves
  *     OpenFlagTooltipDirective out of its imports passes here with a plain
@@ -4612,17 +4618,18 @@ const FLAG_HIDDEN = /(?<![\w.[-])aria-hidden\s*=\s*(["'])true\1/;
 const OPENS_FLAG = 'appOpenFlagTooltip';
 
 /**
- * The hidden flags of one template that stand in a control, as the
- * fourteenth rule reads them: each `mat-icon` with a tooltip (TOOLTIP) and a
- * literal `aria-hidden="true"` (FLAG_HIDDEN) with a control open around it
- * (CONTROL_TAGS, CONTROL_ROLE), as `{ line, control, at, opened }`, `line`
- * its opening tag's, `control` and `at` the innermost control's tag and
- * line, and `opened` whether that control carries OPENS_FLAG. The tags are
- * walked as readControlSpinners walks them.
+ * The tooltips of one template that stand in a control: each element with a
+ * tooltip (TOOLTIP) and a control open around it (CONTROL_TAGS,
+ * CONTROL_ROLE), as `{ index, line, flag, controls }`, `index` and `line` its
+ * opening tag's, `flag` whether it is a hidden flag, a `mat-icon` with a
+ * literal `aria-hidden="true"` (FLAG_HIDDEN), and `controls` the controls
+ * around it, outermost first, each `{ name, index, line, opens }`, `opens`
+ * whether it carries OPENS_FLAG. The tags are walked as readControlSpinners
+ * walks them.
  */
-function readControlFlags(source) {
+function readControlTooltips(source) {
   const masked = maskComments(source);
-  const flags = [];
+  const tooltips = [];
   const open = [];
   ANY_TAG.lastIndex = 0;
   let match;
@@ -4634,13 +4641,13 @@ function readControlFlags(source) {
       if (at >= 0) open.length = at;
       continue;
     }
-    const control = open.findLast((element) => element.control);
-    if (name === 'mat-icon' && TOOLTIP.test(attrs) && FLAG_HIDDEN.test(attrs) && control !== undefined) {
-      flags.push({
+    const controls = open.filter((element) => element.control);
+    if (TOOLTIP.test(attrs) && controls.length > 0) {
+      tooltips.push({
+        index: match.index,
         line: lineOf(masked, match.index),
-        control: control.name,
-        at: lineOf(masked, control.index),
-        opened: control.opens,
+        flag: name === 'mat-icon' && FLAG_HIDDEN.test(attrs),
+        controls: controls.map(({ name: tag, index, opens }) => ({ name: tag, index, line: lineOf(masked, index), opens })),
       });
     }
     if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
@@ -4651,7 +4658,23 @@ function readControlFlags(source) {
       opens: attributesOf(attrs).some(({ name: attr }) => attr === OPENS_FLAG),
     });
   }
-  return flags;
+  return tooltips;
+}
+
+/**
+ * The hidden flags of one template that stand in a control, as the
+ * fourteenth rule reads them (readControlTooltips): `{ line, control, at,
+ * opened }`, `line` its opening tag's, `control` and `at` the innermost
+ * control's tag and line, and `opened` whether that control carries
+ * OPENS_FLAG.
+ */
+function readControlFlags(source) {
+  return readControlTooltips(source)
+    .filter(({ flag }) => flag)
+    .map(({ line, controls }) => {
+      const { name, line: at, opens } = controls.at(-1);
+      return { line, control: name, at, opened: opens };
+    });
 }
 
 /**
@@ -4663,6 +4686,32 @@ export function scanUnopenedFlags(source) {
   return readControlFlags(source)
     .filter(({ opened }) => !opened)
     .map(({ line, control, at }) => ({ line, control, at }));
+}
+
+/**
+ * Every hidden flag that shares its innermost control with a second tooltip,
+ * another flag's or any element's, at any depth in that control:
+ * `{ line, control, at, second }`, `line`, `control` and `at` as
+ * scanUnopenedFlags gives them and `second` the first other tooltip's line.
+ * Two tooltips in arms that never render at once (walkTemplate's `arms`,
+ * exclusiveArms) are one to a control.
+ */
+export function scanSecondTooltips(source) {
+  const armsAt = new Map();
+  walkTemplate(source, ({ at, arms }) => armsAt.set(at, arms));
+  const tooltips = readControlTooltips(source);
+  return tooltips
+    .filter(({ flag }) => flag)
+    .flatMap(({ index, line, controls }) => {
+      const control = controls.at(-1);
+      const second = tooltips.find(
+        (other) =>
+          other.index !== index &&
+          other.controls.some((around) => around.index === control.index) &&
+          !exclusiveArms(armsAt.get(index), armsAt.get(other.index))
+      );
+      return second === undefined ? [] : [{ line, control: control.name, at: control.line, second: second.line }];
+    });
 }
 
 /**
@@ -5205,6 +5254,7 @@ function run() {
 
   let controlFlags = 0;
   let unopenedFlags = 0;
+  let secondTooltips = 0;
   for (const template of sources) {
     controlFlags += readControlFlags(template.source).length;
     for (const hit of scanUnopenedFlags(template.source)) {
@@ -5214,6 +5264,16 @@ function run() {
         site: `${template.key}:${hit.line + template.offset}`,
         control: hit.control,
         at: hit.at + template.offset,
+      });
+    }
+    for (const hit of scanSecondTooltips(template.source)) {
+      secondTooltips++;
+      findings.push({
+        rule: 'second-tooltip',
+        site: `${template.key}:${hit.line + template.offset}`,
+        control: hit.control,
+        at: hit.at + template.offset,
+        second: hit.second + template.offset,
       });
     }
   }
@@ -5299,6 +5359,10 @@ function run() {
     `Checked ${controlFlags} hidden tooltip icon(s) inside a control across ${sources.length} template(s): ` +
       `${unopenedFlags} of them stand in a control that does not open them.`
   );
+  console.log(
+    `Checked the same ${controlFlags} hidden tooltip icon(s) for a second tooltip in their control: ` +
+      `${secondTooltips} of them stand beside one.`
+  );
 
   if (findings.length > 0) {
     findings.sort((a, b) => a.site.localeCompare(b.site));
@@ -5320,6 +5384,7 @@ function run() {
     const fileInputFindings = findings.filter((f) => f.rule === 'file-input');
     const spinnerFindings = findings.filter((f) => f.rule === 'spinner');
     const flagFindings = findings.filter((f) => f.rule === 'flag');
+    const secondTooltipFindings = findings.filter((f) => f.rule === 'second-tooltip');
     const sharedSpinnerFindings = findings.filter((f) => f.rule === 'shared-spinner');
 
     if (iconFindings.length > 0) {
@@ -5754,6 +5819,21 @@ function run() {
       );
     }
 
+    if (secondTooltipFindings.length > 0) {
+      console.error(`\n${secondTooltipFindings.length} hidden flag(s) share a control with a second tooltip:\n`);
+      for (const finding of secondTooltipFindings) {
+        console.error(`  ${finding.site}  <mat-icon> inside <${finding.control}> at :${finding.at}`);
+        console.error(`    → the control holds another tooltip at :${finding.second}\n`);
+      }
+      console.error(
+        `${OPENS_FLAG} opens one tooltip to a control, the first it finds there, so the\n` +
+          `other sentence never opens for the keyboard. Keep one tooltip to a control: say\n` +
+          `both reasons in the flag's own sentence, move the other tooltip out of the\n` +
+          `control, or put the two in arms of one @if.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
     process.exit(1);
   }
 
@@ -5775,7 +5855,7 @@ function run() {
       `shows, in en, ja and tc, or is frozen by name, and every file input stands outside the elements ` +
       `whose click reads its reference, no spinner or progress bar inside a button, a link or a role="button" takes focus, ` +
       `every shared spinner inside one hides its arc and draws the words that name it, or stands in a control that names itself, ` +
-      `and every hidden tooltip icon inside a control stands in one that opens it.`
+      `and every hidden tooltip icon inside a control stands in one that opens it and holds no other tooltip.`
   );
 }
 
@@ -11613,6 +11693,68 @@ function selfTest() {
       return inline === null ? null : flagHits(inline.source, inline.offset);
     })(),
     ['4 in <button>:4']
+  );
+
+  /** The hits of the fourteenth rule's second clause over `source`, each `line in <control>:at beside second`, `second` the other tooltip's line. */
+  const secondHits = (source) =>
+    scanSecondTooltips(source).map(({ line, control, at, second }) => `${line} in <${control}>:${at} beside ${second}`);
+
+  check(
+    'one flag to a control that opens it holds no second tooltip',
+    secondHits(`<button appOpenFlagTooltip>\n  ${HIDDEN_FLAG}\n  <mat-icon aria-hidden="true">add</mat-icon>\n</button>\n<button appOpenFlagTooltip>${HIDDEN_FLAG}</button>`),
+    []
+  );
+  check(
+    'two flags in one control are each a hit beside the other, the control opening them or not',
+    [
+      secondHits(`<button appOpenFlagTooltip>\n  ${HIDDEN_FLAG}\n  ${HIDDEN_FLAG}\n</button>`),
+      secondHits(`<button>\n  ${HIDDEN_FLAG}\n  ${HIDDEN_FLAG}\n</button>`),
+    ],
+    [
+      ['2 in <button>:1 beside 3', '3 in <button>:1 beside 2'],
+      ['2 in <button>:1 beside 3', '3 in <button>:1 beside 2'],
+    ]
+  );
+  check(
+    'a flag beside another element\'s tooltip, bound or literal, before it or after it and at any depth, is a hit',
+    [
+      secondHits(`<button appOpenFlagTooltip>\n  <span><span matTooltip="Full name">A</span></span>\n  ${HIDDEN_FLAG}\n</button>`),
+      secondHits(`<mat-button-toggle appOpenFlagTooltip>\n  ${HIDDEN_FLAG}\n  <span [matTooltip]="full()">A</span>\n</mat-button-toggle>`),
+    ],
+    [['3 in <button>:1 beside 2'], ['2 in <mat-button-toggle>:1 beside 3']]
+  );
+  check(
+    'a second tooltip in a control nested in the flag\'s own is a hit, and one in the control around it is none',
+    [
+      secondHits(`<div role="button" appOpenFlagTooltip>\n  ${HIDDEN_FLAG}\n  <button><span matTooltip="Open">o</span></button>\n</div>`),
+      secondHits(`<div role="button">\n  <span matTooltip="Open">o</span>\n  <button appOpenFlagTooltip>${HIDDEN_FLAG}</button>\n</div>`),
+    ],
+    [['2 in <div>:1 beside 3'], []]
+  );
+  check(
+    'two flags in arms that never render at once are one to the control, and two in separate @if blocks are not',
+    [
+      secondHits(`<button appOpenFlagTooltip>\n  @if (a()) {\n    ${HIDDEN_FLAG}\n  } @else if (b()) {\n    ${HIDDEN_FLAG}\n  }\n</button>`),
+      secondHits(`<button appOpenFlagTooltip>\n  @switch (kind()) {\n    @case ('a') {\n      ${HIDDEN_FLAG}\n    }\n    @default {\n      ${HIDDEN_FLAG}\n    }\n  }\n</button>`),
+      secondHits(`<button appOpenFlagTooltip>\n  @if (a()) {\n    ${HIDDEN_FLAG}\n  }\n  @if (b()) {\n    ${HIDDEN_FLAG}\n  }\n</button>`),
+    ],
+    [[], [], ['3 in <button>:1 beside 6', '6 in <button>:1 beside 3']]
+  );
+  check(
+    'two tooltips in a control that holds no hidden flag, a commented-out second one and matTooltipPosition alone are no hit',
+    [
+      secondHits('<button><span matTooltip="A">a</span><span matTooltip="B">b</span></button>'),
+      secondHits(`<button appOpenFlagTooltip>\n  ${HIDDEN_FLAG}\n  <!-- ${HIDDEN_FLAG} -->\n  <span matTooltipPosition="above">a</span>\n</button>`),
+    ],
+    [[], []]
+  );
+  check(
+    'a second tooltip on the control itself, and one flag in a repeat, are not counted, a limit',
+    [
+      secondHits(`<button appOpenFlagTooltip matTooltip="Open">${HIDDEN_FLAG}</button>`),
+      secondHits(`<button appOpenFlagTooltip>\n  @for (reason of reasons(); track reason) {\n    ${HIDDEN_FLAG}\n  }\n</button>`),
+    ],
+    [[], []]
   );
   check(
     'the reader keeps every hidden flag that stands in a control, opened or not, for the run\'s count',
