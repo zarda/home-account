@@ -2157,6 +2157,30 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
+      it('reads no credit from a minus glued to a katakana label, the known gap, since a long-vowel mark comes back as the same hyphen', () => {
+        expect(parseReceiptOcrText('返品\nトータル-¥500')).toEqual(reading(500, 'debit', 0));
+        expect(parseReceiptOcrText('店\nコーヒ-¥480')).toEqual(reading(480, 'debit', 0));
+      });
+
+      it('reads no credit from a minus glued to a hiragana label, the known gap, since a long-vowel mark comes back as the same hyphen', () => {
+        expect(parseReceiptOcrText('返品\nごうけい-¥500')).toEqual(reading(500, 'debit', 0));
+        expect(parseReceiptOcrText('店\nこーひ-¥480')).toEqual(reading(480, 'debit', 0));
+      });
+
+      it('reads no credit from parentheses whose sign wrapped onto the line after or before the figure, the known gap', () => {
+        for (const text of ['REFUND\nTotal (16,04\n€)', 'REFUND\nTotal (€\n16,04)']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 16.04, amountConfidence: 0.5, direction: 'debit', directionConfidence: 0 }));
+        }
+      });
+
+      it('reads the item, flagged, where a word that is also a currency code is split with its sign from its figure, the known gap', () => {
+        expect(parseReceiptOcrText('Shop\nItem\n$5.00\nTotal (ALL$\n15.00)')).toEqual(
+          jasmine.objectContaining({ amount: 5, amountConfidence: 0.6, amountDemotion: 'unmarked', direction: 'debit', directionConfidence: 0 }),
+        );
+      });
+
       it('reads a lone parenthesised figure as a credit, the known gap', () => {
         expect(parseReceiptOcrText('店\n合計 ¥1,180\n(¥1,280)')).toEqual(
           reading(1280, 'credit', 0.5),

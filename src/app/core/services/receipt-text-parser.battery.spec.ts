@@ -344,6 +344,8 @@ const ADR_0286: readonly Row[] = [
  * parentheses, a refund's with a sign inside; C213 to C216 digits grouped with
  * a plain space inside them, and a count and a price that print alike;
  * C217 and C218 a round figure printed negative that the cash rule reads past.
+ * C219 to C222 are the prints left: a minus glued to a kana label, a sign
+ * wrapped onto the next line, and a word that is also a currency code.
  */
 const ISSUE_700: readonly Row[] = [
   ['C197', 'คืนเงิน\nชาเย็น ฿180.00\nข้าวผัด ฿320.00\nรวม-฿500.00', 'refund', 500, '500 0.8 credit 0.5', '='],
@@ -368,6 +370,10 @@ const ISSUE_700: readonly Row[] = [
   ['C216', 'Shop\nTea (2 150,00 €) 300,00 €\nTotal 300,00 €', 'purchase', 300, '2150 0.8 credit 0.5', '='],
   ['C217', 'REFUND\nTea -¥3,587\nLatte ¥4,638\n(¥8,225)', 'refund', 8225, '4638 0.6 tender debit 0.3', '='],
   ['C218', 'Shop\nTotal $43.10\nCash -$50.00\nChange $6.90', 'purchase', 43.1, '43.1 0.6 tender debit 0.3', '='],
+  ['C219', '返品\nトータル-¥500', 'refund', 500, '500 0.8 debit 0', '='],
+  ['C220', '返品\nごうけい-¥500', 'refund', 500, '500 0.8 debit 0', '='],
+  ['C221', 'REFUND\nTotal (16,04\n€)', 'refund', 16.04, '16.04 0.5 debit 0', '='],
+  ['C222', 'Shop\nItem $5.00\nTotal (ALL$ 15.00)', 'purchase', 15, '15 0.8 credit 0.5', '5 0.6 unmarked debit 0'],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */
@@ -542,13 +548,15 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issue #700)', () =>
     ]);
   });
 
-  it('leaves none of the rows of issue #700 silent', () => {
-    expect(score(ISSUE_700, 'joined').silent).toEqual([]);
-    expect(score(ISSUE_700, 'split').silent).toEqual([]);
+  it('leaves silent only the rows of issue #700 whose minus is glued to a kana label', () => {
+    expect(score(ISSUE_700, 'joined').silent).toEqual(['C219', 'C220']);
+    expect(score(ISSUE_700, 'split').silent).toEqual(['C219', 'C220']);
   });
 
   it('leaves silent in the stricter sense only the rows of issue #700 it records', () => {
-    expect(silentStrictly(ISSUE_700, 'joined')).toEqual(['C203', 'C216']);
-    expect(silentStrictly(ISSUE_700, 'split')).toEqual(['C203', 'C205', 'C214', 'C216']);
+    expect(silentStrictly(ISSUE_700, 'joined')).toEqual(['C203', 'C216', 'C219', 'C220', 'C221', 'C222']);
+    expect(silentStrictly(ISSUE_700, 'split')).toEqual([
+      'C203', 'C205', 'C214', 'C216', 'C219', 'C220', 'C221',
+    ]);
   });
 });

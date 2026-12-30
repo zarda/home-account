@@ -506,6 +506,9 @@ const GLUED_SCRIPTS = [
   },
 ];
 
+const KATAKANA_ITEMS = ['コーヒー', 'バター', 'ミルクティー', 'カレー', 'ハンバーガー', 'サイダー'];
+const HIRAGANA_ITEMS = ['おにぎり', 'おちゃ', 'たまご', 'うどん', 'みそしる', 'こーひー', 'かれー', 'みるくてぃー'];
+
 /**
  * The classes. Each is one shape a rule of the parser has to tell from its
  * neighbours, written without regard to which way the parser reads it.
@@ -1130,7 +1133,47 @@ const CLASSES = {
     ])();
     return receipt(w, [...lines, `Total ${w.money(total)}`, ...paid], total);
   },
+
+  /** A refund whose total prints its minus glued to a katakana label. */
+  refundKatakanaLabel(any) {
+    return kanaRefund(any, ['トータル', 'ゴウケイ', 'ヘンキン'], KATAKANA_ITEMS);
+  },
+
+  /** The same after a hiragana label. */
+  refundHiraganaLabel(any) {
+    return kanaRefund(any, ['ごうけい', 'おかえし', 'へんきん'], HIRAGANA_ITEMS);
+  },
+
+  /** A purchase of katakana items whose last long-vowel mark a recogniser returns as a hyphen. */
+  purchaseKatakanaItem(any) {
+    return kanaPurchase(any, KATAKANA_ITEMS);
+  },
+
+  /** The same with hiragana item names, five of eight of which end in no long vowel. */
+  purchaseHiraganaItem(any) {
+    return kanaPurchase(any, HIRAGANA_ITEMS);
+  },
 };
+
+/** A refund whose items are printed with a space and whose total has its minus glued to a kana label. */
+function kanaRefund(any, totals, names) {
+  const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[2]]));
+  const list = Array.from({ length: w.int(0, 2) }, () => ({ name: w.of(names), price: w.price() }));
+  const total = list.length > 0 ? sum(w, list) : w.price();
+  const minus = w.chance(0.5) ? '-' : '';
+  const lines = list.map(item => `${item.name} ${minus}${w.money(item.price)}`);
+  return asRefund(receipt(w, [...lines, `${w.of(totals)}-${w.money(total)}`], total));
+}
+
+/** A purchase whose item names run into their prices, a name's last long-vowel mark read as a hyphen, with or without a total. */
+function kanaPurchase(any, names) {
+  const w = any.printing(any.of([CURRENCIES[0], CURRENCIES[2]]));
+  const list = Array.from({ length: w.int(1, 2) }, () => ({ name: w.of(names), price: w.price() }));
+  const total = sum(w, list);
+  const lines = list.map(item => `${item.name.replace(/ー$/u, '-')}${w.money(item.price)}`);
+  const printed = list.length > 1 || w.chance(0.5) ? [`合計 ${w.money(total)}`] : [];
+  return receipt(w, [...lines, ...printed], total);
+}
 
 /** Money in accounting parentheses with a space against the opening one, the closing one or both. */
 function spacedParens(w, value) {
