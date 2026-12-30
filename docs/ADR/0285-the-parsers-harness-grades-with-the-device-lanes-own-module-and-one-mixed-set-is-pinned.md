@@ -509,6 +509,10 @@ by 105,934 bytes on `origin/main`'s code, and the move crossed nothing.
   `judge`, `sameAmount`, `count` or the review bar moves the fixed rows with
   the same digest printed above them, and only the record that makes the
   change can say so.
+  *Closed by
+  [0326](0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md):
+  the self-test holds a table of what the three functions answer, written out
+  as values, and a moved bar fails it.*
 - **The fixed set holds thirty-one classes for good.** A shape added later
   is never in it, and it judges no date, as the six sets judge none.
 - **Against a base that holds no lane file, a lane change does not show.**
