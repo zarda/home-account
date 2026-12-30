@@ -1998,6 +1998,18 @@ const CLASSES = {
   },
 
   /**
+   * A refund whose total is a whole number printed negative with no currency
+   * mark, beside a balance on its line in accounting parentheses, its groups of
+   * three parted by a plain space.
+   */
+  refundBareBesideGrouped(w) {
+    const total = w.int(100, 3000);
+    const balance = w.currency.decimals === 0 ? w.int(1000, 9000) : round(w.int(100000, 900000) / 100, 2);
+    const label = w.chance(0.5) ? 'Balance ' : '';
+    return asRefund(receipt(w, [`Total -${w.count(total)} ${label}${spaceGrouped(w, balance)}`], total));
+  },
+
+  /**
    * A purchase that prints a count and a unit price of three digits in
    * parentheses, parted by a space, (1 118 KRW), and its total as a bare whole
    * number, on the item's line as well or not.

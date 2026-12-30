@@ -430,6 +430,7 @@ const ISSUE_701: readonly Row[] = [
  * total stands alone on its line, and the cash is read, the known gap. C258
  * prints such a total under a subtotal and a discount, with the same gap. C259
  * parts the minus of its change from the label by an invisible direction mark.
+ * C260 prints its bare total negative beside a larger figure in parentheses.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -458,6 +459,7 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C257', 'Shop\nTotal (Tax $3.68) 46\nPaid $50.00\nCash $50.00\nChange 4', 'purchase', 46, '46 0.6 tender debit 0', '50 0.8 debit 0'],
   ['C258', 'Shop\nTea $53.00\nSubtotal $53.00\nCoupon -$7.00\nTotal (Tax $3.68) 46', 'purchase', 46, '46 0.6 discount debit 0', '53 0.8 debit 0'],
   ['C259', 'מכולת\nקפה ₪45.00\nסה"כ ₪45.00\nמזומן ₪50.00\nעודף \u200F-5.00', 'purchase', 45, '45 0.6 tender debit 0', '='],
+  ['C260', 'REFUND\nTotal -2390 (3 585 KRW)', 'refund', 2390, '2390 0.8 credit 0.5', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */

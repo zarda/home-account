@@ -2360,6 +2360,11 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
+    it('reads a bare total printed negative beside a larger figure grouped with plain spaces in parentheses on its line, a balance or another currency', () => {
+      expect(parseReceiptOcrText('REFUND\nTotal -2390 (3 585 KRW)')).toEqual(reading(2390, 'credit', 0.5));
+      expect(parseReceiptOcrText('Storno\nSumme -950 Guthaben (1 050,00 €)')).toEqual(reading(950, 'credit', 0.5));
+    });
+
     it('reads one of two equal items over a refund total grouped with plain spaces, which an item and its total look the same as, the known gap', () => {
       expect(parseReceiptOcrText('REFUND\nTea 600,00 €\nTea 600,00 €\nTotal (1 200,00 €)')).toEqual(
         reading(600, 'debit', 0),
