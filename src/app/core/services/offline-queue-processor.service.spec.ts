@@ -1264,16 +1264,15 @@ describe('OfflineQueueProcessorService', () => {
       expect(raised()).toEqual({
         ...NOTHING,
         error: [[
-          '4 transactions imported.',
+          '1 transaction imported.',
           '1 row needs a second look.',
-          '1 queued receipt couldn\'t be imported. It stays in the queue for another try.',
-          '1 queued receipt was partly imported and couldn\'t be finished. It stays in the queue for another try.',
+          '2 queued receipts couldn\'t be fully imported. They stay in the queue for another try.',
           `1 queued receipt couldn't be imported after ${MAX_RETRY_COUNT} tries. Scan it again.`,
           `1 queued receipt was partly imported and couldn't be finished after ${MAX_RETRY_COUNT} tries. Check its transactions against the receipt and add what is missing.`,
         ].join(' ')],
       });
       expect(notifications.error.calls.mostRecent().args[1])
-        .toEqual({ durationMs: NOTIFICATION_DURATION_MS.error + 9 * NOTICE_MS_PER_EXTRA_SENTENCE });
+        .toEqual({ durationMs: NOTIFICATION_DURATION_MS.error + 7 * NOTICE_MS_PER_EXTRA_SENTENCE });
     });
 
     it('counts the doubted rows of a receipt that then failed', async () => {
@@ -1362,6 +1361,25 @@ describe('OfflineQueueProcessorService', () => {
       });
     });
 
+    it('tells an account that left and came back before the pass ended of its own receipts', async () => {
+      const answer = heldReads();
+
+      dispatchImage('img_57');
+      dispatchImage('img_58');
+      await waitFor(readsOut(2));
+      answer('img_57', [doubtedRefund()]);
+      await waitFor(() => queue.updateImageStatus.calls.any());
+      await settle();
+      userId.set('user-b');
+      await settle();
+      userId.set('user-a');
+      answer('img_58', [extracted()]);
+      await waitFor(() => noticeCount() > 0);
+      await settle();
+
+      expect(raised()).toEqual({ ...NOTHING, withAction: ['2 transactions imported. 1 row needs a second look.'] });
+    });
+
     describe('while a read hangs', () => {
       let answer: ReturnType<typeof heldReads>;
 
@@ -1448,6 +1466,113 @@ describe('OfflineQueueProcessorService', () => {
         await drained();
 
         expect(raised()).toEqual({ ...NOTHING, success: ['2 transactions imported'] });
+      });
+
+      describe('and a second sync hands a receipt that failed over again', () => {
+        const inLedger = new Set<string>();
+
+        beforeEach(() => {
+          inLedger.clear();
+          transactions.hasTransaction.and.callFake(async (id: string) => inLedger.has(id));
+          transactions.addTransaction.and.callFake(async (_dto, opts) => {
+            inLedger.add(opts!.id!);
+            return opts!.id!;
+          });
+        });
+
+        /** Refuses the row of this name with a network error, once. */
+        function refuseOnce(description: string): void {
+          const write = transactions.addTransaction.and.callFake.bind(transactions.addTransaction.and);
+          write(async (dto, opts) => {
+            if (dto.description === description) {
+              write(async (_dto, again) => {
+                inLedger.add(again!.id!);
+                return again!.id!;
+              });
+              throw new Error('Firestore down');
+            }
+            inLedger.add(opts!.id!);
+            return opts!.id!;
+          });
+        }
+
+        /** Answers the receipt's first try and hands it over again beside a read that is still out. */
+        async function triedTwice(first: ProcessedTransaction[] | Error, second: ProcessedTransaction[] | Error): Promise<void> {
+          dispatchImage('again');
+          dispatchImage('hangs');
+          await waitForFrozenClock(readsOut(2));
+          answer('again', first);
+          await waitForFrozenClock(marks(1));
+          await drained();
+          dispatchImage('again');
+          await waitForFrozenClock(readsOut(3));
+          answer('again', second);
+          await waitForFrozenClock(marks(2));
+          await drained();
+          expect(raised()).withContext('with the other read still out').toEqual(NOTHING);
+          jasmine.clock().tick(DRAIN_NOTICE_CAP_MS);
+        }
+
+        it('says nothing of the first failure once the second try lands, and keeps View for its doubted row', async () => {
+          await triedTwice(new Error('AI unavailable'), [doubtedRefund()]);
+
+          expect(raised()).toEqual({ ...NOTHING, withAction: ['1 transaction imported. 1 row needs a second look.'] });
+        });
+
+        it('counts it as one receipt when it fails both times', async () => {
+          await triedTwice(new Error('AI unavailable'), new Error('AI unavailable'));
+
+          expect(raised()).toEqual({
+            ...NOTHING, error: ['1 queued receipt couldn\'t be imported. It stays in the queue for another try.'],
+          });
+        });
+
+        it('says only the last failure when the second try spends the last one', async () => {
+          let peeks = 0;
+          queue.peekQueuedImage.and.callFake(async (id: string) => queuedImage({
+            id, fileName: id, retryCount: id === 'again' && ++peeks > 1 ? MAX_RETRY_COUNT - 1 : MAX_RETRY_COUNT - 2,
+          }));
+
+          await triedTwice(new Error('AI unavailable'), new Error('AI unavailable'));
+
+          expect(raised()).toEqual({
+            ...NOTHING, error: [`1 queued receipt couldn't be imported after ${MAX_RETRY_COUNT} tries. Scan it again.`],
+          });
+        });
+
+        it('counts each row once when the first try lands one of two and the second finishes', async () => {
+          refuseOnce('Kiosk');
+          const rows = [extracted(), extracted({ description: 'Kiosk' })];
+
+          await triedTwice(rows, rows);
+
+          expect(raised()).toEqual({ ...NOTHING, success: ['2 transactions imported'] });
+        });
+
+        it('counts a doubted row once when both tries read it', async () => {
+          refuseOnce('Kiosk');
+          const rows = [doubtedRefund(), extracted({ description: 'Kiosk' })];
+
+          await triedTwice(rows, rows);
+
+          expect(raised()).toEqual({ ...NOTHING, withAction: ['2 transactions imported. 1 row needs a second look.'] });
+        });
+
+        it('still counts the row the first try wrote, and its doubt, when the second reads nothing', async () => {
+          queue.updateImageStatus.and.callFake(async (id, _status, _error, landed) => {
+            queue.peekQueuedImage.and.callFake(async (asked: string) =>
+              queuedImage({ id: asked, fileName: asked, ...(asked === id ? { landed } : {}) }));
+            return true;
+          });
+          refuseOnce('Kiosk');
+
+          await triedTwice([doubtedRefund(), extracted({ description: 'Kiosk' })], new Error('AI unavailable'));
+
+          expect(raised()).toEqual({
+            ...NOTHING,
+            error: ['1 transaction imported. 1 row needs a second look. 1 queued receipt was partly imported and couldn\'t be finished. It stays in the queue for another try.'],
+          });
+        });
       });
 
       it('does not hold a sync begun after the cap for a read that still hangs', async () => {
@@ -1680,14 +1805,14 @@ describe('OfflineQueueProcessorService', () => {
         ]]);
       });
 
-      it('counts a row an earlier try wrote among those that landed', async () => {
+      it('counts no row an earlier try wrote among those imported, and still says the receipt is partly in', async () => {
         landSome(3, 0);
         transactions.hasTransaction.and.returnValues(Promise.resolve(true), Promise.resolve(true), Promise.resolve(false));
 
         dispatchImage('img_72');
         await waitFor(() => notifications.error.calls.any());
 
-        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^2 transactions imported\. 1 queued receipt was partly imported/);
+        expect(notifications.error.calls.mostRecent().args[0]).toBe(PARTLY_STAYS);
       });
 
       it('says what to do with the rest on the failure that spends the last try, and not to scan it again, which would write the landed rows twice', async () => {
@@ -1721,10 +1846,7 @@ describe('OfflineQueueProcessorService', () => {
         dispatchImage('img_76');
         await waitFor(() => notifications.error.calls.any());
 
-        expect(notifications.error.calls.allArgs()).toEqual([[
-          `2 transactions imported. ${PARTLY_GIVEN_UP}`,
-          THREE_SENTENCES,
-        ]]);
+        expect(notifications.error.calls.allArgs()).toEqual([[PARTLY_GIVEN_UP, TWO_SENTENCES]]);
         expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
           ['img_76', 'failed', 'The reader is down', 2],
         ]);
@@ -1737,33 +1859,30 @@ describe('OfflineQueueProcessorService', () => {
         dispatchImage('img_77');
         await waitFor(() => notifications.error.calls.any());
 
-        expect(notifications.error.calls.allArgs()).toEqual([[
-          `2 transactions imported. ${PARTLY_GIVEN_UP}`,
-          THREE_SENTENCES,
-        ]]);
+        expect(notifications.error.calls.allArgs()).toEqual([[PARTLY_GIVEN_UP, TWO_SENTENCES]]);
         expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
           ['img_77', 'failed', 'No transaction could be read from this receipt', 2],
         ]);
       });
 
-      it('on a middle try whose read throws, after an earlier try landed a row, still says the row is in', async () => {
+      it('on a middle try whose read throws, after an earlier try landed a row, still says the receipt is partly in', async () => {
         queue.peekQueuedImage.and.resolveTo(queuedImage({ retryCount: 1, landed: 1 }));
         ai.processReceipt.and.rejectWith(new Error('The reader is down'));
 
         dispatchImage('img_78');
         await waitFor(() => notifications.error.calls.any());
 
-        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^1 transaction imported\. 1 queued receipt was partly imported/);
+        expect(notifications.error.calls.mostRecent().args[0]).toBe(PARTLY_STAYS);
       });
 
-      it('keeps the larger count when a later try finds fewer of the rows than an earlier one recorded', async () => {
+      it('files the larger count when a later try finds fewer of the rows than an earlier one recorded, and says only the row it wrote', async () => {
         queue.peekQueuedImage.and.resolveTo(queuedImage({ landed: 3 }));
         landSome(2, 1);
 
         dispatchImage('img_79');
         await waitFor(() => notifications.error.calls.any());
 
-        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^3 transactions imported\. 1 queued receipt was partly imported/);
+        expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^1 transaction imported\. 1 queued receipt was partly imported/);
         expect(queue.updateImageStatus.calls.allArgs() as readonly unknown[]).toEqual([
           ['img_79', 'failed', 'Firestore down', 3],
         ]);

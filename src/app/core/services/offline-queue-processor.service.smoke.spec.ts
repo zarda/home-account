@@ -902,8 +902,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     const stored = async (amount: number): Promise<number> =>
       (await firestoreService.getCollection<{ amount: number }>(`users/${uid}/transactions`))
         .filter((t) => t.amount === amount).length;
-    const HALF = '1 transaction imported. 1 queued receipt was partly imported and couldn\'t be finished. It stays in the queue for another try.';
+    const HALF = '1 queued receipt was partly imported and couldn\'t be finished. It stays in the queue for another try.';
     const THREE_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + 2 * NOTICE_MS_PER_EXTRA_SENTENCE };
+    const TWO_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE };
     const id = await queue.queueImage(receiptFile('half.jpg'));
 
     for (const tries of [1, 2]) {
@@ -911,7 +912,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       await queue.syncQueue();
       await waitFor(() => notices.error.calls.any());
 
-      expect(notices.error.calls.allArgs()).withContext(`the error notices of try ${tries}`).toEqual([[HALF, THREE_SENTENCES]]);
+      expect(notices.error.calls.allArgs()).withContext(`the error notices of try ${tries}`).toEqual([tries === 1
+        ? [`1 transaction imported. ${HALF}`, THREE_SENTENCES]
+        : [HALF, TWO_SENTENCES]]);
       const entry = await queue.peekQueuedImage(id);
       expect([entry?.status, entry?.retryCount]).withContext(`the stored entry after try ${tries}`).toEqual(['failed', tries]);
       expect([await stored(451.11), await stored(451.22)]).withContext(`the two rows in the ledger after try ${tries}`).toEqual([1, 0]);
@@ -953,7 +956,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     spyOn(ledger, 'addTransaction').and.callFake((dto, options) =>
       dto.description === 'Smoke remembered, second' ? Promise.reject(new Error('Firestore down')) : write(dto, options),
     );
-    const THREE_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + 2 * NOTICE_MS_PER_EXTRA_SENTENCE };
+    const TWO_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE };
     const id = await queue.queueImage(receiptFile('remembered.jpg'));
 
     await queue.syncQueue();
@@ -969,8 +972,8 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     }
 
     expect(notices.error.calls.allArgs()).withContext('the notice of the try that spent the last').toEqual([[
-      `1 transaction imported. 1 queued receipt was partly imported and couldn't be finished after ${MAX_RETRY_COUNT} tries. Check its transactions against the receipt and add what is missing.`,
-      THREE_SENTENCES,
+      `1 queued receipt was partly imported and couldn't be finished after ${MAX_RETRY_COUNT} tries. Check its transactions against the receipt and add what is missing.`,
+      TWO_SENTENCES,
     ]]);
     const last = await queue.peekQueuedImage(id);
     expect([last?.status, last?.retryCount, last?.landed]).withContext('the stored entry out of tries').toEqual(['failed', MAX_RETRY_COUNT, 1]);
