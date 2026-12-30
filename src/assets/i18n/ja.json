@@ -1566,6 +1566,7 @@
     "fileTypeUnsupported": "{{name}} は対応していないファイル形式です",
     "fileEmpty": "{{name}} は空のファイルです",
     "shareBackup": "{{name}} はバックアップです。ここで選んで取り込んでください",
+    "drainedPhotosNoRow": "レシート写真{{count}}枚は、対応する取引がスキップされたため添付されませんでした。",
     "drainedRowsToCheck": "{{count}}件の取引は内容の確認が必要です。",
     "drainedActionOpensFirst": "「{{action}}」で最初の取引を開けます。",
     "drainedReceiptsStay": "キューの領収書{{count}}件を取り込めませんでした。もう一度試せるよう、キューに残ります。",

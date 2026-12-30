@@ -451,9 +451,11 @@ export function fieldDoubtSentence(
  *   that did not attach travel in one snackbar, joined one after another,
  *   because a second snackbar replaces the first before it can be read;
  * - the import area's alert, one sentence for each file it refuses;
- * - the offline queue's notice for a drained receipt, visible text as well
- *   as an announcement: how many transactions it produced, then the type
- *   question when the reader doubted the type of a row that landed;
+ * - the offline queue's notice for what a pass of its drain did, visible text
+ *   as well as an announcement: how many transactions the receipts produced,
+ *   the photos that are on none of them, how many rows need a second look,
+ *   then the receipts that failed, and in the announcement alone what *View*
+ *   opens;
  * - the AI settings page's notice for a sync of the queue: how many receipts
  *   went to the reader, how many were already out of tries, and that the sync
  *   broke off;

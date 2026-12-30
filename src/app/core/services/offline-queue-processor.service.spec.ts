@@ -5,7 +5,7 @@ import { DRAIN_NOTICE_CAP_MS, OfflineQueueProcessorService } from './offline-que
 import { MAX_RETRY_COUNT, OfflineQueueService, QueuedImage, queueRowTxId } from './offline-queue.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
-import { INVALID_AMOUNT_ERROR, RECEIPT_ATTACH_FAILED, SaveLandedError, TransactionService } from './transaction.service';
+import { INVALID_AMOUNT_ERROR, RECEIPT_ATTACH_FAILED, RECEIPT_IMAGE_LIMIT_ERROR, SaveLandedError, TransactionService } from './transaction.service';
 import { ActionNotice, NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { ProcessedTransaction, ProcessingResult } from './ai-types';
@@ -19,6 +19,7 @@ import { AppleIntelligenceService } from './apple-intelligence.service';
 import { NativeReceiptService } from './native-receipt.service';
 import { catalogTranslator } from './testing/catalog-translator';
 import { createCategory } from './testing/test-data';
+import { joinSentences } from '../utils/import-review.utils';
 import { opaqueRowId } from '../utils/opaque-id.utils';
 import { defaultCategories } from '../utils/category-merge.utils';
 import { Category, VERIFY_FIELD_THRESHOLD } from '../../models';
@@ -509,10 +510,12 @@ describe('OfflineQueueProcessorService', () => {
         id: await queueRowTxId({ id: 'img_12', rowSeed: undefined }, 0),
       });
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_12', 'completed');
-      expect(translation.t).toHaveBeenCalledWith(
-        'settings.transactionsImportedPartial', { count: 1, skipped: 1 },
+      expect(translation.t).toHaveBeenCalledWith('settings.transactionsImported', { count: 1 });
+      expect(translation.t).toHaveBeenCalledWith('import.importPhotosFailed', { count: 1 });
+      expect(translation.t).not.toHaveBeenCalledWith('settings.transactionsImportedPartial', jasmine.anything());
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        joinSentences((key) => key, 'settings.transactionsImported', 'import.importPhotosFailed'), jasmine.anything(),
       );
-      expect(notifications.info).toHaveBeenCalledWith('settings.transactionsImportedPartial');
       expect(notifications.success).not.toHaveBeenCalled();
     });
 
@@ -562,8 +565,9 @@ describe('OfflineQueueProcessorService', () => {
       expect(transactions.addTransaction).toHaveBeenCalledTimes(3);
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_17', 'completed');
       expect(translation.t).toHaveBeenCalledWith(
-        'settings.transactionsImportedPartial', { count: 1, skipped: 2 },
+        'settings.transactionsImportedPartial', { count: 1, skipped: 1 },
       );
+      expect(translation.t).toHaveBeenCalledWith('import.importPhotosFailed', { count: 1 });
     });
 
     it('counts a photo no row of the receipt the reader numbered could take', async () => {
@@ -585,8 +589,9 @@ describe('OfflineQueueProcessorService', () => {
       expect(transactions.addTransaction.calls.argsFor(1)[0].receiptFiles?.[0]).toBe(file);
       expect(queue.updateImageStatus).toHaveBeenCalledWith('img_18', 'completed');
       expect(translation.t).toHaveBeenCalledWith(
-        'settings.transactionsImportedPartial', { count: 1, skipped: 2 },
+        'settings.transactionsImportedPartial', { count: 1, skipped: 1 },
       );
+      expect(translation.t).toHaveBeenCalledWith('import.drainedPhotosNoRow', { count: 1 });
     });
 
     it('fails the image when the bare retry after a refused photo fails too', async () => {
@@ -629,7 +634,9 @@ describe('OfflineQueueProcessorService', () => {
       expect(translation.t).toHaveBeenCalledWith(
         'settings.transactionsImportedPartial', { count: 2, skipped: 1 },
       );
-      expect(notifications.info).toHaveBeenCalledWith('settings.transactionsImportedPartial');
+      expect(notifications.info).toHaveBeenCalledOnceWith(
+        'settings.transactionsImportedPartial', { durationMs: NOTIFICATION_DURATION_MS.info },
+      );
       expect(attempts.handle.succeeded).toHaveBeenCalled();
     });
 
@@ -1086,6 +1093,60 @@ describe('OfflineQueueProcessorService', () => {
       expect(noticeCount()).toBe(1);
     });
 
+    /** The ledger refusing the photo of each row named here with the error given, or the row itself where the error is its amount's. */
+    function refuse(errors: Record<string, string>): void {
+      transactions.addTransaction.and.callFake((dto) => {
+        const error = errors[dto.description];
+        return error && (dto.receiptFiles || error === INVALID_AMOUNT_ERROR)
+          ? Promise.reject(new Error(error))
+          : Promise.resolve('new-id');
+      });
+    }
+
+    for (const [locale, sentence] of [
+      ['en', '2 transactions imported. The transactions were saved, but 2 receipt photos were not attached — image storage limit reached'],
+      ['ja', '2件の取引をインポートしました。取引は保存されましたが、画像の保存上限に達したため、レシート写真2枚は添付されませんでした'],
+      ['tc', '已匯入 2 筆交易。交易已儲存，但已達圖片儲存上限，2 張收據照片未附加'],
+    ] as const) {
+      it(`says photos past the image limit as photos, no transaction skipped, up for its second sentence, in ${locale}`, async () => {
+        translation.t.and.callFake(catalogTranslator(locale, { strict: true }));
+        refuse({ Konbini: RECEIPT_IMAGE_LIMIT_ERROR });
+        ai.processReceipt.and.resolveTo(processingResult([extracted()]));
+
+        dispatchImage('img_30');
+        dispatchImage('img_31');
+        await waitFor(() => noticeCount() > 0);
+
+        expect(raised()).toEqual({ ...NOTHING, info: [sentence] });
+        expect(notifications.info).toHaveBeenCalledOnceWith(
+          sentence, { durationMs: NOTIFICATION_DURATION_MS.info + NOTICE_MS_PER_EXTRA_SENTENCE },
+        );
+      });
+    }
+
+    it('says each way a photo was lost beside the rows skipped, before the rows to check', async () => {
+      const answer = heldReads();
+      refuse({ Limit: RECEIPT_IMAGE_LIMIT_ERROR, Upload: RECEIPT_ATTACH_FAILED, Unreadable: INVALID_AMOUNT_ERROR });
+      for (const id of ['img_30', 'img_31', 'img_32']) dispatchImage(id);
+      await waitFor(readsOut(3));
+      answer('img_30', [doubtedRefund({ description: 'Limit' })]);
+      answer('img_31', [extracted({ description: 'Upload' })]);
+      answer('img_32', [
+        extracted({ imageIndex: 0, receiptId: 1, description: 'Unreadable' }),
+        extracted({ imageIndex: 0, receiptId: 2, description: 'Bakery' }),
+      ]);
+      await waitFor(() => noticeCount() > 0);
+
+      expect(raised()).toEqual({
+        ...NOTHING,
+        withAction: ['3 transactions imported, 1 skipped. '
+          + 'The transactions were saved, but 1 receipt photo was not attached — image storage limit reached. '
+          + 'The transactions were saved, but 1 receipt photo could not be uploaded. You can attach it from the transaction. '
+          + '1 receipt photo was not attached, as its transaction was skipped. '
+          + '1 row needs a second look.'],
+      });
+    });
+
     const doubts: readonly [string, () => ProcessedTransaction][] = [
       ['type of a refund', () => doubtedRefund()],
       ['type of an expense', () => extracted({ fieldConfidence: { amount: 0.9, date: 0.9, type: 0.5 } })],
@@ -1137,7 +1198,7 @@ describe('OfflineQueueProcessorService', () => {
       expect(raised()).toEqual({ ...NOTHING, info: ['1 transaction imported, 1 skipped'] });
     });
 
-    it('adds what two receipts skipped into the one count', async () => {
+    it('adds the photos two receipts lost into the one count', async () => {
       ai.processReceipt.and.resolveTo(processingResult([doubtedRefund()]));
       transactions.addTransaction.and.callFake((dto) =>
         dto.receiptFiles ? Promise.reject(new Error(RECEIPT_ATTACH_FAILED)) : Promise.resolve('new-id'),
@@ -1149,7 +1210,7 @@ describe('OfflineQueueProcessorService', () => {
       await settle();
 
       expect(raised()).toEqual({
-        ...NOTHING, withAction: ['2 transactions imported, 2 skipped. 2 rows need a second look.'],
+        ...NOTHING, withAction: ['2 transactions imported. The transactions were saved, but 2 receipt photos could not be uploaded. You can attach them from the transaction. 2 rows need a second look.'],
       });
     });
 

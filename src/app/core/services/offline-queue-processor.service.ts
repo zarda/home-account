@@ -53,13 +53,24 @@ interface DrainProgress {
  */
 type ReceiptEnd = 'landed' | 'staying' | 'partlyStaying' | 'spent' | 'partlySpent';
 
+/** What the try that landed a receipt left out: rows, and photos by why each is on no row. */
+interface DrainLosses {
+  /** Rows the ledger did not take. */
+  rows: number;
+  photosPastLimit: number;
+  photosNotUploaded: number;
+  /** Photos whose every row was refused, so none was left to carry them. */
+  photosWithoutRow: number;
+}
+
+const NOTHING_LOST: DrainLosses = { rows: 0, photosPastLimit: 0, photosNotUploaded: 0, photosWithoutRow: 0 };
+
 /** What the pass did with one receipt, over every try of it. */
 interface ReceiptOutcome {
   end: ReceiptEnd;
   /** Rows said as imported. */
   imported: number;
-  /** Rows and photos lost. */
-  skipped: number;
+  losses: DrainLosses;
   written: Set<string>;
   doubted: Set<string>;
 }
@@ -197,7 +208,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * Sets a cap running where the pass's own has gone.
    */
   private fileOutcome(
-    pass: DrainPass, owner: string, id: string, end: ReceiptEnd, progress: DrainProgress, skipped = 0,
+    pass: DrainPass, owner: string, id: string, end: ReceiptEnd, progress: DrainProgress, losses = NOTHING_LOST,
   ): void {
     const receipts = pass.tallies.get(owner) ?? new Map<string, ReceiptOutcome>();
     pass.tallies.set(owner, receipts);
@@ -206,7 +217,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
     receipts.set(id, {
       end,
       imported: end === 'landed' ? new Set([...written, ...progress.landed]).size : written.size,
-      skipped,
+      losses,
       written,
       doubted: new Set([...(before?.doubted ?? []), ...progress.doubted]),
     });
@@ -220,8 +231,9 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * with nothing for this account says nothing.
    *
    * The sentences are always in one order: how many transactions are in the
-   * ledger, with how many rows and photos were skipped; how many rows need a
-   * second look; then the receipts that failed, those that stay in the queue
+   * ledger, with how many rows were skipped; how many receipt photos are on no
+   * transaction, a sentence for each reason, since the transactions they
+   * belong to did land; how many rows need a second look; then the receipts that failed, those that stay in the queue
    * before those out of tries. Those that stay are one sentence whichever of
    * their rows are in, since neither asks anything of the reader. Those out of
    * tries are told apart, none of their rows in before some, because a new
@@ -244,8 +256,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * With a failure among them it is an error notice with nothing to press.
    * With rows to check and no failure it carries *View*, which opens the first
    * of them, since nobody was asked before they were written. Otherwise it
-   * says the count, as a success, or as an info notice where something was
-   * skipped. It stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each
+   * says the count, as a success, or as an info notice where a row or a photo
+   * was left out. It stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each
    * sentence past its first, counted in the joined text.
    */
   private say(pass: DrainPass): void {
@@ -256,7 +268,9 @@ export class OfflineQueueProcessorService implements OnDestroy {
 
     const ended = (end: ReceiptEnd): number => receipts.filter((receipt) => receipt.end === end).length;
     const importedRows = receipts.reduce((sum, receipt) => sum + receipt.imported, 0);
-    const skipped = receipts.reduce((sum, receipt) => sum + receipt.skipped, 0);
+    const lost = (what: keyof DrainLosses): number =>
+      receipts.reduce((sum, receipt) => sum + receipt.losses[what], 0);
+    const skipped = lost('rows');
     const doubted = receipts.flatMap((receipt) =>
       [...receipt.doubted].filter((row) =>
         receipt.end === 'landed' || receipt.written.has(row) || !this.askedAbout.has(row)));
@@ -274,6 +288,11 @@ export class OfflineQueueProcessorService implements OnDestroy {
     const imported = skipped > 0
       ? t('settings.transactionsImportedPartial', { count: importedRows, skipped })
       : counted('settings.transactionsImported', importedRows);
+    const photos = join(
+      counted('import.importPhotosSkipped', lost('photosPastLimit')),
+      counted('import.importPhotosFailed', lost('photosNotUploaded')),
+      counted('import.drainedPhotosNoRow', lost('photosWithoutRow')),
+    );
     const toCheck = counted('import.drainedRowsToCheck', doubted.length);
     const failures = join(
       staying > 0 && partlyStaying > 0
@@ -285,7 +304,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
       counted('aiPage.queueOutOfTries', ended('spent'), { tries: MAX_RETRY_COUNT }),
       counted('aiPage.queuePartlyOutOfTries', ended('partlySpent'), { tries: MAX_RETRY_COUNT }),
     );
-    const message = join(imported, toCheck, failures);
+    const message = join(imported, photos, toCheck, failures);
     if (!message) return;
     for (const row of doubted) this.askedAbout.add(row);
     const extraMs = Math.max(0, countSentences(message) - 1) * NOTICE_MS_PER_EXTRA_SENTENCE;
@@ -302,8 +321,8 @@ export class OfflineQueueProcessorService implements OnDestroy {
         durationMs: NOTIFICATION_DURATION_MS.info + extraMs,
         announcement: join(message, opens),
       }).onAction(() => this.openRow(txId, owner));
-    } else if (skipped > 0) {
-      this.notifications.info(message);
+    } else if (skipped > 0 || photos) {
+      this.notifications.info(message, { durationMs: NOTIFICATION_DURATION_MS.info + extraMs });
     } else {
       this.notifications.success(message);
     }
@@ -423,9 +442,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
         attempt.succeeded(result);
         this.warnIfDropped(id, await this.queue.updateImageStatus(id, 'completed'));
         if (queued.userId !== this.authService.userId()) return;
-        this.fileOutcome(
-          pass, queued.userId, id, 'landed', progress, losses.refused + losses.receiptsSkipped,
-        );
+        this.fileOutcome(pass, queued.userId, id, 'landed', progress, losses);
       } catch (error) {
         if (queued.userId === this.authService.userId()) attempt.failed(error);
         throw error;
@@ -567,10 +584,9 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * written again, with or without its photo. A replay would only find it
    * in the ledger and count it the same.
    *
-   * The answer is what this pass lost: the rows `refused`, and the photos in
-   * `receiptsSkipped`, which a replay cannot count again because an
-   * already-landed row it skips via `hasTransaction` does not show a photo an
-   * earlier pass dropped for it.
+   * The answer is what this pass lost, the rows and the photos apart. A replay
+   * cannot count a photo again, because an already-landed row it skips via
+   * `hasTransaction` does not show a photo an earlier pass dropped for it.
    *
    * `item.owner` is the account that queued the receipt. The ledger answers
    * and writes for whoever is signed in when it is called, so the owner is
@@ -599,7 +615,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
     transactions: ProcessedTransaction[],
     file: File,
     progress: DrainProgress,
-  ): Promise<{ refused: number; receiptsSkipped: number } | null> {
+  ): Promise<DrainLosses | null> {
     const ownerLeft = (): boolean => item.owner !== this.authService.userId();
     const rowTxIds = await Promise.all(transactions.map((_, index) => queueRowTxId(item, index)));
     const metas = transactions.map((tx): ImagePositionMetadata => imageMetadataOf(tx) ?? {
@@ -621,8 +637,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
     /** Plans whose row was refused, waiting for another row of the same receipt. */
     const orphanedPlans = new Map<string, number[]>();
 
-    let refused = 0;
-    let receiptsSkipped = 0;
+    const losses: DrainLosses = { ...NOTHING_LOST };
     let anyFailed = false;
     let firstError: unknown;
     let firstRefusal: unknown;
@@ -679,14 +694,14 @@ export class OfflineQueueProcessorService implements OnDestroy {
             if (!withPhoto || !imagesOnly) throw error;
             if (ownerLeft()) return null;
             await this.writeBare(bareDto, rowTxId);
-            receiptsSkipped++;
+            losses[message === RECEIPT_IMAGE_LIMIT_ERROR ? 'photosPastLimit' : 'photosNotUploaded']++;
           }
         }
         progress.written.add(rowTxId);
         countLanded();
       } catch (error) {
         if (this.errorMessage(error) === INVALID_AMOUNT_ERROR) {
-          refused++;
+          losses.rows++;
           firstRefusal ??= error;
           if (plan.length > 0) orphanedPlans.set(groupKey, plan);
           continue;
@@ -700,13 +715,13 @@ export class OfflineQueueProcessorService implements OnDestroy {
     if (anyFailed) {
       throw firstError instanceof Error ? firstError : new Error(this.errorMessage(firstError));
     }
-    if (progress.landed.size === 0 && refused > 0) {
+    if (progress.landed.size === 0 && losses.rows > 0) {
       throw firstRefusal instanceof Error ? firstRefusal : new Error(this.errorMessage(firstRefusal));
     }
 
-    receiptsSkipped += orphanedPlans.size;
+    losses.photosWithoutRow = orphanedPlans.size;
 
-    return { refused, receiptsSkipped };
+    return losses;
   }
 
   /** The row rewritten without its photo; a write that lands with its budget step failed is the row written. */

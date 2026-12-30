@@ -1566,6 +1566,7 @@
     "fileTypeUnsupported": "{{name}} 不是支援的檔案格式",
     "fileEmpty": "{{name}} 是空白檔案",
     "shareBackup": "{{name}} 是備份檔案，請在這裡選取以匯入",
+    "drainedPhotosNoRow": "{{count}} 張收據照片未附加，因為對應的交易已略過。",
     "drainedRowsToCheck": "有 {{count}} 筆交易需要再確認。",
     "drainedActionOpensFirst": "按「{{action}}」即可開啟第一筆。",
     "drainedReceiptsStay": "佇列中的 {{count}} 張收據無法匯入。收據會留在佇列中，等待再試一次。",

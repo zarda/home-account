@@ -1710,6 +1710,10 @@
     "fileTypeUnsupported": "{{name}} is not a supported file type",
     "fileEmpty": "{{name}} is empty",
     "shareBackup": "{{name}} is a backup: pick it here to import it",
+    "drainedPhotosNoRow": {
+      "one": "{{count}} receipt photo was not attached, as its transaction was skipped.",
+      "other": "{{count}} receipt photos were not attached, as their transactions were skipped."
+    },
     "drainedRowsToCheck": {
       "one": "{{count}} row needs a second look.",
       "other": "{{count}} rows need a second look."
