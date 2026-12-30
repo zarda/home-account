@@ -5866,7 +5866,7 @@ where it has not started by the time the page settles, **Sync Now** on `/ai`
 runs the same drain by hand.
 
 **Pass — the row arrives with its photo.** One notice: *1 transaction
-imported* — the partial copy, *1 transaction imported, 1 skipped*, is what a
+imported.* — the partial copy, *1 transaction imported, 1 skipped.*, is what a
 refused row would read instead, and a dropped photo has a sentence of its own
 after it. Where **Sync Now** ran
 the drain, the page's own notice comes before it, *Reading 1 queued
@@ -26305,7 +26305,7 @@ until the journey ends.
    notice's.
 3. **A purchase.** The same with `e2e-225 plain purchase`, 6.40,
    `type: 'expense'`. **Pass:** one notice, a success, *1 transaction
-   imported* alone, with no duration of its own.
+   imported.* alone, with no duration of its own.
 4. **In Japanese and Traditional Chinese.** Switch the language through
    the account's own preference, and drain `e2e-225 ja refund`, 7.77,
    and then `e2e-225 tc refund`, 8.88, each income. **Pass:** each one
@@ -26562,7 +26562,7 @@ page's own notices and the card's figures are as they were.
    the first raises an error notice for 7000 ms, *A queued receipt couldn't
    be imported. It stays in the queue for another try.*, over *2 being read*
    and *1 couldn't be imported*, with *Sync Now* free again; the second
-   raises *1 transaction imported* and leaves *1 being read* and *1 couldn't
+   raises *1 transaction imported.* and leaves *1 being read* and *1 couldn't
    be imported*; the third raises the first's sentence and leaves *2
    couldn't be imported* alone. The entries read `failed` with one try,
    `completed`, and `failed` with one try, its error *No transaction could
@@ -29209,7 +29209,7 @@ queue, and opens the first row that wants a second look.
    try.*, 11000 ms, with *Close* and no *View*; the entry reads `failed`.
    Where photos do not attach, their own sentence stands after the first,
    with 2000 ms more, *The transactions were saved, but 2 receipt photos were
-   not attached — image storage limit reached* past the image limit; no row
+   not attached — image storage limit reached.* past the image limit; no row
    is called skipped for its photo. A second `online` that fails again says
    the last two sentences alone, 7000 ms.
 4. **At 320 and 1.3, three languages.** Three receipts, two doubted; then

@@ -2045,9 +2045,9 @@ says these parts, in this order, and only the ones there are:
 
 | Part | Key | In en |
 |---|---|---|
-| the rows imported | `settings.transactionsImported` | *4 transactions imported* |
-| with rows the ledger refused | `settings.transactionsImportedPartial` | *2 transactions imported, 1 skipped* |
-| photos past the image limit | `import.importPhotosSkipped` | *The transactions were saved, but 2 receipt photos were not attached — image storage limit reached* |
+| the rows imported | `settings.transactionsImported` | *4 transactions imported.* |
+| with rows the ledger refused | `settings.transactionsImportedPartial` | *2 transactions imported, 1 skipped.* |
+| photos past the image limit | `import.importPhotosSkipped` | *The transactions were saved, but 2 receipt photos were not attached — image storage limit reached.* |
 | photos whose upload was refused | `import.importPhotosFailed` | *The transactions were saved, but 1 receipt photo could not be uploaded. You can attach it from the transaction.* |
 | photos whose only rows were skipped | `import.drainedPhotosNoRow` | *1 receipt photo was not attached, as its transaction was skipped.* |
 | rows the reader doubted | `import.drainedRowsToCheck` | *2 rows need a second look.* |
