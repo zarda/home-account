@@ -2073,6 +2073,31 @@ const CLASSES = {
     ])();
     return dated(receipt(w, [own, `Total ${money(total)}`, under], total), date);
   },
+
+  /**
+   * A purchase in Hebrew or Arabic paid in cash whose change, and now and then
+   * its cash, is printed negative after an invisible mark that sets the
+   * direction of the text.
+   */
+  purchaseDirectionMarks(any) {
+    const script = any.of([GLUED_SCRIPTS[2], GLUED_SCRIPTS[3]]);
+    const w = any.printing(script.currency);
+    const total = w.chance(0.5) ? w.roundPrice() : w.price();
+    const cash = w.noteOver(total);
+    const mark = w.of(['\u200E', '\u200F']);
+    const lines = w.chance(0.5) ? [`${w.of(script.items)} ${w.money(total)}`] : [];
+    const change = w.less(cash, total);
+    return receipt(
+      w,
+      [
+        ...lines,
+        `${w.of(script.totals)} ${w.money(total)}`,
+        `${script.cash} ${w.chance(0.2) ? `${mark}-` : ''}${w.money(cash)}`,
+        `${script.change} ${mark}-${w.chance(0.6) ? w.bare(change) : w.money(change)}`,
+      ],
+      total,
+    );
+  },
 };
 
 /** Money in parentheses with the receipt's code and a space against one of them or both. */

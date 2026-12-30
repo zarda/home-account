@@ -428,7 +428,8 @@ const ISSUE_701: readonly Row[] = [
  * C256 prints such a count and price under a dearer item, with a discount.
  * C257 prints its cash twice under a bare total after a labelled tax; split, the
  * total stands alone on its line, and the cash is read, the known gap. C258
- * prints such a total under a subtotal and a discount, with the same gap.
+ * prints such a total under a subtotal and a discount, with the same gap. C259
+ * parts the minus of its change from the label by an invisible direction mark.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -456,6 +457,7 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C256', 'Shop\nCake 1.891,44 €\nTea (1 410,00 €)\nCoupon -575,36 €\nTotal 1.726,08 €', 'purchase', 1726.08, '1726.08 0.6 discount debit 0', '='],
   ['C257', 'Shop\nTotal (Tax $3.68) 46\nPaid $50.00\nCash $50.00\nChange 4', 'purchase', 46, '46 0.6 tender debit 0', '50 0.8 debit 0'],
   ['C258', 'Shop\nTea $53.00\nSubtotal $53.00\nCoupon -$7.00\nTotal (Tax $3.68) 46', 'purchase', 46, '46 0.6 discount debit 0', '53 0.8 debit 0'],
+  ['C259', 'מכולת\nקפה ₪45.00\nסה"כ ₪45.00\nמזומן ₪50.00\nעודף \u200F-5.00', 'purchase', 45, '45 0.6 tender debit 0', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */
@@ -570,7 +572,7 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issues #700 and #70
       expect(moved(BESIDE_THE_TOTAL, layout)).toEqual([]);
     });
 
-    it(`leaves silent only those of them that print a bare total after a labelled tax, split, ${layout}`, () => {
+    it(`leaves silent none of those rows but the bare totals after a labelled tax it records, ${layout}`, () => {
       expect(silentStrictly(BESIDE_THE_TOTAL, layout)).toEqual(layout === 'split' ? ['C250', 'C257', 'C258'] : []);
     });
   }

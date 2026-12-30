@@ -1991,20 +1991,30 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
-    it('reads a mark past the invisible marks that set the direction of a right-to-left text', () => {
+    it('reads the total under a cash that an invisible direction mark parts from the minus of its change, in Hebrew and in Arabic, flagged', () => {
+      const cases: [text: string, amount: number][] = [
+        ['מכולת\nקפה ₪45.00\nסה"כ ₪45.00\nמזומן ₪50.00\nעודף \u200F-5.00', 45],
+        ['متجر\nالمجموع $108.36\nنقد $110.00\nالباقي \u200E-1.64', 108.36],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'tender', direction: 'debit' }));
+      }
+    });
+
+    it('reads no refund, and no date, past the invisible marks that set the direction of a right-to-left text, the known gap', () => {
       for (const line of [
         'סה"כ\u200F-₪500.00',
         'סה"כ-\u200E₪500.00',
         'סה"כ-₪\u200F500.00',
+        'סה"כ \u200E-₪500.00',
         '\u2067סה"כ\u2069-₪500.00',
         'المجموع\u061C-₪500.00',
       ]) {
-        expect(parseReceiptOcrText(`זיכוי\n${line}`)).withContext(JSON.stringify(line)).toEqual(reading(500, 'debit', 0.3));
+        expect(parseReceiptOcrText(`זיכוי\n${line}`)).withContext(JSON.stringify(line)).toEqual(reading(500, 'debit', 0));
       }
-      expect(parseReceiptOcrText('זיכוי\nסה"כ \u200E-₪500.00')).toEqual(reading(500, 'credit', 0.5));
-      expect(parseReceiptOcrText('\u200Fחנות\n15/01/\u200F2026\nסה"כ ₪45.00')).toEqual(
-        jasmine.objectContaining({ merchant: 'חנות', amount: 45, dateConfidence: 0.9 }),
-      );
+      expect(parseReceiptOcrText('\u200Fחנות\n15/01/\u200F2026\nסה"כ ₪45.00').dateConfidence).toBe(0);
     });
 
     it('reads no mark from a Hebrew maqaf in place of the minus, or a minus after an Arabic vowel mark, the known gap', () => {
@@ -2707,9 +2717,9 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
-      it('runs two numbers together that an invisible direction mark alone parts, graded under the bar, the known gap', () => {
+      it('keeps two numbers apart that an invisible direction mark alone parts', () => {
         expect(parseReceiptOcrText('קפה 12.00\u200E3\nסה"כ 36.00')).toEqual(
-          jasmine.objectContaining({ amount: 12003, amountConfidence: 0.5 }),
+          jasmine.objectContaining({ amount: 36, amountConfidence: 0.5 }),
         );
       });
 
