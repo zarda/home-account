@@ -74,9 +74,10 @@ export interface ParsedReceiptText {
    * own total with as well (a dash that joins a label to its figure, the
    * receipt's code or a space inside the parentheses), or when the figure read
    * is a labelled aside or the reading passed one, or when the cash-tendered
-   * rule read past a figure printed negative, where `direction` stays 'debit';
-   * 0 when nothing marks it, the purchase every receipt is by default. It is
-   * not folded into the combined `confidence`, so it moves no routing
+   * rule read past a figure printed negative, or a larger one printed with no
+   * currency mark and such a dash was passed over, where `direction` stays
+   * 'debit'; 0 when nothing marks it, the purchase every receipt is by default.
+   * It is not folded into the combined `confidence`, so it moves no routing
    * decision.
    */
   directionConfidence: number;
@@ -1140,7 +1141,9 @@ function discountDemotion(
  * tier's figures and one more figure of money, marked or written like it, add
  * up to it, as a subtotal and its tax, or two items, make a total. And only
  * where `movable` holds and the figure is printed unmarked, as every reading
- * moved on position is. Otherwise the pick is kept.
+ * moved on position is. Otherwise the pick is kept. `passedMark` says that a
+ * larger figure not read carries a mark in doubt, which may be a refund's own
+ * total (Tax ฿5.67, รวม-56.72), and has the type asked about.
  *
  * Three figures written like money are no such total. One that carries
  * another mark than the pick does: a balance in accounting parentheses under
@@ -1160,7 +1163,7 @@ function unmarkedTotal(
   tier: AmountCandidate[],
   candidates: AmountCandidate[],
   movable: boolean,
-): { read: AmountCandidate | undefined } | undefined {
+): { read: AmountCandidate | undefined; passedMark: boolean } | undefined {
   const top = Math.max(...tier.map(c => c.value));
   const money = candidates.filter(
     c => !c.aside && !c.clock && !c.count && !isNegative(c) && (c.besideCurrency || isMoneyShaped(c.token)),
@@ -1195,10 +1198,10 @@ function unmarkedTotal(
   if (larger.length === 0) {
     return undefined;
   }
-  if (!movable) {
-    return { read: undefined };
-  }
-  return { read: largestOf(larger.filter(total => !isNegative(total) && sumsTo(total).length > 0)) };
+  const read = movable
+    ? largestOf(larger.filter(total => !isNegative(total) && sumsTo(total).length > 0))
+    : undefined;
+  return { read, passedMark: larger.some(c => c.credit && c !== read) };
 }
 
 /** Where a printed number ends on its line. */
@@ -1444,7 +1447,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
       winner.aside ||
       pick.value < largest.value ||
       candidates.some(c => c.aside && Math.abs(c.value - winner.value) <= TENDER_SUM_TOLERANCE);
-    const passedCredit = tendered !== undefined && pick.credit;
+    const passedCredit = (tendered !== undefined && pick.credit) || !!bare?.passedMark;
     const unasked = direction === 'debit' && directionConfidence === 0;
     return {
       amount: winner.value,

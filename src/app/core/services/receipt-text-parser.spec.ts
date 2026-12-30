@@ -2637,6 +2637,23 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
+      it('asks about the type where a larger total a dash joins to its label is passed over for a figure beside a sign, a refund and a purchase alike', () => {
+        for (const text of ['คืนเงิน\nภาษี ฿5.67\nรวม-56.72', 'ร้าน\nภาษี ฿5.67\nรวม-56.72', 'זיכוי\nמע"מ ₪5.67\nסה"כ-56.72']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({
+                amount: 5.67,
+                amountConfidence: 0.6,
+                amountDemotion: 'unmarked',
+                direction: 'debit',
+                directionConfidence: 0.3,
+              }),
+            );
+        }
+        expect(parseReceiptOcrText('ร้าน\nภาษี ฿5.67\nรวม 56.72').directionConfidence).toBe(0);
+      });
+
       it('reads the total before a round cash a dash joins to its label, and asks about the type', () => {
         expect(parseReceiptOcrText('ร้าน\nรวม ฿80.00\nเงินสด-฿500.00\nเงินทอน ฿420.00')).toEqual(
           jasmine.objectContaining({ amount: 80, amountConfidence: 0.6, amountDemotion: 'tender', direction: 'debit', directionConfidence: 0.3 }),

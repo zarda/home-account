@@ -412,7 +412,8 @@ const ISSUE_701: readonly Row[] = [
  * C243 to C245 print a count in parentheses before a price that is not the
  * total: a balance, an item over a total with no sign, and a total
  * paid with cash of twice as much, where the count stands before the total. C246
- * is a guard: a second date moves no amount.
+ * is a guard: a second date moves no amount. C247 is a refund whose total, bare
+ * and joined to its label with a dash, is passed over for its tax.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -428,6 +429,7 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C244', 'Laden\nKaffee (2) 12,10 €\nRabatt 2,10\nSumme 10,00', 'purchase', 10, '10 0.5 debit 0', '='],
   ['C245', 'Shop\nTea 10,00 €\nTotal (2) 10,00 €\nCash 20,00 €\nChange 10,00 €', 'purchase', 10, '10 0.6 tender debit 0', '='],
   ['C246', '店\n2026 1.15\n合計 ¥980\n会員登録 13.04.2019', 'purchase', 980, '980 0.8 debit 0', '='],
+  ['C247', 'คืนเงิน\nภาษี ฿5.67\nรวม-56.72', 'refund', 56.72, '5.67 0.6 unmarked debit 0.3', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */
