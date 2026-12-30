@@ -646,11 +646,11 @@ to a receipt nobody wrote down. `scripts/measure-receipt-parser.mjs` does
 ([ADR 0188](ADR/0188-a-total-is-read-by-where-its-figures-are-printed-under-a-discount-past-round-cash-and-beside-an-unmarked-change-and-the-parser-is-measured-by-a-harness-that-is-kept.md),
 [ADR 0189](ADR/0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md),
 [ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)):
-it generates seeded receipts, seventy-five classes built for the rules that
-have gone wrong before, six mixed sets of 40,000 and one fixed set of
+it generates seeded receipts, ninety classes built for the rules that have
+gone wrong before, six mixed sets of 40,000 and one fixed set of
 40,000, and reads each on two versions of the parser, joined and split.
-Thirteen of the classes print a date the class knows, or none, and are judged on the
-date as well.
+Sixteen of the classes print a date the class knows, or none, and are judged on
+the date as well.
 
 ```bash
 TZ=America/New_York node scripts/measure-receipt-parser.mjs --base origin/main
@@ -691,12 +691,20 @@ costs for the record that changes the parser to state.
 
 **A rule passes only against what the classes print.** Three marks read as a
 refund's passed four runs each while no class printed a purchase with the same
-mark. With those purchases added, the same rules turned thousands of right
-readings silent
+mark. With those purchases added, the same rules turned 88,180 right readings
+silent in one run. Narrowed until a run found none, they were tried on receipts
+the classes still did not print, a balance, a regular price, a card line or a
+discount beside such a mark, and with fifteen classes of those the run found
+39,060. Narrowed again, it finds none
 ([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
-So a rule that reads a new print starts with two classes: the receipt it is for,
-and the one that prints the same and means something else. A run that refuses to
-measure (below) prints no row and no last line, and exits 1.
+So a rule that reads a new print starts with its victims: a class for the receipt
+it is for, one for each receipt that prints the same and means something else,
+and one for each figure that can stand beside the total in that print. A receipt
+found by hand or by a sweep outside the harness becomes a class before the rule
+is changed for it. Four runs that print the same rows are one measurement
+repeated: they say that the zone and the day order move nothing, and add no
+receipt. A run that refuses to measure (below) prints no row and no last line,
+and exits 1.
 
 **The model lane is graded by the lane's own module.**
 `src/app/core/utils/receipt-amount-grade.utils.ts` holds the device lane's
