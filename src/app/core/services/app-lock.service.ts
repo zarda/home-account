@@ -18,7 +18,7 @@ import {
   writeBiometricOptIn,
   writePinRecord
 } from '../utils/app-lock.utils';
-import { isLostShareArrival, noteLostShare } from '../utils/lost-share.utils';
+import { isLostShareArrival, lostShareNoted, noteLostShare } from '../utils/lost-share.utils';
 import { safeAppRoute } from '../utils/notification-route.utils';
 import { derivePinRecord, verifyPin } from '../utils/pin-hash.utils';
 import { appLockEnabled, effectiveAppLockTimeoutMinutes } from '../../models';
@@ -101,10 +101,12 @@ export class AppLockService {
    * reload cannot clear it; the remembered biometric outcome has no stored
    * record and is cleared.
    *
-   * The lock screen takes the place of the page it covers in the browser's
-   * history, since the unlock opens that page again: a lost share's address
-   * left under it would say the share was lost a second time on Back. An
-   * arrival overtaken here never reaches its guard, so a lost share is noted
+   * The lock screen is a history entry of its own over the page it covers,
+   * so Back from it reaches that page and the guard remembers it again. A
+   * lost share is the exception, by the guard's own rule: from its arrival
+   * until it is said, the lock screen takes the place of the entry it
+   * covers, whose address would say the share was lost a second time on
+   * Back. An arrival overtaken here never reaches its guard, so it is noted
    * here as the guard notes one it turns away.
    */
   constructor() {
@@ -113,8 +115,13 @@ export class AppLockService {
       const url = this.relockTarget();
       if (url.startsWith('/lock') || url.startsWith('/login')) return;
       this.rememberRedirect(url);
-      if (isLostShareArrival(this.router.parseUrl(url).queryParamMap)) noteLostShare();
-      void this.router.navigate(['/lock'], { replaceUrl: true });
+      const lost = isLostShareArrival(this.router.parseUrl(url).queryParamMap);
+      if (lost) noteLostShare();
+      if (lost || lostShareNoted()) {
+        void this.router.navigate(['/lock'], { replaceUrl: true });
+      } else {
+        void this.router.navigate(['/lock']);
+      }
     });
 
     effect(() => {
