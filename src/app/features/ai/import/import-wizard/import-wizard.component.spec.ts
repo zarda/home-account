@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { BehaviorSubject, Subject, of, EMPTY } from 'rxjs';
-import { ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, computed, signal } from '@angular/core';
+import { EnvironmentInjector, ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, computed, createEnvironmentInjector, signal } from '@angular/core';
 import { ActivatedRoute, Navigation, NavigationEnd, NavigationStart, ParamMap, Router, convertToParamMap } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper } from '@angular/material/stepper';
-import { FocusMonitor } from '@angular/cdk/a11y';
+import { FocusMonitor, LiveAnnouncer } from '@angular/cdk/a11y';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { By } from '@angular/platform-browser';
 
-import { ImportWizardComponent } from './import-wizard.component';
+import { ImportWizardComponent, LOST_SHARE_WAIT_MS } from './import-wizard.component';
 import { FitTextDirective } from '../../../../shared/directives/fit-text.directive';
 import { FitTextRegistry } from '../../../../shared/directives/fit-text.registry';
 import { FileDropzoneComponent } from '../file-dropzone/file-dropzone.component';
@@ -70,7 +70,7 @@ import {
 } from '../../../../core/services/testing';
 import { ThemeService } from '../../../../core/services/theme.service';
 import { blankImportRow, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
-import { LOST_SHARE_STORAGE_KEY } from '../../../../core/utils/lost-share.utils';
+import { LOST_SHARE_STORAGE_KEY, noteLostShare } from '../../../../core/utils/lost-share.utils';
 import { AIErrorInfo, AI_QUEUE_WRITE_FAILED, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
 
 function attemptStub() {
@@ -249,7 +249,7 @@ describe('ImportWizardComponent', () => {
     mockDuplicateService.findWithinBatchDuplicates.and.returnValue([]);
     mockDuplicateService.checkDuplicates.and.resolveTo([]);
 
-    mockShareIntake = jasmine.createSpyObj('ShareIntakeService', ['consumeAll', 'holdPending', 'openIfPending', 'takeExpired', 'sayLostShareLater']);
+    mockShareIntake = jasmine.createSpyObj('ShareIntakeService', ['consumeAll', 'holdPending', 'openIfPending', 'takeExpired', 'sayLostShareLater', 'sayExpiredLater']);
     mockShareIntake.consumeAll.and.resolveTo({ accepted: [], refused: [], expired: 0 });
     mockShareIntake.holdPending.and.resolveTo(1);
     mockShareIntake.openIfPending.and.resolveTo();
@@ -522,19 +522,106 @@ describe('ImportWizardComponent', () => {
       }));
     });
 
-    it('leaves a lost share it had no time to say to the next page', fakeAsync(() => {
-      const answer = holdConsumeAll();
-      arriveWith({ source: 'share', error: '1' });
-      expect(mockShareIntake.sayLostShareLater).not.toHaveBeenCalled();
+    describe('with the note of a lost share really written', () => {
+      const noted = () => sessionStorage.getItem(LOST_SHARE_STORAGE_KEY);
 
-      fixture.destroy();
+      beforeEach(() => {
+        sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
+        mockShareIntake.sayLostShareLater.and.callFake(() => noteLostShare('user1'));
+      });
+      afterEach(() => sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY));
 
-      expect(notifications.error).not.toHaveBeenCalled();
-      expect(mockShareIntake.sayLostShareLater).toHaveBeenCalledTimes(1);
-      answer({ accepted: [], refused: [], expired: 0 });
-      tick();
-      expect(notifications.error).withContext('once the stash answers').not.toHaveBeenCalled();
-    }));
+      it('leaves a lost share and an expired one to the next page where the wizard closed before the stash answered', fakeAsync(() => {
+        const answer = holdConsumeAll();
+        arriveWith({ source: 'share', error: '1' });
+
+        fixture.destroy();
+        answer({ accepted: [], refused: [], expired: 1 });
+        tick();
+
+        expect(notifications.error).not.toHaveBeenCalled();
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(noted()).withContext('the note, for the next page').not.toBeNull();
+        expect(mockShareIntake.sayExpiredLater).toHaveBeenCalledOnceWith(1);
+      }));
+
+      for (const { visit, params, left } of [
+        { visit: 'a share', params: { source: 'share' }, left: true },
+        { visit: 'a plain visit', params: {}, left: false }
+      ]) {
+        it(`leaves ${left ? 'a lost share' : 'nothing'} to the next page where the stash refuses ${visit} after the wizard closed`, fakeAsync(() => {
+          let refuse: () => void = () => undefined;
+          mockShareIntake.consumeAll.and.returnValue(new Promise((_resolve, reject) => {
+            refuse = () => reject(new Error('stash unavailable'));
+          }));
+          arriveWith(params as Record<string, string>);
+
+          fixture.destroy();
+          refuse();
+          tick();
+
+          expect(notifications.error).not.toHaveBeenCalled();
+          expect(noted() !== null).toBe(left);
+        }));
+      }
+
+      it('notes a lost share as it arrives, for a reload, and says it alone where the stash does not answer in time', fakeAsync(() => {
+        const answer = holdConsumeAll();
+        arriveWith({ source: 'share', error: '1' });
+        tick(LOST_SHARE_WAIT_MS - 1);
+        expect(noted()).withContext('the note, while the stash is awaited').not.toBeNull();
+        expect(notifications.error).not.toHaveBeenCalled();
+
+        tick(1);
+        expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
+        expect(noted()).withContext('once said').toBeNull();
+
+        answer({ accepted: [], refused: [], expired: 1 });
+        tick();
+        expect(notifications.error).toHaveBeenCalledTimes(1);
+        expect(notifications.info.calls.allArgs().map(([message]) => message)).toEqual(['import.shareExpired']);
+      }));
+
+      it('says a lost share that arrives behind a plain visit whose stash never answers', fakeAsync(() => {
+        holdConsumeAll();
+        arriveWith({});
+        tick(2 * LOST_SHARE_WAIT_MS);
+        expect(notifications.error).not.toHaveBeenCalled();
+
+        params$.next(convertToParamMap({ source: 'share', error: '1' }));
+        tick(LOST_SHARE_WAIT_MS);
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
+      }));
+
+      it('says a lost share noted before a plain visit whose stash never answers', fakeAsync(() => {
+        noteLostShare('user1');
+        holdConsumeAll();
+        arriveWith({});
+        tick(LOST_SHARE_WAIT_MS);
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
+      }));
+
+      it('says a lost share where a review holds the wizard and the stash never answers its count', fakeAsync(() => {
+        arriveWith({});
+        tick();
+        component.extractedTransactions.set(mockTransactions);
+        mockShareIntake.holdPending.and.returnValue(new Promise<number>(() => undefined));
+        params$.next(convertToParamMap({ source: 'share', error: '1' }));
+        tick(LOST_SHARE_WAIT_MS);
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
+      }));
+
+      it('says it once where the stash answers in time', fakeAsync(() => {
+        arriveWith({ source: 'share', error: '1' });
+        tick(2 * LOST_SHARE_WAIT_MS);
+
+        expect(notifications.error).toHaveBeenCalledOnceWith('import.shareLost');
+        expect(noted()).toBeNull();
+      }));
+    });
 
     it('leaves the URL alone on a plain visit', () => {
       expect(mockRouter.navigate).not.toHaveBeenCalled();
@@ -5695,6 +5782,27 @@ describe('ImportWizardComponent', () => {
             .withContext('one notice, since a second would take the first off the screen')
             .toMatch(/^import\.shareLost.*import\.shareWaiting$/);
           expect(said()).toEqual([]);
+        }));
+
+        it('has a screen reader hear a lost share beside an earlier one that waits once, both sentences together', fakeAsync(() => {
+          const live = jasmine.createSpyObj<LiveAnnouncer>('LiveAnnouncer', ['announce']);
+          live.announce.and.resolveTo();
+          const spoken = createEnvironmentInjector(
+            [NotificationService, AnnouncerService, { provide: LiveAnnouncer, useValue: live }],
+            TestBed.inject(EnvironmentInjector)
+          );
+          const real = spoken.get(NotificationService);
+          notifications.error.and.callFake((message, options) => real.error(message, options));
+          notifications.info.and.callFake((message, options) => real.info(message, options));
+          holdReview();
+
+          shareWhileOpen(shared(), '1');
+          tick(2 * LOST_SHARE_WAIT_MS);
+
+          expect(live.announce).toHaveBeenCalledTimes(1);
+          expect(live.announce.calls.mostRecent().args[0]).toMatch(/^import\.shareLost.*import\.shareWaiting$/);
+          expect(live.announce.calls.mostRecent().args[1]).toBe('assertive');
+          spoken.destroy();
         }));
 
         it('says a lost share and an expired one in one notice where only expired ones waited', fakeAsync(() => {

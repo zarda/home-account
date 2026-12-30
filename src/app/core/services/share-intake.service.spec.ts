@@ -309,6 +309,16 @@ describe('ShareIntakeService', () => {
       service.sayLostShareLater();
       expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBe('user123');
     });
+
+    it('takes back an expired share a closed wizard had no page to say on, and none once the session has ended', async () => {
+      service.sayExpiredLater(1);
+      expect(service.takeExpired()).toBe(0);
+
+      userId.set('user123');
+      service.sayExpiredLater(2);
+      expect(notifications.info).not.toHaveBeenCalled();
+      expect(service.takeExpired()).toBe(2);
+    });
   });
 
   describe('openIfPending', () => {

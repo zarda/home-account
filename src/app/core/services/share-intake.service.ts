@@ -227,9 +227,10 @@ export class ShareIntakeService {
   }
 
   /**
-   * Leaves a lost share a closing wizard had not said yet to the page the
-   * reader lands on. A session that has ended leaves nothing: the next one
-   * may be another account's.
+   * Notes a lost share for this account, to be said by the wizard it arrived
+   * at, by that wizard once the page is loaded again, or, where the wizard
+   * closes first, on the page the reader lands on. A session that has ended
+   * leaves nothing: the next one may be another account's.
    */
   sayLostShareLater(): void {
     const userId = this.authService.userId();
@@ -239,6 +240,15 @@ export class ShareIntakeService {
   /** Whether the account signed in is still the one a read began for: what it finds is that account's alone. */
   private stands(session: string | null): boolean {
     return this.authService.userId() === session;
+  }
+
+  /**
+   * Takes back the expired shares a drain counted for a wizard that had closed
+   * by the time it answered, to be said on the next page the reader lands on.
+   * A session that has ended leaves nothing, as with a lost share.
+   */
+  sayExpiredLater(count: number): void {
+    if (this.authService.userId()) this.unsaidExpired += count;
   }
 
   /**

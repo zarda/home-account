@@ -90,6 +90,13 @@ interface ShareDrain {
   plain: boolean;
 }
 
+/**
+ * How long a lost share waits for its turn at the share source to end, to be
+ * said in one notice with what that turn finds. A source that has not
+ * answered by then may never answer, so the lost share is said alone.
+ */
+export const LOST_SHARE_WAIT_MS = 4000;
+
 @Component({
   selector: 'app-import-wizard',
   standalone: true,
@@ -343,8 +350,14 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   private shareDeferred = signal(false);
   /** How many waiting shares the last notice spoke for, so an arrival of the same ones says nothing. */
   private sharesSaidWaiting = 0;
-  /** An arrival said that files were lost, and no notice has told the reader yet. */
+  /**
+   * An arrival said that files were lost, and no notice has told the reader
+   * yet. The note says the same and lasts through a reload; this holds where
+   * the browser keeps no note.
+   */
   private lostUnsaid = false;
+  /** Runs while a lost share waits to be said, for `LOST_SHARE_WAIT_MS` at most. */
+  private lostWait: ReturnType<typeof setTimeout> | undefined;
   /** The turns at the share source that no address asks for: a plain visit's, and a deferred share's. */
   private drainRequests = new Subject<ShareDrain>();
   isImporting = signal(false);
@@ -589,7 +602,11 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    *
    * Every turn at the share source goes through the one queue here, so no
    * two read it at once: a share's arrival, a plain visit's one turn, and a
-   * deferred share's. A visit that opens on a handed-over review takes none.
+   * deferred share's. A visit that opens on a handed-over review takes none,
+   * unless a lost share is noted, whose sentence that turn says.
+   *
+   * A lost share is noted as it arrives, since the flag that says so is taken
+   * off the address at once and a reload would find neither.
    */
   ngOnInit(): void {
     this.categoryService.loadCategories()
@@ -614,7 +631,11 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     const arrivals = this.route.queryParamMap.pipe(
       filter(p => p.get('source') === 'share'),
       tap(p => {
-        this.lostUnsaid ||= p.get('error') === '1';
+        if (p.get('error') === '1') {
+          this.lostUnsaid = true;
+          this.shareIntake.sayLostShareLater();
+          this.sayLostShareInTime();
+        }
         this.stripShareParams();
       }),
       map((p): ShareDrain => ({ lost: p.get('error') === '1', plain: false }))
@@ -625,6 +646,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       )),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe();
+    if (lostShareNoted()) this.sayLostShareInTime();
     if (plainVisit) this.drainRequests.next({ lost: false, plain: true });
   }
 
@@ -701,10 +723,13 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    * away at the sign-in or the lock, and the sentence `key` names. They are
    * raised together at the end of the turn, since a second notice would take
    * the first off the screen and have a screen reader hear a joined sentence
-   * twice.
+   * twice. A turn whose source has not answered in time has the lost share
+   * said without it, and says only its own sentence when it ends.
    */
   private sayOfShares(key?: 'import.shareWaiting' | 'import.shareExpired'): void {
     const lost = this.lostUnsaid || lostShareNoted();
+    clearTimeout(this.lostWait);
+    this.lostWait = undefined;
     this.lostUnsaid = false;
     clearLostShareNote();
     if (lost && key) {
@@ -716,6 +741,17 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
+  /** Bounds how long a lost share waits for a turn at the share source to end; a wait already running is kept. */
+  private sayLostShareInTime(): void {
+    this.lostWait ??= setTimeout(() => this.sayOfShares(), LOST_SHARE_WAIT_MS);
+  }
+
+  /**
+   * Takes what waits at the share source onto the zone, and says what became
+   * of the rest. A wizard that closed before the source answered says nothing
+   * over the page the reader moved on to, which may be the lock screen or the
+   * sign-in: what is unsaid goes back to the share intake for the next page.
+   */
   private async drainShares({ lost, plain }: ShareDrain): Promise<void> {
     let accepted: File[];
     let refused: RefusedShare[];
@@ -723,6 +759,11 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
     try {
       ({ accepted, refused, expired } = await this.shareIntake.consumeAll());
     } catch (error) {
+      if (this.destroyRef.destroyed) {
+        swallowed(error, 'the wizard has closed, so the next page says what was lost');
+        if (!plain && !lost) this.shareIntake.sayLostShareLater();
+        return;
+      }
       this.endDeferral();
       if (plain) {
         swallowed(error, 'a plain visit was promised no share, so a source it cannot read is nothing lost');
@@ -730,6 +771,10 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
         this.lostUnsaid = true;
       }
       this.sayOfShares();
+      return;
+    }
+    if (this.destroyRef.destroyed) {
+      if (expired > 0) this.shareIntake.sayExpiredLater(expired);
       return;
     }
     this.endDeferral();
@@ -1082,6 +1127,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
    */
   ngOnDestroy(): void {
     this.revokePreviews();
+    clearTimeout(this.lostWait);
     if (this.lostUnsaid) {
       this.lostUnsaid = false;
       this.shareIntake.sayLostShareLater();
