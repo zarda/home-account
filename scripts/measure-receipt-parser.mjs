@@ -1395,6 +1395,30 @@ const CLASSES = {
     return dated(receipt(w, [...lines, `Total ${money(total)}`], total), null);
   },
 
+  /**
+   * A purchase whose total is a bare whole number and whose tax inside it,
+   * printed under it, is the one figure beside a currency mark: 合計 3点 980
+   * over 内税 ¥72.
+   */
+  bareTotalOverTax(w) {
+    const total = w.currency.decimals === 0 ? w.int(100, 9800) : w.int(3, 400);
+    const rate = w.of([5, 8, 10, 19]);
+    const tax = round(Math.max((total * rate) / (100 + rate), w.currency.decimals === 0 ? 1 : 0.01), w.currency.decimals);
+    const counted = w.chance(0.5) ? ` ${w.count(w.int(1, 9))}${w.of(['点', ' items', 'x'])}` : '';
+    return receipt(w, [`Total${counted} ${w.count(total)}`, `Tax ${w.money(tax)}`], total);
+  },
+
+  /**
+   * A purchase of one marked value under a bare whole number that is no money:
+   * a store, a table or a slip number, and the total, its item above it or not.
+   */
+  numberOverTotal(w) {
+    const total = w.chance(0.5) ? w.wholePrice() : w.price();
+    const label = w.of(['Store', 'Table', 'No.', 'Register']);
+    const item = w.chance(0.3) ? [`${w.of(ITEMS)} ${w.money(total)}`] : [];
+    return receipt(w, [`${label} ${w.count(w.int(1, 999))}`, ...item, `Total ${w.money(total)}`], total);
+  },
+
   /** A refund whose total prints its minus glued to a katakana label. */
   refundKatakanaLabel(any) {
     return kanaRefund(any, ['トータル', 'ゴウケイ', 'ヘンキン'], KATAKANA_ITEMS);

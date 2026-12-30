@@ -527,6 +527,22 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
+      it("asks a refund as a purchase, its amount flagged, where the time on its total's line is written with a space after each colon or with fullwidth colons, the cost", () => {
+        for (const text of ['REFUND\n10: 15: 26 TOTAL -$14.00', 'REFUND\n10：15：26 TOTAL -$14.00']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({
+                amount: 14,
+                amountConfidence: 0.6,
+                amountDemotion: 'count',
+                direction: 'debit',
+                directionConfidence: 0.3,
+              }),
+            );
+        }
+      });
+
       it('keeps no part of a time written with fullwidth colons out of the amount hunt, the known gap', () => {
         expect(parseReceiptOcrText('店\n10：15：26')).toEqual(jasmine.objectContaining({ amount: 26, amountConfidence: 0.3 }));
         const cases: [text: string, amount: number][] = [
