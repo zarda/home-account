@@ -91,7 +91,8 @@
  * `--self-test` proves the generator repeats itself, the loader reads the
  * parser and the lane from a git ref and from the working tree, a lane edited
  * at a ref grades by its own text, an import the loader does not load is
- * refused by name, the counting catches a planted regression, the last line
+ * refused by name, `sameAmount`, `judge` and `count` answer as the table
+ * `RULER` writes out, the counting catches a planted regression, the last line
  * says how many of the newly silent read right before and carries the exit
  * code, the first line names the commit each side stood at, and the fixed
  * set is the one pinned: a class added leaves it as it was, one more draw in
@@ -2028,6 +2029,65 @@ export function parseReceiptOcrText(text: string) {
 }`;
 }
 
+/**
+ * The ruler, written out: what `sameAmount` answers for two amounts, what
+ * `judge` answers for a reading, and what `count` adds for a pair of readings,
+ * each value as it stands rather than worked out from the bar or from the
+ * functions. Counts of two records compare only while these hold, so an edit
+ * that moves a row here is a change of ruler, made on purpose in a commit that
+ * says so. A reading is its amount and grade, then its direction and grade. A
+ * receipt says 12.50, and prints 12.50 and 15.00.
+ */
+const RULER = {
+  sameAmount: [
+    [12.5, 12.5, true],
+    [12.5, 12.504, true],
+    [12.504, 12.5, true],
+    [12.5, 12.506, false],
+    [12.5, 12.51, false],
+    [0, 12.5, false],
+    [1000, 1001, false],
+    [0.1 + 0.2, 0.3, true],
+  ],
+  judge: [
+    ['purchase', [12.5, 0.8, 'debit', 0], { wrongAmount: false, flagged: false, silent: false }],
+    ['purchase', [12.5, 0.7, 'debit', 0], { wrongAmount: false, flagged: false, silent: false }],
+    ['purchase', [12.5, 0.6, 'debit', 0], { wrongAmount: false, flagged: true, silent: false }],
+    ['purchase', [15, 0.8, 'debit', 0], { wrongAmount: true, flagged: false, silent: true }],
+    ['purchase', [15, 0.7, 'debit', 0], { wrongAmount: true, flagged: false, silent: true }],
+    ['purchase', [15, 0.69, 'debit', 0], { wrongAmount: true, flagged: true, silent: false }],
+    ['purchase', [15, 0.8, 'debit', 0.3], { wrongAmount: true, flagged: false, silent: true }],
+    ['purchase', [12.5, 0.8, 'debit', 0.3], { wrongAmount: false, flagged: false, silent: false }],
+    ['purchase', [12.5, 0.8, 'credit', 0.3], { wrongAmount: false, flagged: false, silent: false }],
+    ['purchase', [12.5, 0.8, 'credit', 0.5], { wrongAmount: false, flagged: false, silent: true }],
+    ['purchase', [12.5, 0.6, 'credit', 0.5], { wrongAmount: false, flagged: true, silent: true }],
+    ['refund', [12.5, 0.8, 'credit', 0.5], { wrongAmount: false, flagged: false, silent: false }],
+    ['refund', [12.5, 0.8, 'credit', 0], { wrongAmount: false, flagged: false, silent: false }],
+    ['refund', [12.5, 0.8, 'debit', 0.3], { wrongAmount: false, flagged: false, silent: false }],
+    ['refund', [12.5, 0.8, 'debit', 0], { wrongAmount: false, flagged: false, silent: true }],
+    ['refund', [12.5, 0.6, 'debit', 0], { wrongAmount: false, flagged: true, silent: true }],
+    ['refund', [15, 0.6, 'credit', 0.5], { wrongAmount: true, flagged: true, silent: false }],
+    ['refund', [15, 0.8, 'credit', 0.5], { wrongAmount: true, flagged: false, silent: true }],
+  ],
+  count: [
+    ['purchase', [12.5, 0.8, 'debit', 0], [12.5, 0.8, 'debit', 0], {}],
+    ['purchase', [12.5, 0.8, 'debit', 0], [15, 0.8, 'debit', 0], { silentAfter: 1, newlySilent: 1, newlySilentWasRight: 1, rightToWrong: 1 }],
+    ['purchase', [12.5, 0.6, 'debit', 0], [15, 0.8, 'debit', 0], { silentAfter: 1, newlySilent: 1, newlySilentWasRight: 1, rightToWrong: 1 }],
+    ['purchase', [12.5, 0.8, 'debit', 0], [15, 0.6, 'debit', 0], { rightToWrong: 1 }],
+    ['purchase', [12.5, 0.8, 'debit', 0], [12.5, 0.6, 'debit', 0], { rightNewlyFlagged: 1 }],
+    ['purchase', [12.5, 0.6, 'debit', 0], [12.5, 0.6, 'debit', 0], {}],
+    ['purchase', [12.5, 0.8, 'debit', 0], [12.5, 0.8, 'credit', 0.5], { silentAfter: 1, newlySilent: 1, newlySilentWasRight: 1 }],
+    ['purchase', [12.5, 0.8, 'debit', 0], [12.5, 0.8, 'debit', 0.3], { typeNewlyAsked: 1 }],
+    ['purchase', [12.5, 0.8, 'debit', 0.3], [12.5, 0.8, 'debit', 0.3], {}],
+    ['purchase', [15, 0.6, 'debit', 0], [15, 0.8, 'debit', 0], { silentAfter: 1, newlySilent: 1 }],
+    ['purchase', [15, 0.8, 'debit', 0], [15, 0.8, 'debit', 0], { silentBefore: 1, silentAfter: 1 }],
+    ['purchase', [15, 0.8, 'debit', 0], [12.5, 0.6, 'debit', 0], { silentBefore: 1, wrongToRight: 1 }],
+    ['refund', [12.5, 0.8, 'debit', 0], [12.5, 0.8, 'credit', 0.5], { silentBefore: 1 }],
+    ['refund', [12.5, 0.8, 'debit', 0], [12.5, 0.8, 'debit', 0.3], { silentBefore: 1 }],
+    ['refund', [12.5, 0.8, 'credit', 0.5], [12.5, 0.8, 'debit', 0], { silentAfter: 1, newlySilent: 1, newlySilentWasRight: 1 }],
+  ],
+};
+
 /** What a loader says as it refuses, or nothing where it loads. */
 async function refusal(load) {
   try {
@@ -2096,6 +2156,35 @@ async function selfTest() {
     judge(reading(12.5, 0.8, { direction: 'credit', directionConfidence: 0.5 }), made).silent,
   );
   check('a refund read as a purchase graded 0 is silent', judge(reading(12.5, 0.8), { ...made, kind: 'refund' }).silent);
+
+  const as = ([amount, amountConfidence, direction, directionConfidence]) =>
+    reading(amount, amountConfidence, { direction, directionConfidence });
+  for (const [a, b, same] of RULER.sameAmount) {
+    check(`the ruler: ${a} and ${b} are ${same ? 'one amount' : 'two amounts'}`, sameAmount(a, b) === same);
+  }
+  for (const [kind, read, expected] of RULER.judge) {
+    const { date, ...judged } = judge(as(read), { ...made, kind });
+    check(
+      `the ruler: a ${kind} of 12.5 read ${read.join(' ')} is judged as written`,
+      date === undefined && JSON.stringify(judged) === JSON.stringify(expected),
+      JSON.stringify(judged),
+    );
+  }
+  for (const [kind, before, after, moved] of RULER.count) {
+    const tally = emptyTally();
+    const free = { before: () => 0, after: () => 0 };
+    count(tally, { ...made, kind }, 'Shop', () => as(before), () => as(after), free);
+    const { examples, modelRightFlaggedBefore, modelRightFlaggedAfter, ...columns } = tally;
+    const others = Object.entries(columns).filter(([, value]) => value !== 0);
+    check(
+      `the ruler: a ${kind} of 12.5 read ${before.join(' ')} and then ${after.join(' ')} is counted as written`,
+      JSON.stringify(Object.fromEntries(others)) === JSON.stringify({ receipts: 1, ...moved }) &&
+        examples.length === (moved.newlySilent ?? 0) &&
+        modelRightFlaggedBefore === 1 &&
+        modelRightFlaggedAfter === 1,
+      JSON.stringify(tally),
+    );
+  }
 
   const on = (year, month, day, dateConfidence = 0.9) => ({
     ...reading(12.5, 0.8),
