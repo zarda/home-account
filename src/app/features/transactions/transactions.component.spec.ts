@@ -13,7 +13,7 @@ import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatDialog, MatDialogState, type MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogState, type MatDialogConfig, type MatDialogRef } from '@angular/material/dialog';
 import { Timestamp } from '@angular/fire/firestore';
 import { of, Subject, BehaviorSubject, EMPTY, firstValueFrom } from 'rxjs';
 import { TransactionsComponent } from './transactions.component';
@@ -4304,13 +4304,14 @@ describe('TransactionsComponent, a link to its saved searches (real template and
 @Component({ selector: 'app-add-form-stand-in', standalone: true, template: '<button type="button">Save</button>' })
 class AddFormStandInComponent {}
 
-describe('TransactionsComponent, the new row after an add (real template, list and dialog)', () => {
+describe('TransactionsComponent, focus once a form it opened, or one adding a row, has closed (real template, list and dialog)', () => {
   let fixture: ComponentFixture<TransactionsComponent>;
   let windowSource: ReturnType<typeof createMockWindowSource> & {
     scrollTarget: ReturnType<typeof signal<{ id: string; seq: number } | null>>;
   };
   let lastMutation: ReturnType<typeof signal<TransactionMutation | null>>;
   let mutationSeq: number;
+  let queryParams$: Subject<Record<string, string>>;
 
   const added = createTransaction({ id: 'new', description: 'Lunch' });
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -4376,6 +4377,7 @@ describe('TransactionsComponent, the new row after an add (real template, list a
 
   beforeEach(async () => {
     mutationSeq = 0;
+    queryParams$ = new Subject<Record<string, string>>();
     lastMutation = signal<TransactionMutation | null>(null);
     const scrollTarget = signal<{ id: string; seq: number } | null>(null);
     windowSource = {
@@ -4458,7 +4460,7 @@ describe('TransactionsComponent, the new row after an add (real template, list a
           provide: ActivatedRoute,
           useValue: {
             snapshot: { queryParamMap: { get: () => null } },
-            queryParams: new Subject<Record<string, string>>().asObservable(),
+            queryParams: queryParams$.asObservable(),
           },
         },
         { provide: Router, useValue: jasmine.createSpyObj('Router', ['navigate'], { events: EMPTY }) },
@@ -4589,5 +4591,88 @@ describe('TransactionsComponent, the new row after an add (real template, list a
     await closeForm(form);
 
     expect(document.activeElement).toBe(document.body);
+  });
+
+  describe('a form a View opened', () => {
+    const rowMenu = (id: string): HTMLElement | null =>
+      el().querySelector<HTMLElement>(`[data-tx-id="${id}"] .action-btn, [data-tx-id="${id}"] .row-menu-btn`);
+    const viewed = createTransaction({ id: 'viewed', description: 'Refund' });
+    const other = createTransaction({ id: 'other', description: 'Lunch' });
+
+    /** View pressed on a notice that has left by the time the form is up, taking focus with it. */
+    async function view(rows: Transaction[]): Promise<MatDialogRef<AddFormStandInComponent>> {
+      const dialog = TestBed.inject(MatDialog);
+      const open = dialog.open.bind(dialog);
+      let ref: MatDialogRef<AddFormStandInComponent> | undefined;
+      spyOn(dialog, 'open').and.callFake(((_form: unknown, config: MatDialogConfig) =>
+        (ref = open(AddFormStandInComponent, config))) as unknown as typeof dialog.open);
+      (TestBed.inject(TransactionService).getTransactionOnce as jasmine.Spy).and.resolveTo(viewed);
+      windowSource.window.set(rows);
+      windowSource.visibleWindow.set(rows);
+      render();
+      const notice = document.body.appendChild(document.createElement('button'));
+      notice.focus();
+      queryParams$.next({ tx: 'viewed' });
+      await settle();
+      notice.remove();
+      expect(ref).withContext('the form, opened').toBeTruthy();
+      return ref!;
+    }
+
+    it('gives focus to the menu of the row it was opened for, cancelled', async () => {
+      const form = await view([other, viewed]);
+
+      await closeForm(form);
+
+      expect(document.activeElement).toBe(rowMenu('viewed'));
+    });
+
+    it('waits for the refresh a save starts, and gives focus to the row where that draws it', async () => {
+      const form = await view([other, viewed]);
+      let drawn!: () => void;
+      windowSource.settled.and.returnValue(new Promise<void>(resolve => { drawn = resolve; }));
+
+      await closeForm(form);
+      windowSource.visibleWindow.set([{ ...viewed, description: 'Refund, dated earlier' }, other]);
+      drawn();
+      await settle();
+
+      expect(document.activeElement).toBe(rowMenu('viewed'));
+    });
+
+    it('gives focus to the page\'s heading when the row is not in the list', async () => {
+      const form = await view([other]);
+
+      await closeForm(form);
+
+      expect(rowMenu('viewed')).withContext('the row, not listed').toBeNull();
+      expect(document.activeElement).toBe(heading());
+    });
+
+    it('goes to the row from the heading an arrival from another page focused', async () => {
+      const form = await view([viewed]);
+      const closed = firstValueFrom(form.afterClosed());
+      form.close();
+      heading().focus();
+      TestBed.tick();
+      await closed;
+      await settle();
+
+      expect(document.activeElement).toBe(rowMenu('viewed'));
+    });
+
+    it('leaves focus on a control the reader has gone to while the refresh was out', async () => {
+      const form = await view([viewed]);
+      let drawn!: () => void;
+      windowSource.settled.and.returnValue(new Promise<void>(resolve => { drawn = resolve; }));
+      await closeForm(form);
+      const fab = el().querySelector<HTMLElement>('.add-fab')!;
+      fab.focus();
+
+      drawn();
+      await settle();
+
+      expect(document.activeElement).toBe(fab);
+    });
   });
 });

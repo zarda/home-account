@@ -20,7 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatDialog, MatDialogState } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { Subscription, take } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
@@ -813,7 +813,24 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     if (filtersCleared && this.hasFilterSet()) return;
     this.windowSource.requestScrollTo(id);
     if (this.transactionFormIsOpen()) return;
-    this.openEditDialog(transaction);
+    this.handFocusToOpened(id, this.openEditDialog(transaction));
+  }
+
+  /**
+   * A form View opened gives focus back, as it closes, to a notice that has
+   * left, which drops it to the document, or to the heading the arrival from
+   * another page focused. So once it has closed, saved or not, the list is
+   * asked to hand focus to the row it was opened for, or to the heading where
+   * the row is not listed (TransactionListComponent.rowOpened). A save
+   * refreshes the window as it lands and can move the row, which would drop
+   * focus again, so the hand-off waits for the window to settle.
+   */
+  private handFocusToOpened(id: string, form: MatDialogRef<TransactionFormComponent>): void {
+    form.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async () => {
+      await this.windowSource.settled();
+      if (this.destroyRef.destroyed) return;
+      this.list()?.rowOpened(id, this.host.nativeElement.querySelector<HTMLElement>('h1.page-title'));
+    });
   }
 
   /**
@@ -954,8 +971,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     this.quickAdd.openAddTransaction();
   }
 
-  openEditDialog(transaction: Transaction): void {
-    this.dialog.open(TransactionFormComponent, {
+  openEditDialog(transaction: Transaction): MatDialogRef<TransactionFormComponent> {
+    return this.dialog.open(TransactionFormComponent, {
       ...dialogSize('form'),
       disableClose: true,
       data: { mode: 'edit', transaction },
