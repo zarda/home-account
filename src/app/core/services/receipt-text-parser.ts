@@ -771,10 +771,11 @@ function printedAmounts(text: string, signed: SignedFigure[]): PrintedNumber[] {
  * Whether the numbers printed outside a run leave the price inside it the
  * receipt's total. All the money after it repeats it: another figure there may
  * be the total, and this one an item above it (Kaffee (2) 12,10 €, Rabatt 2,10,
- * Summe 10,00) or half of the cash. One figure of the money before it repeats
- * it, or all of it comes to it, as items do: else this one may be a balance or
- * a regular price under the total (Total 5,00 € over Saldo (3) 11,20 €). Where
- * no money is printed before it, no plain number is printed at all, since that
+ * Summe 10,00) or half of the cash. All the money before it comes to it, as
+ * items do: else this one may be a balance or a regular price under the total
+ * (Total 5,00 € over Saldo (3) 11,20 €), or the total printed again after its
+ * cash and change (Brutto (7%) 10,00 €), which kept as money would leave the
+ * cash the reading. Where no money is printed before it, no plain number is printed at all, since that
  * may be the total too (Total 5).
  */
 function isTotalByTheRest(price: number, run: { start: number; end: number }, printed: PrintedNumber[]): boolean {
@@ -785,7 +786,7 @@ function isTotalByTheRest(price: number, run: { start: number; end: number }, pr
   }
   const before = others.filter(({ start, isMoney }) => isMoney && start < run.start).map(({ value }) => value);
   return before.length > 0
-    ? before.some(same) || same(before.reduce((sum, value) => sum + value, 0))
+    ? same(before.reduce((sum, value) => sum + value, 0))
     : others.every(({ isMoney }) => isMoney);
 }
 
