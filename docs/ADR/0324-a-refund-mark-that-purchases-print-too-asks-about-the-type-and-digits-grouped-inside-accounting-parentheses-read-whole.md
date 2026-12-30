@@ -442,6 +442,14 @@ not quoted here without the purchases that print the same.
 
 **No device read any of these prints.** Every reading above is of a text a
 spec or the script writes. Whether text recognition returns a Thai, Hebrew or
-Arabic total with its minus where the paper has it is not known. #700 also
-asks for a case on the emulators; the one that stands is 0286's, for the sign
-one space from its figure.
+Arabic total with its minus where the paper has it is not known. The case on
+the emulators that #700 asks for stands in two, in
+`import-wizard.smoke.spec.ts`. Each hands such a text to the lane in place of
+the recogniser's and reads the review card:
+
+- *an on-device scan of a refund slip whose total groups its digits with a
+  plain space in accounting parentheses reaches the review card as income for
+  the whole figure, with its type flagged and its amount not*;
+- *an on-device scan of a refund slip whose total stands in parentheses with
+  the receipt's own currency code reaches the review card as an expense, with
+  its type flagged and asked about*.
