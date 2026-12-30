@@ -237,6 +237,7 @@ describe('NativeReceiptService', () => {
       { reason: 'aside', reads: 'a total printed in parentheses itself', text: 'Shop 7\n(Total $64.79)', amount: 64.79 },
       { reason: 'count', reads: 'a larger bare number beside the price', text: 'Shop\nRoom 412 $89.00', amount: 89 },
       { reason: 'discount', reads: 'an item a coupon was taken from', text: 'Shop\nRope 1 $3.00\nCoupon -$1.00\nTotal: $2.00', amount: 2 },
+      { reason: 'discount', reads: 'the price before a coupon, kept where a free item prints the same figure negative', text: 'Shop\nShirt $20.00\nShirt $20.00\nBOGO -$20.00\nCoupon -$5.00\nTotal $15.00', amount: 20 },
       { reason: 'unmarked', reads: 'a total with no currency mark', text: 'Shop\nEggs $10.86\nTax $0.87\nTotal 11.73', amount: 11.73 },
     ] as const;
 

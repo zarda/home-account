@@ -266,7 +266,8 @@ export type AmountBasis = 'itemSum' | 'totalDisagrees';
  * - `aside`: a figure in parentheses with words was passed over, or is the
  *   one read.
  * - `count`: a larger whole number was read as a count or a code.
- * - `discount`: a larger figure was read as the price before a discount.
+ * - `discount`: a larger figure was passed over as the price before a
+ *   discount, or kept where a figure of its value is printed negative.
  * - `unmarked`: a larger figure prints no currency mark, and was read as the
  *   total or passed over for a marked one.
  */

@@ -1616,7 +1616,7 @@
     "verifyAmountTender": "Double-check this amount — a larger figure was read as the cash handed over, not the total",
     "verifyAmountAside": "Double-check this amount — the scan could not tell whether a figure printed in parentheses is the total",
     "verifyAmountCount": "Double-check this amount — a larger whole number was read as a count or a code, not the total",
-    "verifyAmountDiscount": "Double-check this amount — a larger figure was read as the price before a discount, not the total",
+    "verifyAmountDiscount": "Double-check this amount — the scan could not tell whether the figure before a discount or the one after it is the total",
     "verifyAmountUnmarked": "Double-check this amount — the scan could not tell whether a figure printed with no currency mark is the total",
     "verifyDateUnread": "Double-check this date — no date could be read, so today's is filled in",
     "currencyFellBack": "Currency not read from the source — showing your base currency",

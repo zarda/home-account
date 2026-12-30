@@ -529,6 +529,17 @@ describe('import-review.utils', () => {
       });
     }
 
+    for (const [locale, sentence] of [
+      ['en', 'Double-check this amount — the scan could not tell whether the figure before a discount or the one after it is the total'],
+      ['ja', 'この金額を確認してください。スキャンでは、割引前と割引後のどちらの金額が合計か確定できませんでした'],
+      ['tc', '請再確認此金額，掃描無法確定折扣前還是折扣後的金額才是總額'],
+    ] as const) {
+      it(`names no larger figure over a discount in ${locale}, since the parser may have kept the larger one`, () => {
+        expect(fieldDoubtSentence(catalogTranslator(locale, { strict: true }), 'amount', true, 0.6, { amount: 'discount' }))
+          .toBe(sentence);
+      });
+    }
+
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`quotes no figure in the ${locale} sentences for a grade the app stamped`, () => {
         const t = catalogTranslator(locale, { strict: true });

@@ -1481,7 +1481,7 @@
     "verifyAmountTender": "請再確認此金額，有一個較大的金額被讀為付出的現金，而非總額",
     "verifyAmountAside": "請再確認此金額，掃描無法確定括號內列印的金額是否為總額",
     "verifyAmountCount": "請再確認此金額，有一個較大的整數被讀為數量或編號，而非總額",
-    "verifyAmountDiscount": "請再確認此金額，有一個較大的金額被讀為折扣前的價格，而非總額",
+    "verifyAmountDiscount": "請再確認此金額，掃描無法確定折扣前還是折扣後的金額才是總額",
     "verifyAmountUnmarked": "請再確認此金額，掃描無法確定未標示貨幣符號的金額是否為總額",
     "verifyDateUnread": "請再確認此日期，無法讀取日期，因此填入今天的日期",
     "currencyFellBack": "未能從來源讀取貨幣 — 顯示你的基礎貨幣",
