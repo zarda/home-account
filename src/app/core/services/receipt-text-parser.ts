@@ -460,6 +460,11 @@ interface AmountCandidate {
    * price buys stands before the price (Pack of 24 $5.00, 緑茶 500ml ¥151).
    */
   mayBeTotal: boolean;
+  /**
+   * A count whose line prints no money but a labelled aside: the 46 of Total
+   * (Tax $3.68) 46, a total printed bare.
+   */
+  lone: boolean;
   /** One half of a time, the 14 or the 32 of 14:32. */
   clock: boolean;
   /**
@@ -985,7 +990,10 @@ function isTenderShaped(value: number): boolean {
  * two such figures with no mark do, only across the pick: the total above the
  * cash and the change below it, both bare (Total 12 $0.96, Cash $20.00, Change
  * 8). There a pick the receipt prints twice as money is no cash but an item and
- * its total. A count and the price it counts are printed together, on one side
+ * its total: but where the total stands after its tax in parentheses
+ * (`AmountCandidate.lone`), it pairs as the tier's own figures do, the cash
+ * printed once or twice (Total (Tax $3.68) 46, Paid $50.00, Cash $50.00, Change
+ * 4). A count and the price it counts are printed together, on one side
  * of the pick, and never pair (Item 3 $2.00 over Total $5.00). Vocabulary-free
  * on purpose: this reads arithmetic and position, not words.
  */
@@ -1026,7 +1034,12 @@ function tenderedDemotion(
     const repeated = rest.some(c => Math.abs(c.value - pick.value) <= TENDER_SUM_TOLERANCE);
     const bare = repeated ? [] : [...unmarked, ...counts];
     return (
-      largestOf(printedBefore(rest, [...unmarked, ...counts.filter(c => !pairable.includes(c))])) ??
+      largestOf(
+        printedBefore(
+          [...rest, ...counts.filter(c => c.lone)],
+          [...unmarked, ...counts.filter(c => !pairable.includes(c))],
+        ),
+      ) ??
       largestOf(printedBefore(bare, bare)) ??
       dottedTotal(pick, rest, bare)
     );
@@ -1309,6 +1322,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
           aside,
           count: false,
           mayBeTotal: WORD_AFTER.test(after),
+          lone: false,
           clock,
           dotted: MIDDLE_DOT_BEFORE.test(before),
           row,
@@ -1362,6 +1376,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
         besideCurrency: candidate.besideCurrency && !count,
         count,
         mayBeTotal: count && (candidate.mayBeTotal || money.length === 0 || money.some(m => m.start < start)),
+        lone: count && money.length === 0,
         at: candidates.length,
       });
     }
