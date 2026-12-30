@@ -2189,6 +2189,10 @@ describe('parseReceiptOcrText', () => {
         ['Laden\nTisch 600,00 €\nStuhl 450,00 €\nRegulär (1 050,00 €)\nSumme 990,00 €', 990, 0.8],
         ['Laden\nTisch 600,00 €\nStuhl 450,00 €\nRegulär (1 050,00 €) 990,00 €', 990, 0.8],
         ['Boutique\nVeste 700,00 €\nRobe 500,00 €\nPrix normal (1 200,00 €)\nTotal 960,00 €', 960, 0.8],
+        ['Laden\nSumme 900,00 €\nErsparnis 150,00 €\nRegulär (1 050,00 €)', 900, 0.8],
+        ['Boutique\nTotal 990,00 €\nVous économisez 110,00 €\nPrix normal (1 100,00 €)', 990, 0.8],
+        ['Laden\nRechnung 900,00 €\nOffen alt 150,00 €\nOffen neu (1 050,00 €)', 900, 0.8],
+        ['Sklep\nSuma 900,00 PLN\nOszczędzasz 150,00 PLN\nCena regularna (1 050,00 PLN)', 900, 0.8],
       ];
       for (const [text, amount, grade] of cases) {
         expect(parseReceiptOcrText(text))
@@ -2229,6 +2233,39 @@ describe('parseReceiptOcrText', () => {
     it('reads a count of one and its price of three digits apart in parentheses where the card line prints that price negative, and asks about the type', () => {
       expect(parseReceiptOcrText('Laden\nHotel (1 250,00 €)\nVISA -250,00 €')).toEqual(reading(250, 'debit', 0.3));
       expect(parseReceiptOcrText('REFUND\nTotal (1 250,00 €)\nVISA -1.250,00 €')).toEqual(reading(1250, 'credit', 0.5));
+    });
+
+    it('reads a refund total printed negative over a larger balance grouped with plain spaces in parentheses, as a credit', () => {
+      for (const text of [
+        'Storno\nSumme -150,00 €\nGuthaben (1 050,00 €)',
+        'Refund\nTotal (€150.00)\nBalance (€1 050.00)',
+        '店\n合計 ▲¥600\n残高 (¥1 500)',
+      ]) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(
+          reading(text.startsWith('店') ? 600 : 150, 'credit', 0.5),
+        );
+      }
+    });
+
+    it('reads a bare total beside a count and a unit price of three digits in parentheses where the total is that price or the count times it', () => {
+      const cases: [text: string, amount: number][] = [
+        ['Shop\nLatte (1 118 KRW) 118\nTotal 118', 118],
+        ['店\n緑茶 (1 150 JPY) 150\n合計 150', 150],
+        ['카페\n라떼 (1 500 KRW)\n합계 500', 500],
+        ['Hotel\nZimmer (1 250.00 CHF)\nTotal 250.-', 250],
+        ['Laden\nHotel (1 250 €)\nSumme 250', 250],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(amount, 'debit', 0));
+      }
+      for (const [text, amount] of [
+        ['Shop\nLatte (6 118 KRW) 708\nTotal 708', 118],
+        ['Shop\nTea (2 150 JPY) 300\nTotal 300', 150],
+      ] as const) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'count', direction: 'debit' }));
+      }
     });
 
     it('reads one of two equal items over a refund total grouped with plain spaces, which an item and its total look the same as, the known gap', () => {

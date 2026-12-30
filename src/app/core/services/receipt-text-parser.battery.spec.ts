@@ -420,7 +420,9 @@ const ISSUE_701: readonly Row[] = [
  * card line negative; split, the total stands alone on its line, and the item
  * is read, the known gap. C251 prints its total again after the cash and the
  * change, a tax rate in parentheses before it, and C252 the regular price that
- * the total and its saving come to, behind a count.
+ * the total and its saving come to, behind a count. C253 to C255 print such a
+ * figure grouped with plain spaces: that regular price, a balance under a
+ * refund's total, and a count of one before the price a bare total repeats.
  */
 const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
@@ -442,6 +444,9 @@ const BESIDE_THE_TOTAL: readonly Row[] = [
   ['C250', '店\n緑茶 ¥585\n(内税 ¥14) 合計 275\n割引 -¥310\nカード -¥275', 'purchase', 275, '275 0.6 discount debit 0.3', '585 0.8 debit 0'],
   ['C251', 'Laden\nSumme 10,00 €\nBar 50,00 €\nRückgeld 40,00 €\nBrutto (7%) 10,00 €', 'purchase', 10, '10 0.6 tender debit 0', '='],
   ['C252', 'Laden\nSumme 10,00 €\nSie sparen 2,10 €\nstatt (2) 12,10 €', 'purchase', 10, '10 0.8 debit 0', '='],
+  ['C253', 'Laden\nSumme 900,00 €\nErsparnis 150,00 €\nRegulär (1 050,00 €)', 'purchase', 900, '900 0.8 debit 0', '='],
+  ['C254', 'Storno\nSumme -150,00 €\nGuthaben (1 050,00 €)', 'refund', 150, '150 0.8 credit 0.5', '='],
+  ['C255', 'Shop\nLatte (1 118 KRW) 118\nTotal 118', 'purchase', 118, '118 0.8 debit 0', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */

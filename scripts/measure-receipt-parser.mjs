@@ -1957,6 +1957,48 @@ const CLASSES = {
       null,
     );
   },
+
+  /**
+   * A purchase that prints a saving or an old balance under its total and then
+   * what the two come to, in accounting parentheses, its groups of three parted
+   * by a plain space: a regular price or a new balance.
+   */
+  purchaseGroupedRegular(w) {
+    const whole = w.currency.decimals === 0 ? w.int(1000, 3000) : round(w.int(100000, 300000) / 100, 2);
+    const part = round(whole * (w.int(5, 40) / 100), w.currency.decimals);
+    const total = w.less(whole, part);
+    const [saved, regular] = w.of([
+      ['You saved', 'Regular'],
+      ['Old balance', 'New balance'],
+    ]);
+    return receipt(w, [`Total ${w.money(total)}`, `${saved} ${w.money(part)}`, `${regular} ${spaceGrouped(w, whole)}`], total);
+  },
+
+  /** A refund whose total is printed negative over a balance in accounting parentheses, its groups of three parted by a plain space. */
+  refundGroupedBalance(w) {
+    const total = w.chance(0.5) ? w.price() : w.wholePrice();
+    const balance = w.currency.decimals === 0 ? w.int(1000, 9000) : round(w.int(100000, 900000) / 100, 2);
+    const last = w.of([w.minus(total), w.parens(total), `▲${w.money(total)}`]);
+    return asRefund(receipt(w, [`Total ${last}`, `Balance ${spaceGrouped(w, balance)}`], total));
+  },
+
+  /**
+   * A purchase that prints a count and a unit price of three digits in
+   * parentheses, parted by a space, (1 118 KRW), and its total as a bare whole
+   * number, on the item's line as well or not.
+   */
+  purchaseCountedUnitBare(w) {
+    const unit = w.int(100, 999);
+    const count = w.chance(0.6) ? 1 : w.int(2, 9);
+    const { sign, code, decimals, mark } = w.currency;
+    w.count(count);
+    w.count(unit);
+    const cents = decimals > 0 && w.chance(0.5) ? `${mark}00` : '';
+    const held = `(${count} ${unit}${cents} ${w.of([sign, code])})`;
+    const total = count * unit;
+    const item = `${w.of(ITEMS)} ${held}${w.chance(0.6) ? ` ${w.count(total)}` : ''}`;
+    return receipt(w, [item, `Total ${w.count(total)}`], total);
+  },
 };
 
 /** Money in parentheses with the receipt's code and a space against one of them or both. */
