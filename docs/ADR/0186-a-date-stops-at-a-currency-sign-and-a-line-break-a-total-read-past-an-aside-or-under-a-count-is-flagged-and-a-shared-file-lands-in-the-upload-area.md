@@ -1536,6 +1536,10 @@ them and the follow-ups below, and lists what none of them takes up.
   for certain* like any other. Naming the reason would carry
   `amountDemotion` through the row, and on the model lane the flagged figure
   is the model's, not the parser's demoted pick.
+  *Closed by
+  [0323](0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md):
+  the parser's own reading says which of its five reasons made it doubt. The
+  model lane keeps the general sentence, by decision.*
 - **Two cloud flags still quote a percentage no model reported.**
   Consolidation grades an item sum, or a total that strays far from it, at
   `REVIEW_AMOUNT_CONFIDENCE`, which reads *50% sure*; and the form grades a
