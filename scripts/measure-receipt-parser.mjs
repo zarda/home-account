@@ -1063,12 +1063,65 @@ const CLASSES = {
     }
     return receipt(w, [...lines, `Total ${w.money(subtotal)}`, `Points ( ${w.count(w.int(1000, 9999))} )`], subtotal);
   },
+
+  /** A refund of a thousand or more whose total stands in accounting parentheses, its digits grouped with a plain space. */
+  refundSpaceGrouped(w) {
+    const list = Array.from({ length: w.int(0, 2) }, () => ({ name: w.of(ITEMS), price: thousands(w) }));
+    const total = list.length > 0 ? sum(w, list) : thousands(w);
+    const lines = list.map(item => `${item.name} ${w.chance(0.5) ? w.money(item.price) : w.minus(item.price)}`);
+    const last = spaceGrouped(w, total);
+    return asRefund(receipt(w, [...lines, w.chance(0.8) ? `Total ${last}` : last], total));
+  },
+
+  /**
+   * A purchase that prints digits and spaces in parentheses: its total or a
+   * discount grouped with plain spaces, a quantity and a unit price joined by
+   * a mark, a size, or a phone number.
+   */
+  purchaseSpaceGrouped(w) {
+    const list = Array.from({ length: w.int(1, 2) }, () => ({ name: w.of(ITEMS), price: thousands(w) }));
+    const subtotal = sum(w, list);
+    const shape = w.int(0, 4);
+    const lines = list.map(item => {
+      const count = w.int(2, 9);
+      const unit = round(item.price / count, w.currency.decimals);
+      const aside =
+        shape === 2
+          ? ` (${w.count(count)} ${w.of(['x', '×', '@'])} ${w.bare(unit)})`
+          : shape === 3
+            ? ` (${w.int(1, 9)} ${pad(w.int(1, 9))}0 ${w.of(['ml', 'g'])})`
+            : '';
+      return `${item.name}${aside} ${w.money(item.price)}`;
+    });
+    if (shape === 0) {
+      return receipt(w, [...lines, `Total ${w.money(subtotal)}`, `Card ${spaceGrouped(w, subtotal)}`], subtotal);
+    }
+    if (shape === 1) {
+      const saving = round(subtotal * (w.int(20, 60) / 100), w.currency.decimals);
+      const total = w.less(subtotal, saving);
+      return receipt(w, [...lines, `Discount ${spaceGrouped(w, saving)}`, `Total ${w.money(total)}`], total);
+    }
+    const phone = shape === 4 ? [`Tel (${w.int(100, 999)} ${w.int(100, 999)} ${w.int(100, 999)})`] : [];
+    return receipt(w, [...phone, ...lines, `Total ${w.money(subtotal)}`], subtotal);
+  },
 };
 
 /** Money in accounting parentheses with a space against the opening one, the closing one or both. */
 function spacedParens(w, value) {
   const money = w.chance(0.5) ? w.money(value) : w.chance(0.5) ? `${w.currency.sign}${w.bare(value)}` : `${w.bare(value)} ${w.currency.sign}`;
   return w.of([`( ${money} )`, `( ${money})`, `(${money} )`]);
+}
+
+/** A price of a thousand or more. */
+function thousands(w) {
+  return w.currency.decimals === 0 ? w.int(1000, 98000) : round(w.int(100000, 1990000) / 100, 2);
+}
+
+/** Money in accounting parentheses, its groups of three parted by a plain space, beside its sign or its code. */
+function spaceGrouped(w, value) {
+  const { sign, code, group } = w.currency;
+  const text = w.bare(value).split(group).join(' ');
+  return w.of([`(${text} ${sign})`, `(${text} ${sign})`, `(${sign}${text})`, `(${text} ${code})`]);
 }
 
 /** Items, an optional subtotal, a saving printed one of three ways, an optional tax, the total. */

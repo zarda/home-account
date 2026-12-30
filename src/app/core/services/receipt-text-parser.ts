@@ -198,7 +198,14 @@ const ISO_CODE_BESIDE_AMOUNT = [
  * as a negative number.
  */
 const NUMBER_TOKEN = /\d+(?:[.,'’\u00A0\u202F\u2009]\d+)*/gu;
-const GROUPING_MARKS = /['’\u00A0\u202F\u2009]/g;
+/**
+ * A figure whose groups of three are parted by plain spaces, 1 234,56. In the
+ * open it may be two numbers, a count and its price, so it is one figure only
+ * where accounting parentheses hold it and nothing else but its sign or code
+ * ((1 234,56 €)), which `numbersOn` asks of it.
+ */
+const GROUPED_BY_SPACES = /[1-9]\d{0,2}(?: \d{3})+(?:[.,]\d{1,2})?/gu;
+const GROUPING_MARKS = /['’ \u00A0\u202F\u2009]/g;
 const FIGURE_CHARACTER = /[\d.,'’\u00A0\u202F\u2009]/u;
 /**
  * One or two digits between two marks: the 01 of 13.01.31. Money has one
@@ -1023,13 +1030,30 @@ function unmarkedTotal(
   return { read: largestOf(larger.filter(total => !total.credit && sumsTo(total).length > 0)) };
 }
 
+/**
+ * The numbers a line prints, left to right: each run of digits NUMBER_TOKEN
+ * holds together, and one grouped with plain spaces where accounting
+ * parentheses hold it whole, in place of the runs it is made of. With neither
+ * a sign, the receipt's code nor cents, (2 500) stays two numbers.
+ */
+function numbersOn(line: string, marker: string): RegExpExecArray[] {
+  const endOf = (match: RegExpExecArray) => match.index + match[0].length;
+  const grouped = [...line.matchAll(GROUPED_BY_SPACES)].filter(match =>
+    isInAccountingParens(line.slice(0, match.index), match[0], line.slice(endOf(match)), marker),
+  );
+  const others = [...line.matchAll(NUMBER_TOKEN)].filter(
+    match => !grouped.some(whole => match.index >= whole.index && match.index < endOf(whole)),
+  );
+  return [...grouped, ...others].sort((a, b) => a.index - b.index);
+}
+
 function readAmount(lines: string[], marker: string): AmountReading {
   const printedLines: { figures: PrintedFigure[]; sides: SignedSides }[] = [];
   let opening = '';
   for (const [row, line] of lines.entries()) {
     const printed = CURRENCY_SIGN.test(line) || (marker !== '' && line.includes(marker));
     const figures: PrintedFigure[] = [];
-    for (const match of line.matchAll(NUMBER_TOKEN)) {
+    for (const match of numbersOn(line, marker)) {
       const value = toAmount(match[0]);
       if (value === undefined || value <= 0) {
         continue;
@@ -1175,9 +1199,11 @@ function readAmount(lines: string[], marker: string): AmountReading {
  * printed negative, which the discount rule takes off the total.
  */
 function isCreditMarked(before: string, token: string, after: string, marker: string): boolean {
-  if (signPatterns().negativeBefore.test(before)) {
-    return true;
-  }
+  return signPatterns().negativeBefore.test(before) || isInAccountingParens(before, token, after, marker);
+}
+
+/** The parentheses half of `isCreditMarked`: the figure, its sign or code, and nothing else inside. */
+function isInAccountingParens(before: string, token: string, after: string, marker: string): boolean {
   const code = ISO_CODE.test(marker) ? marker : '';
   const codeOpens = code !== '' && new RegExp(`[${OPEN_PARENS}]${code}\\s?$`, 'u').test(before);
   const codeCloses = code !== '' && new RegExp(`^\\s?${code}[${CLOSE_PARENS}]`, 'u').test(after);
