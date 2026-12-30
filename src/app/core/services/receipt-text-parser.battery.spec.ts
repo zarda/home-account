@@ -2,8 +2,8 @@ import { parseReceiptOcrText } from './receipt-text-parser';
 
 /**
  * The receipt battery ADR 0185 scored its copy and restatement rules on, with
- * the counterexamples ADR 0185 and ADR 0186 found and the rows ADR 0286 added,
- * and every reading recorded:
+ * the counterexamples ADR 0185 and ADR 0186 found and the rows ADR 0286 and
+ * issues #700 and #701 added, and every reading recorded:
  * the amount, its grade, the rule that demoted it where one did, the direction
  * and its grade. Each text is read twice: joined, as Vision hands a line back,
  * and split, where every line that is not an ISO date line becomes its label
@@ -291,7 +291,7 @@ const ADR_0186: readonly Row[] = [
   ['C166', 'Laden\nBrot 1 €2,10\nKaffee 2 x 5,10 10,20 €\nSumme 10,20 €', 'purchase', 10.2, '10.2 0.8 debit 0', '='],
   ['C167', 'Storno\nBrot 1 -€2,10\nKaffee 2 x 5,10 -10,20 €\nSumme -10,20 €', 'refund', 10.2, '10.2 0.8 credit 0.5', '='],
   ['C168', 'Shop\nItem 1 $10.00\nKaffee €2,10\nSumme (2) 12,10 €', 'purchase', 12.1, '10 0.8 debit 0', '='],
-  ['C169', 'Shop\nSumme 184,73 EUR\n(IVA 5% €9,24) Points 1847', 'purchase', 184.73, '1847 0.8 debit 0', '184.73 0.8 debit 0'],
+  ['C169', 'Shop\nSumme 184,73 EUR\n(IVA 5% €9,24) Points 1847', 'purchase', 184.73, '184.73 0.6 count debit 0', '184.73 0.8 debit 0'],
   ['C170', 'STORE #72\n13 .01/ 25 JPY\n弁当 480\n合計 2,499\nお預り 3,000\nお釣り 501', 'purchase', 2499, '3000 0.5 debit 0', '='],
   ['C171', 'Shop\n15.01.2026 14:32 EUR\nBrot 2,50\nKaffee 3,20\nSumme 5,70\nBar 10,00\nRückgeld 4,30', 'purchase', 5.7, '5.7 0.38 tender debit 0', '='],
   ['C172', 'Shop\nMilk 1 3.25', 'purchase', 3.25, '0 0 debit 0', '3.25 0.5 debit 0'],
@@ -309,7 +309,7 @@ const ADR_0186: readonly Row[] = [
  * ADR 0286's rows, from C181: accounting parentheses whose currency sign stands
  * one space from the figure, around a refund's total, a discount, a total
  * printed again, a regular price and a tax, with the euro refund slip as the
- * device printed it (C194), and the prints the rule leaves: the receipt's code
+ * device printed it (C194), and the prints that rule left: the receipt's code
  * inside, a space against a parenthesis, a figure grouped with a plain space,
  * and a round refund total, a labelled aside, over items that print no minus
  * (C193). C196 is a time with seconds
@@ -326,13 +326,140 @@ const ADR_0286: readonly Row[] = [
   ['C187', 'Laden\nSumme 12,50 €\nStatt (15,00 €)', 'purchase', 12.5, '15 0.8 credit 0.5', '='],
   ['C188', 'Laden\nSumme 16,04 €\nMwSt 19% (2,56 €)\nNetto 13,48 €', 'purchase', 16.04, '13.48 0.6 count debit 0', '='],
   ['C189', 'Laden\nSumme 16,04 €\nMwSt (2,56 €)\nNetto 13,48 €', 'purchase', 16.04, '13.48 0.6 discount debit 0', '='],
-  ['C190', 'REFUND\nTotal (16.04 EUR)', 'refund', 16.04, '16.04 0.8 debit 0', '='],
-  ['C191', 'REFUND\nTotal ( 16,04 € )', 'refund', 16.04, '16.04 0.8 debit 0', '='],
-  ['C192', 'REFUND\nTotal (1 234,56 €)', 'refund', 1234.56, '234.56 0.8 debit 0', '='],
-  ['C193', 'REFUND\nLatte ¥3,183\nBento ¥4,887\n(Refund -¥8,070)', 'refund', 8070, '4887 0.6 tender debit 0', '='],
+  ['C190', 'REFUND\nTotal (16.04 EUR)', 'refund', 16.04, '16.04 0.8 debit 0.3', '='],
+  ['C191', 'REFUND\nTotal ( 16,04 € )', 'refund', 16.04, '16.04 0.8 debit 0.3', '='],
+  ['C192', 'REFUND\nTotal (1 234,56 €)', 'refund', 1234.56, '1234.56 0.8 credit 0.5', '='],
+  ['C193', 'REFUND\nLatte ¥3,183\nBento ¥4,887\n(Refund -¥8,070)', 'refund', 8070, '4887 0.6 tender debit 0.3', '='],
   ['C194', 'HARBOUR SUPPLIES\n2026-09-28 14:32\nREFUND\nMooring rope 10m\nSubtotal\nTax 7%\nTOTAL\nReturned to card ending 4242\n(14,99 €)\n(14,99 €)\n(1,05 €)\n(16,04 €)', 'refund', 16.04, '16.04 0.8 credit 0.5', '='],
   ['C195', 'Shop\nItem 139,90 €\nDiscount (69,95 €)\nTotal 69,95 €', 'purchase', 69.95, '69.95 0.6 discount debit 0.3', '='],
   ['C196', 'Shop\n10:15:26 01/15/2026 Total $5.00', 'purchase', 5, '5 0.8 debit 0', '='],
+];
+
+/**
+ * The rows of issue #700, from C197: refund totals whose negative mark is
+ * printed in a way the parser once read as a purchase with nothing asked, and
+ * the purchases that print the same marks. C197 to C203 print a minus glued to
+ * a Thai, a Devanagari, a Hebrew or an Arabic label; C204 to C208 a figure and
+ * the receipt's own currency code in parentheses; C209 to C212 a space against
+ * the parentheses, a refund's with a sign inside; C213 to C216 digits grouped
+ * with a plain space inside them, and a count and a price that print alike and
+ * are told apart by the total; C217 and C218 a round figure printed negative
+ * that the cash rule reads past. A refund whose mark a purchase's own total
+ * prints as well (C197 to C200, C204, C205, C209, C210) stays a purchase whose
+ * type is asked about.
+ *
+ * C202, C208, C211 and C212 are guards: they read the same with no rule for
+ * these prints, and would move if one were drawn wider. C203 is a known gap,
+ * its total bare. C219 to C222 are the prints left: a minus glued to a kana
+ * label, a sign wrapped onto the next line, and a word that is also a currency
+ * code. C213 and C215 are known gaps too: its items come to C213's total as a
+ * total and its saving come to a regular price, and C215's discount prints as a
+ * count of one and a price do.
+ */
+const ISSUE_700: readonly Row[] = [
+  ['C197', 'คืนเงิน\nชาเย็น ฿180.00\nข้าวผัด ฿320.00\nรวม-฿500.00', 'refund', 500, '500 0.8 debit 0.3', '='],
+  ['C198', 'वापसी\nकुल राशि-₹1,234.50', 'refund', 1234.5, '1234.5 0.8 debit 0.3', '='],
+  ['C199', 'זיכוי\nסה"כ-₪64.79', 'refund', 64.79, '64.79 0.8 debit 0.3', '='],
+  ['C200', 'استرداد\nالإجمالي-64.79', 'refund', 64.79, '64.79 0.5 debit 0.3', '='],
+  ['C201', 'ร้าน\nกาแฟ ฿100.00\nส่วนลด-฿20.00\nรวม ฿80.00', 'purchase', 80, '80 0.6 discount debit 0', '='],
+  ['C202', 'חנות\nחשבון-55943\nקפה ₪12.00\nסה"כ ₪12.00', 'purchase', 12, '12 0.8 debit 0', '='],
+  ['C203', 'חנות\nחשבון-55943\nסה"כ 980', 'purchase', 980, '55943 0.3 debit 0', '='],
+  ['C204', 'REFUND\nMilk 7.02 EUR\nBread 9.02 EUR\nTotal (16.04 EUR)', 'refund', 16.04, '16.04 0.8 debit 0.3', '='],
+  ['C205', 'REFUND\nTotal (EUR 16.04)', 'refund', 16.04, '16.04 0.8 debit 0.3', '16.04 0.5 debit 0'],
+  ['C206', 'Laden\nMilch 16,04 EUR\nSumme 16,04 EUR\nKarte (16,04 EUR)', 'purchase', 16.04, '16.04 0.8 debit 0.3', '='],
+  ['C207', 'Laden\nJacke 59,99 EUR\nRabatt (10,00 EUR)\nSumme 49,99 EUR', 'purchase', 49.99, '49.99 0.6 discount debit 0', '='],
+  ['C208', 'Laden\nSumme 16,04 EUR (17.50 USD)', 'purchase', 16.04, '16.04 0.6 aside debit 0.3', '='],
+  ['C209', 'REFUND\nMilk $7.02\nBread $9.02\nTotal ( $16.04 )', 'refund', 16.04, '16.04 0.8 debit 0.3', '='],
+  ['C210', '返品\n合計 （ ¥1,280 ）', 'refund', 1280, '1280 0.8 debit 0.3', '='],
+  ['C211', 'Shop\nMilk ( 2 ) $16.04\nTotal $16.04', 'purchase', 16.04, '16.04 0.8 debit 0', '='],
+  ['C212', 'Shop\nTotal ( 16.04 )', 'purchase', 16.04, '16.04 0.5 debit 0', '='],
+  ['C213', 'REFUND\nMilk 1.200,00 €\nBread 34,56 €\nTotal (1 234,56 €)', 'refund', 1234.56, '1200 0.8 debit 0', '='],
+  ['C214', 'REFUND\nTotal ($1 234.56)', 'refund', 1234.56, '1234.56 0.8 credit 0.5', '1 0.6 unmarked debit 0'],
+  ['C215', 'Laden\nJacke 2.500,00 €\nRabatt (1 000,00 €)\nSumme 1.500,00 €', 'purchase', 1500, '2500 0.8 debit 0', '='],
+  ['C216', 'Shop\nTea (2 150,00 €) 300,00 €\nTotal 300,00 €', 'purchase', 300, '300 0.8 debit 0', '='],
+  ['C217', 'REFUND\nTea -¥3,587\nLatte ¥4,638\n(¥8,225)', 'refund', 8225, '4638 0.6 tender debit 0.3', '='],
+  ['C218', 'Shop\nTotal $43.10\nCash -$50.00\nChange $6.90', 'purchase', 43.1, '43.1 0.6 tender debit 0.3', '='],
+  ['C219', '返品\nトータル-¥500', 'refund', 500, '500 0.8 debit 0', '='],
+  ['C220', '返品\nごうけい-¥500', 'refund', 500, '500 0.8 debit 0', '='],
+  ['C221', 'REFUND\nTotal (16,04\n€)', 'refund', 16.04, '16.04 0.5 debit 0', '='],
+  ['C222', 'Shop\nItem $5.00\nTotal (ALL$ 15.00)', 'purchase', 15, '15 0.8 credit 0.5', '5 0.6 unmarked debit 0'],
+];
+
+/**
+ * The rows of issue #701, from C223: totals and dates a shape of the print
+ * kept from being read, each beside a print that a rule for it could mistake.
+ */
+const ISSUE_701: readonly Row[] = [
+  ['C223', 'Shop\nBread $1.10\nMilk $4.80\nCoupon -$1.50\nTotal $4.40', 'purchase', 4.4, '4.4 0.6 discount debit 0', '='],
+  ['C224', 'Shop\nBread $1.10\nMilk $4.80\nTotal $5.90\nGift card -$1.50\nCard $4.40', 'purchase', 5.9, '4.4 0.6 discount debit 0', '='],
+  ['C225', 'Shop\nTotal 12 $0.96\nCash $20.00\nChange 8', 'purchase', 12, '12 0.6 tender debit 0', '='],
+  ['C226', '店\n合計 538\nお預り ¥1,000\nお釣り 462', 'purchase', 538, '538 0.6 tender debit 0', '='],
+  ['C227', 'Shop\nTable 12\nTotal $20.00\nGuests 8', 'purchase', 20, '12 0.6 tender debit 0', '='],
+  ['C228', 'Shop\nTea $23.00\nBread $23.00\nTotal (incl. tax $3.68) 46', 'purchase', 46, '46 0.8 debit 0', '23 0.8 debit 0'],
+  ['C229', 'Shop\nRef 2025 1.10\nTotal 1.10', 'purchase', 1.1, '1.1 0.5 debit 0', '='],
+  ['C230', 'Shop\nKaffee (2) 12,10 €\nYou saved 2,10 €\nTotal 10,00 €', 'purchase', 10, '10 0.8 debit 0', '='],
+  ['C231', 'Shop\nSumme (2) 12,10 €\nMwSt 1,93 €', 'purchase', 12.1, '1.93 0.8 debit 0', '='],
+  ['C232', '店\n小計\n消費税\n合計\n現金 ¥1,000\nお釣り ¥462\n·499\n·39\n·538', 'purchase', 538, '538 0.6 tender debit 0', '='],
+  ['C233', 'Shop\nTotal $20.00\nTax $8.00\n·12\n·3', 'purchase', 20, '12 0.6 tender debit 0', '='],
+];
+
+/**
+ * Receipts that print, beside the total, a figure the rules of issues #700 and
+ * #701 look for as the total itself, from C234: a regular price a dash joins
+ * to its word inside parentheses (C234). C235 and C236 print the total in a
+ * way a refund does too, and negative on the card line. C237 to C239 print
+ * such a total, or such an item, about a discount. C240 to C242 print a figure
+ * grouped with plain spaces: what the items come to over a reduced total, a
+ * balance under a total with its code, and a count of one before its price.
+ * C243 to C245 print a count in parentheses before a price that is not the
+ * total: a balance, an item over a total with no sign, and a total
+ * paid with cash of twice as much, where the count stands before the total. C246
+ * is a guard: a second date moves no amount. C247 is a refund whose total, bare
+ * and joined to its label with a dash, is passed over for its tax, and C248 one
+ * whose total stands in parentheses with its code and a space inside. C249 is
+ * the cost of the cash rule on a refund: its register and store come to it.
+ * C250 prints a bare total after a labelled tax, its discount under it and its
+ * card line negative; split, the total stands alone on its line, and the item
+ * is read, the known gap. C251 prints its total again after the cash and the
+ * change, a tax rate in parentheses before it, and C252 the regular price that
+ * the total and its saving come to, behind a count. C253 to C255 print such a
+ * figure grouped with plain spaces: that regular price, a balance under a
+ * refund's total, and a count of one before the price a bare total repeats.
+ * C256 prints such a count and price under a dearer item, with a discount.
+ * C257 prints its cash twice under a bare total after a labelled tax; split, the
+ * total stands alone on its line, and the cash is read, the known gap. C258
+ * prints such a total under a subtotal and a discount, with the same gap. C259
+ * parts the minus of its change from the label by an invisible direction mark.
+ * C260 prints its bare total negative beside a larger figure in parentheses.
+ */
+const BESIDE_THE_TOTAL: readonly Row[] = [
+  ['C234', 'ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 'purchase', 120, '120 0.6 aside debit 0.3', '='],
+  ['C235', 'Shop\nTotal (USD 64.79)\nVISA -64.79 USD', 'purchase', 64.79, '64.79 0.8 debit 0.3', '='],
+  ['C236', 'ร้าน\nรวม-฿100.00\nบัตร -฿100.00', 'purchase', 100, '100 0.8 debit 0.3', '='],
+  ['C237', 'ร้าน\nกาแฟ ฿67.00\nส่วนลด -฿9.00\nรวม-฿58.00', 'purchase', 58, '58 0.6 discount debit 0.3', '='],
+  ['C238', 'ร้าน\nกาแฟ-฿67.00\nส่วนลด -฿9.00\nรวม ฿58.00', 'purchase', 58, '58 0.6 discount debit 0', '='],
+  ['C239', 'REFUND\nTea 33.00 EUR\nCake 0.95 EUR\nCoupon -8.48 EUR\nTotal (25.47 EUR)\nVISA -25.47 EUR', 'refund', 25.47, '25.47 0.6 discount debit 0.3', '='],
+  ['C240', 'Laden\nTisch 600,00 €\nStuhl 450,00 €\nRegulär (1 050,00 €)\nSumme 990,00 €', 'purchase', 990, '990 0.8 debit 0', '='],
+  ['C241', 'Laden\nSumme (500,00 EUR)\nGuthaben (2 050,00 €)', 'purchase', 500, '500 0.8 debit 0.3', '='],
+  ['C242', 'Laden\nHotel (1 250,00 €)\nVISA -250,00 €', 'purchase', 250, '250 0.8 debit 0.3', '='],
+  ['C243', 'Laden\nTotal 5,00 €\nSaldo (3) 11,20 €', 'purchase', 5, '5 0.8 debit 0', '='],
+  ['C244', 'Laden\nKaffee (2) 12,10 €\nRabatt 2,10\nSumme 10,00', 'purchase', 10, '10 0.5 debit 0', '='],
+  ['C245', 'Shop\nTea 10,00 €\nTotal (2) 10,00 €\nCash 20,00 €\nChange 10,00 €', 'purchase', 10, '10 0.6 tender debit 0', '='],
+  ['C246', '店\n2026 1.15\n合計 ¥980\n会員登録 13.04.2019', 'purchase', 980, '980 0.8 debit 0', '='],
+  ['C247', 'คืนเงิน\nภาษี ฿5.67\nรวม-56.72', 'refund', 56.72, '5.67 0.6 unmarked debit 0.3', '='],
+  ['C248', 'REFUND\nTotal ( 16.04 EUR )', 'refund', 16.04, '16.04 0.8 debit 0.3', '='],
+  ['C249', 'REFUND\nReg 4\nTotal -$20.00\nStore 16', 'refund', 20, '4 0.6 tender debit 0.3', '='],
+  ['C250', '店\n緑茶 ¥585\n(内税 ¥14) 合計 275\n割引 -¥310\nカード -¥275', 'purchase', 275, '275 0.6 discount debit 0.3', '585 0.8 debit 0'],
+  ['C251', 'Laden\nSumme 10,00 €\nBar 50,00 €\nRückgeld 40,00 €\nBrutto (7%) 10,00 €', 'purchase', 10, '10 0.6 tender debit 0', '='],
+  ['C252', 'Laden\nSumme 10,00 €\nSie sparen 2,10 €\nstatt (2) 12,10 €', 'purchase', 10, '10 0.8 debit 0', '='],
+  ['C253', 'Laden\nSumme 900,00 €\nErsparnis 150,00 €\nRegulär (1 050,00 €)', 'purchase', 900, '900 0.8 debit 0', '='],
+  ['C254', 'Storno\nSumme -150,00 €\nGuthaben (1 050,00 €)', 'refund', 150, '150 0.8 credit 0.5', '='],
+  ['C255', 'Shop\nLatte (1 118 KRW) 118\nTotal 118', 'purchase', 118, '118 0.8 debit 0', '='],
+  ['C256', 'Shop\nCake 1.891,44 €\nTea (1 410,00 €)\nCoupon -575,36 €\nTotal 1.726,08 €', 'purchase', 1726.08, '1726.08 0.6 discount debit 0', '='],
+  ['C257', 'Shop\nTotal (Tax $3.68) 46\nPaid $50.00\nCash $50.00\nChange 4', 'purchase', 46, '46 0.6 tender debit 0', '50 0.8 debit 0'],
+  ['C258', 'Shop\nTea $53.00\nSubtotal $53.00\nCoupon -$7.00\nTotal (Tax $3.68) 46', 'purchase', 46, '46 0.6 discount debit 0', '53 0.8 debit 0'],
+  ['C259', 'מכולת\nקפה ₪45.00\nסה"כ ₪45.00\nמזומן ₪50.00\nעודף \u200F-5.00', 'purchase', 45, '45 0.6 tender debit 0', '='],
+  ['C260', 'REFUND\nTotal -2390 (3 585 KRW)', 'refund', 2390, '2390 0.8 credit 0.5', '='],
 ];
 
 /** Every line that is not an ISO date line becomes its label and its last figure. */
@@ -412,7 +539,7 @@ function silentStrictly(rows: readonly Row[], layout: Layout): string[] {
   });
 }
 
-describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286)', () => {
+describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286, issues #700 and #701)', () => {
   beforeEach(() => {
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date(2026, 9, 30, 12));
@@ -433,6 +560,22 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286)', () => {
 
     it(`reads the rows of ADR 0286 as recorded, ${layout}`, () => {
       expect(moved(ADR_0286, layout)).toEqual([]);
+    });
+
+    it(`reads the rows of issue #700 as recorded, ${layout}`, () => {
+      expect(moved(ISSUE_700, layout)).toEqual([]);
+    });
+
+    it(`reads the rows of issue #701 as recorded, ${layout}`, () => {
+      expect(moved(ISSUE_701, layout)).toEqual([]);
+    });
+
+    it(`reads the rows that print such a figure beside the total as recorded, ${layout}`, () => {
+      expect(moved(BESIDE_THE_TOTAL, layout)).toEqual([]);
+    });
+
+    it(`leaves silent none of those rows but the bare totals after a labelled tax it records, ${layout}`, () => {
+      expect(silentStrictly(BESIDE_THE_TOTAL, layout)).toEqual(layout === 'split' ? ['C250', 'C257', 'C258'] : []);
     });
   }
 
@@ -460,7 +603,7 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286)', () => {
 
   it('leaves silent only the counterexamples ADR 0186 records as known gaps', () => {
     expect(score(ADR_0186, 'joined').silent).toEqual([
-      'C37', 'C92', 'C120', 'C152', 'C168', 'C169', 'C178',
+      'C37', 'C92', 'C120', 'C152', 'C168', 'C178',
     ]);
     expect(score(ADR_0186, 'split').silent).toEqual([
       'C18', 'C19', 'C37', 'C42', 'C44', 'C45', 'C46', 'C47', 'C48', 'C49', 'C66', 'C92', 'C93',
@@ -480,7 +623,7 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286)', () => {
     expect(silentStrictly(ADR_0185, 'joined')).toEqual(['X12', 'X13']);
     expect(silentStrictly(ADR_0185, 'split')).toEqual(['X6', 'X7', 'X12', 'X13']);
     expect(silentStrictly(ADR_0186, 'joined')).toEqual([
-      'C37', 'C92', 'C120', 'C152', 'C168', 'C169', 'C178',
+      'C37', 'C92', 'C120', 'C152', 'C168', 'C178',
     ]);
     expect(silentStrictly(ADR_0186, 'split')).toEqual([
       'C18', 'C19', 'C37', 'C41', 'C42', 'C43', 'C44', 'C45', 'C46', 'C47', 'C48', 'C49', 'C53',
@@ -492,14 +635,29 @@ describe('the receipt battery (ADR 0185, ADR 0186, ADR 0286)', () => {
   });
 
   it('leaves silent only the rows ADR 0286 records as known gaps', () => {
-    expect(score(ADR_0286, 'joined').silent).toEqual(['C190', 'C191', 'C192']);
-    expect(score(ADR_0286, 'split').silent).toEqual(['C190', 'C191', 'C192']);
+    expect(score(ADR_0286, 'joined').silent).toEqual([]);
+    expect(score(ADR_0286, 'split').silent).toEqual([]);
   });
 
   it('leaves silent in the stricter sense only the rows ADR 0286 records', () => {
-    expect(silentStrictly(ADR_0286, 'joined')).toEqual(['C187', 'C190', 'C191', 'C192', 'C193']);
+    expect(silentStrictly(ADR_0286, 'joined')).toEqual(['C187']);
     expect(silentStrictly(ADR_0286, 'split')).toEqual([
-      'C182', 'C184', 'C187', 'C190', 'C191', 'C192', 'C193',
+      'C182', 'C184', 'C187',
     ]);
+  });
+
+  it('leaves silent only the rows of issue #700 that group a total under its items or a discount with a space, or glue a minus to a kana label', () => {
+    expect(score(ISSUE_700, 'joined').silent).toEqual(['C213', 'C215', 'C219', 'C220']);
+    expect(score(ISSUE_700, 'split').silent).toEqual(['C213', 'C215', 'C219', 'C220']);
+  });
+
+  it('leaves silent in the stricter sense only the rows of issue #700 it records', () => {
+    expect(silentStrictly(ISSUE_700, 'joined')).toEqual(['C213', 'C215', 'C219', 'C220', 'C221', 'C222']);
+    expect(silentStrictly(ISSUE_700, 'split')).toEqual(['C205', 'C213', 'C214', 'C215', 'C219', 'C220', 'C221']);
+  });
+
+  it('leaves silent in the stricter sense only the rows of issue #701 it records', () => {
+    expect(silentStrictly(ISSUE_701, 'joined')).toEqual(['C231']);
+    expect(silentStrictly(ISSUE_701, 'split')).toEqual(['C228', 'C231']);
   });
 });

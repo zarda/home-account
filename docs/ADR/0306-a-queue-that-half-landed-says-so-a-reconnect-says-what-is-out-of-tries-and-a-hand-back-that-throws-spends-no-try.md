@@ -153,6 +153,12 @@ throws after every row landed, since `progress` still holds the count
 then. The rules 0292 and 0301 set for the failure notice are untouched:
 only when the `failed` mark landed, and only to the owner.
 
+*Amended by
+[0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+the four keys are gone, and a drain says its receipts in one notice. A receipt
+partly in is told apart from one with nothing in, as here, and only the rows the
+pass wrote are counted. The door a reconnect has, and its two sentences, stand.*
+
 **The sync's sentences live in a root service with a door for each
 caller.** `QueueSyncNoticeService` takes over `reportSync` whole.
 `afterSyncNow` is the page's, with the three sentences 0292 decided.

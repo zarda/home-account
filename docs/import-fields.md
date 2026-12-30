@@ -105,7 +105,8 @@ counts the flags raised and overturned from it — see
 [ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md))
 and `readOnDevice` (the row was read on the device, so its amount and date
 grades are the device's policy rather than a confidence a model reported,
-and a doubted amount's flag names the scan instead of quoting a percentage;
+and a doubted amount's flag says what made the parser doubt it, or that the
+scan could not read it for certain, and quotes no percentage;
 set by `convertStrategyResultToCategories` from the row's `source`, and
 carried through a split and a merge's target — see
 [ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)). None of them
@@ -363,6 +364,14 @@ Two review-step marks say which, and neither is ever written
 - `fieldDoubt`, beside `fieldConfidence`: why an amount or date grade is under
   the bar where the app stamped it and no reader measured it
   ([receipt-import.md](receipt-import.md), *Where the amount comes from*).
+  The amount's is one of seven: consolidation's `itemSum` and `totalDisagrees`
+  (`AmountBasis`) on a cloud row, and on a row the device's text parser read,
+  that parser's `tender`, `aside`, `count`, `discount` and `unmarked`
+  (`AmountDemotion`). The date's is `unread`. `fieldDoubtSentence` reads one of
+  the parser's five first, then says the scan's general sentence for any other
+  device row, and only then reads a cloud reason. A new parser reason does not
+  compile until it is in `AmountDemotion` and has a sentence there
+  ([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md)).
   It is kept per field, and an edit takes its field's reason with the grade:
   `withoutFieldDoubt(doubt, field)`, beside `withoutFieldConfidence`, drops
   one field's reason and gives `undefined` once none is left, never an empty
@@ -374,6 +383,12 @@ Two review-step marks say which, and neither is ever written
   reason of the field nobody touched, and the type has no doubt, so its edits
   clear none
   ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
+  The card judges the amount once, as its editor commits, and the same figure
+  written another way is no edit. The transaction form, which keeps a scan's
+  grades and reasons in signals of its own, judges it at each change of the
+  field, so another amount drops the grade and the reason, `12.00` over 12 does
+  not, and clearing the field does
+  ([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md)).
 
 | `categorySource` | Set by | Grade | The dot's name |
 |---|---|---|---|

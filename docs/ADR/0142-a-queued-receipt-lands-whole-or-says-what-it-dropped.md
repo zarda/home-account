@@ -191,6 +191,12 @@ but *Close* and no receipt named.*
 the drain writes, marks and speaks only while the account that queued the
 receipt is the one signed in. It asks before each row, and a receipt whose
 owner has gone is handed back as `pending` with no notice and no try spent.*
+*Amended by
+[0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+the receipts handed over together raise one notice when the last of them
+ends, in the tone of the worst of them. It leads to the first row whose type,
+amount or date the reader doubted, and says a photo as a photo. A receipt
+still being read after 30 s is said in a notice after it.*
 
 ### The photo carries forward
 
@@ -446,10 +452,17 @@ trigger for that case.
   finds in the ledger without knowing an earlier pass dropped that row's
   photo, so it reports one fewer. The count answers "did everything land",
   not "what is missing".
+  *Narrowed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  the figure counts refused rows alone, and a photo is said apart with its
+  reason. It is still a count, and a later pass still says one photo fewer.*
 - **The two figures in the notice can exceed the rows the reading produced.**
   A row refused for its amount is counted as refused, and the photo it was
   carrying is counted again as a skipped photo when no other row of its group
   can take it. Both are true statements about one row.
+  *Closed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  the photo is no longer in the skipped figure.*
 - **The merge's own record is the only discriminator.** Nothing outside
   `mergedReceiptIds` says that two receipt groups became one, so a row that
   reaches the planner having lost that block is back to uploading the photo

@@ -24,7 +24,7 @@
     </li>
   </ul>
 
-  <mat-stepper [linear]="!fromCamera" #stepper class="modern-stepper">
+  <mat-stepper [linear]="!fromCamera" #stepper class="modern-stepper" (selectionChange)="atUpload.set($event.selectedIndex === 0)">
     <ng-template #sealIcon>
       <mat-icon
         class="seal-icon"

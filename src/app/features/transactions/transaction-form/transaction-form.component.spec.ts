@@ -3722,6 +3722,87 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     expect(submit().querySelector('mat-icon')?.textContent?.trim()).toBe('save');
   });
 
+  describe('the amount a scan doubted', () => {
+    const flag = () => el().querySelector<HTMLElement>('.amount-field .verify-flag');
+    const scan = async (row: Partial<ProcessedTransaction>): Promise<void> => {
+      strategySpy.processReceipt.and.resolveTo({
+        transactions: [{
+          date: new Date(), description: 'Cafe', amount: 12, type: 'expense', currency: 'USD',
+          confidence: 0.9, source: 'cloud', ...row,
+        }],
+        source: row.source ?? 'cloud',
+        confidence: 0.9,
+        processingTimeMs: 1,
+      });
+      await (component as unknown as { scanReceipt: (f: File) => Promise<void> })
+        .scanReceipt(new File(['x'], 'r.jpg', { type: 'image/jpeg' }));
+      fixture.detectChanges();
+    };
+
+    it("says beside the field why the device's parser doubted the total", async () => {
+      render();
+      await scan({ source: 'native', fieldConfidence: { amount: 0.6 }, fieldDoubt: { amount: 'tender' } });
+
+      expect(flag()?.getAttribute('aria-label')).toBe('import.verifyAmountTender');
+    });
+
+    const DOUBTED_SCANS = [
+      { source: 'native', fieldDoubt: { amount: 'tender', date: 'unread' } },
+      { source: 'cloud', fieldDoubt: { amount: 'itemSum', date: 'unread' } },
+    ] as const;
+
+    for (const { source, fieldDoubt } of DOUBTED_SCANS) {
+      it(`loses its grade and reason once another amount is typed over a ${source} scan, and the date keeps its own`, async () => {
+        render();
+        await scan({ source, fieldConfidence: { amount: 0.5, date: 0 }, fieldDoubt });
+        expect(flag()).withContext("the scan's own patch keeps the grades it sets").not.toBeNull();
+        expect(component.scanFieldDoubt()).toEqual(fieldDoubt);
+
+        type('amount', '20');
+
+        expect(flag()).toBeNull();
+        expect(component.scanFieldConfidence()).toEqual({ date: 0 });
+        expect(component.scanFieldDoubt()).toEqual({ date: 'unread' });
+
+        type('amount', '12');
+        expect(flag()).withContext('the scanned figure typed back is an answer too').toBeNull();
+      });
+    }
+
+    it('leaves nothing behind once its grade and reason were the only ones', async () => {
+      render();
+      await scan({ fieldConfidence: { amount: 0.5 }, fieldDoubt: { amount: 'itemSum' } });
+
+      type('amount', '20');
+
+      expect(component.scanFieldConfidence()).toBeNull();
+      expect(component.scanFieldDoubt()).toBeNull();
+    });
+
+    it('stays doubted while the field still holds the scanned figure', async () => {
+      render();
+      await scan({ fieldConfidence: { amount: 0.5 }, fieldDoubt: { amount: 'itemSum' } });
+
+      type('amount', '12.00');
+
+      expect(flag()).not.toBeNull();
+      expect(component.scanFieldDoubt()).toEqual({ amount: 'itemSum' });
+    });
+
+    it('takes the grades of a scan made after a typed amount, whether or not it reads the figure standing in the field', async () => {
+      render();
+      for (const amount of [12, 12, 15]) {
+        type('amount', '12');
+        await scan({
+          source: 'native', amount, fieldConfidence: { amount: 0.6 }, fieldDoubt: { amount: 'discount' },
+        });
+
+        expect(flag()?.getAttribute('aria-label')).withContext(`${amount}`).toBe('import.verifyAmountDiscount');
+        expect(component.scanFieldConfidence()).toEqual({ amount: 0.6 });
+      }
+    });
+  });
+
   describe('the submit button', () => {
     for (const mode of ['add', 'edit'] as const) {
       const words = mode === 'add' ? 'transactions.addTransaction' : 'transactions.saveChanges';
@@ -3887,6 +3968,41 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     }
   });
 
+  it('stands each flag the keyboard can reach 24px tall, hit 11px above and below its middle, and moves nothing in its field', () => {
+    render();
+    component.scanFieldConfidence.set({ amount: 0.2, date: 0.2 });
+    fixture.detectChanges();
+    const flags = Array.from(el().querySelectorAll<HTMLElement>('.verify-flag[tabindex="0"]'));
+    expect(flags.length).withContext("the amount's flag and the date's").toBe(2);
+
+    for (const flag of flags) {
+      const name = flag.getAttribute('aria-label')!;
+      flag.scrollIntoView({ block: 'center' });
+      const outer = flag.closest<HTMLElement>('mat-form-field')!;
+      const parts = [outer, ...Array.from(outer.querySelectorAll<HTMLElement>('input, .mat-mdc-form-field-icon-suffix, mat-datepicker-toggle'))];
+      const stand = () => parts.map(part => {
+        const { top, left, width, height } = part.getBoundingClientRect();
+        return [top, left, width, height];
+      });
+      const box = flag.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      expect(box.width).withContext(`${name}: width`).toBeGreaterThanOrEqual(24);
+      expect(box.height).withContext(`${name}: height`).toBeGreaterThanOrEqual(24);
+      for (const reach of [-11, 11]) {
+        expect(document.elementFromPoint(x, y + reach)).withContext(`${name}: ${reach}px from its middle`).toBe(flag);
+      }
+
+      const standing = stand();
+      flag.style.paddingBlock = '0';
+      flag.style.marginBlock = '0';
+      const bare = flag.getBoundingClientRect();
+      expect(stand()).withContext(`${name}: the field, with the flag's line as tall as its glyph`).toEqual(standing);
+      expect(bare.top + bare.height / 2).withContext(`${name}: the glyph's middle`).toBeCloseTo(y, 1);
+      flag.removeAttribute('style');
+    }
+  });
+
   it('leaves the flag off a reading the scan was confident about', () => {
     render();
 
@@ -4048,36 +4164,47 @@ describe('TransactionFormComponent, through its own template, its note lens and 
       expect(sentences()).withContext('closed when focus leaves').toEqual([]);
     });
 
-    it("stands inside the form's scroll area with room above it left unused: Material closes an open tooltip that its scroll container clips", async () => {
+    it("stays open and inside the form's scroll area as the toggle scrolls up to its top edge: Material closes an open tooltip that its scroll container comes to clip", async () => {
       renderDoubted();
       const scrollArea = el().querySelector<HTMLElement>('mat-dialog-content')!;
       const typeToggle = el().querySelector<HTMLElement>('mat-button-toggle-group')!;
-      for (const [property, value] of [['display', 'block'], ['margin-top', '240px'], ['max-height', '320px'], ['overflow-y', 'auto'], ['padding-bottom', '600px']]) {
+      for (const [property, value] of [['display', 'block'], ['margin-top', '100px'], ['max-height', '320px'], ['overflow-y', 'auto'], ['padding-top', '100px'], ['padding-bottom', '600px']]) {
         scrollArea.style.setProperty(property, value, 'important');
       }
-      scrollArea.scrollTop += typeToggle.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top - 8;
       const tip = flagTip();
       const surface = (): HTMLElement | null => document.querySelector<HTMLElement>('.mat-mdc-tooltip-surface');
+      const roomAbove = (): number => typeToggle.getBoundingClientRect().top - scrollArea.getBoundingClientRect().top;
+      const expectInside = (when: string): void => {
+        const area = scrollArea.getBoundingClientRect();
+        const box = surface()?.getBoundingClientRect();
+        expect(box?.top).withContext(`${when}: starts inside the scroll area, not over the title above it`).toBeGreaterThanOrEqual(area.top);
+        expect(box?.bottom).withContext(`${when}: ends inside what shows of it`).toBeLessThanOrEqual(Math.min(area.bottom, window.innerHeight));
+        expect(box?.top).withContext(`${when}: under the toggle it explains`).toBeGreaterThanOrEqual(typeToggle.getBoundingClientRect().bottom - 8);
+      };
+      scrollArea.scrollTop += roomAbove() - 80;
 
       focusByKeyboard(toggle('expense'));
       await until(() => tip._isTooltipVisible());
       fixture.detectChanges();
       await until(() => (surface()?.getBoundingClientRect().height ?? 0) > 0);
 
-      const area = scrollArea.getBoundingClientRect();
-      const group = typeToggle.getBoundingClientRect();
-      const box = surface()!.getBoundingClientRect();
-      expect(group.top - area.top)
-        .withContext('precondition: the toggle is the first row, nearer the top edge than a sentence is tall')
-        .toBeLessThan(box.height);
-      expect(area.top)
+      const height = surface()!.getBoundingClientRect().height;
+      expect(roomAbove()).withContext('precondition: a sentence fits above the toggle as it opens').toBeGreaterThan(height + 16);
+      expect(scrollArea.getBoundingClientRect().top)
         .withContext('precondition: the window has room above the scroll area for a sentence opened above')
-        .toBeGreaterThan(box.height);
-      expect(box.top)
-        .withContext(`the sentence starts inside the scroll area (its top edge ${area.top}), not over the title above it`)
-        .toBeGreaterThanOrEqual(area.top);
-      expect(box.bottom).withContext('and ends inside it').toBeLessThanOrEqual(area.bottom);
-      expect(box.top).withContext('under the toggle it explains').toBeGreaterThanOrEqual(group.bottom - 8);
+        .toBeGreaterThan(height);
+      expect(Math.min(scrollArea.getBoundingClientRect().bottom, window.innerHeight) - typeToggle.getBoundingClientRect().bottom)
+        .withContext('precondition: the scroll area and the window have room below the toggle for the sentence and the two 8px margins Material keeps under it')
+        .toBeGreaterThan(height + 16);
+      expectInside('open');
+
+      scrollArea.scrollTop += roomAbove() - 8;
+      await new Promise(resolve => setTimeout(resolve, 300));
+      fixture.detectChanges();
+
+      expect(roomAbove()).withContext('precondition: the toggle is nearer the top edge than a sentence is tall').toBeLessThan(height);
+      expect(tip._isTooltipVisible()).withContext('still open after the scroll').toBeTrue();
+      expectInside('scrolled');
     });
 
     it('goes with the flag when an arrow key checks the other segment', async () => {

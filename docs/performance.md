@@ -404,31 +404,89 @@ since the slider's (2,442,000 less 2,441,568), and 250 since the header's
 it, `26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet
 31,693, in 64 initial files) on 2026-11-20.
 
-The bundle has since passed the warning, and stands over it. Three later
+The bundle has since passed the warning, and stands over it. Five later
 readings, each the `Initial total` line over a production build. For the
 first two the script still looked for the stats file under its old name, so
 the file the builder wrote was copied to that name before the script read it;
-the third is `npm run build:analyze` as it stands:
+the last three are `npm run build:analyze` as it stands:
 
 | Read | On | Initial total | JavaScript | Stylesheet | Over the 2,442,000 |
 |---|---|---|---|---|---|
 | 2026-12-25 | `5f51e8a4`, `26.12.205` | 2,547,934 bytes | 2,512,541 | 35,393 | 105,934 |
 | 2026-12-25 | `7f04d0c8`, the device lane's amount grades moved to a module of their own ([ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)) | 2,548,034 bytes | 2,512,641 | 35,393 | 106,034 |
 | 2026-12-26 | `cb954145` | 2,550,392 bytes | 2,514,999 | 35,393 | 108,392 |
+| 2026-12-30 | `0acee073`, `26.12.211` | 2,571,554 bytes | 2,535,502 | 36,052 | 129,554 |
+| 2026-12-30 | `c413600e`, `26.12.211` | 2,575,593 bytes | 2,539,541 | 36,052 | 133,593 |
 
-Each is in 57 initial files. The move of the grades added its 100 bytes, all
-JavaScript; the 2,358 after it are JavaScript too and were not read input by
-input. At the last reading the build says `Budget 2.44 MB was not met by
-108.39 kB with a total of 2.55 MB` and completes, 149,608 bytes under the
+The first three are in 57 initial files, the last two in 56. The move of the
+grades added its 100 bytes, all JavaScript; the 2,358 after it are
+JavaScript too and were not read input by input. Between the third and the
+fourth the bundle took 21,162 more, 20,503 of JavaScript and 659 of
+stylesheet, not split from the rest of the growth below. The 4,039 between the
+fourth and the last are all JavaScript and were not read input by input
+either. At the last reading the build says `Budget 2.44 MB was not met by
+133.59 kB with a total of 2.58 MB` and completes, 124,407 bytes under the
 error.
 
+The growth up to `0acee073` was read input by input on 2026-12-30, against
+two builds of
+`ef8f7e73`, the last tree read under the warning, summed over the initial
+outputs and matched by input path as the `26.11.187` growth is below. With
+its own locked packages it reads 2,441,753 bytes, three over the figure
+recorded for it. With the packages of `26.12.211` in place of its own and
+its source as it was, it reads 2,512,367. So of the 129,801 bytes of growth,
+70,614 came with the packages and 59,187 with the app's own source:
+
+| Part | Bytes | What it is |
+|---|---|---|
+| The packages, all JavaScript | 70,614 | Angular and Material 22.1.4 to 22.2.7, the builder 22.1.6 to 22.2.8, Firebase 12.15.0 to 12.19.0 |
+| The app's JavaScript | 55,538 | below |
+| The stylesheet | 3,649 | 32,403 to 36,052 |
+
+The figures by input are the stats file's attribution before the final chunk
+pass, which sums higher than the parts above.
+
+**The packages.** Three modules hold most of it: Material's `chips.mjs`
++25,370 (93,730 to 119,100), Firebase Auth +24,176 (89,251 to 113,427) and
+`chart.js` +12,366 (183,984 to 196,350). `chart.js` is 4.5.1 in both builds,
+its file the same byte for byte, so its share is the newer builder keeping
+more of the same code. `chips.mjs` is 1,692 bytes longer as published,
+before it is minified, which does not account for its share either. What of
+Firebase Auth's is its own change and what is the builder's was not told
+apart, nor was it read which code is kept that was dropped before. After
+them, `button.mjs` +3,461, `forms.mjs` +2,156, the router +1,775,
+`menu.mjs` +1,356, the form field +1,093 and `datepicker.mjs` +1,085.
+
+**The app.** By directory: the core services +29,715, the layout +12,639,
+the shared directives +6,392, the transactions feature +4,314, the shared
+utilities +3,674, the core utilities +3,357, the shared components +3,336,
+the core configuration +1,466 and the sign-in page +1,092. The inputs that
+took 2,000 or more:
+
+| Input | Growth |
+|---|---|
+| `stale-line.component.ts` | +4,840, new |
+| `header.component.ts` | +3,980 |
+| `focus-when-rendered.ts` | +3,675 |
+| `share-intake.service.ts` | +3,349 |
+| `transaction-form.component.ts` | +2,984 |
+| `openrouter.service.ts` | +2,980, new |
+| `notification.service.ts` | +2,903 |
+| `ai-search-dialog.component.ts` | +2,661 |
+| `scroll-region.directive.ts` | +2,459, new |
+| `offline-queue-processor.service.ts` | +2,354 |
+| `open-flag-tooltip.directive.ts` | +2,152, new |
+| `page-arrival.service.ts` | +2,104, new |
+| `stale-reads.service.ts` | +2,094, new |
+
+*New* is an input the initial bundle did not hold at `ef8f7e73`. The rest is
+spread over many inputs of less than 2,000 each. The first three readings
+above lie between the two ends and were not split this way.
+
 The warning was not moved to fit. The rule at the end of this section moves
-it in the commit that moves the number, and says what bought the space;
-almost all of this overrun is older than the work these readings were made
-for, and what the 106,184 bytes between 2,441,750 and 2,547,934 were spent
-on has not been read. So the readings are recorded and the budget stands
-where it was, until the growth is attributed and then either taken back or
-bought.
+it in the commit that moves the number, and says what bought the space. The
+growth is now attributed and none of it has been taken back or bought, so
+the readings are recorded and the budget stands where it was.
 
 The work of #557, #554 and #558 ran the initial bundle past the 2.428 MB
 warning as it was built: a build over the warning completes

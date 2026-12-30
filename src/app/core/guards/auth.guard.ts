@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { AppLockService } from '../services/app-lock.service';
+import { isLostShareArrival, lostShareNoted, noteLostShare } from '../utils/lost-share.utils';
 
 const LOADING_CHECK_INTERVAL_MS = 50;
 const AUTH_LOADING_TIMEOUT_MS = 10000;
@@ -34,20 +35,37 @@ function waitForAuthLoading(
  * Redirects unauthenticated users to /login. Typed for both a route's
  * canActivate, which runs on entering it, and its canActivateChild, which runs
  * on every move between its children.
+ *
+ * An arrival that says a share was lost (`source=share&error=1`) is noted
+ * before it is turned away, for `ShareIntakeService` to say on the first page
+ * the reader lands on. From then until it is said, the page the reader is
+ * sent to takes the place of the history entry it leaves, so Back never finds
+ * the address that would say it again: the arrival itself can be overtaken by
+ * another navigation, whose own turning away then has to do the replacing.
  */
 export const authGuard: CanActivateFn & CanActivateChildFn = (_route, state) => {
   const authService = inject(AuthService);
   const appLock = inject(AppLockService);
   const router = inject(Router);
 
+  const turnAwayTo = (page: '/login' | '/lock'): void => {
+    const lost = isLostShareArrival(router.parseUrl(state.url).queryParamMap);
+    if (lost) noteLostShare(authService.userId());
+    if (lost || lostShareNoted()) {
+      router.navigate([page], { replaceUrl: true });
+    } else {
+      router.navigate([page]);
+    }
+  };
+
   const checkAuthentication = (): boolean => {
     if (!authService.isAuthenticated()) {
-      router.navigate(['/login']);
+      turnAwayTo('/login');
       return false;
     }
     if (appLock.isLocked()) {
       appLock.rememberRedirect(state.url);
-      router.navigate(['/lock']);
+      turnAwayTo('/lock');
       return false;
     }
     return true;

@@ -125,6 +125,12 @@ and in Traditional Chinese 「已匯入 1 筆交易，略過 1 筆。請再確�
 Where no landed row's type was doubted, the notice is as it was, in its
 words, its tone and its time on screen.
 
+*Amended by
+[0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+the drain no longer asks the question. The one notice of a drain counts the rows
+whose type, amount or date the reader doubted, *2 rows need a second look*, and
+*View* opens the first.*
+
 ### What is counted is the rows that landed
 
 `typesFlagged` is `countTypeAnswers`, the count the review step files, over
@@ -345,6 +351,10 @@ connection.
   raises its notice and that only the doubted one asks, and nothing of the
   order. Each notice is also handed to the live region as it is raised,
   where an event is queued and never dropped; none was heard.
+  *Closed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  the receipts handed over together are said in one notice when the last of
+  them ends, and one still being read after 30 s in a second.*
 - **A press on *Sync Now* raises the page's own notice as well**, *Queue
   synced successfully* (`aiPage.queueSynced`), which 0279 lists as a gap
   for what it says, and so does turning Auto-sync on over a waiting
@@ -359,28 +369,55 @@ connection.
   the place of the page's.*
 - **The question names no row and gives no count.** A receipt of several
   rows says that a type wants a second look, not which row's or how many.
+  *Narrowed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  the notice counts the rows, and *View* opens the first.*
 - **Its notice has nothing to press but *Close*.** Nothing in it leads to
   the row.
+  *Narrowed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  it carries *View*, unless a receipt of the pass failed.*
 - **A replay asks again**, of a row that may have been put right in the
   ledger since: the ledger's row is not read, only what the receipt's
   reader answers on this pass. The case replays a receipt whose first pass
   raised its notice. A pass that failed part-way and is then replayed is
   read from the code, and no case drains one with a doubted row.
+  *Narrowed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  cases drain such a pass. A receipt that lands asks again, by decision, and
+  one that keeps failing asks once.*
 - **No case drains a doubted expense.** Every doubted row in the drain's
   cases is an income. That an expense asks too is read from
   `readerFlaggedType`, which reads the grade and not the side.
+  *Closed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  a case counts a doubted expense, written now and found by a replay.*
 - **The notice ends with no stop.** Its first sentence closes on the
   join's stop and its last on none, in the three languages.
   `import.verifyType` is written without one, as `import.verifyAmount` and
   `import.verifyDate` beside it are, and it is also the flag's sentence on
   the card and the form, where it stands alone.
+  *Closed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  the sentence that counts the rows ends with its language's stop.*
 - **A doubted amount still lands with no word**, and so does a date the
   reader doubted, which is resolved to the time of the drain. The type is
   the one doubt said.
+  *Closed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  a doubted type, amount or date counts its row alike.*
 - **The type counts still reach neither Import History nor
   `receipt_confirm`.** The drain writes no success record and sends no
   event (0065), so a drained flag is counted nowhere.
 - **The sentence says *the scan*** for a photo a cloud reader read, as it
   does on the review card.
+  *Closed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  the drain no longer says it.*
 - **The notice's box was not measured.** The English notice is 117
   characters and the Japanese three sentences, in a snackbar on a phone.
+  *Narrowed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  the notice that took its place was measured at 320 by 700 and text size
+  1.3 in the three languages, with and without the image limit's photo
+  sentence, not in view.*

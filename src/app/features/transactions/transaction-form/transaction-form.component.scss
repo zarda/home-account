@@ -451,6 +451,8 @@ mat-form-field .verify-flag {
   font-size: var(--text-base);
   width: 1em;
   height: 1em;
+  padding-block: max(0px, (24px - 1em) / 2);
+  margin-block: min(0px, (1em - 24px) / 2);
 }
 
 .suggestion-dismiss {

@@ -154,6 +154,18 @@ The early return for `/lock` and `/login` applies to the chosen URL. The
 router is read untracked, so the effect runs on a lock transition only,
 never on a navigation starting or ending.
 
+The redirect pushes `/lock` over the page it covers. Back from the lock
+screen reaches that page, the guard turns it away and remembers it again, and
+the unlock opens it. **A lost share is the exception.** Where the target is
+the share worker's `/import/file?source=share&error=1`, or while such a share
+is noted and not yet said, `/lock` replaces the entry (`replaceUrl`), as
+`authGuard` does by the same rule, or Back would say the share was lost
+again. The effect also writes the note, since an arrival it overtakes never
+reaches its guard. The note holds the account's uid and no address, and is
+said after the unlock, never on the lock screen
+([share-import.md](share-import.md#a-lost-share-is-said-once),
+[ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md)).
+
 A tap on a locked app, cold or warm, takes the guard's path: `authGuard`
 sends it to `/lock` and remembers its route (`/dashboard` for the widget),
 and the unlock lands there. While the lock can engage, the widget itself
@@ -446,6 +458,11 @@ the account can be reached.
   session ([ADR 0183](ADR/0183-the-widget-reaches-the-lock-screen-opens-the-dashboard-names-itself-in-the-devices-language-and-follows-the-accounts-language-currency-and-hidden-cards.md));
   it is older than that work and not fixed there. A follow-up is for the
   owner, #503.
+- **The unlock leaves `/lock` in the history.** It pushes the page it opens,
+  so Back from there meets `lockGuard`, whose remembered page is spent, and
+  goes to the dashboard. Older than
+  [ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md),
+  and read from the code.
 - **A degraded session relocks after the default delay.** The fallback
   profile has no `appLockTimeoutMinutes`, so an account set to *Immediately*
   or 1 minute relocks only after 5 minutes until the real profile arrives

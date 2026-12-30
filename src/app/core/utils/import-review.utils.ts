@@ -2,7 +2,7 @@
  * The review step's corrections, kept pure so the card that offers them and
  * the wizard that gates Continue and Import on the answers cannot disagree.
  */
-import { CategorizedImportTransaction, FieldConfidence, FieldDoubt, gradeNeedsVerification, ImagePositionMetadata, ImportCurrencyTotals, ImportWarning, roundToMinorUnit } from '../../models';
+import { AmountBasis, AmountDemotion, CategorizedImportTransaction, FieldConfidence, FieldDoubt, gradeNeedsVerification, ImagePositionMetadata, ImportCurrencyTotals, ImportWarning, roundToMinorUnit } from '../../models';
 import { QUEUED_RECEIPT_KEYS } from './ai-error.utils';
 import { dayKey } from './transaction-date.utils';
 import { normalizeTags } from './tag.utils';
@@ -354,6 +354,25 @@ export function sumByCurrency(
   }));
 }
 
+/** What each of the device's parser's reasons for doubting a total says. */
+const DEMOTION_SENTENCES: Record<AmountDemotion, string> = {
+  tender: 'import.verifyAmountTender',
+  aside: 'import.verifyAmountAside',
+  count: 'import.verifyAmountCount',
+  discount: 'import.verifyAmountDiscount',
+  unmarked: 'import.verifyAmountUnmarked',
+};
+
+/** What each of consolidation's reasons for doubting a cloud amount says. */
+const BASIS_SENTENCES: Record<AmountBasis, string> = {
+  itemSum: 'import.verifyAmountItemSum',
+  totalDisagrees: 'import.verifyAmountTotalDisagrees',
+};
+
+function isDemotion(reason: AmountBasis | AmountDemotion): reason is AmountDemotion {
+  return reason in DEMOTION_SENTENCES;
+}
+
 /**
  * What a flagged amount or date says, on the review card and in the
  * transaction form alike (ADR 0171). The sentence chooses on where the grade
@@ -362,7 +381,8 @@ export function sumByCurrency(
  *
  * A scan read on the device grades both fields by policy, the parser's tiers
  * and demotions and the cross-check's 0.5 and 0.8, so its doubt names the
- * scan. A cloud row's grade is its model's own, except the ones the app
+ * scan, except an amount the text parser demoted: the reason it gave speaks
+ * first, since it says what to check the figure against. A cloud row's grade is its model's own, except the ones the app
  * stamped itself, which `doubt` names: an amount that is the sum of the
  * lines read, a printed total far from that sum, a date nothing read. Those
  * say why, since "only 50% sure" and "only 0% sure" were the app's policy
@@ -378,11 +398,15 @@ export function fieldDoubtSentence(
   confidence: number | undefined,
   doubt?: FieldDoubt | null,
 ): string {
+  const reason = field === 'amount' ? doubt?.amount : undefined;
+  if (reason && isDemotion(reason)) {
+    return t(DEMOTION_SENTENCES[reason]);
+  }
   if (readOnDevice || (confidence === undefined && !doubt?.[field])) {
     return t(field === 'amount' ? 'import.verifyAmountOnDevice' : 'import.verifyDateOnDevice');
   }
-  if (field === 'amount' && doubt?.amount) {
-    return t(doubt.amount === 'itemSum' ? 'import.verifyAmountItemSum' : 'import.verifyAmountTotalDisagrees');
+  if (reason) {
+    return t(BASIS_SENTENCES[reason]);
   }
   if (field === 'date' && doubt?.date) {
     return t('import.verifyDateUnread');
@@ -427,9 +451,11 @@ export function fieldDoubtSentence(
  *   that did not attach travel in one snackbar, joined one after another,
  *   because a second snackbar replaces the first before it can be read;
  * - the import area's alert, one sentence for each file it refuses;
- * - the offline queue's notice for a drained receipt, visible text as well
- *   as an announcement: how many transactions it produced, then the type
- *   question when the reader doubted the type of a row that landed;
+ * - the offline queue's notice for what a pass of its drain did, visible text
+ *   as well as an announcement: how many transactions the receipts produced,
+ *   the photos that are on none of them, how many rows need a second look,
+ *   then the receipts that failed, and in the announcement alone what *View*
+ *   opens;
  * - the AI settings page's notice for a sync of the queue: how many receipts
  *   went to the reader, how many were already out of tries, and that the sync
  *   broke off;
@@ -468,6 +494,24 @@ export function sentenceLead(
 }
 
 /**
+ * A text ended with the reader's own stop, `common.sentenceSeparator` without
+ * the space it carries in en, where its last sentence was written with none.
+ * joinSentences leaves its second half as written, so a notice whose last
+ * sentence carries no stop in the catalog would end bare after sentences that
+ * do. A text that already ends in a stop, a question mark or an exclamation
+ * mark is returned as it is, and so is one that holds no words. The callers:
+ * - the offline queue's notice for what a pass of its drain did;
+ * - the import wizard's notice for a confirm round, where it holds more than
+ *   one sentence.
+ */
+export function closeSentence(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  text: string,
+): string {
+  return !text.trim() || /[.。!！?？]\s*$/.test(text) ? text : text.trimEnd() + t('common.sentenceSeparator').trimEnd();
+}
+
+/**
  * Where a sentence ends: at a full-width stop wherever it stands, since
  * Japanese and Chinese put no space after one, and at a Latin stop only
  * before whitespace or the end, so the dots inside a figure or a dotted
@@ -487,8 +531,8 @@ const SENTENCE_END = /[。！？]|[.!?](?=\s|$)/;
  * and `import.importPhotosFailed` two in en and ja and one in tc. The
  * callers:
  * - the import wizard's notice for a confirm round;
- * - the offline queue's notices for a drained receipt whose type its reader
- *   doubted and for one it could not import;
+ * - the share intake's notice for a share that was lost or waited too long;
+ * - the offline queue's notice for what a pass of its drain did;
  * - the AI settings page's notice for what a Sync Now sent;
  * - the security settings' notice for a PIN removed while the account refused
  *   to turn the lock off;

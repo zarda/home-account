@@ -521,7 +521,16 @@ event and seven screen names, and nothing saved.
 - **The Japanese receipt is read as its cash**, 1,000 at 0.8 with no flag
   on the amount, wherever the regex lane structures the device's text.
   #604.
+  *Narrowed by
+  [0326](0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md):
+  the parser reads 538 at 0.6 from that text. The card on the device has not
+  been read again.*
 - **The middle-dot rule is unmeasured**, and so is its cost.
+  *Closed by
+  [0326](0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md):
+  the rule as named here is not taken, and a narrower one is, on the harness's
+  four runs: a dotted figure is the total where it and the change come to the
+  cash.*
 - **The model lane was not read on this receipt**, by either run or any
   other on record, nor in a browser with a stand-in answering: journey
   222 was not run. What a model that generates makes of a text whose
@@ -532,7 +541,13 @@ event and seven screen names, and nothing saved.
   is returned so.
 - **No case holds the device's text of `jp`.** Neither the wrong reading
   nor a right one is pinned. The text stands here.
+  *Closed by
+  [0326](0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md):
+  the text is a case of the parser's spec, read as 538 at 0.6.*
 - **No case holds the dollar refund slips in the order the device
   returned them.** The euro slip's device text is held, by 0286's cases.
+  *Closed by
+  [0326](0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md):
+  a case holds both slips in that order.*
 - **The two sessions' analytics events and the pictures in the
   simulator's library stay.**

@@ -646,11 +646,11 @@ to a receipt nobody wrote down. `scripts/measure-receipt-parser.mjs` does
 ([ADR 0188](ADR/0188-a-total-is-read-by-where-its-figures-are-printed-under-a-discount-past-round-cash-and-beside-an-unmarked-change-and-the-parser-is-measured-by-a-harness-that-is-kept.md),
 [ADR 0189](ADR/0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md),
 [ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)):
-it generates seeded receipts, thirty-one classes built for the rules that
+it generates seeded receipts, a hundred and one classes built for the rules that
 have gone wrong before, six mixed sets of 40,000 and one fixed set of
-40,000, and reads each on two versions of the parser, joined and split. Nine
-of the classes print a date the class knows, or none, and are judged on the
-date as well.
+40,000, and reads each on two versions of the parser, joined and split.
+Nineteen of the classes print a date the class knows, or none, and are judged on
+the date as well.
 
 ```bash
 TZ=America/New_York node scripts/measure-receipt-parser.mjs --base origin/main
@@ -687,7 +687,30 @@ whatever the code:
 A receipt that read right before and newly reads silently is what no parser
 change is kept with. One that was wrong and flagged before has lost its flag,
 and a record may accept it by class, layout and count. The other columns are
-costs for the record that changes the parser to state. A run that refuses to
+costs for the record that changes the parser to state.
+
+**A rule passes only against what the classes print.** Three marks read as a
+refund's passed four runs each while no class printed a purchase with the same
+mark. With those purchases added, the same rules turned 88,180 right readings
+silent in one run. Narrowed until a run found none, they were tried on receipts
+the classes still did not print, a balance, a regular price, a card line or a
+discount beside such a mark, and with fifteen classes of those the run found
+39,060. Narrowed again until a run found none, they were tried a third time, on
+sums the classes did not print, a total and its saving, an old balance and a new
+one, cash printed twice, and with eleven classes of those the run found 43,425.
+Two of the rules were then cut to what no sum decides, one was taken out, and it
+finds none
+([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
+So a rule that reads a new print starts with its victims: a class for the receipt
+it is for, one for each receipt that prints the same and means something else,
+and one for each figure that can stand beside the total in that print. A receipt
+found by hand or by a sweep outside the harness becomes a class before the rule
+is changed for it. The last line at zero is no proof: three times it stood there,
+or one receipt off, over rules that were wrong, and sweeps outside the classes
+still found three receipts in a million and a half. Write such a sweep for a
+parser change as well, on receipts drawn with none of the rules in mind. Four
+runs that print the same rows are one measurement repeated: they say that the
+zone and the day order move nothing, and add no receipt. A run that refuses to
 measure (below) prints no row and no last line, and exits 1.
 
 **The model lane is graded by the lane's own module.**
@@ -733,10 +756,18 @@ writer, a table a class draws from, the noise, the split or the generator,
 fails the self-test, and a run refuses to measure, each naming the digest it
 got. Undo the edit, or re-pin `FIXED.digest` in a commit that says so: rows
 printed before that commit no longer compare with rows printed after. A new
-shape is a new class, and no class is added to the list. The digest pins the
-receipts and not the ruler: two records' fixed rows compare where both print
-the same digest and `judge`, `sameAmount`, `count` and the review bar have
-not changed between them, and the model columns move with the lane besides.
+shape is a new class, and no class is added to the list.
+
+**The ruler is pinned by a table.** The digest pins the receipts and not what
+judges them. `RULER` in the script writes out what `sameAmount` answers for
+eight pairs of amounts, what `judge` says of eighteen readings, and which columns
+`count` adds to for fifteen pairs of readings, and the self-test holds the three
+functions to it. The values are written and not worked out, so moving the review
+bar fails the table too. Edit a row only in a commit that means to change the
+ruler and says so. Two records' fixed rows compare where both print the same
+digest and that table has not changed between them; the model columns move with
+the lane besides. The table has no row for a date
+([ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)).
 
 The measurement is run by hand, in both zones and both day orders, before a
 parser change is recorded. CI runs only `--self-test`, in a step of its own:
@@ -744,14 +775,17 @@ the job's checkout is one commit deep and holds no version to compare
 against. The self-test proves the generator repeats itself, the parser and
 the lane load from `HEAD` and from the tree, a ref's lane grades by its own
 text and model files, an import the script does not load is refused by name,
-a planted regression is counted, the fixed set is the one pinned, and the
-first and last lines and the exit code say what a run found. A set's noise
-prints no date later than the held clock and puts no line between the two
-halves of a wrapped date.
+a planted regression is counted, the fixed set is the one pinned, the ruler
+answers as its table says, and the first and last lines and the exit code say
+what a run found. A set's noise prints no date later than the held clock and
+puts no line between the two halves of a wrapped date.
 
 A reading the harness cannot generate is still pinned by a spec: its classes
 never print a count that is twice a repeated price, and a pin was what caught
-a rule flagging `Item 12 $6.00` over `Total $6.00`.
+a rule flagging `Item 12 $6.00` over `Total $6.00`. Nor do they print a refund
+with a subtotal in doubtful parentheses over cash printed twice, which a sweep
+found and a case pins
+([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
 
 ## The stub-template rule
 

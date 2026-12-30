@@ -1,28 +1,31 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, CanActivateChildFn, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, CanActivateChildFn, DefaultUrlSerializer, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { signal } from '@angular/core';
 import { authGuard, lockGuard, publicGuard } from './auth.guard';
 import { AuthService } from '../services/auth.service';
 import { AppLockService } from '../services/app-lock.service';
+import { LOST_SHARE_STORAGE_KEY } from '../utils/lost-share.utils';
 
 describe('Auth Guards', () => {
   let mockAuthService: {
     isLoading: ReturnType<typeof signal<boolean>>;
     isAuthenticated: ReturnType<typeof signal<boolean>>;
+    userId: () => string | null;
   };
   let mockAppLock: {
     isLocked: ReturnType<typeof signal<boolean>>;
     rememberRedirect: jasmine.Spy;
     consumeRedirect: jasmine.Spy;
   };
-  let mockRouter: { navigate: jasmine.Spy; navigateByUrl: jasmine.Spy };
+  let mockRouter: { navigate: jasmine.Spy; navigateByUrl: jasmine.Spy; parseUrl: (url: string) => UrlTree };
   let mockRoute: ActivatedRouteSnapshot;
   let mockState: RouterStateSnapshot;
 
   beforeEach(() => {
     mockAuthService = {
       isLoading: signal(false),
-      isAuthenticated: signal(false)
+      isAuthenticated: signal(false),
+      userId: () => (mockAuthService.isAuthenticated() ? 'user123' : null)
     };
 
     mockAppLock = {
@@ -33,7 +36,8 @@ describe('Auth Guards', () => {
 
     mockRouter = {
       navigate: jasmine.createSpy('navigate'),
-      navigateByUrl: jasmine.createSpy('navigateByUrl')
+      navigateByUrl: jasmine.createSpy('navigateByUrl'),
+      parseUrl: url => new DefaultUrlSerializer().parse(url)
     };
 
     mockRoute = {} as ActivatedRouteSnapshot;
@@ -101,6 +105,54 @@ describe('Auth Guards', () => {
 
       expect(result).toBe(false);
       expect(mockRouter.navigate).toHaveBeenCalledWith(['/login']);
+    });
+  });
+
+  describe('a lost share turned away', () => {
+    const LOST = '/import/file?source=share&error=1';
+
+    beforeEach(() => sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY));
+    afterEach(() => sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY));
+
+    const guard = (url: string) =>
+      TestBed.runInInjectionContext(() => authGuard(mockRoute, { url } as RouterStateSnapshot));
+
+    for (const [where, authenticated, owner] of [['/login', false, ''], ['/lock', true, 'user123']] as [string, boolean, string][]) {
+      it(`is noted for ${owner || 'whoever signs in'} without its address, which ${where} takes the place of`, () => {
+        mockAuthService.isAuthenticated.set(authenticated);
+        mockAppLock.isLocked.set(true);
+
+        expect(guard(LOST)).toBe(false);
+
+        expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBe(owner);
+        expect(mockRouter.navigate).toHaveBeenCalledOnceWith([where], { replaceUrl: true });
+      });
+
+      it(`still goes to ${where} where the browser refuses the note`, () => {
+        spyOn(Storage.prototype, 'setItem').and.throwError('refused');
+        mockAuthService.isAuthenticated.set(authenticated);
+        mockAppLock.isLocked.set(true);
+
+        expect(guard(LOST)).toBe(false);
+
+        expect(mockRouter.navigate).toHaveBeenCalledOnceWith([where], { replaceUrl: true });
+      });
+    }
+
+    it('is not noted for an arrival that carries one flag of the two', () => {
+      for (const url of ['/import/file?source=share', '/import/file?error=1', '/import/file?source=camera&error=1']) {
+        guard(url);
+
+        expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).withContext(url).toBeNull();
+        expect(mockRouter.navigate.calls.mostRecent().args).withContext(url).toEqual([['/login']]);
+      }
+    });
+
+    it('is not noted when the arrival is let through', () => {
+      mockAuthService.isAuthenticated.set(true);
+
+      expect(guard(LOST)).toBe(true);
+      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).toBeNull();
     });
   });
 

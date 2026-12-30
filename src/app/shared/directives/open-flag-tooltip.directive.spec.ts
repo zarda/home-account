@@ -49,6 +49,24 @@ class ChipHost {
   );
 }
 
+/** A control that holds one flag or the other, never none: each arm of the `@if` draws its own. */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatIconModule, MatTooltipModule, OpenFlagTooltipDirective],
+  template: `
+    <button type="button" class="chip" appOpenFlagTooltip>
+      @if (missing()) {
+        <mat-icon class="verify-flag" matTooltip="Pick a date" aria-hidden="true">event_busy</mat-icon>
+      } @else {
+        <mat-icon class="verify-flag" matTooltip="Check this date" aria-hidden="true">error_outline</mat-icon>
+      }
+    </button>
+  `,
+})
+class SwapHost {
+  readonly missing = signal(true);
+}
+
 /**
  * A type group as the transaction form's is built: each segment a
  * `mat-button-toggle` that carries the attribute and names its inner button
@@ -611,6 +629,36 @@ describe('OpenFlagTooltipDirective', () => {
         expect(flagIcon()).withContext('precondition: another icon stands for the flag that came back').not.toBe(gone);
         expect(lost.defaultPrevented).withContext('the lift on the removed icon').toBeFalse();
         expect(tap.defaultPrevented).withContext('a quick tap on the flag that came back').toBeFalse();
+      });
+
+      it('keeps no touch start once its flag left: a lift on the flag that comes back, no touch having landed on it, keeps its default', () => {
+        create();
+        const gone = flagIcon();
+
+        touch(gone, 'touchstart', 1000);
+        fixture.componentInstance.flagged.set(false);
+        render(fixture);
+        fixture.componentInstance.flagged.set(true);
+        render(fixture);
+        const lift = touch(flagIcon(), 'touchend', 1000 + 3 * LONG_PRESS);
+
+        expect(flagIcon()).withContext('precondition: another icon stands for the flag that came back').not.toBe(gone);
+        expect(lift.defaultPrevented).withContext('the start belonged to the flag that left').toBeFalse();
+      });
+
+      it('keeps no touch start for a flag that takes the place of the one touched, in one render: a lift on the second keeps its default', () => {
+        const swap = TestBed.createComponent(SwapHost);
+        const icon = () => (swap.nativeElement as HTMLElement).querySelector('.verify-flag') as HTMLElement;
+        render(swap);
+        const first = icon();
+
+        touch(first, 'touchstart', 1000);
+        swap.componentInstance.missing.set(false);
+        render(swap);
+        const lift = touch(icon(), 'touchend', 1000 + 3 * LONG_PRESS);
+
+        expect(icon()).withContext('precondition: the second flag stands').not.toBe(first);
+        expect(lift.defaultPrevented).withContext('the start belonged to the first flag').toBeFalse();
       });
 
       it('does not try to cancel a lift the browser will not let it cancel', () => {

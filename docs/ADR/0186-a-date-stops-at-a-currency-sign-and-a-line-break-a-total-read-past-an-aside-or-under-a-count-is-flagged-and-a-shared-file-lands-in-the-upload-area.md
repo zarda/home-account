@@ -1266,6 +1266,12 @@ break had read the receipt right:
   the date written whole after the price is the one read, and a run that
   cuts a figure a sign touches is turned down (C166, C167). A run that
   holds a whole price before the sign after it still reads (C168).*
+  *Narrowed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  the run is no date where it also holds a parenthesis and every other figure
+  printed is money after it that repeats its price, or there is none, so
+  `Summe (2) 12,10 €` alone reads 12.10. C168 prints two items over it and still
+  loses its price.*
 - **The same run, where a payment line repeats the total, turns the
   direction instead**, with the amount right. With the total's own figure in
   the run, its sign spaced from it, the payment line's copy alone decides the
@@ -1337,6 +1343,11 @@ break had read the receipt right:
   euro sign. 1 of the fifth seeded set. Pin: 'reads a bare figure on a line
   whose only money is a labelled aside as money, the known gap'. Battery row
   C169.
+  *Closed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  the bare figure is a count where the receipt prints money elsewhere, and C169
+  reads 184.73 at 0.6. It stays money where the figures above come to it, or
+  another line prints it as an amount.*
 
 On the model lane:
 
@@ -1510,6 +1521,11 @@ each is pinned.
   purchase.
 - `Ref 2025 1.10` reads as a date at 0.9 (165 code receipts). Pin: 'reads a
   four-digit code before a price with no sign as a date, the known gap'.
+  *Narrowed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  it is graded 0.3 as a date, so the date is asked, and after a word, as
+  here, it gives way to a date printed whole, which is then graded 0.3 too. One
+  that opens its line does not.*
 
 0147's gap '0013's demotion still has no say over the model's figure'
 narrows: a disagreement with a cash-tendered pick read beside a currency mark
@@ -1536,6 +1552,10 @@ them and the follow-ups below, and lists what none of them takes up.
   for certain* like any other. Naming the reason would carry
   `amountDemotion` through the row, and on the model lane the flagged figure
   is the model's, not the parser's demoted pick.
+  *Closed by
+  [0323](0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md):
+  the parser's own reading says which of its five reasons made it doubt. The
+  model lane keeps the general sentence, by decision.*
 - **Two cloud flags still quote a percentage no model reported.**
   Consolidation grades an item sum, or a total that strays far from it, at
   `REVIEW_AMOUNT_CONFIDENCE`, which reads *50% sure*; and the form grades a
@@ -1563,6 +1583,11 @@ them and the follow-ups below, and lists what none of them takes up.
   to the upload step does not drain it. A share with no owner on it, which
   is every iOS share and a web share made signed out, can outlive the
   30-minute claim window while it waits, and is then dropped unread.
+  *Closed by
+  [0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md):
+  the wizard says once that a share waits and takes it when the review ends,
+  a plain visit drains, and the claim window stops while a review holds the
+  share. An expired share is said too, without its name.*
 - **A share drained while the wizard is leaving** is consumed and not
   imported, as it was before.
 - **The sign-in effect's navigation still drops `error=1`.** It passes no
@@ -1572,7 +1597,8 @@ them and the follow-ups below, and lists what none of them takes up.
   [0289](0289-a-lost-shares-flag-outlives-the-sign-in-navigation.md):
   the navigation carries the flag of the share arrival it replaces. A share
   lost while signed out still brings no notice, and one lost behind the app
-  lock beside an earlier share can still bring none.*
+  lock beside an earlier share can still bring none.* Both are said since
+  [0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md).
 - **A raw HEIC** shared from the Files app is refused for its type, now with
   its name in the alert; neither gate takes HEIC.
 - **A backup is refused at the share door**, by design, and a CSV typed

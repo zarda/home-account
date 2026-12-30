@@ -371,6 +371,10 @@ and anything in view.
   arrival to `/login` and keeps no address. After sign-in the session is
   sent to the wizard for an earlier share with `source=share` alone, and
   with none waiting it is not sent there at all.
+  *Closed by
+  [0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md):
+  the guard notes the lost share as it turns the arrival away, and the first
+  page after the sign-in says it.*
 - **A share lost behind the app lock, beside an earlier share, can bring
   none.** The guard remembers the address whole and sends the reader to
   `/lock`. Where that redirect is made before the stash's count answers,
@@ -383,12 +387,22 @@ and anything in view.
   remembers the arrival's address whole in its place, and the flag is
   back. Read, not driven, and the order of the lock's redirect, the held
   guard's look and the count was not measured.
+  *Closed by
+  [0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md):
+  the note does not depend on which navigation wins, and a case over the real
+  guards and lock holds each order.*
 - **Behind the lock with no share waiting, the flag is kept.** The guard
   remembers the address whole and the unlock replays it. Read, not driven,
   and held by no case.
+  *Closed by
+  [0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md):
+  a case holds it, and journey 256 drove it.*
 - **A share that waits is not said**, as 0186 recorded: one the busy guard
   defers, which on iOS can outlive the 30-minute claim window and be
   dropped unread.
+  *Closed by
+  [0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md),
+  which also replaces* A deferred share is left as it is, *above.*
 - **The path of the arrival is not read**, and no case pins it either way.
 - **The case over a real router holds a stand-in guard and a stub page**,
   not `authGuard` and the wizard. It shows that the replacement is not

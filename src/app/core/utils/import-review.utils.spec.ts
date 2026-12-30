@@ -4,6 +4,7 @@ import {
   type TypeFlagRow,
   answerTypeFlag,
   blankImportRow,
+  closeSentence,
   countSentences,
   countTypeAnswers,
   datedToday,
@@ -490,10 +491,63 @@ describe('import-review.utils', () => {
         .toBe('import.verifyAmount:{"percent":40}');
     });
 
-    it('lets the device speak first: its rows carry no doubt of this kind, and its sentence stands if one did', () => {
-      expect(fieldDoubtSentence(echoTranslation, 'amount', true, 0.5, { amount: 'itemSum' }))
-        .toBe('import.verifyAmountOnDevice');
+    it('lets the device speak over a cloud reason: its rows carry none, and its sentence stands if one did', () => {
+      for (const amount of ['itemSum', 'totalDisagrees'] as const) {
+        expect(fieldDoubtSentence(echoTranslation, 'amount', true, 0.5, { amount }))
+          .withContext(amount)
+          .toBe('import.verifyAmountOnDevice');
+      }
     });
+
+    const DEVICE_REASONS = [
+      ['tender', 'import.verifyAmountTender'],
+      ['aside', 'import.verifyAmountAside'],
+      ['count', 'import.verifyAmountCount'],
+      ['discount', 'import.verifyAmountDiscount'],
+      ['unmarked', 'import.verifyAmountUnmarked'],
+    ] as const;
+
+    for (const [amount, key] of DEVICE_REASONS) {
+      it(`says why the device's parser doubted the amount before its general sentence: ${amount}`, () => {
+        expect(fieldDoubtSentence(echoTranslation, 'amount', true, 0.6, { amount })).toBe(key);
+        expect(fieldDoubtSentence(echoTranslation, 'date', true, 0.3, { amount }))
+          .withContext('the amount\'s reason never names the date')
+          .toBe('import.verifyDateOnDevice');
+      });
+    }
+
+    for (const locale of ['en', 'ja', 'tc'] as const) {
+      it(`gives each of the parser's reasons a ${locale} sentence of its own, apart from the general one`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+        const sentences = [
+          ...DEVICE_REASONS.map(([amount]) => fieldDoubtSentence(t, 'amount', true, 0.6, { amount })),
+          fieldDoubtSentence(t, 'amount', true, 0.6),
+        ];
+        expect(new Set(sentences).size).toBe(6);
+        for (const sentence of sentences) {
+          expect(sentence).not.toMatch(/[0-9０-９%％]/);
+        }
+      });
+    }
+
+    it('says in tc, with no translated passive, what a larger figure was read as', () => {
+      const t = catalogTranslator('tc', { strict: true });
+      expect(fieldDoubtSentence(t, 'amount', true, 0.6, { amount: 'tender' }))
+        .toBe('請再確認此金額，有一個較大的金額讀成了付出的現金，而非總額');
+      expect(fieldDoubtSentence(t, 'amount', true, 0.6, { amount: 'count' }))
+        .toBe('請再確認此金額，有一個較大的整數讀成了數量或編號，而非總額');
+    });
+
+    for (const [locale, sentence] of [
+      ['en', 'Double-check this amount — the scan could not tell whether the figure before a discount or the one after it is the total'],
+      ['ja', 'この金額を確認してください。スキャンでは、割引前と割引後のどちらの金額が合計か確定できませんでした'],
+      ['tc', '請再確認此金額，掃描無法確定折扣前還是折扣後的金額才是總額'],
+    ] as const) {
+      it(`names no larger figure over a discount in ${locale}, since the parser may have kept the larger one`, () => {
+        expect(fieldDoubtSentence(catalogTranslator(locale, { strict: true }), 'amount', true, 0.6, { amount: 'discount' }))
+          .toBe(sentence);
+      });
+    }
 
     for (const locale of ['en', 'ja', 'tc'] as const) {
       it(`quotes no figure in the ${locale} sentences for a grade the app stamped`, () => {
@@ -599,6 +653,26 @@ describe('import-review.utils', () => {
         .toBe('日付は 2026年1月15日 です — このままにしますか？このレシートの日付は今日ではありません。');
       expect(joinSentences(catalogTranslator('tc'), '要改用 KRW 嗎？ ', '從收據上讀到的'))
         .toBe('要改用 KRW 嗎？從收據上讀到的');
+    });
+  });
+
+  describe('closeSentence', () => {
+    for (const [locale, closed] of [['en', 'Saved.'], ['ja', 'Saved。'], ['tc', 'Saved。']] as const) {
+      it(`ends a text that carries no stop with the ${locale} one, no space after it, and counts the same sentences`, () => {
+        const t = catalogTranslator(locale, { strict: true });
+
+        expect(closeSentence(t, 'Saved')).toBe(closed);
+        expect(closeSentence(t, 'Saved ')).toBe(closed);
+        expect(countSentences(closeSentence(t, 'Saved'))).toBe(countSentences('Saved'));
+      });
+    }
+
+    it('adds no second stop to a text that ends in one, asks or exclaims, and none to one that holds no words', () => {
+      const t = catalogTranslator('en', { strict: true });
+
+      for (const text of ['Saved.', '保存しました。', 'Keep it?', '要改用嗎？', 'Saved!', '已儲存！', '']) {
+        expect(closeSentence(t, text)).withContext(text).toBe(text);
+      }
     });
   });
 

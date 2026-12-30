@@ -490,10 +490,21 @@ dashboard follows either while open and strips both.
 ### `source` and `error`
 
 The web share target redirects to `/import/file?source=share`, adding
-`error=1` when it could not keep the shared files. The wizard drains the
-shared files, says the share was lost when `error=1`
-(`import.shareLost`), and strips both. [share-import.md](share-import.md)
-has the flow.
+`error=1` when it could not keep the shared files. The wizard strips both,
+drains the shared files, and says the share was lost when `error=1`
+(`import.shareLost`). A plain visit drains too, so a share that was left
+there needs no flag. [share-import.md](share-import.md) has the flow.
+
+`ShareIntakeService` makes the same address for a session that finds a share
+waiting. It pushes an entry, except where the wizard is already the page
+shown, or where the arrival it replaces or the page it leaves says
+`error=1`: there it replaces the entry.
+
+An arrival with both parameters that `authGuard` turns away is noted in
+`sessionStorage`, and said on the first page the reader lands on. Until it
+has been said, `/login` and `/lock` replace the history entry they cover
+where they otherwise push one, so Back does not reach `error=1`
+([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md)).
 
 ### `code` and `state`
 
@@ -524,7 +535,8 @@ history or reaches a reload
   entering the shell and on every move inside it, no guard on a query-only
   change, and `/household/:hid`.
 - `auth.guard.spec.ts`: the three guards' answers, the lock's remembered
-  target, and `authGuard` as a child guard.
+  target, a lost share noted as it is turned away, and `authGuard` as a child
+  guard.
 - `app-title.strategy.spec.ts` and `page-arrival.service.spec.ts`: the
   title in three languages and before the catalog, and every arrival and
   non-arrival above.

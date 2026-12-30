@@ -35,8 +35,9 @@ export interface ProcessedTransaction {
   /**
    * Why an amount or date grade above is under the bar where the app stamped
    * it and no reader measured it (an item sum, a total that disagrees, a
-   * date nothing read). Absent on a device row, whose grades are all policy
-   * and are named by `source`.
+   * date nothing read). On a device row, whose grades are all policy and are
+   * named by `source`, only why the text parser doubted the total it read;
+   * absent where it doubted nothing, or where the on-device model read the row.
    */
   fieldDoubt?: FieldDoubt;
   /**

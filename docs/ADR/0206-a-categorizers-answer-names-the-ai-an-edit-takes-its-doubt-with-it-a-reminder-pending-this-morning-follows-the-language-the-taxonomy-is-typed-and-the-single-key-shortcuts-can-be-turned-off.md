@@ -230,6 +230,10 @@ so its edits clear none, and the transaction form needs no change: it drops
 only the type's grade on an edit, and clears grade and doubt together when a
 scan fails or is withdrawn.
 
+*Amended by
+[0323](0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md):
+another amount typed in the form drops the amount's grade and reason too.*
+
 ### Each door is pinned to its own sources
 
 One spec drives every door of `AIImportService` with categorizer and memory

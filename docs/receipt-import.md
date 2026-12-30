@@ -145,18 +145,49 @@ be printed with no mark (`Total 9` over `Cash $10` and `Change $1`;
 as money, a count on another line included, pairs with one it does, where they
 add up to the cash and the cash stands between them, and the one printed before
 the cash is read, flagged as cash tendered. A count and the price it counts
-stand on one side, so they never pair. Reading arithmetic and position rather
-than words is what keeps this workable on a receipt in any language.
+stand on one side, so they never pair. Where that finds no pair either, two
+figures that both print no mark pair the same way, across the cash
+(`Total 12 $0.96` over `Cash $20.00` and `Change 8` reads 12, flagged), unless
+the cash is printed twice as money, which makes it a price and its total. A bare
+total after a labelled aside, the only money of its line, pairs all the same
+(`Total (Tax $3.68) 46` over `Paid $50.00`, `Cash $50.00` and `Change 4` reads
+46, flagged).
+Reading arithmetic and position rather than words is what keeps this workable
+on a receipt in any language
+([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
+
+One print puts the total after the change with no mark at all: a price column
+that text recognition returns after every label, with a middle dot where each
+currency sign was printed (`·538` under `現金 ¥1,000` and `お釣り ¥462`). A dot is a
+bullet or a leader as often as it is a sign, so it makes no figure money. The
+largest figure that exactly one dot touches is read as the total only where it
+and a marked change printed after the cash come to the cash, flagged as cash
+tendered
+([ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)).
+
+Cash printed negative gives way to the total as any cash does, the total round
+or not (`Total $43.10`, `Cash -$50.00`, `Change $6.90` reads 43.10, flagged).
+Where the rule for cash reads past a figure printed negative, that figure may
+as well have been a refund's round total, so the type is asked about too
+([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
 
 Where no cash was tendered, the largest figure may be what a discount was taken
 from: an item or a subtotal printed above a coupon, a gift card, a deposit or
 points. A discount is a figure printed negative — a minus, a triangle or
-accounting parentheses — after the largest figure, and what it leaves is
-printed after it: the largest figure less the discount is another figure
-printed unmarked below (`Item $3.00`, `Coupon -$1.00`, `Total $2.00`;
+accounting parentheses, a doubtful mark (below) among them — after the largest
+figure, and what it leaves is printed after it: the largest figure less the
+discount is another figure printed unmarked below (`Item $3.00`,
+`Coupon -$1.00`, `Total $2.00`;
 `小計 ¥749`, `値引 -¥100`, `合計 ¥649`), or is that figure once one more is added
 back, a tax under the discount or a second item (`Subtotal $5.30`,
-`Coupon -$1.00`, `Tax $0.34`, `Total $4.64`). The figure left is the amount,
+`Coupon -$1.00`, `Tax $0.34`, `Total $4.64`). Where the largest figure less the
+discount leaves nothing the receipt prints, the items printed above it are
+added to it first, so the dearest need not stand first (`Bread $1.10`,
+`Milk $4.80`, `Coupon -$1.50`, `Total $4.40` reads 4.40). What is left may be a
+bare total after a labelled aside as well (`Subtotal $53.00`, `Coupon -$7.00`,
+`Total (Tax $3.68) 46` reads 46;
+[ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
+The figure left is the amount,
 flagged. No label is read, so a saving printed with no mark of its own
 (`You saved $1.00`) is one more priced line, and the limits below list it.
 
@@ -181,7 +212,9 @@ printed bare is not seen, and the limits below list it
 
 Which figures on a line are money is read figure by figure. A figure is money
 where a currency sign or the receipt's code touches it, or where it is written
-with cents or grouping. A sign printed between two figures belongs to the one it
+with cents or grouping. Digits grouped with a plain space are two figures,
+since a space also parts a count from its price, except inside accounting
+parentheses (below). A sign printed between two figures belongs to the one it
 is printed against, else to the one written like money; where nothing on the
 line tells the two apart, the one the receipt prints again as money on another
 line owns it (`Item 24 $ 5` over `Total $ 5` reads 5), and where neither is
@@ -190,7 +223,13 @@ money. A whole
 number printed bare beside such a figure is a count, a size or a code
 (`Pack of 24 $5.00`, `SKU 1234 $1.45`, `緑茶 500ml ¥151`), not the line's money,
 even where it repeats that money's value (`TOTAL 14 Card -$14`), and it falls to
-the plain numbers. The parts of a time printed with plain colons (`14:32`,
+the plain numbers. So is one printed after a labelled aside that holds the only
+money on its line (`(IVA 5% €9,24) Points 1847`), where the receipt prints money
+elsewhere, unless the rest of the receipt says it is the total: another figure
+of money on any line, whatever its mark, equals it, or those above it, less a
+discount among them, add up to it, with the aside's money added or not
+(`Tea $23.00` and `Bread $23.00` over `Total (incl. tax $3.68) 46` reads 46;
+[ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)). The parts of a time printed with plain colons (`14:32`,
 `10:15:26`) are neither money nor a count, though on a receipt with no
 currency mark they stand among the plain numbers, and the limits below say
 what that costs.
@@ -221,7 +260,7 @@ flagged; only the cash-tendered sum, which still counts asides, may pick one
 (`Cash $50.00 / (Total $43.10) / Change $6.90` reads 43.10, flagged). Any
 letter makes a word, and no word is read for what it says; the capitals of a
 sign (`US$`) and the code the receipt's currency was read from (`USD`) are the
-figure's money, and a figure printed negative is never an aside
+figure's money, and a figure printed negative with a sure mark is never an aside
 (`(Refund -$64.79)`). The capitals of a sign are the ones a currency is written
 with — those the platform prints in a sign (`NT$`, `HK$`), a currency code, or
 the letters one begins with (`US$`, `S$`) — so a label glued to its sign is a
@@ -260,7 +299,13 @@ one printed beside it (`Total $5.15 01/15/26`, `Total $ 5.15 01/15/26`). A price
 is no part of a date at all: the date reader is told which figures a sign or the
 receipt's code touches, glued or one space away, and turns down a run that would
 cut one or hold one whole behind its sign (`2 x 5,10 10,20 €` is no date in
-2010). Where a run is turned down, or makes a date without being written whole,
+2010). A run that holds a whole price before its sign is no date either where it
+also holds a parenthesis, which marks a count, and nothing else on the receipt
+may be the total: `Summe (2) 12,10 €` is 12.10. Every other figure must be money
+printed after it that repeats it, the halves of a time left out. Otherwise the
+price may be a balance, an item or a regular price (`Total 5,00 €` over
+`Saldo (3) 11,20 €` reads 5.00), and the run stays a date, asked about
+([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)). Where a run is turned down, or makes a date without being written whole,
 the search starts again just after its first number, so the date printed after a
 price is the one read (`Milch 2 € 13 24.07.24` is 26.00 on 24 July 2024), and a
 date written whole, two short numbers and a year on one mark printed twice, is
@@ -298,7 +343,17 @@ hunt, since only what reads as a date leaves it
 Any other mark or space may still part a date's numbers, so a count and a price
 with no sign between them (`Milk 1 3.25`, `Brot 1 2,10 €`) still read as a date,
 graded 0.3 or 0.5, and drop out of the amount hunt: under a total line the
-amount is right, and alone the receipt reads no amount, flagged.
+amount is right, and alone the receipt reads no amount, flagged. So does a
+four-digit number before a figure with two decimals (`Ref 2025 1.10`). It may be
+a code and its price or a year apart from its month and day, as `2026 1.15` is,
+so it is graded 0.3 and asked about. After a word on its line it gives way to a
+date the receipt prints whole, and that date is graded 0.3 too, since the one
+that gave way may be the receipt's own (`Datum 2026 1.15` over
+`EC-Karte (1234) 11,24 €`, whose digits and amount read as a date). At the
+start of its line it is the receipt's date, and keeps its place before a later
+one (`2026 1.15` over `会員登録 13.04.2019`): only a year-first date printed above
+it is read instead
+([ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)).
 
 The parser also says **which way the money moved**, and reads that from
 typography as well. A minus, an East Asian accounting triangle (`▲`, `△`) or
@@ -309,18 +364,55 @@ the figure, glued to it or one white-space character from it (`(16,04 €)`,
 `(€ 16,04)`, `(US$ 16.04)`); with no sign inside, only around a figure written
 like money. The one character may be a plain, no-break, thin or ideographic
 space, or any other but a line feed. It is how a euro slip can print a refund,
-and Vision, read on the simulator over a picture of one, kept that one space.
-Nothing wider is taken: a space against either parenthesis (`( 16,04 € )`), two
-spaces between the sign and the figure, the receipt's code in place of a sign
-(`(16.04 EUR)`), or a figure grouped with a plain space (`(1 234,56 €)`, which
-reads 234.56) is a plain purchase with nothing asked
+and Vision, read on the simulator over a picture of one, kept that one space
 ([ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)).
+Inside them digits grouped with a plain space can be one figure, where it carries
+a sign, the receipt's code or cents: `(1 234,56 €)` is a credit of 1,234.56. They
+may as well be a count and a price (`Tea (2 150,00 €)` over `Total 300,00 €`
+reads 300), or a balance or a regular price larger than the total, so they are
+one figure only where the receipt prints no other money, or prints that figure
+again and nothing else (`VISA -1.234,56 €` under it), and where no plain number is
+their last group or the count times it (`Latte (1 118 KRW) 118` over `Total 118`
+reads 118). Under its items, over its tax or beside a balance a refund's total
+grouped this way is read by its last groups, or loses to another figure
+([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
+Two spaces between the sign and the figure make no mark.
+
+**Some marks are doubtful**: a refund and a purchase print them alike, so they
+file nothing and ask. The row stays a purchase and its type is graded 0.3. There
+are three:
+
+- a minus glued to a Thai, Devanagari, Hebrew or Arabic label (`รวม-฿500.00`),
+  which is also a dash between an item and its price (`กาแฟ-฿45.00`). It counts
+  where a sign touches the figure or the figure has two decimals, and in Hebrew
+  only after two letters or a quotation mark, since a prefix of one letter is
+  joined to a figure by a hyphen (`ב-₪45.00`). Inside parentheses that hold the
+  word as well (`(ปกติ-฿150.00)`) it is no mark, and the figure is an aside;
+- the receipt's own currency code inside the parentheses (`(16.04 EUR)`,
+  `($16.04 USD)`), which a purchase prints as well (`Total (USD 64.79)`). Another
+  currency's code marks nothing;
+- one space against either parenthesis where a sign or that code stands inside
+  (`( 16,04 € )`, `( 16.04 EUR )`). With neither inside there is no mark.
+
+Where the receipt prints the same figure again with a sure mark, the type is
+still asked: a purchase's card line prints its total negative
+(`Total (USD 64.79)` over `VISA -64.79 USD`). The figure can be the total, an
+item or a discount all the same, so `Coupon -2.00 EUR` under `Tea 18.00 EUR`
+leaves `Total (16.00 EUR)`, flagged. A larger total with such a dash and no
+currency sign, passed over for a signed figure (`ภาษี ฿5.67` over `รวม-56.72`),
+has the type asked too. The cost is that a shopper whose receipts print this way
+is asked about the type of a plain purchase; read as credits, the same marks
+filed those purchases as income
+([ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md)).
 A minus counts after the start of a line, a space, a colon or an equals sign, an
 opening parenthesis, or a Han or Hangul label printed in one run with its figure
 (`=-12.50`, `(-12.50)`, `合計-1,280`, `합계-5,900`); not glued to kana, whose
-long-vowel mark OCR hands back as a hyphen (`コーヒ-480`), nor to a Latin letter or
+long-vowel mark OCR hands back as a hyphen (`コーヒ-480`), nor, but as a doubtful
+mark, to one of the four scripts above, nor to a Latin letter or
 a digit (`SKU-1234`), nor after a closing parenthesis (`TEL (03)-3461`)
 ([ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md)).
+The invisible characters that set the direction of a right-to-left text are read
+as printed, so one between a label, its minus and its sign hides the mark.
 A word such as *REFUND* is never read, in any language; nor is a mark on any
 other figure, a coupon or the change; nor a dash that is not a minus — the
 closing dash of `¥10,000-`, the gap in `Latte - $4.50`, the hyphens of a phone
@@ -391,10 +483,12 @@ reads the same file from source and grades with the lane's own function
 ([testing.md](testing.md)). For that the module imports three files and no
 other: the parser, and two model files that take nothing but types from what
 they import. The 0.5 of a dispute is `REVIEW_AMOUNT_CONFIDENCE`, which stands
-beside the review bar in `src/app/models/import-history.model.ts`;
-`receipt-consolidation.ts`, which stamps the same 0.5 on a guessed amount,
-exports it again. The type's verdict, below, stays in the service
-([ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md)).
+beside the review bar in `src/app/models/import-history.model.ts`, the one
+file that exports it; `receipt-consolidation.ts`, which stamps the same 0.5 on
+a guessed amount, reads it from there. The type's verdict, below, stays in the
+service
+([ADR 0285](ADR/0285-the-parsers-harness-grades-with-the-device-lanes-own-module-and-one-mixed-set-is-pinned.md),
+[ADR 0327](ADR/0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md)).
 
 A date the model could not read is graded 0; one it read is graded 0.8 and
 never lower, because anything under the 0.7 bar would have the read date
@@ -404,8 +498,25 @@ replaced with today
 None of these grades, nor the parser's own on the regex lane, is a confidence
 any model reported: they are the device's policy, set by the evidence tier, a
 demotion and whether the two readers agree. So a device row's doubted amount
-says *Double-check this amount — the scan could not read it for certain*, with
-no percentage, on the review card and in the form, as the type's flag does. The
+quotes no percentage, on the review card or in the form, as the type's flag
+does not. Where the text parser's own reading is the one shown, the regex lane,
+the flag says what made the parser demote it. The reason is `amountDemotion`,
+carried on the row as `fieldDoubt.amount`, and each sentence follows
+*Double-check this amount —*:
+
+| Reason | What the parser met | The flag says |
+|---|---|---|
+| `tender` | a larger figure set aside as the cash handed over | *a larger figure was read as the cash handed over, not the total* |
+| `aside` | a figure in parentheses, passed over or read | *the scan could not tell whether a figure printed in parentheses is the total* |
+| `count` | a larger whole number taken for a count or a code | *a larger whole number was read as a count or a code, not the total* |
+| `discount` | a discount beside two figures, of which either may be read | *the scan could not tell whether the figure before a discount or the one after it is the total* |
+| `unmarked` | a figure with no currency mark, passed over or read | *the scan could not tell whether a figure printed with no currency mark is the total* |
+
+A demotion has one reason, the first that applies. A device amount with none
+says *Double-check this amount — the scan could not read it for certain*. So
+does every total the model lane doubts, whether the two readers disagree or
+share a total the parser demoted
+([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md)). The
 form says the same of a doubted date. On the card a doubted device date keeps
 the assumed-date wording instead, because the import dates every grade under
 the bar today (see *Failure surfacing*). A cloud reader's flag quotes a
@@ -425,7 +536,11 @@ A reason leaves with its grade: when the amount or the date is answered on
 the card, or a split or a merge drops the amount's grade, that field's
 `fieldDoubt` reason goes too (`withoutFieldDoubt`), and the other field's
 stays
-([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)). The converter marks a row the device read, `readOnDevice`, from its
+([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md)).
+In the form, an amount other than the scan's drops the amount's grade and
+reason, whichever reader scanned it, and the date keeps its own; the same
+figure written another way, `12.00` over 12, keeps them
+([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md)). The converter marks a row the device read, `readOnDevice`, from its
 `source`, and the form reads the scan's own `source`
 ([ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md)).
 
@@ -1726,13 +1841,13 @@ refund named for one of the goods lands on `other_income`. Pages, not the
 launch, start the category listener, so a drain can run before the account's
 categories have loaded; the grader then reads the shipped catalogue until they
 have, rather than an empty list that shows no side for any id. The drain can
-ask about the type only after it has written the row, and does so in its
+ask for a second look only after it has written the row, and does so in its
 notice (below). The flag itself has no surface here, the grade is never
 written, and the drain writes no success record, so its flags reach neither
 Import History's counts nor analytics
 ([ADR 0162](ADR/0162-a-refund-read-on-the-device-is-filed-as-income-and-the-review-asks-about-it.md),
 [ADR 0185](ADR/0185-a-refund-is-asked-about-at-every-door-and-a-category-follows-its-rows-side-there-and-back.md),
-[ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md)).
+[ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
 
 **A drain waits for its account's providers.** Before it opens its attempt
 or hands the photo on, the drain asks the strategy whether the cloud providers
@@ -1935,9 +2050,9 @@ time, and the ledger writes for whoever is signed in when it is called. So
 the owner is compared with the account signed in again once the read has
 answered, before each row's check and each row's write (which is also its
 photo's upload), before the bare rewrite of a row whose photo was refused,
-after the last row before the `completed` mark, and before the notice. Once
-the owner has gone, by a sign-out or another account's sign-in, nothing more
-is asked or written: the entry goes back to `pending` with no notice and no
+after the last row before the `completed` mark, and before what the try did
+is filed for the notice. Once the owner has gone, by a sign-out or another
+account's sign-in, nothing more is asked or written: the entry goes back to `pending` with no notice and no
 try spent, and no success or failure is filed for the attempt. Rows that
 landed while the owner was still signed in stay in the owner's ledger, and
 on the owner's next drain the receipt is read again and each of them is
@@ -1948,32 +2063,79 @@ after its owner left is handed back as pending like one that answers, with
 no try spent, no notice and no failure record
 ([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)).
 
-One notice per receipt says how it went: *{n} transactions imported* when
-everything landed, and *{n} transactions imported, {m} skipped* when anything
-did not. A row the ledger refused and a photo it refused are both "did not
-land", and the skipped figure is the two together — the drain runs unattended,
-so a second toast for the losses would arrive with nothing to click and no way
-to tell which receipt it belonged to.
+**One notice says what a drain did.** The receipts one sync hands over are one
+pass. Each is counted in as it is handed over, before anything is awaited, and
+out as its try settles, and the notice is made when the last of them ends. A
+second sync that hands receipts over while a pass is open joins it. The notice
+says these parts, in this order, and only the ones there are:
 
-**A receipt that could not be imported says so.** The drain itself raises an
-error notice, on a reconnect as on a press, whatever page is open. While
-tries are left it is `import.queuedReceiptNotImported`: *A queued receipt
-couldn't be imported. It stays in the queue for another try.* On the failure
-that spends the last of the three (`MAX_RETRY_COUNT`, against the count the
-entry held before the try) it is `import.queuedReceiptGivenUp`: *A queued
-receipt couldn't be imported after 3 tries. Scan it again.* Each is up for
-7 s, being two sentences. It says *imported* and not *read* because one path
-takes a read that found nothing, a read that threw, and rows the ledger
-refused after a good read. It is raised only when the failed mark landed, so
-not for an entry **Clear Queue** took while it was being read, nor for one
-handed back as pending, which has failed at nothing. And it is raised only
-to the receipt's owner: the account is asked about again once the mark is
-recorded, and an owner who leaves while it is being written keeps the mark
-and is told nothing. A read that ends after its owner left, with rows, with
-none or by throwing, is handed back as pending instead, as above
-([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
+| Part | Key | In en |
+|---|---|---|
+| the rows imported | `settings.transactionsImported` | *4 transactions imported.* |
+| with rows the ledger refused | `settings.transactionsImportedPartial` | *2 transactions imported, 1 skipped.* |
+| photos past the image limit | `import.importPhotosSkipped` | *The transactions were saved, but 2 receipt photos were not attached — image storage limit reached.* |
+| photos whose upload was refused | `import.importPhotosFailed` | *The transactions were saved, but 1 receipt photo could not be uploaded. You can attach it from the transaction.* |
+| photos whose only rows were skipped | `import.drainedPhotosNoRow` | *1 receipt photo was not attached, as its transaction was skipped.* |
+| rows the reader doubted | `import.drainedRowsToCheck` | *2 rows need a second look.* |
+| receipts that failed with tries left, nothing in | `import.drainedReceiptsStay` | *1 queued receipt couldn't be imported. It stays in the queue for another try.* |
+| the same, partly in | `import.drainedReceiptsPartlyStay` | *1 queued receipt was partly imported and couldn't be finished. It stays in the queue for another try.* |
+| both of those together | `import.drainedReceiptsUnfinishedStay` | *2 queued receipts couldn't be fully imported. They stay in the queue for another try.* |
+| receipts out of tries, nothing in | `aiPage.queueOutOfTries` | *1 queued receipt couldn't be imported after 3 tries. Scan it again.* |
+| receipts out of tries, partly in | `aiPage.queuePartlyOutOfTries` | *1 queued receipt was partly imported and couldn't be finished after 3 tries. Check its transactions against the receipt and add what is missing.* |
 
-**A receipt that half landed says how many of its transactions are in.** The
+A receipt that landed counts every row it has in the ledger, an earlier
+drain's among them; one that failed counts only the rows this pass wrote. The
+skipped figure is rows alone. What is said of a receipt is how its last try in
+the pass ended, so one that failed and then landed is said as landed
+([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
+
+| What the pass did | Tone | Action |
+|---|---|---|
+| a receipt that failed is said | error | none |
+| no failure said, a row needs a second look | info | **View** |
+| no failure said and no row doubted, a row or a photo was left out | info | none |
+| otherwise | success | none |
+
+It stays up its tone's length and two seconds for each sentence past the
+first: 5 s for an import with rows to check.
+
+**A row needs a second look where the reader doubted it**: its type is flagged,
+its amount is graded under the 0.7 bar, or its date could not be trusted and was
+set to the moment of the drain. A row doubted in several ways is one row, and a
+row the ledger refused is none. Every income row counts, since a reader's income
+is always graded under the bar. *View* opens the first on
+`/transactions?tx=`, for the account whose receipts they were and no other, and
+when the form closes, focus goes to that row
+([accessibility.md](accessibility.md)).
+
+**A hung read holds the notice for 30 s at most.** At `DRAIN_NOTICE_CAP_MS`
+what is in is said, and the pass takes no more receipts. What the rest come to
+is said in a second notice when the last of them ends, or one more cap after
+the first late result where one never does. A pass with nothing to say yet
+says nothing at its cap.
+
+**A replay asks again, a failing receipt does not.** A doubted row found
+already in the ledger is counted again when its receipt lands, since the
+failure before it had no *View*. While the receipt keeps failing, each of its
+rows is asked about once, until the app is reloaded.
+
+**A receipt that could not be imported says so**, on a reconnect as on a press,
+whatever page is open, in the pass's one error notice. *Couldn't be imported*
+and not *read*, because one path takes a read that found nothing, a read that
+threw, and rows the ledger refused after a good read. It counts as out of tries
+on the failure that spends the last of the three (`MAX_RETRY_COUNT`, against
+the count the entry held before the try). It is counted only when the failed
+mark landed, so not for an entry **Clear Queue** took while it was being read,
+nor for one handed back as pending, which has failed at nothing. Where Clear
+Queue has emptied the queue by the time the notice is made, nothing is said to
+stay in it. And it is said only to the receipt's owner: each account's receipts
+are tallied apart, and only the tally of the account signed in when the notice
+is made is said. A read that ends after its owner left, with rows, with none or
+by throwing, is handed back as pending instead, as above
+([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md),
+[ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
+
+**A receipt that half landed is told apart from one with nothing in.** The
 drain keeps the count of the receipt's rows in the ledger as each one lands
 or is found there, the rows an earlier try wrote among them. A try counts
 only once it reaches the ledger, so the count is also written to the queue
@@ -1981,24 +2143,16 @@ entry, as `landed`, with the `failed` mark and with a hand-back made after
 rows landed; the entry keeps the larger of what it held and what it is
 handed. A try whose read threw or found nothing counts none itself and
 stands on the stored count, so a receipt whose first try landed two rows
-and whose last two failed at the read is still told of the two. A failure
-with the larger of the two counts above zero says it, in place of the two
-sentences above:
-
-| The failure | The notice |
-|---|---|
-| tries are left | `import.queuedReceiptPartlyImported`, *1 transaction from a queued receipt was imported, but the receipt couldn't be finished. It stays in the queue for another try.* |
-| it spends the last try | `import.queuedReceiptPartlyGivenUp`, *2 transactions from a queued receipt were imported, but the receipt couldn't be finished after 3 tries. Check them against the receipt and add what is missing.* |
-
-Both are error notices, up 7 s, and are raised under the rules of the
-paragraph above: only when the failed mark landed, and only to the
-receipt's owner. *Couldn't be finished* covers both ways of getting here: a
-row the ledger did not take after others landed, and a `completed` mark
-that threw after every row landed. The last-try sentence does not say *Scan
-it again*, as the plain one does: a new scan is a new queue entry whose
-rows get ids of their own, so it would write the landed rows a second time.
-The next try of the same entry writes only what is missing, and its notice
-then counts every row ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+and whose last two failed at the read is still said to be partly in. The
+larger of the two counts, above zero, chooses the *partly imported* sentence;
+the number of its rows is not said. *Couldn't be finished* covers both ways of
+getting here: a row the ledger did not take after others landed, and a
+`completed` mark that threw after every row landed. Out of tries, that sentence
+does not say *Scan it again*, as the plain one does: a new scan is a new queue
+entry whose rows get ids of their own, so it would write the landed rows a
+second time. The next try of the same entry writes only what is missing, and
+its notice then counts every row
+([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 **A hand-back that throws spends no try.** Every return of an entry to
 `pending` goes through one helper in the drain. Where that write to the
@@ -2010,8 +2164,8 @@ which does charge it one. A `failed` mark whose own write throws is logged
 the same way, and says nothing, since the entry did not move. A mark that
 was written answers true whatever follows it: the recount of the badge
 after the write is caught and logged inside `updateImageStatus`, so its
-throw is not taken for a mark that was not written and the receipt's notice
-is still raised.
+throw is not taken for a mark that was not written and the receipt is still
+counted in the notice.
 
 **A failure with no message is charged a try like any other.**
 `updateImageStatus` charges a try for every write that is handed a reason,
@@ -2019,23 +2173,6 @@ an empty one included, and stores an empty one as `Unknown error`; the
 drain itself names an error whose message is empty before it hands it over.
 Only a write with no reason at all, a hand-over or a hand-back, charges
 none ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
-
-**The notice asks about a type its reader doubted.** Where a row that landed
-carries a type grade under the 0.7 bar, the imported sentence is followed by the
-question the review card and the form ask, `import.verifyType`: *1 transaction
-imported. Double-check income or expense — the scan could not tell a purchase
-from a refund for certain*. The two are joined with the language's own stop, and
-the question follows the skipped count where there is one. It is said once a
-receipt, however many rows were doubted, and a row the ledger refused is not
-counted. Every income row asks, since a reader's income is always graded under
-the bar, and so does an expense the print argued with. A notice that asks is an
-info notice and stays up 3 s and 2 s more for each sentence past its first,
-counted in the joined text (`countSentences`): 5 s in English and Traditional
-Chinese, and 7 s in Japanese, where the question is two sentences. It names no
-row and has nothing to press but *Close*; of several receipts drained together
-each raises its own notice in the place of the one before, so a question can be
-gone before it is read; and a replay of a landed receipt asks again
-([ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md)).
 
 **A queued receipt keeps its photo.** The drain plans the attachment the way
 the wizard does, over the rows the reader produced and through the same
@@ -2045,7 +2182,8 @@ first pass opened rather than a second one. A plan belongs to a row by what
 the reader said about the photo, but a refusal is only known at the write: if
 the row the plan names is the one the ledger refuses, the photo moves to the
 next row of the same receipt that was given none. A plan no row consumed is
-counted as a skipped photo, exactly as a quota or upload refusal is.
+said in the drain's notice as a photo not attached because its transaction was
+skipped, beside the ones a quota or an upload refused.
 
 **A queue closed for an upgrade says so.** When another tab opens a newer
 database version this tab closes its handle and cannot reopen at the old one,
@@ -2093,23 +2231,21 @@ warning beside it.
   imported with a connection get the review card — the field corrections, the
   date question, the duplicate verdict — while a capture kept offline is
   written unattended and corrected in the ledger afterwards, like any other
-  transaction. Of what the reader doubted, only the type is said, in the
-  receipt's notice, which does not name the row.
-- **Several receipts drained together show one notice at a time.** Each
-  notice replaces the one before, a failure's as well as a success's, so of
-  three failures only the last may be read; the card's count is what stays. A
-  drain's notice also takes the place of a waiting delete's *Undo*, which
-  makes that delete real
+  transaction. Of what the reader doubted, the drain's notice says how many rows
+  want a second look and opens the first. It does not say which field was
+  doubted, or mark the other rows.
+- **A drain can say two notices, and either ends an *Undo*.** A receipt still
+  being read after 30 s is said in a notice after the first. A drain's notice
+  also takes the place of a waiting delete's *Undo*, which makes that delete
+  real
   ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
-  A receipt that failed after some of its rows landed no longer says the
-  sentence of one of which nothing did: it says how many of its
-  transactions were imported (`import.queuedReceiptPartlyImported`), and
-  out of tries it is counted apart (`aiPage.queuePartlyOutOfTries`)
-  ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
+  Where a receipt failed the notice has no *View*, so its rows to check are
+  only counted until the receipt lands
+  ([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
 - **The drain's skipped figure is a count, not a list.** The notice says how
-  many rows and photos did not land, never which, and it is not replay-stable:
-  a later pass cannot see a photo an earlier pass dropped, so it reports one
-  fewer than the first did.
+  many rows were skipped and how many photos did not attach and why, never
+  which, and it is not replay-stable: a later pass cannot see a photo an
+  earlier pass dropped, so it says one fewer than the first did.
 - **A refund a cloud model calls a purchase lands as a purchase.** Every receipt
   prompt asks which way the money moved, but the cloud has one reader: nothing
   reads the paper behind its answer, and a purchase carries no type grade, so
@@ -2133,9 +2269,12 @@ warning beside it.
   negative inside labelled parentheses or in accounting ones, loses to an item
   printed with no minus (`Latte ¥3,183` and `Bento ¥4,887` over
   `(Refund -¥8,070)`), which reads the item as the total of a cash receipt, its
-  amount flagged and its type not; a total over its tax in accounting
+  amount flagged and its type asked about; a total over its tax in accounting
   parentheses and its net (`Summe 16,04 €`, `MwSt (2,56 €)`, `Netto 13,48 €`),
-  which reads the net, the tax taken for a discount; a discount in accounting
+  which reads the net, the tax taken for a discount, as a tax with the receipt's
+  code or a space in its parentheses does (`MwSt (2,56 EUR)`); a gift card taken
+  off under a total (`Total $5.90`, `Gift card -$1.50`, `Card $4.40`), which reads
+  what the card paid; a discount in accounting
   parentheses that equals the total (`Discount (69,95 €)` over `Total 69,95 €`),
   which reads the total and asks about the type as well; a right total over a
   larger figure written like money with no mark (`Points balance 1,847`), which
@@ -2155,38 +2294,64 @@ warning beside it.
   purchase the model totals right under a larger figure in accounting
   parentheses, its amount flagged and its type asked about; a bare number
   printed above a round total with a later figure that completes the sum
-  (`Table 12` over `Total $20.00` and `Tip $8.00`), which reads the bare number;
+  (`Table 12` over `Total $20.00` and `Tip $8.00`, or over a bare `Guests 8`), or a
+  number behind a bullet that does (`·12` after `Total $20.00` and `Tax $8.00`),
+  which reads the bare number, on a refund too (`Reg 4`, `Total -$20.00`,
+  `Store 16`), its type asked about; a tax above a total whose redeemed points
+  leave a balance under it, which reads the balance; a bare total after a tax in
+  labelled parentheses whose items are not all printed (`Tip $4.00` over
+  `Total (Tax $3.68) 46`), which reads the tip; a bill split over two equal card
+  lines whose total stands in parentheses with the receipt's code
+  (`Menu 52,00 EUR` over `Total (52,00 EUR)` and `CB 26,00 EUR` twice), which
+  reads the half; a regular price or another figure in parentheses with the
+  receipt's code (`Statt (15,00 EUR)`), whose type is asked about, though where it
+  outranks the total it is read in its place with no flag on the amount;
   and a count that is the total plus a price (`Item 13 $1.00` over
   `Total $12.00`), which reads the total. Others are read silently — a wrong
   amount with no flag on it, a refund filed as a plain purchase, or a purchase
   filed as income with only its type asked about, as every device reading of
-  income is: a minus Vision did not read, and a minus glued to kana or to a
-  Thai, Arabic, Hebrew or Devanagari label, which leave a refund a plain
-  purchase; a refund in parentheses wider than the one space the rule takes
-  (`( 16,04 € )`, `(16.04 EUR)`, `(1 234,56 €)`), which is a plain purchase too;
-  one in parentheses whose sign OCR put on another line than its figure, which
-  reads as a purchase with its amount flagged and its type not, or, over items
-  printed negative, as a refund of the largest item; a restated or labelled
-  figure in parentheses, or one whose label stands outside them (`Was ($79.99)`,
-  `Statt (15,00 €)`) or is a word that is also a currency code glued to its sign
-  (`(ALL$15.00)`, `(ALL$ 15.00)`), that outranks the total and reads as a
-  credit, and a saving larger than the total, printed negative, which reads as a
-  credit, or with no mark, which reads as the total; a saving printed with no
-  mark of its own that takes the total under a priced item (`You saved $1.00`),
-  or a discount under a larger item that is not the first and prints no
-  subtotal, which reads the item; a points line on a receipt that prints no
-  currency sign, read as a credit; a reference number glued to a Han label
-  (`伝票-1234`) where it wins the amount from the plain numbers, read as a credit;
-  an aside whose parentheses OCR printed as brackets, or a regular price printed
-  with no parentheses (`Reg. Price $15.00`); a total printed bare before a
-  smaller figure with nothing, or only marks or a percent figure, between them,
-  over its tax printed again (`Total 12 $0.96` or `Total 12 = $0.96` over
-  `Tax $0.96`), which reads the smaller figure; any of the bare-total shapes
-  with the total split onto a line of its own; a total printed as a bare whole
-  number beside signed lines (`合計 3点 980` over `内税 ¥72`), which reads a signed
-  figure; the cash where neither the total nor the change is beside a currency
-  mark of its own, where an item equals the change, or where the cash is printed
-  above the total; a currency sign spaced from two bare figures on a receipt of
+  income is: a minus Vision did not read, a minus glued to kana or to a Hebrew
+  prefix of one letter, a Hebrew maqaf in the minus's place, a minus after an
+  Arabic vowel mark and one before the receipt's code (`Total -EUR 16.04`), which
+  leave a refund a plain purchase; a refund in parentheses with two spaces before
+  the sign, or with a space against them and neither a sign nor the code inside,
+  which is a plain purchase too; a refund total grouped with plain spaces in
+  parentheses that prints any other money beside it: its items (`Coat 734,56 €`
+  and `Boots 500,00 €` over `Total (1 234,56 €)`), which reads the dearest item,
+  its tax or a unit price (`Summe (1 190,00 €)` over `MwSt 190,00 €`), which reads
+  that, or items that come to less, which reads its last groups, so #700 stays
+  open; a discount grouped the same way (`Rabatt (1 000,00 €)`), which reads the
+  item; a count of one and its price printed so with no other money
+  (`Hotel (1 250,00 €)`), read as a credit of 1,250; a minus an invisible
+  direction mark parts from its label or its sign; a refund whose bare total
+  stands after a labelled tax over cash printed twice, under a subtotal in
+  parentheses with a space against them, which reads the cash, flagged, with
+  its type not asked;
+  a refund's bare total with a minus under a signed tax (`Tax $5.67` over
+  `Total -56.72`), which reads the tax; a lone price a dash joins to a Han item,
+  or a
+  size glued to a Han word (`卓-55 ¥12`), read as a credit; one in parentheses
+  whose sign OCR put on another line than its figure, which reads as a purchase
+  with its amount flagged and its type not, or, over items printed negative, as
+  a refund of the largest item; a restated or labelled figure in parentheses, or
+  one whose label stands outside them (`Was ($79.99)`, `Statt (15,00 €)`) or is
+  a word that is also a currency code glued to its sign (`(ALL$15.00)`,
+  `(ALL$ 15.00)`), that outranks the total and reads as a credit, and a saving
+  larger than the total, printed negative, which reads as a credit, or with no
+  mark, which reads as the total; a saving printed with no mark of its own that
+  takes the total under a priced item (`You saved $1.00`), which reads the item;
+  a points line on a receipt that prints no currency sign, read as a credit; a
+  reference number glued to a Han label (`伝票-1234`) where it wins the amount
+  from the plain numbers, read as a credit; an aside whose parentheses OCR
+  printed as brackets, or a regular price printed with no parentheses
+  (`Reg. Price $15.00`); a total printed bare before a smaller figure with
+  nothing, or only marks or a percent figure, between them, over its tax printed
+  again (`Total 12 $0.96` or `Total 12 = $0.96` over `Tax $0.96`), which reads
+  the smaller figure; any of the bare-total shapes with the total split onto a
+  line of its own; a total printed as a bare whole number beside signed lines
+  (`合計 3点 980` over `内税 ¥72`), which reads a signed figure; the cash where an
+  item equals the change, or where the cash is printed above the total; a
+  currency sign spaced from two bare figures on a receipt of
   one priced line, or split from them onto lines of its own, which reads both as
   money (`Item 24 $ 5` reads 24), and, split, a price parted from its sign or
   its code onto a line of its own, which reads the count left beside the sign; a
@@ -2194,12 +2359,11 @@ warning beside it.
   whose day and month read as money; a date glued after a currency sign
   (`€15.01.26`), which is not read, and which, day first with dots, reads as one
   figure of money (1501.26); a run that only looks like a date and holds a whole
-  price before the sign after it (`Summe (2) 12,10 €`), which reads another
-  figure; a two-digit-year date printed year first whose day-first reading is a
-  day that has been (`26.10.15`), which is read day first, under the bar; a bare
-  figure on a line whose only money is a labelled aside (`Points 1847` beside
-  `(IVA 5% €9,24)`); and a four-digit code before a price with no sign
-  (`Ref 2025 1.10`), which reads as a date. On the model lane, a model that
+  price before the sign after it, with no parenthesis (`Summe 2 12,10 €`) or with
+  its items over it, or a tax or any other price under it (`Summe (2) 12,10 €`
+  over `MwSt 1,93 €`), which reads another figure; and a two-digit-year date printed
+  year first whose day-first reading is a day that has been (`26.10.15`), which
+  is read day first, under the bar. On the model lane, a model that
   reads the same wrong figure as the parser is lifted to 0.8 where the parser
   read it at 0.8, or where the cash-tendered sum picked it; on a receipt that
   prints a currency code and no sign, a model that shares the parser's weak pick
@@ -2211,23 +2375,30 @@ warning beside it.
   [ADR 0186](ADR/0186-a-date-stops-at-a-currency-sign-and-a-line-break-a-total-read-past-an-aside-or-under-a-count-is-flagged-and-a-shared-file-lands-in-the-upload-area.md),
   [ADR 0188](ADR/0188-a-total-is-read-by-where-its-figures-are-printed-under-a-discount-past-round-cash-and-beside-an-unmarked-change-and-the-parser-is-measured-by-a-harness-that-is-kept.md),
   [ADR 0189](ADR/0189-a-price-is-no-part-of-a-date-a-total-with-no-currency-mark-is-read-on-a-sum-a-reading-past-an-aside-asks-its-type-and-a-receipt-that-prints-a-code-and-no-sign-disputes-the-model.md)
+  [ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md),
+  [ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md),
+  [ADR 0325](ADR/0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md)
   and
-  [ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md)
-  list them, with the evidence for keeping each reading.
-- **The device reads the Japanese test receipt as the cash handed over.** `jp`
+  [ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)
+  list them, with the evidence for keeping each reading. A flag for the bare
+  whole-number total was measured and not taken: it also flags the store number
+  over a total that reads right, and #701 holds the question.
+- **The Japanese test receipt's card has not been read again on the device.** `jp`
   of the [model probe](model-probe/README.md) prints 合計 ¥538 over 現金 ¥1,000 and
-  お釣り ¥462, and its card reads -¥1,000 with no flag on the amount. Vision
+  お釣り ¥462, and its card read -¥1,000 on the simulator, with no flag on the
+  amount, on 27 November and on 25 and 26 December 2026. Vision
   returns the picture's price column apart from its labels, after every other
   line, with a middle dot where each of the column's six yen signs is printed,
-  so the total is `·538`, on the text's last line. To the parser that is a
-  figure with no currency mark printed after the cash and its change, and the
-  rules for cash pair no such figure. Either fault alone reads 538, flagged. The
+  so the total is `·538`, on the text's last line. From that text the parser now
+  reads 538, flagged as cash tendered, where it read 1,000. No build that
+  carries the rule has scanned the picture. The
   simulator reports Apple's on-device model available and the model fails to
   generate, so every scan of this picture whose lane was read was structured by
-  the regex lane, and how the model lane reads it is not known. No rule is taken
-  for it and no case pins the reading; the text stands in
-  [ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md), and
-  #604 stays open.
+  the regex lane, and how the model lane reads it is not known. The text stands
+  in [ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md)
+  and in the parser's spec, the rule in
+  [ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md),
+  and #604 stays open for the card.
 - **Auto-sync turned in one tab reaches another at that tab's next load,**
   since each tab reads the preferences as it opens
   ([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).

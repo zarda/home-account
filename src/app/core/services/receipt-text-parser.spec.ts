@@ -258,8 +258,28 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
-      it('reads the cash where neither the total nor the change is beside a currency mark of its own, the known gap', () => {
-        expect(parseReceiptOcrText('Shop\nTotal 12 $0.96\nCash $20.00\nChange 8')).toEqual(read(20, 0.8));
+      it('pairs a total and a change that both print no currency mark with the cash that stands between them', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Shop\nTotal 12 $0.96\nCash $20.00\nChange 8', 12],
+          ['Shop\nTotal 12\nCash $20.00\nChange 8', 12],
+          ['Shop\nTotal 12.40\nCash $20.00\nChange 7.60', 12.4],
+          ['Shop\nTotal 4\nCash $20.00\nChange 16', 4],
+          ['店\n合計 538\nお預り ¥1,000\nお釣り 462', 538],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'tender' }));
+        }
+        expect(parseReceiptOcrText('Shop\nTotal $20.00\nTable 12\nGuests 8')).toEqual(read(20, 0.8));
+        expect(parseReceiptOcrText('Shop\nTable 12\nGuests 8\nTotal $20.00')).toEqual(read(20, 0.8));
+        expect(parseReceiptOcrText('Shop\nTable 12\nTea $20.00\nTotal $20.00\nGuests 8')).toEqual(read(20, 0.8));
+      });
+
+      it('reads a bare number above a round total as the total where another below completes the sum, graded under the bar, the cost', () => {
+        expect(parseReceiptOcrText('Shop\nTable 12\nTotal $20.00\nGuests 8')).toEqual(
+          jasmine.objectContaining({ amount: 12, amountConfidence: 0.6, amountDemotion: 'tender' }),
+        );
       });
 
       it('reads the total its sign is glued to, and the date printed after it on its line', () => {
@@ -374,13 +394,21 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('REFUND\nTotal -$15.00\nCash $20.00\nChange $5.00')).toEqual(read(20, 0.8));
       });
 
-      it('reads the item where the saving prints no mark of its own, or the larger item is not the first, the known gap', () => {
+      it('reads the item where the saving prints no mark of its own, the known gap', () => {
+        expect(parseReceiptOcrText('Shop\nItem 1 $3.00\nYou saved $1.00\nTotal $2.00')).toEqual(read(3, 0.8));
+      });
+
+      it('adds the items printed above the larger one before the discount leaves the total, graded under the bar', () => {
         const cases: [text: string, amount: number][] = [
-          ['Shop\nItem 1 $3.00\nYou saved $1.00\nTotal $2.00', 3],
-          ['Shop\nBread $1.10\nMilk $4.80\nCoupon -$1.50\nTotal $4.40', 4.8],
+          ['Shop\nBread $1.10\nMilk $4.80\nCoupon -$1.50\nTotal $4.40', 4.4],
+          ['Shop\nBread $1.10\nPen $0.50\nMilk $4.80\nCoupon ($2.40)\nTotal $4.00', 4],
+          ['Shop\nBread $1.10\nMilk $4.80\nCoupon -$1.50\nTax $0.35\nTotal $4.75', 4.75],
+          ['Shop\nBread $1.10\nMilk $4.80\nPen $0.50\nCoupon -$2.40\nTotal $4.00', 4],
         ];
         for (const [text, amount] of cases) {
-          expect(parseReceiptOcrText(text)).withContext(text).toEqual(read(amount, 0.8));
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'discount' }));
         }
       });
 
@@ -495,6 +523,22 @@ describe('parseReceiptOcrText', () => {
             .withContext(`${text}: no part of the time on the total's line equals the total`)
             .toEqual(
               jasmine.objectContaining({ amount: 14, amountConfidence: 0.8, direction: 'credit', directionConfidence: 0.5 }),
+            );
+        }
+      });
+
+      it("asks a refund as a purchase, its amount flagged, where the time on its total's line is written with a space after each colon or with fullwidth colons, the cost", () => {
+        for (const text of ['REFUND\n10: 15: 26 TOTAL -$14.00', 'REFUND\n10：15：26 TOTAL -$14.00']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({
+                amount: 14,
+                amountConfidence: 0.6,
+                amountDemotion: 'count',
+                direction: 'debit',
+                directionConfidence: 0.3,
+              }),
             );
         }
       });
@@ -755,10 +799,69 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
-      it('reads a four-digit code before a price with no sign as a date, the known gap', () => {
-        const result = parseReceiptOcrText('Shop\nRef 2025 1.10\nTotal 1.10');
-        expect(result.dateConfidence).toBe(0.9);
-        expect(result.date.getFullYear()).toBe(2025);
+      it('grades a four-digit number a space parts from a figure with two decimals as a doubtful date: a code and its price, or a year apart from its month and day', () => {
+        const cases: [text: string, date: number[]][] = [
+          ['Shop\nRef 2025 1.10\nTotal 1.10', [2025, 1, 10]],
+          ['Shop\nRef 2025 1,10\nTotal 1,10', [2025, 1, 10]],
+          ['店\n2026 1.15\n合計 ¥980', [2026, 1, 15]],
+        ];
+        for (const [text, date] of cases) {
+          expect(parseReceiptOcrText(text).dateConfidence).withContext(text).toBe(0.3);
+          expect(dated(text)).withContext(text).toEqual(date);
+        }
+        for (const text of ['Shop\n2026 01 15', 'Shop\n2026.1.15', 'Shop\n2026. 1.15', '店\n2026年1月15日']) {
+          expect(parseReceiptOcrText(text).dateConfidence).withContext(text).toBe(0.9);
+          expect(dated(text)).withContext(text).toEqual([2026, 1, 15]);
+        }
+      });
+
+      it('reads the date printed whole elsewhere before a four-digit code and its price, graded as doubtful, and keeps both out of the amount hunt as before', () => {
+        for (const text of [
+          'Shop\nRef 2025 1.10\nTotal $1.10\n2026-01-15',
+          'Shop\nRef 2025 1.10\nTotal $1.10\n01/15/2026',
+          'Shop\n01/15/2026\nRef 2025 1.10\nTotal $1.10',
+        ]) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(
+            jasmine.objectContaining({ amount: 1.1, amountConfidence: 0.8, dateConfidence: 0.3 }),
+          );
+          expect(dated(text)).withContext(text).toEqual([2026, 1, 15]);
+        }
+      });
+
+      it("reads the other date where one with its year apart follows a word on its line, graded as doubtful, since the one that gives way may be the receipt's own", () => {
+        const cases: [text: string, amount: number, date: number[]][] = [
+          ['店\n日付 2026 1.15\n合計 ¥980\n会員登録 2019-04-13', 980, [2019, 4, 13]],
+          ['Shop\nDate: 2025 12.20 14:32\nTotal $9.80\nReturn by 2026-01-20', 9.8, [2026, 1, 20]],
+          ['Shop\nDate 2025 12.20\nTotal $9.80\nMember since 04/13/2019', 9.8, [2019, 4, 13]],
+          ['Laden\nDatum 2026 1.15\nSumme 11,24 €\nEC-Karte (1234) 11,24 €', 11.24, [1234, 11, 24]],
+        ];
+        for (const [text, amount, date] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.8, dateConfidence: 0.3 }));
+          expect(dated(text)).withContext(text).toEqual(date);
+        }
+      });
+
+      it('reads the first date printed whole, not a run of short numbers before it, where a four-digit code and its price give way', () => {
+        const text = 'Shop\nRef 2025 1.10\nLot 5 3 24\n13.04.2019\nTotal $4.00';
+        expect(dated(text)).toEqual([2019, 4, 13]);
+      });
+
+      it('keeps a date that opens its line with its year apart, graded as doubtful, where another date is printed after it or day first, and gives way to one printed year first above it', () => {
+        for (const text of [
+          '店\n2026 1.15\n合計 ¥980\n会員登録 13.04.2019',
+          'Shop\n2026 1.15\nTotal $9.80\nMember since 2019-04-13',
+          'Shop\nMember since 04/13/2019\n 2026 1.15\nTotal $9.80',
+          'Shop\n2026 1.15\nTotal $9.80\nLot 13.01.20',
+          'Shop\n2026 1.15\nTotal $9.80\nBest before 28.02.24',
+        ]) {
+          expect(parseReceiptOcrText(text).dateConfidence).withContext(text).toBe(0.3);
+          expect(dated(text)).withContext(text).toEqual([2026, 1, 15]);
+        }
+        const code = 'Shop\nDate 2026-01-15\n2025 1.10\nTotal $1.10';
+        expect(parseReceiptOcrText(code).dateConfidence).toBe(0.9);
+        expect(dated(code)).toEqual([2026, 1, 15]);
       });
 
       it('reads a date written whole whose year OCR wrapped onto the next line', () => {
@@ -965,9 +1068,9 @@ describe('parseReceiptOcrText', () => {
         }
       });
 
-      it('reads a run that holds a whole price before its sign as a date, and loses that price, the known gap', () => {
-        expect(parseReceiptOcrText('Shop\nItem 1 $10.00\nKaffee €2,10\nSumme (2) 12,10 €')).toEqual(
-          jasmine.objectContaining({ amount: 10, amountConfidence: 0.8 }),
+      it('reads a run that holds a whole price before its sign, and no parenthesis, as a date, and loses that price, the known gap', () => {
+        expect(parseReceiptOcrText('Shop\nItem 1 $10.00\nKaffee €2,10\nSumme 2 12,10 €')).toEqual(
+          jasmine.objectContaining({ amount: 10, amountConfidence: 0.8, dateConfidence: 0.3 }),
         );
       });
 
@@ -1011,6 +1114,100 @@ describe('parseReceiptOcrText', () => {
             );
           expect(dated(text)).withContext(text).toEqual([2025, 1, 13]);
         }
+      });
+
+      it('reads a price after a count in parentheses as money and no date where every other figure is money printed after it that repeats it, or there is none', () => {
+        for (const text of [
+          'Shop\nSumme (2) 12,10 €',
+          'Shop\nSumme (2) 12.10 USD\nCard 12.10 USD',
+          '店\n合計（2）12.10 €',
+          'Shop\nSumme (2) 12,10 €\nLot 45.12.99',
+          'Shop\n14:32\nSumme (2) 12,10 €',
+        ]) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({ amount: 12.1, amountConfidence: 0.8, direction: 'debit', dateConfidence: 0 }),
+            );
+        }
+        expect(parseReceiptOcrText('Shop\n(15) 01.2026\nTotal 12,10 €').dateConfidence).toBe(0.9);
+      });
+
+      it('leaves a price after a count in parentheses to the date where a plain whole number may be the total, one of its own value too', () => {
+        expect(parseReceiptOcrText('Shop\nSumme (2) 12,00 €\nBetrag 12')).toEqual(
+          jasmine.objectContaining({ amount: 12, amountConfidence: 0.3, dateConfidence: 0.3 }),
+        );
+      });
+
+      it('reads an item over a total after a count in parentheses, and a date out of that total, where the items printed before it come to it, the known gap', () => {
+        const cases: [text: string, amount: number, grade: number][] = [
+          ['Shop\nItem 1 $10.00\nKaffee €2,10\nSumme (2) 12,10 €', 10, 0.8],
+          ['Shop\nTea 4 €\nCake 8,10 €\nSumme (2) 12,10 €', 8.1, 0.8],
+          ['Shop\nTea 4,00\nCake 8,10\nSumme (2) 12,10 €', 8.1, 0.5],
+        ];
+        for (const [text, amount, grade] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: grade, dateConfidence: 0.3 }));
+        }
+      });
+
+      it('reads the total beside a price after a count in parentheses that is a balance, a regular price, what the total and a saving or a tip come to, an item over a total with no sign, or a total paid with cash of twice as much', () => {
+        const cases: [text: string, amount: number, grade: number][] = [
+          ['Laden\nTotal 5,00 €\nSaldo (3) 11,20 €', 5, 0.8],
+          ['Laden\nSumme 10,00 €\nstatt (2) 12,10 €', 10, 0.8],
+          ['Laden\nSumme 10,00 €\nSie sparen 2,10 €\nstatt (2) 12,10 €', 10, 0.8],
+          ['Laden\nSumme 10,00 €\nTrinkgeld 2,10 €\nTisch (2) 12,10 €', 10, 0.8],
+          ['Laden\nTee 6,00 €\nKuchen 5,00 €\nSumme 11,00 €\nSaldo (3) 11,20 €', 11, 0.8],
+          ['Laden\nKaffee (2) 12,10 €\nRabatt 2,10\nSumme 10,00', 10, 0.5],
+          ['Laden\nTotal 5\nSaldo (3) 11,20 €', 5, 0.3],
+          ['Shop\nTea 10,00 €\nTotal (2) 10,00 €\nCash 20,00 €\nChange 10,00 €', 10, 0.6],
+        ];
+        for (const [text, amount, grade] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: grade, direction: 'debit' }));
+        }
+      });
+
+      it('reads the total under a round cash and its change where the total is printed again after them, a tax rate or a count in parentheses before it', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Laden\nSumme 10,00 €\nBar 50,00 €\nRückgeld 40,00 €\nBrutto (7%) 10,00 €', 10],
+          ['Laden\nSumme 5,00 €\nBar 20,00 €\nRückgeld 15,00 €\nUmsatz (7%) 5,00 €', 5],
+          ['Laden\nSumme 5,00 €\nBar 20,00 €\nRückgeld 15,00 €\nArtikel (2) 5,00 €', 5],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'tender', dateConfidence: 0.3 }),
+            );
+        }
+      });
+
+      it('reads the total off another copy, a lone item among them, and a doubtful date out of the copy after a count in parentheses', () => {
+        for (const text of [
+          'Shop\nTea 4,00 €\nCake 8,10 €\nSumme 12,10 €\nKarte (1) 12,10 €',
+          'Shop\nTea 4,00 €\nCake 8,10 €\nSumme (2) 12,10 €\nKarte 12,10 €',
+          'Shop\nTea 12,10 €\nSumme (1) 12,10 €',
+          'Shop\nTea 4,00 €\nCake 8,10 €\nSumme 12,10 €\nBrutto (7%) 12,10 €',
+        ]) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 12.1, amountConfidence: 0.8, dateConfidence: 0.3 }));
+        }
+      });
+
+      it('leaves the price of an item after a count in parentheses to the date, flagged, where a saving with no mark and the total follow it', () => {
+        expect(parseReceiptOcrText('Shop\nKaffee (2) 12,10 €\nYou saved 2,10 €\nTotal 10,00 €')).toEqual(
+          jasmine.objectContaining({ amount: 10, amountConfidence: 0.8, dateConfidence: 0.3 }),
+        );
+      });
+
+      it('reads the tax, and a date out of the total, where a tax follows a total after a count in parentheses, the known gap', () => {
+        expect(parseReceiptOcrText('Shop\nSumme (2) 12,10 €\nMwSt 1,93 €')).toEqual(
+          jasmine.objectContaining({ amount: 1.93, amountConfidence: 0.8, dateConfidence: 0.3 }),
+        );
       });
 
       it('reads a day-first date printed right after a whole-number price its sign is glued to', () => {
@@ -1243,9 +1440,67 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
-      it('reads a bare figure on a line whose only money is a labelled aside as money, the known gap', () => {
-        expect(parseReceiptOcrText('Shop\nSumme 184,73 EUR\n(IVA 5% €9,24) Points 1847')).toEqual(
-          jasmine.objectContaining({ amount: 1847, amountConfidence: 0.8 }),
+      it('reads a bare number after a tax in labelled parentheses as no money where the receipt prints money elsewhere, flagged', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Shop\nSumme 184,73 EUR\n(IVA 5% €9,24) Points 1847', 184.73],
+          ['Shop\nTotal $12.50\n(incl. tax $0.93) No. 40211', 12.5],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'count' }));
+        }
+      });
+
+      it('keeps a bare total after its tax in labelled parentheses where the figures above come to it, or no other money is printed', () => {
+        for (const text of [
+          'Shop\nTotal (incl. tax $3.68) 46',
+          'Shop\nTea $23.00\nBread $23.00\nTotal (incl. tax $3.68) 46',
+          'Shop\nTea $23.00\nBread $20.00\nTotal (+ tax $3.00) 46',
+          'Shop\nTea $23.00\nBread $20.00\nSubtotal $43.00\nTotal (+ tax $3.00) 46',
+        ]) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 46, amountConfidence: 0.8 }));
+        }
+        expect(parseReceiptOcrText('Shop\nTea $23.00\nTotal (incl. tax $3.68) 46')).toEqual(
+          jasmine.objectContaining({ amount: 23, amountConfidence: 0.6, amountDemotion: 'count' }),
+        );
+      });
+
+      it('keeps such a bare number the total where a line above or below prints it again as money, whatever its mark', () => {
+        for (const text of [
+          '店\n緑茶 ¥585\n(内税 ¥14) 合計 275\n割引 -¥310\nカード -¥275',
+          '店\n緑茶 ¥176\n送料 ¥13\n割引 -¥47\n合計 (¥129)\n(内税 ¥6) 計 129',
+        ]) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amountConfidence: 0.6, amountDemotion: 'discount', directionConfidence: 0.3 }));
+        }
+        expect(parseReceiptOcrText('返品\n緑茶 ¥1,321\n弁当 ¥813\n合計 (2,134)\n(内税 ¥107) 計 2134')).toEqual(
+          jasmine.objectContaining({ amount: 2134, amountConfidence: 0.8, direction: 'debit', directionConfidence: 0.3 }),
+        );
+        expect(parseReceiptOcrText('返品\n緑茶 ¥1,321\n合計 (2,134)\n(内税 ¥107) 計 2134')).toEqual(
+          jasmine.objectContaining({ amount: 2134, amountConfidence: 0.8, direction: 'debit', directionConfidence: 0.3 }),
+        );
+      });
+
+      it('takes a coupon off the figures above that such a bare number is held against', () => {
+        const above = 'Shop\nTea $20.00\nCake $31.00\nCoupon -$9.00';
+        expect(parseReceiptOcrText(`${above}\nTotal (incl. tax $3.11) 42`)).toEqual(
+          jasmine.objectContaining({ amount: 42, amountConfidence: 0.8 }),
+        );
+        expect(parseReceiptOcrText(`${above}\n(incl. tax $3.11) Points 60`)).toEqual(
+          jasmine.objectContaining({ amount: 31, amountConfidence: 0.6, amountDemotion: 'count' }),
+        );
+      });
+
+      it('reads a bare total whose line prints no money but a labelled aside before it as what the cash was change for, or flags what is read past it', () => {
+        expect(parseReceiptOcrText('Shop\nCash $50.00\n(IVA $3.68) Total 46\nChange $4.00')).toEqual(
+          jasmine.objectContaining({ amount: 46, amountConfidence: 0.6, amountDemotion: 'tender' }),
+        );
+        expect(parseReceiptOcrText('Shop\nTea $20.00\nTea $20.00\nTotal (IVA $3.68) 46')).toEqual(
+          jasmine.objectContaining({ amount: 20, amountConfidence: 0.6, amountDemotion: 'count' }),
         );
       });
     });
@@ -1396,6 +1651,65 @@ describe('parseReceiptOcrText', () => {
       expect('amountDemotion' in parseReceiptOcrText('Shop\n$100\n$8\n$108')).toBeFalse();
     });
 
+    it('reads the bare total after a tax in parentheses where the cash it was paid with is printed twice and the change bare, flagged', () => {
+      const cases: [text: string, amount: number][] = [
+        ['Shop\nTotal (Tax $3.68) 46\nPaid $50.00\nCash $50.00\nChange 4', 46],
+        ['Bar\nTotal (IVA 1,00 €) 11\nEfectivo 20,00 €\nEfectivo 20,00 €\nCambio 9', 11],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'tender', direction: 'debit' }));
+      }
+    });
+
+    it('reads the cash, flagged, and asks nothing about the type, where a refund prints its bare total after a tax in parentheses over cash printed twice and under a subtotal in a print a purchase shares, the known gap', () => {
+      const cases: [text: string, amount: number][] = [
+        ['REFUND\nTea $54.00\nSubtotal ( $54.00 )\nPoints $27.00\nTotal (VAT $2.16) -27\nPaid $30.00\nCash $30.00\nChange 3', 30],
+        ['REFUND\nTea ฿26.00\nSubtotal ( ฿26.00 )\nCoupon -฿13.00\nTax ฿1.04\nTotal (VAT ฿1.04) 13\nPaid ฿15.00\nCash ฿15.00\nChange 2.00', 15],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(
+            jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'discount', direction: 'debit', directionConfidence: 0 }),
+          );
+      }
+    });
+
+    it('reads the bare total after a tax in parentheses that a discount leaves of an item, a subtotal, or an item in a print a refund shares, flagged', () => {
+      for (const text of [
+        'Shop\nTea $53.00\nSubtotal $53.00\nCoupon -$7.00\nTotal (Tax $3.68) 46',
+        'Shop\nTea $20.00\nCake $33.00\nSubtotal $53.00\nCoupon -$7.00\nTotal (Tax $3.68) 46',
+        'Shop\nTea ( $53.00 )\nCoupon -$7.00\nTotal (Tax $3.68) 46',
+        'ร้าน\nกาแฟ-฿53.00\nส่วนลด -฿7.00\nรวม (ภาษี ฿3.68) 46',
+      ]) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount: 46, amountConfidence: 0.6, amountDemotion: 'discount', direction: 'debit' }));
+      }
+    });
+
+    it('reads the bare total before its tax in parentheses, or after a count there whose line prints a sign, over a smaller item', () => {
+      for (const text of ['Shop\nTea $20.00\nTotal 46 (Tax $3.68)', 'Shop\nTea $42.32\n(2 pcs, Tax $3.68) 46']) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount: 46, amountConfidence: 0.8, direction: 'debit', directionConfidence: 0 }));
+      }
+    });
+
+    it('reads the total an item repeats, sure, where a count of the items and a number after the total come to it', () => {
+      expect(parseReceiptOcrText('Shop\nTea (2) $10.00\nTotal $10.00\nDeposit (8) $1.00')).toEqual(
+        jasmine.objectContaining({ amount: 10, amountConfidence: 0.8 }),
+      );
+    });
+
+    it('counts no regular price in parentheses among the items a discount is taken from', () => {
+      expect(parseReceiptOcrText('Shop\nTea (was $5.00) $4.00\nCake $8.00\nCoupon -$5.00\nTotal $7.00')).toEqual(
+        jasmine.objectContaining({ amount: 7, amountConfidence: 0.6, amountDemotion: 'discount', direction: 'debit' }),
+      );
+    });
+
     it('names the first rule that moved the reading: an aside, then a count, then the cash tendered, then a discount, then a missing mark', () => {
       const cases: [text: string, amount: number, amountDemotion: string][] = [
         ['Shop\nItem $3.00\nCoupon -$1.00\nTotal $2.00', 2, 'discount'],
@@ -1437,6 +1751,18 @@ describe('parseReceiptOcrText', () => {
               directionConfidence: 0.3,
             }),
           );
+      }
+    });
+
+    it('reads the total beside a regular price or a balance in parentheses that a dash joins to its word, in Thai, Hebrew, Devanagari and Arabic, flagged', () => {
+      const cases: [text: string, amount: number][] = [
+        ['ร้าน\nกาแฟ (ปกติ-฿150.00) ฿120.00\nรวม ฿120.00', 120],
+        ['חנות\nסה"כ ₪120.00\n(יתרה-₪850.00)', 120],
+        ['दुकान\nचाय ₹120.00 (एमआरपी-₹150.00)\nकुल ₹120.00', 120],
+        ['متجر\nشاي (السعر-$150.00) $120.00\nالمجموع $120.00', 120],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(graded(amount, 0.6, 'debit', 0.3));
       }
     });
 
@@ -1511,9 +1837,34 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('Shop\nJacket $5.00\nTotal (US$12.50)')).toEqual(
           graded(12.5, 0.8, 'credit', 0.5),
         );
-        expect(
-          parseReceiptOcrText('Shop\nJacket 59.99 USD\nTax 4.80 USD\nTotal (USD 64.79)'),
-        ).toEqual(graded(64.79, 0.8, 'debit', 0));
+      });
+
+      it("asks about the type of a purchase whose own total stands in parentheses with the receipt's code or with a space inside, which a refund prints the same", () => {
+        const cases: [text: string, amount: number][] = [
+          ['Shop\nJacket 59.99 USD\nTax 4.80 USD\nTotal (USD 64.79)', 64.79],
+          ['Laden\nSumme (16,04 EUR)', 16.04],
+          ['Shop\nTotal ( $16.04 )', 16.04],
+          ['店\n合計 （ ¥1,280 ）', 1280],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(graded(amount, 0.8, 'debit', 0.3));
+        }
+      });
+
+      it('grades a second currency in parentheses under a total whose own mark is no sign, and asks about the type', () => {
+        for (const text of ['Sklep\nSuma 68,50 zł\n(16,04 EUR)', 'Butik\nTotal 185,00 kr\nBeløp (16,04 EUR)']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({
+                amount: 16.04,
+                amountConfidence: 0.6,
+                amountDemotion: 'unmarked',
+                direction: 'debit',
+                directionConfidence: 0.3,
+              }),
+            );
+        }
       });
 
       it('reads a figure printed negative inside labelled parentheses as the total, never an aside', () => {
@@ -1659,6 +2010,96 @@ describe('parseReceiptOcrText', () => {
       expect(parseReceiptOcrText('Shop\n합계-5,900')).toEqual(reading(5900, 'credit', 0.5));
     });
 
+    it('reads a minus glued to a Thai, Devanagari, Hebrew or Arabic label as a mark that asks about the type', () => {
+      for (const text of [
+        'คืนเงิน\nรวม-฿500.00',
+        'คืนเงิน\nรวม-500.00',
+        'คืนเงิน\nรวม-500 ฿',
+        'คืนเงิน\nรวมทั้งสิ้น-฿500.00',
+        'वापसी\nकुल-₹500.00',
+        'वापसी\nकुल राशि-₹500.00',
+        'זיכוי\nסה"כ-₪500.00',
+        'استرداد\nالإجمالي-$500.00',
+      ]) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(500, 'debit', 0.3));
+      }
+    });
+
+    it('reads the total under a cash that an invisible direction mark parts from the minus of its change, in Hebrew and in Arabic, flagged', () => {
+      const cases: [text: string, amount: number][] = [
+        ['מכולת\nקפה ₪45.00\nסה"כ ₪45.00\nמזומן ₪50.00\nעודף \u200F-5.00', 45],
+        ['متجر\nالمجموع $108.36\nنقد $110.00\nالباقي \u200E-1.64', 108.36],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'tender', direction: 'debit' }));
+      }
+    });
+
+    it('reads no refund past the invisible marks that set the direction of a right-to-left text, the known gap, and asks past the one of the Arabic script', () => {
+      for (const line of [
+        'סה"כ\u200F-₪500.00',
+        'סה"כ-\u200E₪500.00',
+        'סה"כ-₪\u200F500.00',
+        'סה"כ \u200E-₪500.00',
+        '\u2067סה"כ\u2069-₪500.00',
+      ]) {
+        expect(parseReceiptOcrText(`זיכוי\n${line}`)).withContext(JSON.stringify(line)).toEqual(reading(500, 'debit', 0));
+      }
+      expect(parseReceiptOcrText('استرداد\nالمجموع\u061C-$500.00')).toEqual(reading(500, 'debit', 0.3));
+    });
+
+    it('reads no mark from a Hebrew maqaf in place of the minus, or a minus after an Arabic vowel mark, the known gap', () => {
+      expect(parseReceiptOcrText('זיכוי\nסה"כ\u05BE₪500.00')).toEqual(reading(500, 'debit', 0));
+      expect(parseReceiptOcrText('استرداد\nالمجموع\u064F-$500.00')).toEqual(reading(500, 'debit', 0));
+    });
+
+    it('takes a discount printed with a minus glued to a Thai label off the total it leaves', () => {
+      expect(parseReceiptOcrText('ร้าน\nกาแฟ ฿100.00\nส่วนลด-฿20.00\nรวม ฿80.00')).toEqual(
+        jasmine.objectContaining({ amount: 80, amountConfidence: 0.6, direction: 'debit', directionConfidence: 0 }),
+      );
+    });
+
+    it('reads the total a discount leaves where the total or the item stands in a print a purchase and a refund share, flagged', () => {
+      const cases: [text: string, amount: number, directionConfidence: number][] = [
+        ['ร้าน\nกาแฟ ฿67.00\nส่วนลด -฿9.00\nรวม-฿58.00', 58, 0.3],
+        ['Shop\nTea 18.00 EUR\nCoupon -2.00 EUR\nTotal (16.00 EUR)', 16, 0.3],
+        ['Shop\nTea $18.00\nCoupon -$2.00\nTotal ( $16.00 )', 16, 0.3],
+        ['Shop\nTea $3.10\nCake $15.20\nCoupon -$6.00\nTotal ( $12.30 )', 12.3, 0.3],
+        ['Shop\nCake ( $2.00 )\nTea $18.00\nCoupon -$3.00\nTotal $17.00', 17, 0],
+        ['ร้าน\nกาแฟ-฿67.00\nส่วนลด -฿9.00\nรวม ฿58.00', 58, 0],
+        ['REFUND\nTea 33.00 EUR\nCake 0.95 EUR\nCoupon -8.48 EUR\nTotal (25.47 EUR)\nVISA -25.47 EUR', 25.47, 0.3],
+      ];
+      for (const [text, amount, directionConfidence] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(
+            jasmine.objectContaining({
+              amount,
+              amountConfidence: 0.6,
+              amountDemotion: 'discount',
+              direction: 'debit',
+              directionConfidence,
+            }),
+          );
+      }
+    });
+
+    it('moves the reading off an item a dash joins to its price as off one printed plain, to a bare total or to what a joined discount leaves', () => {
+      expect(parseReceiptOcrText('ร้าน\nกาแฟ-฿45.00\nเค้ก ฿5.00\nรวม 50.00')).toEqual(
+        jasmine.objectContaining({ amount: 50, amountConfidence: 0.6, amountDemotion: 'unmarked', directionConfidence: 0 }),
+      );
+      expect(parseReceiptOcrText('ร้าน\nกาแฟ-฿45.00\nส่วนลด-฿5.00\nรวม ฿40.00')).toEqual(
+        jasmine.objectContaining({ amount: 40, amountConfidence: 0.6, amountDemotion: 'discount', directionConfidence: 0 }),
+      );
+    });
+
+    it('asks about the type where a dash joins an item to a price its total repeats, in Thai as in Han', () => {
+      expect(parseReceiptOcrText('ร้าน\nกาแฟ-฿45.00\nรวม ฿45.00')).toEqual(reading(45, 'debit', 0.3));
+      expect(parseReceiptOcrText('店\n緑茶-¥480\n合計 ¥480')).toEqual(reading(480, 'debit', 0.3));
+    });
+
     it('reads a minus inside an opening parenthesis as a credit', () => {
       expect(parseReceiptOcrText('Shop\n(-12.50)')).toEqual(reading(12.5, 'credit', 0.5));
       expect(parseReceiptOcrText('Shop\n(-$12.50)')).toEqual(reading(12.5, 'credit', 0.5));
@@ -1716,6 +2157,273 @@ describe('parseReceiptOcrText', () => {
           .withContext(`${line}: grouped with a narrow or a no-break space, the figure is whole`)
           .toEqual(reading(1234.56, 'credit', 0.5));
       }
+    });
+
+    it("reads parentheses around a figure and the receipt's own currency code as a mark that asks about the type", () => {
+      for (const text of [
+        'REFUND\nTotal (16.04 EUR)',
+        'REFUND\nTotal (EUR 16.04)',
+        'REFUND\nTotal (16.04EUR)',
+        'REFUND\nTotal （16.04 EUR）',
+        'REFUND\nMilk 7.02 EUR\nBread 9.02 EUR\n(16.04 EUR)',
+        'REFUND\nTotal ($16.04 USD)',
+      ]) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(16.04, 'debit', 0.3));
+      }
+      expect(parseReceiptOcrText('返品\n合計 (1280 JPY)')).toEqual(reading(1280, 'debit', 0.3));
+    });
+
+    it("reads parentheses around a figure and the receipt's own currency code with a space inside them as the same mark", () => {
+      for (const line of [
+        'Total ( 16.04 EUR )',
+        'Total ( 16.04 EUR)',
+        'Total (16.04 EUR )',
+        'Total ( EUR 16.04 )',
+        'Total （ 16.04 EUR ）',
+      ]) {
+        expect(parseReceiptOcrText(`REFUND\n${line}`)).withContext(line).toEqual(reading(16.04, 'debit', 0.3));
+      }
+      expect(parseReceiptOcrText('Laden\nJacke 59,99 EUR\nRabatt ( 10,00 EUR )\nSumme 49,99 EUR')).toEqual(
+        jasmine.objectContaining({ amount: 49.99, amountConfidence: 0.6, amountDemotion: 'discount', directionConfidence: 0 }),
+      );
+    });
+
+    it("keeps a purchase a purchase beside another currency's code in parentheses, or a word that is no code", () => {
+      expect(parseReceiptOcrText('Laden\nSumme 16,04 EUR (17.50 USD)')).toEqual(
+        jasmine.objectContaining({ amount: 16.04, direction: 'debit', directionConfidence: 0.3 }),
+      );
+      expect(parseReceiptOcrText('Shop\nTotal $16.04 (REG 18.00)')).toEqual(
+        jasmine.objectContaining({ amount: 16.04, direction: 'debit', directionConfidence: 0.3 }),
+      );
+    });
+
+    it("asks about the type of a purchase whose card line repeats its total in parentheses with the receipt's code", () => {
+      expect(parseReceiptOcrText('Laden\nSumme 16,04 EUR\nKarte (16,04 EUR)')).toEqual(reading(16.04, 'debit', 0.3));
+    });
+
+    it('reads accounting parentheses with a space against either of them as a mark that asks about the type where a sign is inside', () => {
+      for (const line of [
+        'Total ( 16,04 € )',
+        'Total (16,04 € )',
+        'Total ( 16,04 €)',
+        'Total ( $16.04 )',
+        'Total ( $ 16.04 )',
+        'Total (US$16.04 )',
+        'Total （ 16.04€ ）',
+        'Total (\u00A0€16,04\u00A0)',
+      ]) {
+        expect(parseReceiptOcrText(`REFUND\n${line}`)).withContext(line).toEqual(reading(16.04, 'debit', 0.3));
+      }
+    });
+
+    it('reads no credit from a figure set apart by spaces in parentheses with no sign inside', () => {
+      expect(parseReceiptOcrText('Shop\nTotal ( 16.04 )')).toEqual(reading(16.04, 'debit', 0));
+      expect(parseReceiptOcrText('Shop\nMilk ( 2 ) $16.04')).toEqual(reading(16.04, 'debit', 0));
+    });
+
+    it('reads a figure grouped with plain spaces whole, as a credit, where accounting parentheses hold it and no other money is printed', () => {
+      for (const line of [
+        'Total (1 234,56 €)',
+        'Total (€1 234,56)',
+        'Total (1 234,56)',
+      ]) {
+        expect(parseReceiptOcrText(`REFUND\n${line}`)).withContext(line).toEqual(reading(1234.56, 'credit', 0.5));
+      }
+      for (const line of ['Total (1 234,56 EUR)', 'Total ( 1 234,56 € )']) {
+        expect(parseReceiptOcrText(`REFUND\n${line}`)).withContext(line).toEqual(reading(1234.56, 'debit', 0.3));
+      }
+      expect(parseReceiptOcrText('Storno\nSumme (12 345 678 ₩)')).toEqual(reading(12345678, 'credit', 0.5));
+      expect(parseReceiptOcrText('Storno\nSumme (1 234,56 €)\nVISA (1 234,56 €)')).toEqual(reading(1234.56, 'credit', 0.5));
+      expect(parseReceiptOcrText('Storno\nSumme (1 234,56 €)\nBon 4711')).toEqual(reading(1234.56, 'credit', 0.5));
+    });
+
+    it('keeps a count and a price of three digits apart where only a space parts them in parentheses and the total is smaller', () => {
+      expect(parseReceiptOcrText('Shop\nTea (2 150,00 €) 300,00 €\nTotal 300,00 €')).toEqual(reading(300, 'debit', 0));
+      expect(parseReceiptOcrText('Shop\nTea (2 150,00 €)\nTotal 300,00 €')).toEqual(reading(300, 'debit', 0));
+      expect(parseReceiptOcrText('Shop\nTea (2 150,00 €) 300,00 €\nPen 20,00 €\nTotal 320,00 €')).toEqual(
+        reading(320, 'debit', 0),
+      );
+    });
+
+    it("keeps a count and a price of three digits apart where the receipt prints its other money with no mark, the item's line or a dearer one", () => {
+      expect(parseReceiptOcrText('Shop\nTea (2 150,00 €)\nTotal 300,00')).toEqual(
+        jasmine.objectContaining({ amount: 150, amountConfidence: 0.6, amountDemotion: 'unmarked', direction: 'debit' }),
+      );
+      expect(parseReceiptOcrText('Shop\nRice (2 892 KRW) 1,784\nCake 9,200\nTotal 10,984')).toEqual(
+        jasmine.objectContaining({ amount: 10984, amountConfidence: 0.6, amountDemotion: 'unmarked', direction: 'debit' }),
+      );
+    });
+
+    it('reads an item, or the last groups, in place of a refund total grouped with plain spaces that the items printed before it come to, the known gap', () => {
+      expect(parseReceiptOcrText('REFUND\nMilk 1.200,00 €\nBread 34,56 €\nTotal (1 234,56 €)')).toEqual(
+        reading(1200, 'debit', 0),
+      );
+      expect(parseReceiptOcrText('REFUND\nMilk -1.200,00 €\nBread -34,56 €\nTotal (1 234,56 €)')).toEqual(
+        reading(1200, 'credit', 0.5),
+      );
+      expect(parseReceiptOcrText('REFUND\nMilk (1 000,00 €)\nBread (234,56 €)\nTotal (1 234,56 €)')).toEqual(
+        reading(234.56, 'debit', 0.3),
+      );
+      expect(parseReceiptOcrText('REFUND\nMilk 1.200,00\nBread 34,56\nTotal (1 234,56 EUR)')).toEqual(
+        jasmine.objectContaining({ amount: 234.56, amountConfidence: 0.6, amountDemotion: 'unmarked', direction: 'debit' }),
+      );
+    });
+
+    it('reads the total beside a larger figure grouped with plain spaces in parentheses: a balance, a regular price, another currency, or a count and its price', () => {
+      const cases: [text: string, amount: number, grade: number][] = [
+        ['Shop\nTea 600,00 €\nCake 500,00 €\nTotal 1.100,00 €\nBalance (2 050,00 €)', 1100, 0.8],
+        ['Shop\nPen 1.200,00 €\nTotal 1.200,00 €\nBalance (2 400,00 €)', 1200, 0.8],
+        ['Laden\nSumme 99,00 €\nGuthaben (1 050,00 €)', 99, 0.8],
+        ['Laden\nStatt (1 100,00 €)\nSumme 990,00 €', 990, 0.8],
+        ['Laden\nJacke (1 500,00 €) 1.200,00 €\nSumme 1.200,00 €', 1200, 0.8],
+        ['Shop\nTotal 250,00 € (10 200 ₴)', 250, 0.8],
+        ['Laden\nWein (6 250 €) 250 €\nSumme 250 €', 250, 0.8],
+        ['Shop\nTickets (3 150.00) 450.00\nTotal 450.00', 450, 0.5],
+        ['Laden\nTisch 600,00 €\nStuhl 450,00 €\nRegulär (1 050,00 €)\nSumme 990,00 €', 990, 0.8],
+        ['Laden\nTisch 600,00 €\nStuhl 450,00 €\nRegulär (1 050,00 €) 990,00 €', 990, 0.8],
+        ['Boutique\nVeste 700,00 €\nRobe 500,00 €\nPrix normal (1 200,00 €)\nTotal 960,00 €', 960, 0.8],
+        ['Laden\nSumme 900,00 €\nErsparnis 150,00 €\nRegulär (1 050,00 €)', 900, 0.8],
+        ['Laden\nSumme 900 €\nRegulär (1 050 €)', 900, 0.8],
+        ['Boutique\nTotal 990,00 €\nVous économisez 110,00 €\nPrix normal (1 100,00 €)', 990, 0.8],
+        ['Laden\nRechnung 900,00 €\nOffen alt 150,00 €\nOffen neu (1 050,00 €)', 900, 0.8],
+        ['Sklep\nSuma 900,00 PLN\nOszczędzasz 150,00 PLN\nCena regularna (1 050,00 PLN)', 900, 0.8],
+      ];
+      for (const [text, amount, grade] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount, amountConfidence: grade, direction: 'debit', directionConfidence: 0 }));
+      }
+    });
+
+    it('reads the total beside a larger figure grouped with plain spaces in parentheses where the total stands in a print a refund shares, and asks about its type', () => {
+      for (const text of [
+        'Laden\nSumme (500,00 EUR)\nGuthaben (2 050,00 €)',
+        'Laden\nStatt (2 050,00 €)\nSumme ( 500,00 € )',
+      ]) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(500, 'debit', 0.3));
+      }
+    });
+
+    it('keeps two numbers in parentheses apart where a larger figure with no mark is printed, which one figure would outrank by its mark alone', () => {
+      expect(parseReceiptOcrText('Shop\nTotal 950,00 €\nPoints 3,261\nBalance (1 922,00 €)')).toEqual(
+        jasmine.objectContaining({ amount: 950, amountConfidence: 0.6, amountDemotion: 'unmarked', direction: 'debit' }),
+      );
+      expect(parseReceiptOcrText('Shop\nTea (2 150 KRW) 300\nCake 9,200\nTotal 9,500').amountConfidence).toBe(0.6);
+    });
+
+    it('takes no labelled aside for proof that a smaller figure grouped with plain spaces in parentheses is one: the total is read, flagged', () => {
+      for (const text of [
+        'Shop\nTea (Reg 3.000,00 €) 1.500,00 €\nTotal 1.500,00 €\nBalance (2 189,45 €)',
+        'Shop\nTea (Reg\n3.000,00 €) 1.500,00 €\nTotal 1.500,00 €\nBalance (2 189,45 €)',
+      ]) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(
+            jasmine.objectContaining({ amount: 1500, amountConfidence: 0.6, amountDemotion: 'aside', direction: 'debit' }),
+          );
+      }
+    });
+
+    it('reads a count of one and its price of three digits apart in parentheses where the card line prints that price negative, and asks about the type', () => {
+      expect(parseReceiptOcrText('Laden\nHotel (1 250,00 €)\nVISA -250,00 €')).toEqual(reading(250, 'debit', 0.3));
+      expect(parseReceiptOcrText('REFUND\nTotal (1 250,00 €)\nVISA -1.250,00 €')).toEqual(reading(1250, 'credit', 0.5));
+    });
+
+    it('reads a refund total printed negative over a larger balance grouped with plain spaces in parentheses, as a credit', () => {
+      for (const text of [
+        'Storno\nSumme -150,00 €\nGuthaben (1 050,00 €)',
+        'Refund\nTotal (€150.00)\nBalance (€1 050.00)',
+        '店\n合計 ▲¥600\n残高 (¥1 500)',
+      ]) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(
+          reading(text.startsWith('店') ? 600 : 150, 'credit', 0.5),
+        );
+      }
+    });
+
+    it('reads a bare total beside a count and a unit price of three digits in parentheses where the total is that price or the count times it', () => {
+      const cases: [text: string, amount: number][] = [
+        ['Shop\nLatte (1 118 KRW) 118\nTotal 118', 118],
+        ['店\n緑茶 (1 150 JPY) 150\n合計 150', 150],
+        ['카페\n라떼 (1 500 KRW)\n합계 500', 500],
+        ['Hotel\nZimmer (1 250.00 CHF)\nTotal 250.-', 250],
+        ['Laden\nHotel (1 250 €)\nSumme 250', 250],
+        ['Shop\nLatte (2 118 KRW)\nTotal 118', 118],
+        ['Shop\nTea (1 741.00 USD)\nLimit (1 482.00 USD)\nTotal 741', 741],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(amount, 'debit', 0));
+      }
+      for (const [text, amount] of [
+        ['Shop\nLatte (6 118 KRW) 708\nTotal 708', 118],
+        ['Shop\nTea (2 150 JPY) 300\nTotal 300', 150],
+      ] as const) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'count', direction: 'debit' }));
+      }
+    });
+
+    it('takes a count of one and a price of three digits in parentheses for two numbers under a dearer item, and reads the total a discount leaves of both', () => {
+      for (const text of [
+        'Shop\nCake 1.891,44 €\nTea (1 410,00 €)\nCoupon -575,36 €\nTotal 1.726,08 €',
+        'Shop\nTea (1 410,00 €)\nCake 1.891,44 €\nCoupon -575,36 €\nTotal 1.726,08 €',
+      ]) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(jasmine.objectContaining({ amount: 1726.08, amountConfidence: 0.6, amountDemotion: 'discount', direction: 'debit' }));
+      }
+    });
+
+    it('reads a bare total printed negative beside a larger figure grouped with plain spaces in parentheses on its line, a balance or another currency', () => {
+      expect(parseReceiptOcrText('REFUND\nTotal -2390 (3 585 KRW)')).toEqual(reading(2390, 'credit', 0.5));
+      expect(parseReceiptOcrText('Storno\nSumme -950 Guthaben (1 050,00 €)')).toEqual(reading(950, 'credit', 0.5));
+    });
+
+    it('reads one of two equal items over a refund total grouped with plain spaces, which an item and its total look the same as, the known gap', () => {
+      expect(parseReceiptOcrText('REFUND\nTea 600,00 €\nTea 600,00 €\nTotal (1 200,00 €)')).toEqual(
+        reading(600, 'debit', 0),
+      );
+    });
+
+    it('reads the last groups of a refund total grouped with plain spaces where the items above it come to less, the known gap', () => {
+      expect(parseReceiptOcrText('REFUND\nMilk 34,56 €\nTotal (1 234,56 €)')).toEqual(reading(234.56, 'debit', 0));
+    });
+
+    it('reads the tax, the unit price or an item over a refund total grouped with plain spaces that prints its tax or its count beside it, the known gap', () => {
+      const cases: [text: string, amount: number][] = [
+        ['Storno\nSumme (1 190,00 €)\nMwSt 190,00 €', 190],
+        ['Avoir\nTVA 20% 200,00 €\nTotal TTC (1 200,00 €)', 200],
+        ['Storno\n2 x 617,28 €\nSumme (1 234,56 €)', 617.28],
+        ['Storno\nMilch 1.200,00 €\nBrot 34,56 €\nSumme (1 234,56 €)\nMwSt 80,00 €', 1200],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(amount, 'debit', 0));
+      }
+    });
+
+    it('reads the dearest item over a regular price grouped with plain spaces that the items come to where the smaller total is a bare whole number, the known gap', () => {
+      expect(
+        parseReceiptOcrText('Laden\nTee 700,00 €\nKuchen 500,00 €\nRegulär (1 200,00 €)\nSumme 960'),
+      ).toEqual(reading(700, 'debit', 0));
+    });
+
+    it('reads a count of one and its price of three digits as one figure, a credit, where nothing else is printed, the cost of the refund total that prints alike', () => {
+      expect(parseReceiptOcrText('Laden\nHotel (1 250,00 €)')).toEqual(reading(1250, 'credit', 0.5));
+    });
+
+    it('reads the item over a discount grouped with plain spaces in accounting parentheses, which a count of one and an item under a dearer one print alike, the known gap', () => {
+      expect(
+        parseReceiptOcrText('Laden\nJacke 2.500,00 €\nRabatt (1 000,00 €)\nSumme 1.500,00 €'),
+      ).toEqual(reading(2500, 'debit', 0));
+    });
+
+    it('keeps digits and spaces apart in parentheses that hold a mark, a word, or neither a sign nor cents', () => {
+      expect(parseReceiptOcrText('Shop\nTea (2 x 150,00) 300,00 €\nTotal 300,00 €')).toEqual(reading(300, 'debit', 0));
+      expect(parseReceiptOcrText('Shop\nWater (1 500 ml) $3.00\nTotal $3.00')).toEqual(
+        jasmine.objectContaining({ amount: 3, direction: 'debit' }),
+      );
+      expect(parseReceiptOcrText('Shop\nTotal 9\nPoints (2 500)')).toEqual(reading(500, 'debit', 0));
     });
 
     it('reads a euro refund slip whose total alone stands in spaced accounting parentheses as a credit', () => {
@@ -1831,6 +2539,64 @@ describe('parseReceiptOcrText', () => {
       );
     });
 
+    it("asks about the type where the cash-tendered rule reads an item in place of a refund's round total, the amount still wrong and flagged", () => {
+      const cases: [text: string, amount: number][] = [
+        ['REFUND\nLatte ¥3,183\nBento ¥4,887\n(Refund -¥8,070)', 4887],
+        ['REFUND\nTea -¥3,587\nLatte ¥4,638\n(¥8,225)', 4638],
+        ['REFUND\nTea $7.20\nLatte $12.80\nTotal -$20.00', 12.8],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(
+            jasmine.objectContaining({
+              amount,
+              amountConfidence: 0.6,
+              amountDemotion: 'tender',
+              direction: 'debit',
+              directionConfidence: 0.3,
+            }),
+          );
+      }
+    });
+
+    it('asks about the type of a purchase whose cash is printed negative, the cost', () => {
+      expect(parseReceiptOcrText('Shop\nTotal $43.10\nCash -$50.00\nChange $6.90')).toEqual(
+        reading(43.1, 'debit', 0.3),
+      );
+      expect(parseReceiptOcrText('Shop\nTotal $43.10\nCash $50.00\nChange -$6.90')).toEqual(
+        reading(43.1, 'debit', 0),
+      );
+    });
+
+    it('reads the total before a round cash printed negative and its change after it, the total round or not, and asks about the type', () => {
+      const cases: [text: string, amount: number][] = [
+        ['Shop\nTotal $5.00\nCash -$20.00\nChange $15.00', 5],
+        ['Shop\nTotal $4.00\nCash ($20.00)\nChange $16.00', 4],
+        ['Laden\nSumme 5,00 EUR\nBar (20,00 EUR)\nRückgeld 15,00 EUR', 5],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(
+            jasmine.objectContaining({
+              amount,
+              amountConfidence: 0.6,
+              amountDemotion: 'tender',
+              direction: 'debit',
+              directionConfidence: 0.3,
+            }),
+          );
+      }
+      expect(parseReceiptOcrText('REFUND\nTotal -$20.00\nVISA -$20.00')).toEqual(reading(20, 'credit', 0.5));
+    });
+
+    it('reads an item in place of a round refund total printed between two items that come to it, graded and asked about, the cost', () => {
+      expect(parseReceiptOcrText('REFUND\nTea $5.00\nTotal -$20.00\nCake $15.00')).toEqual(
+        jasmine.objectContaining({ amount: 5, amountConfidence: 0.6, direction: 'debit', directionConfidence: 0.3 }),
+      );
+    });
+
     it('reads the refund slip as the device returns it, and its tender line as a twin', () => {
       const slip =
         'HARBOUR SUPPLIES\n2026-09-28 14:32\nREFUND\nMooring rope 10m -$12.99\nSubtotal -$12.99\n' +
@@ -1844,6 +2610,13 @@ describe('parseReceiptOcrText', () => {
         }),
       );
       expect(parseReceiptOcrText(`${slip}\nVISA $14.03`)).toEqual(reading(14.03, 'debit', 0.3));
+    });
+
+    it('reads the dollar refund slips as the device returns them, their labels first and their price column after, as with each price beside its label', () => {
+      const labels = 'HARBOUR SUPPLIES\n2026-09-28 14:32\nREFUND\nMooring rope 10m\nSubtotal\nTax 8%\nTOTAL\nReturned to card ending 4242';
+      const column = '-$12.99\n-$12.99\n-$1.04\n-$14.03';
+      expect(parseReceiptOcrText(`${labels}\n${column}`)).toEqual(reading(14.03, 'credit', 0.5));
+      expect(parseReceiptOcrText(`${labels}\nVISA $14.03\n${column}`)).toEqual(reading(14.03, 'debit', 0.3));
     });
 
     it('reads no credit when no amount was found', () => {
@@ -1918,6 +2691,101 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
+      it('reads the total of the Japanese receipt as the device returns it, its price column after its labels and each yen sign of that column a middle dot, graded under the bar', () => {
+        const text = [
+          'セブン-イレブン',
+          '渋谷道玄坂二丁目店',
+          '東京都渋谷区道玄坂2-10-12',
+          'TEL 03-3461-8901',
+          '2026年8月14日（金）19:42',
+          'おにぎり鮭',
+          '緑茶 500ml',
+          '肉まん',
+          '小計',
+          '消費税（8%）',
+          '合計',
+          '現金 ¥1,000',
+          'お釣り ¥462',
+          '登録番号 T7011001049267',
+          '·168',
+          '·151',
+          '·180',
+          '·499',
+          '·39',
+          '·538',
+        ].join('\n');
+        expect(parseReceiptOcrText(text)).toEqual(
+          jasmine.objectContaining({
+            amount: 538,
+            amountConfidence: 0.6,
+            amountDemotion: 'tender',
+            currency: 'JPY',
+            direction: 'debit',
+            directionConfidence: 0,
+            dateConfidence: 0.9,
+          }),
+        );
+      });
+
+      it('takes a middle dot before a figure for a currency sign only where the cash less the change, printed after it, unmarked and in no label, is the largest figure one leads', () => {
+        const cases: [text: string, amount: number][] = [
+          ['店\n現金 ¥1,000\nお釣り ¥462\n·499\n·39', 1000],
+          ['店\n現金 ¥1,000\nお釣り ¥462\n·538\n·740', 1000],
+          ['店\n現金 ¥1,000\nお釣り ¥462\n··538', 1000],
+          ['店\n現金 ¥1,000\nお釣り ¥462\n· 538', 1000],
+          ['Shop\nTea $20.00\nTotal $20.00\nTax $8.00\n·12\n·3', 20],
+          ['店\n内税 ¥72\n·908\n合計 ¥980', 980],
+          ['店\n現金 ¥1,000\n割引 -¥462\n·538', 1000],
+          ['店\n現金 ¥1,000\n(内税 ¥462)\n·538', 1000],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.8 }));
+        }
+      });
+
+      it('reads one bulleted number of a warranty or a ride card as the total the same way, the cost', () => {
+        for (const text of [
+          'Shop\nTotal $20.00\nShipping $8.00\n·12 months warranty',
+          'Shop\nGift card $20.00\nBalance $8.00\n·12 rides left',
+        ]) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 12, amountConfidence: 0.6, amountDemotion: 'tender' }));
+        }
+      });
+
+      it('keeps two numbers apart that an invisible direction mark alone parts', () => {
+        expect(parseReceiptOcrText('קפה 12.00\u200E3\nסה"כ 36.00')).toEqual(
+          jasmine.objectContaining({ amount: 36, amountConfidence: 0.5 }),
+        );
+      });
+
+      it('reads a register number over a round total that it and the store number under it come to, a refund or a purchase, graded under the bar, the cost', () => {
+        expect(parseReceiptOcrText('REFUND\nReg 4\nTotal -$20.00\nStore 16')).toEqual(
+          jasmine.objectContaining({ amount: 4, amountConfidence: 0.6, amountDemotion: 'tender', directionConfidence: 0.3 }),
+        );
+        expect(parseReceiptOcrText('Shop\nItems 3\nTotal $5.00\nStamps 2')).toEqual(
+          jasmine.objectContaining({ amount: 3, amountConfidence: 0.6, amountDemotion: 'tender', directionConfidence: 0 }),
+        );
+      });
+
+      it('reads the points left under a taxed total that a redemption and the tax come to, and a tip over a bare total whose items are not printed, graded under the bar, the cost', () => {
+        expect(
+          parseReceiptOcrText('Shop\nTax $1.00\nTotal $21.00\nPoints -$2.00\nPoints left $20.00'),
+        ).toEqual(jasmine.objectContaining({ amount: 20, amountConfidence: 0.6, amountDemotion: 'discount' }));
+        expect(parseReceiptOcrText('Shop\nTip $4.00\nTotal (Tax $3.68) 46')).toEqual(
+          jasmine.objectContaining({ amount: 4, amountConfidence: 0.6, amountDemotion: 'count' }),
+        );
+      });
+
+      it('reads a bulleted number as the total where it and a figure printed after a round total come to it, graded under the bar, the cost', () => {
+        expect(parseReceiptOcrText('Shop\nTotal $20.00\nTax $8.00\n·12\n·3')).toEqual(
+          jasmine.objectContaining({ amount: 12, amountConfidence: 0.6, amountDemotion: 'tender' }),
+        );
+      });
+
       it("reads a size on a priced line as a copy of a refund's total, the known gap", () => {
         expect(parseReceiptOcrText('Shop\nMooring rope 10m -$10.00\nTOTAL -$10.00')).toEqual(
           reading(10, 'debit', 0.3),
@@ -1929,6 +2797,21 @@ describe('parseReceiptOcrText', () => {
           reading(480, 'debit', 0.3),
         );
         expect(parseReceiptOcrText('Shop\nTOTAL 14 Card -$14')).toEqual(reading(14, 'debit', 0.3));
+      });
+
+      it('asks about the type of a total in a print a purchase shares whose card line prints it negative, a purchase and a refund alike', () => {
+        for (const text of [
+          'Shop\nTotal (USD 64.79)\nVISA -64.79 USD',
+          'Shop\nTotal ( $64.79 )\nCard -$64.79',
+          'Laden\nSumme (64,79 EUR)\nEC-Karte -64,79 EUR',
+          'ร้าน\nรวม-฿64.79\nบัตร -฿64.79',
+          'חנות\nסה"כ-₪64.79\nכרטיס -₪64.79',
+          'दुकान\nकुल-₹64.79\nकार्ड -₹64.79',
+          'متجر\nالمجموع-$64.79\nبطاقة -$64.79',
+          'REFUND\nTotal (64.79 USD)\nVISA -64.79 USD',
+        ]) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(64.79, 'debit', 0.3));
+        }
       });
 
       it("keeps a purchase twinned when a count of its total's value shares a line with money", () => {
@@ -1985,16 +2868,12 @@ describe('parseReceiptOcrText', () => {
         );
       });
 
-      it("reads no credit from a space against either parenthesis, two spaces before the sign, the receipt's currency code, or a figure grouped with a plain space, the known gap", () => {
+      it('reads no mark from two spaces before the sign or against a parenthesis, the known gap', () => {
         const cases: [text: string, amount: number][] = [
-          ['REFUND\nTotal ( 16,04 € )', 16.04],
-          ['REFUND\nTotal (16,04 € )', 16.04],
-          ['REFUND\nTotal ( 16,04 €)', 16.04],
           ['REFUND\nTotal (16,04  €)', 16.04],
           ['REFUND\nTotal (€  16,04)', 16.04],
-          ['REFUND\nTotal (16.04 EUR)', 16.04],
-          ['REFUND\nTotal (EUR 16.04)', 16.04],
-          ['REFUND\nTotal (1 234,56 €)', 234.56],
+          ['REFUND\nTotal (  16,04 €  )', 16.04],
+          ['REFUND\nTotal (  16.04 EUR )', 16.04],
         ];
         for (const [text, amount] of cases) {
           expect(parseReceiptOcrText(text))
@@ -2007,6 +2886,152 @@ describe('parseReceiptOcrText', () => {
         expect(parseReceiptOcrText('REFUND\nTotal (16,04 Euro)')).toEqual(reading(16.04, 'debit', 0.3));
         expect(parseReceiptOcrText('返品\n合計 (1,280円)')).toEqual(reading(1280, 'debit', 0.3));
         expect(parseReceiptOcrText('返品\n合計 (1,280 円)')).toEqual(reading(1280, 'debit', 0.3));
+      });
+
+      it('reads a reference joined by a dash to a Hebrew word as the total where the total is bare, the known gap', () => {
+        expect(parseReceiptOcrText('חנות\nחשבון-55943\nסה"כ 980')).toEqual(
+          jasmine.objectContaining({ amount: 55943, amountConfidence: 0.3, direction: 'debit', directionConfidence: 0 }),
+        );
+        expect(parseReceiptOcrText('חנות\nחשבון-55943\nסה"כ ₪980')).toEqual(reading(980, 'debit', 0));
+      });
+
+      it('asks about a lone price a dash joins to a Thai, Devanagari, Hebrew or Arabic item where no total is printed', () => {
+        for (const text of ['ร้าน\nกาแฟ-฿45.00', 'दुकान\nचाय-₹45.00', 'חנות\nקפה-₪45.00', 'متجر\nشاي-$45.00']) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(45, 'debit', 0.3));
+        }
+      });
+
+      it('reads a lone price a dash joins to a Han item as a credit where no total is printed, the known gap', () => {
+        expect(parseReceiptOcrText('店\n緑茶-¥480')).toEqual(reading(480, 'credit', 0.5));
+      });
+
+      it('leaves a whole number glued to a word a count beside the price on its line: a size, the digits of a card, a queue number', () => {
+        const cases: [text: string, amount: number][] = [
+          ['חנות\nחלב-500 ₪12.00\nסה"כ ₪12.00', 12],
+          ['ร้าน\nบัตร-1234 ฿45.00\nรวม ฿45.00', 45],
+          ['ร้าน\nคิว-123 ฿45.00\nรวม ฿45.00', 45],
+          ['दुकान\nदूध-500 45.00 ₹\nकुल 45.00 ₹', 45],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(amount, 'debit', 0));
+        }
+      });
+
+      it('reads a size glued to a Han word on a priced line as a credit, the known gap', () => {
+        expect(parseReceiptOcrText('店\n卓-55 ¥12\n合計 ¥12')).toEqual(
+          jasmine.objectContaining({ amount: 55, direction: 'credit' }),
+        );
+      });
+
+      it('reads no refund and asks no question where a Hebrew prefix of one letter is joined to a figure by a hyphen', () => {
+        const cases: [text: string, amount: number][] = [
+          ['חנות\nסה"כ לתשלום ב-₪45.00', 45],
+          ['חנות\nחלב ₪12.00\nלחם ₪9.00\nשולם ב-₪21.00', 21],
+          ['חנות\nמבצע 2 ב-₪20.00', 20],
+          ['חנות\nסה"כ ₪30.00\nמבצע 2 ב-₪10.00\nנטו ₪20.00', 30],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(amount, 'debit', 0));
+        }
+      });
+
+      it('keeps a refund whose total follows a Hebrew prefix of one letter a purchase, the known gap', () => {
+        expect(parseReceiptOcrText('זיכוי\nסה"כ ב-₪45.00')).toEqual(reading(45, 'debit', 0));
+      });
+
+      it('takes no digit of a Thai, Devanagari or Persian number for the word a minus is glued to', () => {
+        for (const text of ['ร้าน\n๑๒-500.00', 'दुकान\n१२-500.00', 'متجر\n۱۲-500.00']) {
+          expect(parseReceiptOcrText(text)).withContext(text).toEqual(reading(500, 'debit', 0));
+        }
+      });
+
+      it('reads a total a dash joins to its label with no sign under signed items, graded and asked about', () => {
+        for (const text of ['ร้าน\nกาแฟ ฿45.00\nเค้ก ฿55.00\nรวม-100.00', 'คืนเงิน\nกาแฟ ฿45.00\nเค้ก ฿55.00\nรวม-100.00']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({
+                amount: 100,
+                amountConfidence: 0.6,
+                amountDemotion: 'unmarked',
+                direction: 'debit',
+                directionConfidence: 0.3,
+              }),
+            );
+        }
+      });
+
+      it('asks about the type where a larger total a dash joins to its label is passed over for a figure beside a sign, a refund and a purchase alike', () => {
+        for (const text of ['คืนเงิน\nภาษี ฿5.67\nรวม-56.72', 'ร้าน\nภาษี ฿5.67\nรวม-56.72', 'זיכוי\nמע"מ ₪5.67\nסה"כ-56.72']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(
+              jasmine.objectContaining({
+                amount: 5.67,
+                amountConfidence: 0.6,
+                amountDemotion: 'unmarked',
+                direction: 'debit',
+                directionConfidence: 0.3,
+              }),
+            );
+        }
+        expect(parseReceiptOcrText('ร้าน\nภาษี ฿5.67\nรวม 56.72').directionConfidence).toBe(0);
+      });
+
+      it('reads the total before a round cash a dash joins to its label, and asks about the type', () => {
+        expect(parseReceiptOcrText('ร้าน\nรวม ฿80.00\nเงินสด-฿500.00\nเงินทอน ฿420.00')).toEqual(
+          jasmine.objectContaining({ amount: 80, amountConfidence: 0.6, amountDemotion: 'tender', direction: 'debit', directionConfidence: 0.3 }),
+        );
+      });
+
+      it('reads the net under a tax printed in parentheses with a code or a space, or joined to its label by a dash, graded under the bar, the cost', () => {
+        const cases: [text: string, amount: number][] = [
+          ['Laden\nSumme 16,04 EUR\nMwSt (2,56 EUR)\nNetto 13,48 EUR', 13.48],
+          ['Shop\nTotal $16.04\nVAT ( $2.56 )\nNet $13.48', 13.48],
+          ['ร้าน\nรวม ฿107.00\nภาษี-฿7.00\nก่อนภาษี ฿100.00', 100],
+        ];
+        for (const [text, amount] of cases) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'discount', direction: 'debit' }));
+        }
+      });
+
+      it("reads a regular price in parentheses with the receipt's code that outranks the total as the total, its type asked about, the known gap", () => {
+        expect(parseReceiptOcrText('Laden\nSumme 12,50 EUR\nStatt (15,00 EUR)')).toEqual(reading(15, 'debit', 0.3));
+      });
+
+      it("reads no credit from a minus printed before the receipt's currency code, the known gap", () => {
+        expect(parseReceiptOcrText('REFUND\nTotal -EUR 16.04')).toEqual(reading(16.04, 'debit', 0));
+        expect(parseReceiptOcrText('REFUND\nTotal EUR -16.04')).toEqual(reading(16.04, 'credit', 0.5));
+      });
+
+      it('reads a figure grouped with a plain space outside parentheses as its last groups, the known gap', () => {
+        expect(parseReceiptOcrText('REFUND\nTotal -1 234,56 €')).toEqual(reading(234.56, 'debit', 0));
+      });
+
+      it('reads no credit from a minus glued to a katakana label, the known gap, since a long-vowel mark comes back as the same hyphen', () => {
+        expect(parseReceiptOcrText('返品\nトータル-¥500')).toEqual(reading(500, 'debit', 0));
+        expect(parseReceiptOcrText('店\nコーヒ-¥480')).toEqual(reading(480, 'debit', 0));
+      });
+
+      it('reads no credit from a minus glued to a hiragana label, the known gap, since a long-vowel mark comes back as the same hyphen', () => {
+        expect(parseReceiptOcrText('返品\nごうけい-¥500')).toEqual(reading(500, 'debit', 0));
+        expect(parseReceiptOcrText('店\nこーひ-¥480')).toEqual(reading(480, 'debit', 0));
+      });
+
+      it('reads no credit from parentheses whose sign wrapped onto the line after or before the figure, the known gap', () => {
+        for (const text of ['REFUND\nTotal (16,04\n€)', 'REFUND\nTotal (€\n16,04)']) {
+          expect(parseReceiptOcrText(text))
+            .withContext(text)
+            .toEqual(jasmine.objectContaining({ amount: 16.04, amountConfidence: 0.5, direction: 'debit', directionConfidence: 0 }));
+        }
+      });
+
+      it('reads the item, flagged, where a word that is also a currency code is split with its sign from its figure, the known gap', () => {
+        expect(parseReceiptOcrText('Shop\nItem\n$5.00\nTotal (ALL$\n15.00)')).toEqual(
+          jasmine.objectContaining({ amount: 5, amountConfidence: 0.6, amountDemotion: 'unmarked', direction: 'debit', directionConfidence: 0 }),
+        );
       });
 
       it('reads a lone parenthesised figure as a credit, the known gap', () => {

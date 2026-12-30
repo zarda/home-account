@@ -130,6 +130,11 @@ write and assigns a file to a session that only glanced at it).
 - The 10 MB/type gate still applies at consumption, not in the extension.
 - `checkPendingShares` counts expired shares until the next consume, so
   one empty wizard visit is possible after a share goes stale.
+  *Closed by
+  [0321](0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md):
+  a container of nothing but expired files is completed as it is counted, and
+  said on the page the reader is on, with no wizard opened. The same record
+  stops the claim window while a review holds a share.*
 - The session row can be stale at boot only when the token expired while
   the app was closed — the row was cleared at the last sign-out, so the
   wrong-stamp window is that narrow case, not ordinary account switching.

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, signOut, Auth } from '@angular/fire/auth';
 import { getFirestore, connectFirestoreEmulator, Firestore, Timestamp } from '@angular/fire/firestore';
@@ -24,7 +25,7 @@ import { ReceiptQuotaService } from './receipt-quota.service';
 import { AIPreferences, AIStrategyService } from './ai-strategy.service';
 import { PwaService } from './pwa.service';
 import { ProviderKeyService } from './provider-key.service';
-import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
+import { ActionNotice, NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { AnalyticsService } from './analytics.service';
 import { CloudLLMProviderService } from './cloud-llm-provider.service';
@@ -193,8 +194,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
    *
    * The translator answers each key with the key, as the real service does
    * before a catalog loads. The drain counts the sentences of the notice it
-   * raises for a doubted type, so a translator that answers nothing would
-   * fail the drain itself, and the receipt would stay queued.
+   * raises, so a translator that answers nothing would leave it unraised.
    */
   async function configure(options: { strategy?: 'real'; parsed?: ParsedReceipt } = {}): Promise<void> {
     const pwa = jasmine.createSpyObj('PwaService', ['isOnline']);
@@ -206,6 +206,10 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     };
     const translation = jasmine.createSpyObj<TranslationService>('TranslationService', ['t']);
     translation.t.and.callFake((key: string) => key);
+    const notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info', 'withAction']);
+    notifications.withAction.and.returnValue(
+      jasmine.createSpyObj<ActionNotice>('ActionNotice', ['onAction', 'afterDismissed', 'onHold', 'dismiss']),
+    );
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -235,7 +239,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
         options.strategy === 'real'
           ? { provide: CloudLLMProviderService, useValue: cloudProvider(options.parsed) }
           : { provide: AIStrategyService, useValue: ai },
-        { provide: NotificationService, useValue: jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']) },
+        { provide: NotificationService, useValue: notifications },
         { provide: TranslationService, useValue: translation },
         { provide: AnalyticsService, useValue: jasmine.createSpyObj('AnalyticsService', ['trackReceiptImport']) },
       ],
@@ -417,8 +421,8 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
         .withContext(`the error notices of try ${tries} of ${MAX_RETRY_COUNT}`)
         .toEqual([
           tries < MAX_RETRY_COUNT
-            ? "A queued receipt couldn't be imported. It stays in the queue for another try."
-            : `A queued receipt couldn't be imported after ${MAX_RETRY_COUNT} tries. Scan it again.`,
+            ? "1 queued receipt couldn't be imported. It stays in the queue for another try."
+            : `1 queued receipt couldn't be imported after ${MAX_RETRY_COUNT} tries. Scan it again.`,
         ]);
       const entry = await queue.peekQueuedImage(id);
       expect([entry?.status, entry?.retryCount]).withContext(`the stored entry after try ${tries}`).toEqual(['failed', tries]);
@@ -428,7 +432,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     expect(notices.info).withContext('an info notice for a receipt that never landed').not.toHaveBeenCalled();
   }, 30000);
 
-  it('raises both notices when one drain lands one receipt and fails another, and counts only the failed one', async () => {
+  it('raises one notice when one drain lands one receipt and fails another, saying both, and counts only the failed one', async () => {
     const notices = noticesInEnglish();
     reads(639.41, 'Smoke landed beside a failure');
     const landing = await ai.processReceipt(receiptFile());
@@ -440,14 +444,15 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     expect(counts()).withContext('the counts before the drain').toEqual({ waiting: 2, reading: 0, failed: 0 });
 
     expect(await queue.syncQueue()).withContext('what the one sync handed over').toEqual({ sent: 2, failed: 0, brokeOff: false });
-    await waitFor(() => notices.success.calls.any() && notices.error.calls.any());
+    await waitFor(() => notices.error.calls.any());
 
-    expect(notices.success.calls.allArgs().map(([message]) => message))
-      .withContext('the success notices, one for the receipt that landed')
-      .toEqual(['1 transaction imported']);
-    expect(notices.error.calls.allArgs().map(([message]) => message))
-      .withContext('the error notices, one for the receipt that failed')
-      .toEqual(["A queued receipt couldn't be imported. It stays in the queue for another try."]);
+    expect(notices.error.calls.allArgs())
+      .withContext('the one notice of the drain, up for its three sentences')
+      .toEqual([[
+        "1 transaction imported. 1 queued receipt couldn't be imported. It stays in the queue for another try.",
+        { durationMs: NOTIFICATION_DURATION_MS.error + 2 * NOTICE_MS_PER_EXTRA_SENTENCE },
+      ]]);
+    expect(notices.success).withContext('a notice of its own for the receipt that landed').not.toHaveBeenCalled();
     expect([await storedStatus(landedId), await storedStatus(refusedId)])
       .withContext('the two entries in the queue\'s own store')
       .toEqual(['completed', 'failed']);
@@ -455,6 +460,67 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     expect(counts()).withContext('the counts after the drain').toEqual({ waiting: 0, reading: 0, failed: 1 });
     const stored = await firestoreService.getCollection<{ amount: number }>(`users/${uid}/transactions`);
     expect(stored.filter((t) => t.amount === 639.41).length).withContext('the rows the landed receipt wrote').toBe(1);
+  }, 30000);
+
+  it('counts a landed row that needs a second look in the one error notice of a drain in which another receipt failed, with nothing to press', async () => {
+    const notices = noticesInEnglish();
+    ai.processReceipt.and.callFake(async (file) => {
+      if (file.name === 'refused.jpg') throw new Error('AI_CLOUD_UNAVAILABLE');
+      return {
+        transactions: [{
+          date: new Date(2026, 5, 15), description: 'Smoke doubted beside a failure', amount: 640.42, type: 'income',
+          currency: 'USD', confidence: 0.9, source: 'cloud', suggestedCategoryId: 'salary',
+          fieldConfidence: { amount: 0.3, date: 0.9 },
+        }],
+        source: 'cloud', confidence: 0.9, processingTimeMs: 1,
+      };
+    });
+    const [landedId, refusedId] = await queue.queueImages([receiptFile('doubted.jpg'), receiptFile('refused.jpg')]);
+
+    await queue.syncQueue();
+    await waitFor(() => notices.error.calls.any());
+
+    expect(notices.error.calls.allArgs()).toEqual([[
+      "1 transaction imported. 1 row needs a second look. 1 queued receipt couldn't be imported. It stays in the queue for another try.",
+      { durationMs: NOTIFICATION_DURATION_MS.error + 3 * NOTICE_MS_PER_EXTRA_SENTENCE },
+    ]]);
+    expect(notices.withAction).withContext('a notice with View').not.toHaveBeenCalled();
+    expect(notices.success).not.toHaveBeenCalled();
+    expect(notices.info).not.toHaveBeenCalled();
+    expect([await storedStatus(landedId), await storedStatus(refusedId)]).toEqual(['completed', 'failed']);
+    const stored = await firestoreService.getCollection<{ amount: number }>(`users/${uid}/transactions`);
+    expect(stored.filter((t) => t.amount === 640.42).length).withContext('the doubted row in the ledger').toBe(1);
+  }, 30000);
+
+  it('raises one notice when a drain lands two receipts, one with a doubted type, and its View opens the doubted row by the id the ledger holds', async () => {
+    const notices = noticesInEnglish();
+    const row = (amount: number, description: string, type?: number) => ({
+      date: new Date(2026, 5, 15), description, amount, type: 'income' as const,
+      currency: 'USD', confidence: 0.9, source: 'cloud' as const, suggestedCategoryId: 'salary',
+      ...(type === undefined ? {} : { fieldConfidence: { type } }),
+    });
+    ai.processReceipt.and.callFake(async (file) => ({
+      transactions: [file.name === 'doubted.jpg' ? row(641.43, 'Smoke doubted of two', 0.5) : row(641.44, 'Smoke sure of two')],
+      source: 'cloud', confidence: 0.9, processingTimeMs: 1,
+    }));
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    await queue.queueImages([receiptFile('sure.jpg'), receiptFile('doubted.jpg')]);
+
+    await queue.syncQueue();
+    await waitFor(() => notices.withAction.calls.any());
+
+    expect(notices.withAction.calls.allArgs().map(([message, action]) => [message, action]))
+      .toEqual([['2 transactions imported. 1 row needs a second look.', 'View']]);
+    expect(notices.success).not.toHaveBeenCalled();
+    expect(notices.info).not.toHaveBeenCalled();
+    expect(notices.error).not.toHaveBeenCalled();
+
+    const notice = notices.withAction.calls.mostRecent().returnValue as jasmine.SpyObj<ActionNotice>;
+    notice.onAction.calls.mostRecent().args[0]();
+    const stored = await firestoreService.getCollection<{ id: string; amount: number }>(`users/${uid}/transactions`);
+    const doubted = stored.find((t) => t.amount === 641.43);
+    expect(doubted).toBeDefined();
+    expect(navigate).toHaveBeenCalledOnceWith(['/transactions'], { queryParams: { tx: doubted?.id } });
   }, 30000);
 
   it('a drain whose providers are not up leaves the scan pending, its retries unspent', async () => {
@@ -574,7 +640,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     expect(row && 'fieldConfidence' in row).toBeFalse();
   }, 20000);
 
-  it('a drained refund\'s one notice says it landed and asks about its type, and the row is stored as income with no grades', async () => {
+  it('a drained refund\'s one notice says it landed and needs a second look, and the row is stored as income with no grades', async () => {
     processor.ngOnDestroy();
     queue.ngOnDestroy();
     await configure({
@@ -595,18 +661,18 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     );
     const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
     const raised = (): number =>
-      notifications.info.calls.count() + notifications.success.calls.count() + notifications.error.calls.count();
+      notifications.withAction.calls.count() + notifications.info.calls.count() + notifications.success.calls.count() + notifications.error.calls.count();
     const id = await queue.queueImage(receiptFile());
 
     window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id } }));
     await waitFor(async () => (await queue.getPendingImages()).length === 0 && raised() > 0);
 
-    expect(notifications.info)
-      .withContext('one info notice of two sentences, up for the second: the imported count, then the question the review card and the form ask')
-      .toHaveBeenCalledOnceWith(
-        '1 transaction imported. Double-check income or expense — the scan could not tell a purchase from a refund for certain',
-        { durationMs: NOTIFICATION_DURATION_MS.info + NOTICE_MS_PER_EXTRA_SENTENCE },
-      );
+    expect(notifications.withAction)
+      .withContext('one notice of two sentences, up for the second: the imported count, then how many rows need a second look')
+      .toHaveBeenCalledOnceWith('1 transaction imported. 1 row needs a second look.', 'View', {
+        durationMs: NOTIFICATION_DURATION_MS.info + NOTICE_MS_PER_EXTRA_SENTENCE,
+        announcement: '1 transaction imported. 1 row needs a second look. View opens it.',
+      });
     expect(raised()).withContext('and no other notice for the receipt').toBe(1);
 
     const stored = await firestoreService.getCollection<{
@@ -836,7 +902,8 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     const stored = async (amount: number): Promise<number> =>
       (await firestoreService.getCollection<{ amount: number }>(`users/${uid}/transactions`))
         .filter((t) => t.amount === amount).length;
-    const HALF = '1 transaction from a queued receipt was imported, but the receipt couldn\'t be finished. It stays in the queue for another try.';
+    const HALF = '1 queued receipt was partly imported and couldn\'t be finished. It stays in the queue for another try.';
+    const THREE_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + 2 * NOTICE_MS_PER_EXTRA_SENTENCE };
     const TWO_SENTENCES = { durationMs: NOTIFICATION_DURATION_MS.error + NOTICE_MS_PER_EXTRA_SENTENCE };
     const id = await queue.queueImage(receiptFile('half.jpg'));
 
@@ -845,7 +912,9 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
       await queue.syncQueue();
       await waitFor(() => notices.error.calls.any());
 
-      expect(notices.error.calls.allArgs()).withContext(`the error notices of try ${tries}`).toEqual([[HALF, TWO_SENTENCES]]);
+      expect(notices.error.calls.allArgs()).withContext(`the error notices of try ${tries}`).toEqual([tries === 1
+        ? [`1 transaction imported. ${HALF}`, THREE_SENTENCES]
+        : [HALF, TWO_SENTENCES]]);
       const entry = await queue.peekQueuedImage(id);
       expect([entry?.status, entry?.retryCount]).withContext(`the stored entry after try ${tries}`).toEqual(['failed', tries]);
       expect([await stored(451.11), await stored(451.22)]).withContext(`the two rows in the ledger after try ${tries}`).toEqual([1, 0]);
@@ -859,7 +928,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     await queue.syncQueue();
     await waitFor(() => notices.success.calls.any());
 
-    expect(notices.success.calls.allArgs()).withContext('the notice once the rest landed').toEqual([['2 transactions imported']]);
+    expect(notices.success.calls.allArgs()).withContext('the notice once the rest landed').toEqual([['2 transactions imported.']]);
     expect(await storedStatus(id)).withContext('the entry in the queue\'s own store').toBe('completed');
     expect([await stored(451.11), await stored(451.22)]).withContext('the two rows in the ledger, each once').toEqual([1, 1]);
   }, 45000);
@@ -903,7 +972,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     }
 
     expect(notices.error.calls.allArgs()).withContext('the notice of the try that spent the last').toEqual([[
-      `1 transaction from a queued receipt was imported, but the receipt couldn't be finished after ${MAX_RETRY_COUNT} tries. Check it against the receipt and add what is missing.`,
+      `1 queued receipt was partly imported and couldn't be finished after ${MAX_RETRY_COUNT} tries. Check its transactions against the receipt and add what is missing.`,
       TWO_SENTENCES,
     ]]);
     const last = await queue.peekQueuedImage(id);
@@ -960,7 +1029,7 @@ describe('OfflineQueueProcessorService (emulator smoke test)', () => {
     });
     await waitFor(() => notices.success.calls.any());
 
-    expect(notices.success.calls.allArgs()).withContext('the read receipt\'s own notice, after it').toEqual([['1 transaction imported']]);
+    expect(notices.success.calls.allArgs()).withContext('the read receipt\'s own notice, after it').toEqual([['1 transaction imported.']]);
     expect(await storedStatus(spent)).withContext('the receipt out of tries, which no read was asked for').toBe('failed');
     expect(ai.processReceipt).withContext('reads asked for').toHaveBeenCalledTimes(1);
   }, 45000);

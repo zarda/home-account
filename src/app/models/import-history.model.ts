@@ -250,18 +250,41 @@ export const REVIEW_AMOUNT_CONFIDENCE = 0.5;
 export type CategorySource = 'memory' | 'reviewer' | 'backup' | 'file' | 'reader' | 'device' | 'reported' | 'model';
 
 /**
+ * Why consolidation doubts a cloud amount it stamped a review grade on.
+ *
+ * - `itemSum`: no printed total was read, and the amount is the sum of the
+ *   lines that were.
+ * - `totalDisagrees`: the printed total is far from that sum.
+ */
+export type AmountBasis = 'itemSum' | 'totalDisagrees';
+
+/**
+ * Why the device's text parser doubts the total it read: its
+ * `amountDemotion`, name for name.
+ *
+ * - `tender`: a larger figure was read as the cash handed over.
+ * - `aside`: a figure in parentheses with words was passed over, or is the
+ *   one read.
+ * - `count`: a larger whole number was read as a count or a code.
+ * - `discount`: a larger figure was passed over as the price before a
+ *   discount, or kept where a figure of its value is printed negative.
+ * - `unmarked`: a larger figure prints no currency mark, and was read as the
+ *   total or passed over for a marked one.
+ */
+export type AmountDemotion = 'tender' | 'aside' | 'count' | 'discount' | 'unmarked';
+
+/**
  * Why a field's grade is under the bar where no reader measured it. The
  * grade still sends the field to the reviewer; this says what the flag may
  * claim, so the sentence quotes no confidence nothing reported.
  *
- * - `amount: 'itemSum'`: no printed total was read, and the amount is the
- *   sum of the lines that were.
- * - `amount: 'totalDisagrees'`: the printed total is far from that sum.
+ * - `amount`: consolidation's reason on a cloud row ({@link AmountBasis}),
+ *   the text parser's on a row it read on the device ({@link AmountDemotion}).
  * - `date: 'unread'`: no date was given, or the one given does not parse;
  *   the date shown is today's.
  */
 export interface FieldDoubt {
-  amount?: 'itemSum' | 'totalDisagrees';
+  amount?: AmountBasis | AmountDemotion;
   date?: 'unread';
 }
 
@@ -333,7 +356,8 @@ export interface CategorizedImportTransaction {
   readOnDevice?: true;
   /**
    * A review-step mark, never written: why an amount or date grade is under
-   * the bar where the app stamped it and no reader measured it. Travels like
+   * the bar where the app stamped it and no reader measured it, or why the
+   * device's text parser doubted the total it read. Travels like
    * `readOnDevice`, except that an edit answering a field's flag takes that
    * field's reason with its grade (`withoutFieldDoubt`): a typed amount, a
    * split and a merge's target lose the amount's, a date answer the date's.

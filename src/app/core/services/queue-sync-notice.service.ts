@@ -28,8 +28,8 @@ export interface QueueSyncOutcome {
  * each other.
  *
  * Either notice is raised by its caller as soon as the sync has handed its
- * receipts over, and waits for no read: a read can hang, and each receipt
- * raises its own notice when it answers.
+ * receipts over, and waits for no read: a read can hang, and the drain says
+ * in a notice of its own what came of the receipts.
  */
 @Injectable({ providedIn: 'root' })
 export class QueueSyncNoticeService {
@@ -56,7 +56,7 @@ export class QueueSyncNoticeService {
    * parts: how many receipts were already out of tries with nothing imported,
    * how many with some of their rows in the ledger, and that the sync broke
    * off. How many went to the reader is left unsaid: nobody asked for
-   * the sync, and each of those receipts speaks when it is read. A sync that
+   * the sync, and the drain's own notice says what came of them. A sync that
    * only sent receipts, or did nothing, raises nothing.
    */
   afterReconnect(outcome: QueueSyncOutcome, tries: number): void {

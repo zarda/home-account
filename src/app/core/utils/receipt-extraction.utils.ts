@@ -7,7 +7,7 @@
  * parsing of their answers should be too.
  */
 import { isCurrencyCode } from '../../models';
-import type { FieldConfidence, FieldDoubt, TransactionLocation } from '../../models';
+import type { AmountBasis, FieldConfidence, FieldDoubt, TransactionLocation } from '../../models';
 import { locationSlot } from './import-dto.utils';
 
 /**
@@ -254,7 +254,7 @@ export function extractedFieldConfidence(
  * {@link extractedFieldConfidence} so the two shapes are built in one place.
  */
 export function extractedFieldDoubt(
-  row: { amountBasis?: FieldDoubt['amount']; dateUnread?: true },
+  row: { amountBasis?: AmountBasis; dateUnread?: true },
   dateUnparsed = false
 ): FieldDoubt | undefined {
   const unread = dateUnparsed || row.dateUnread === true;
@@ -269,7 +269,7 @@ export function extractedFieldDoubt(
 
 /** {@link extractedFieldDoubt} as a spread: the `fieldDoubt` key when there is a doubt to carry, no key otherwise. */
 export function fieldDoubtSlot(
-  row: { amountBasis?: FieldDoubt['amount']; dateUnread?: true },
+  row: { amountBasis?: AmountBasis; dateUnread?: true },
   dateUnparsed = false
 ): { fieldDoubt?: FieldDoubt } {
   const fieldDoubt = extractedFieldDoubt(row, dateUnparsed);

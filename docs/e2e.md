@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, 79 to 240 and 244 to 253.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, 79 to 240 and 244 to 259.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -139,7 +139,10 @@ receipts queued, drained in part and cleared, rows added, edited, split
 and deleted, a budget made, two photos imported, a PIN set and removed,
 member documents and a summary written past the rules, and Alex's date
 format, provider, language, Undo length, base currency and text size
-changed and put back.
+changed and put back; and, for journeys 254 to 259, stash rows written and
+drained, two rows of a CSV imported, receipts queued, drained into rows and
+refused, a PIN and the lock set and removed, and the language and the text
+size switched.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
@@ -817,7 +820,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77, 79 to 240 and 244 to 253 are not in this table: they write freely, but
+Journeys 68 to 77, 79 to 240 and 244 to 259 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -940,7 +943,9 @@ changes the base currency to the yen and puts it back. Journeys 236 and
 once. Journeys 244 to 253 write what each names in its steps; 246 and
 252 write nothing but a look or a text size they put back, 247 switches
 the weekly recap on and off again, and 253 writes nothing in the app, its
-rows being the seed's.
+rows being the seed's. Journeys 254 to 259 write what each names in its
+steps, 259 what the four it repeats write; 255 writes stash rows alone, which are the browser's own, and 258
+nothing but a language.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1706,6 +1711,8 @@ and 225 were first read there. It met one defect that needed a change to
 the app, the add form's type flag opening its sentence where the form's
 scroll area clips it, which is fixed and under
 [journey 223](#223-a-doubted-readings-sentence-by-keyboard).
+[Journey 259](#259-four-earlier-journeys-read-again) read the four again on
+2026-12-30.
 
 Journey 226 runs in the same kind of session, on both seeds, as Alex
 alone, and calls no function. It reads
@@ -1797,6 +1804,23 @@ corrected in place ([The runs on record](#the-runs-on-record)). Every
 refused, held and stopped read,
 refused save, staged answer and dispatched event in them is a stand-in in
 the page, named in its journey.
+
+Journeys 254 to 259 run in the same kind of session, on both seeds with
+`--detected-recurring` alone, as Alex, and call no function. They read
+[ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md),
+[ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md) and
+[ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md):
+a share that waits for a review (254), one past its claim window (255), one
+lost at the sign-in and behind the lock (256), the one notice of a queue's
+drain (257) and the parser's reason for a doubted total (258). Each is
+written at 1440 by 900, and 257 at 320 by 700 too. They were driven on
+2026-12-30, on the tree at `d7f52467`, in a hidden pane
+([In a hidden pane](#in-a-hidden-pane)), scripted from the console. Four
+faults they found were fixed on the branch after it, and a second run the
+same day, on the tree at `afd09ccb`, read each fix by real presses and
+passed it; it also read journeys 221, 223, 224 and 225 again, which is
+journey 259 ([The runs on record](#the-runs-on-record)). Neither run was in
+view, and that reading is owed.
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
@@ -3052,7 +3076,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129, 131 to 240 and 244 to 253 call no function, and neither do 72 and 73;
+Journeys 79 to 129, 131 to 240 and 244 to 259 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3184,7 +3208,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186, 197 to 240 and 244 to 253, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186, 197 to 240 and 244 to 259, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -3200,7 +3224,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186, 197 to 220, 227 to 240 and 244 to 253 the audit's seed takes
+   For journeys 166 to 186, 197 to 220, 227 to 240 and 244 to 259 the audit's seed takes
    one flag after the file:
 
    ```bash
@@ -3427,7 +3451,12 @@ ones and not a screen's. A record says which of the two each reading is:
 while after each screenshot, and 0 to 2 after a navigation or an action,
 while the window was reported off screen throughout. So a probe
 taken after a shot says nothing of the venue; take it again after the
-action a reading rests on.
+action a reading rests on. Those frames are of use to a scroll, which moves
+nothing without them: on 2026-12-30 **Page Down** and a wheel, each sent
+straight after a screenshot, scrolled the page in a pane out of view
+([journey 223](#223-a-doubted-readings-sentence-by-keyboard)'s step 9). A
+static file of the origin misleads the same way: the same run read 24 to 26
+ticks on one for 12 s with no shot taken, and 0 to 5 once the app was loaded.
 
 The last line is for an open dialog. A dialog is a view tree of its own,
 attached to the application beside the page's, so the page's flush never
@@ -4070,6 +4099,12 @@ here. Both are gitignored.
 | 251 | Monthly Comparison's tooltip, its hollow bars, and a table's heads (emulators; the active points and the base currency diagnostic-grade) | The tooltip against *Monthly Details* in yen and in a three-decimal currency; hollow bars edged on four sides and an unbroken hatch; a table's heads kept in view and its region named; a language change under an open table | in-pane only |
 | 252 | A touch screen's hover, a dialog under a keyboard, and a nested card's edge (emulators; the pointer events, the written height and the text size diagnostic-grade) | No hover look left after a tap where nothing hovers; a dialog's cap at four heights; a nested card's own edge in high contrast; stat figures whole at 320px and *Extra large* | in-pane only |
 | 253 | The probes read in a page, and the seed's three flags (emulators; the cut control diagnostic-grade) | P3 and P4 reading a scrolled-out control, a row under the bar and a cut control on the app's own pages; P1 and P2 without the swipe drawer; the rows `--maps-link`, `--split` and `--more-months` write, opened in the app | in-pane only |
+| 254 | A share that arrives during a review (emulators; the stash row and the arrival's call diagnostic-grade) | One notice that a share waits, not repeated for the same one; the share listed by a fresh wizard after an import, the browser's Back and the page's arrow; the review untouched meanwhile | in-pane only |
+| 255 | A share that waited too long (emulators; the stash rows diagnostic-grade) | A file past the claim window said once with no name, on the wizard and on the dashboard, and the stash emptied | in-pane only |
+| 256 | A share lost at sign-in and behind the lock (emulators; the session record diagnostic-grade) | A lost share said once on the first page after the sign-in and after the unlock, the second in three languages; nothing on a reload or Back; no `error=1` in the history | in-pane only |
+| 257 | One notice for a drain (emulators; the provider, the queueing, the `online` event and the quota diagnostic-grade) | One notice counting what landed, what wants a second look and what stays queued; *View* on the first doubted row; the box at 320px and text size 1.3 in three languages | in-pane only |
+| 258 | The parser's reason on the card and in the form (emulators; the recogniser and the model diagnostic-grade) | Five reasons for a doubted total, each in its own words on the review card and in the form, the cards in three languages; the flag gone once the amount is another | in-pane only |
+| 259 | Four earlier journeys, read again (emulators; the stand-ins each names diagnostic-grade) | Journeys 221, 223, 224 and 225 on a later tree, with real keys: the steps whose reading has changed, and an open sentence that stays where it was while its page scrolls | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -5831,8 +5866,9 @@ where it has not started by the time the page settles, **Sync Now** on `/ai`
 runs the same drain by hand.
 
 **Pass — the row arrives with its photo.** One notice: *1 transaction
-imported* — the partial copy, *1 transaction imported, 1 skipped*, is what a
-refused row or a dropped photo would read instead. Where **Sync Now** ran
+imported.* — the partial copy, *1 transaction imported, 1 skipped.*, is what a
+refused row would read instead, and a dropped photo has a sentence of its own
+after it. Where **Sync Now** ran
 the drain, the page's own notice comes before it, *Reading 1 queued
 receipt.* On `/transactions` at
 desktop width, where the receipt icon lives in the table the list swaps to at
@@ -13235,8 +13271,9 @@ send, so neither the worker's own stash write nor its redirect, nor its
 Share Extension and its plugin, whose `pendingSharesChanged` step 4 stands
 in for; a share made signed out, which reaches the wizard through
 `ShareIntakeService`'s sign-in effect on the next load of any page; a share
-the busy guard leaves waiting, and one past the claim window (ADR 0186's
-Known gaps); and **Process with AI** on a shared photo, which needs a
+the busy guard leaves waiting and one past the claim window, which
+[journey 254](#254-a-share-that-arrives-during-a-review) and
+[journey 255](#255-a-share-that-waited-too-long) drive; and **Process with AI** on a shared photo, which needs a
 provider.
 
 **Cleanup.** Each load drained the stash, and steps 1, 4 and 5 read it
@@ -25719,7 +25756,10 @@ here by a slash.
    **Pass:** 49.99 USD, an expense, its amount graded 0.6 and its date
    0.9, with no type grade; the card reads *-$49.99*, its amount flagged
    *Double-check this amount — the scan could not read it for certain*,
-   an expense with no flag on its type.
+   an expense with no flag on its type. Since
+   [ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md)
+   the words after the dash are *the scan could not tell whether the figure
+   before a discount or the one after it is the total*.
 5. **The total printed again.**
    `2026-01-15 / Summe 16,04 € / (16,04 €)`. **Pass:** 16.04 EUR, an
    expense, graded 0.8, 0.9 and, for its type, 0.3; the card reads
@@ -25760,6 +25800,12 @@ lane's ten answers and step 1's card, and found each as the first had,
 figure for figure. The frame probe read 0, so this reading was not in
 view either. Step 2 and the cards of steps 4, 5 and 8 were not read
 again.
+
+The run of 2026-12-30, on the tree at `afd09ccb`, in
+[journey 259](#259-four-earlier-journeys-read-again), read the eight steps:
+the lane's ten answers figure for figure, step 1's card in three languages,
+and the cards of steps 4, 5 and 8. Step 4's amount flag says the discount's
+own reason; nothing else read differently. Not in view.
 
 Not read: a photo, and a device's own recogniser and model, of which
 [D7](#d7-what-the-device-recognises) and
@@ -25819,6 +25865,12 @@ branch's for the journey to read. ADR 0287 holds the text as the device
 returned it, the lane that read it and what the parser reads from it,
 and #604 stays open. No step was driven on 2026-12-26, and the journey
 wrote nothing.
+
+**2026-12-30: the condition is met, and the journey is still not run.**
+[ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)
+takes a rule for this text, and the parser's spec reads 538 from it at 0.6,
+flagged as cash tendered. So there is a card to read now: with no model, -¥538
+with the amount flagged.
 
 ### 223. A doubted reading's sentence, by keyboard
 
@@ -25957,7 +26009,7 @@ sentence 200 by 56 at [299, 17, 499, 73].
 **Step 9 could not be read.** With that sentence open, Page Down, Page
 Up and a wheel each left the page's scroll area where it was, its
 `scrollTop` 487 of 573 before and after: a pane that runs no frames did
-not scroll, by key or by wheel. The step is owed in view.
+not scroll, by key or by wheel. The run of 2026-12-30, below, read it.
 
 Step 10 read the root font at 20.8px and every sentence inside the 320
 by 568 window, none cut. Each box as left, top, right and bottom, and
@@ -26031,9 +26083,43 @@ The frame probe read 0, so this reading was not in view either. Steps 1
 to 3, 9 and 10 were not read again, and steps 11 and 12 were first read
 to a pass on that tree.
 
+The run of 2026-12-30, on the tree at `afd09ccb`, in
+[journey 259](#259-four-earlier-journeys-read-again), read the twelve steps,
+and each step that has a pass met it. Every key was a real press, and the
+form was opened by real clicks. The window was off screen, so the reading in
+view is still owed; screenshots drew the sentences beside their controls.
+
+**Step 9, read: the sentence stays behind.** With step 8's sentence open at
+[299, 17, 499, 73] and frames running after a screenshot, **Page Down**
+scrolled the card list, from 0 to 191, and the page's own scroll area not at
+all. The date button went from 68 to -122 and out of sight; the sentence
+stayed open where it was, over the header, with focus still on the button. A
+wheel over the page then moved its scroll area from 487 to 187 and the button
+to 178, and the sentence stayed there still, 105px above its button. **Escape**
+closed it. Found, not fixed.
+
+Step 10's boxes on this tree, left, top, right and bottom, all 200 wide, none
+cut, all inside the window; the control's own overlap is 2 or 3px high as
+before:
+
+| Language | Control | The sentence's box | Over the description | Over the amount |
+|---|---|---|---|---|
+| English | date | [8, 205, 208, 317] | 114 by 53 | 60 by 31 |
+| English | type | [8, 306, 208, 397] | none | 75 by 27 |
+| English | currency | [8, 325, 208, 396] | none | 57 by 8 |
+| Japanese | date | [8, 184, 208, 317] | 114 by 63 | 60 by 31 |
+| Japanese | type | [38, 260, 238, 351] | none | 75 by 28 |
+| Japanese | currency | [8, 326, 208, 396] | none | 57 by 8 |
+| Traditional Chinese | date | [8, 226, 208, 317] | 114 by 32 | 84 by 31 |
+| Traditional Chinese | type | [38, 281, 238, 351] | none | 99 by 6 |
+| Traditional Chinese | currency | [8, 346, 208, 396] | none | none |
+
+At 1024 the open sentence covers the row's description too, and the date's
+the row's select box.
+
 Not read: the journey in view, which is owed and is what the journey is for,
-each sentence as the eye sees it and step 9's under a real scroll; a screen
-reader; touch, and a long press on a flag, which
+each sentence as the eye sees it; a screen reader; touch, and a long press
+on a flag, which
 [D8](#d8-the-final-build-read-again-and-a-long-press-on-a-flag) reads on the
 review card's type and date flags in the iPhone simulator, and neither reads
 on the currency's flag, on the form's or under a real finger; the review at
@@ -26122,7 +26208,16 @@ and left the stash empty. `history.length` read 22 before the first load
 and 23 after it, then 24, 25, 26 and 27: one more a full load, the
 load's own entry, so neither the replacing navigation nor the wizard's
 taking the flags off adds one. The load after them said nothing in 4 s.
-The journey was first read on that tree, and has no second reading.
+The journey was first read on that tree.
+
+The run of 2026-12-30, on the tree at `afd09ccb`, in
+[journey 259](#259-four-earlier-journeys-read-again), read the three steps
+as written, five loads of five saying the notice, each with its own share
+listed and the stash empty, and the load after them silent for 7 s. Read
+every 25 ms on the second load, the live announcer held the sentence from
+708 to 866 ms and then *Files listed: 1*, the file list's own announcement,
+from 971 ms, so a single later read of it finds that. A screenshot drew the
+notice at the foot of the page over the listed share's preview. Not in view.
 
 **The control, before the fix.** The same count was taken the same day
 on the tree at `7d2c36e1`, where the navigation is as on `main`, with
@@ -26138,7 +26233,9 @@ either, its frame probe 0.
 
 Not read: the worker's own POST, stash write and redirect; Japanese and
 Traditional Chinese; a share lost while signed out and one lost behind
-the app lock, which ADR 0289 lists as known gaps; and the journey in
+the app lock, which
+[journey 256](#256-a-share-lost-at-sign-in-and-behind-the-lock) drives
+since; and the journey in
 view, which is owed and would add the notice as drawn over the listed
 share.
 
@@ -26172,7 +26269,14 @@ drain raises said only *1 transaction imported*. Now, where a row that
 landed carries a type grade under the bar, that sentence is followed by
 the type question the review card and the form already ask, as one info
 notice that stays up for every sentence it holds. The drain still writes
-unreviewed, and writes no grade. The provider is
+unreviewed, and writes no grade. That is the notice this journey was
+written for and read. Since [ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)
+the drain raises one notice when it ends, which says a doubted row as *1 row
+needs a second look.* with *View*, in the place of the type question, and a
+photo that did not attach in a sentence of its own. So steps 2, 4 and 5 no
+longer pass as written, and
+[journey 257](#257-one-notice-for-a-drain) reads the notice there is. The
+provider is
 [a provider that answers from the page](#a-provider-that-answers-from-the-page),
 armed and answered as
 [journey 108](#108-a-queued-refund-drains-onto-its-own-side) arms and
@@ -26201,7 +26305,7 @@ until the journey ends.
    notice's.
 3. **A purchase.** The same with `e2e-225 plain purchase`, 6.40,
    `type: 'expense'`. **Pass:** one notice, a success, *1 transaction
-   imported* alone, with no duration of its own.
+   imported.* alone, with no duration of its own.
 4. **In Japanese and Traditional Chinese.** Switch the language through
    the account's own preference, and drain `e2e-225 ja refund`, 7.77,
    and then `e2e-225 tc refund`, 8.88, each income. **Pass:** each one
@@ -26261,8 +26365,27 @@ its photo; *e2e-225 ja refund* and *e2e-225 tc refund*, each income on
 four. Step 5's two rows were not read back. The language was back on
 English, the vendor read gave `[]`, the arm's entry was removed, and
 after the reload every provider read `false`. *Sync Now* was not pressed
-and `/ai` was not visited. The journey was first read on that tree, and
-has no second reading.
+and `/ai` was not visited. The journey was first read on that tree.
+
+The run of 2026-12-30, on the tree at `afd09ccb`, in
+[journey 259](#259-four-earlier-journeys-read-again), read the six steps.
+Steps 1, 3 and 6 passed as written, step 6 on all six rows, but for two
+reads not made: the preference `autoSync` by name, which the six drains at
+`online` show on, and the providers after the last reload. Step 3's notice
+was read as *1 transaction imported*, with no stop: the stop the step asks for
+came in `90487678e`, after this run, and no browser run has read it. Steps 2,
+4 and 5 read the notice there is since ADR 0322, each once, the text of the one
+snackbar, with *View* and the announcer adding that it opens the row:
+
+| Language | The answer | The notice | Up for |
+|---|---|---|---|
+| English | a refund, 9.99 | *1 transaction imported. 1 row needs a second look.* | 5000 ms |
+| Japanese, past the limit | a refund, 7.77 | 「1件の取引をインポートしました。取引は保存されましたが、画像の保存上限に達したため、レシート写真1枚は添付されませんでした。1件の取引は内容の確認が必要です。」 | 7000 ms |
+| Traditional Chinese, past the limit | a refund, 8.88 | 「已匯入 1 筆交易。交易已儲存，但已達圖片儲存上限，1 張收據照片未附加。有 1 筆交易需要再確認。」 | 7000 ms |
+| Japanese, the quota answered from the page | a refund, 7.78 | 「1件の取引をインポートしました。1件の取引は内容の確認が必要です。」 | 5000 ms |
+| Traditional Chinese, the same | a refund, 8.89 | 「已匯入 1 筆交易。有 1 筆交易需要再確認。」 | 5000 ms |
+
+No row is counted as skipped for its photo. Not in view.
 
 Not read: a press on *Sync Now*; several receipts drained together; a
 real loss of connection and its return; a real provider, and a device's
@@ -26420,7 +26543,12 @@ with `AI_CLOUD_UNAVAILABLE`, by an empty result or by one income row; for
 step 9 `OfflineQueueService.getPendingImages` rejects once; and for step 12
 `online` is dispatched by hand. A wrapper on `NotificationService`'s
 `success`, `info` and `error` logs each notice and calls through, and a
-listener on `process-queued-image` only logs.
+listener on `process-queued-image` only logs. Since
+[ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)
+a drain raises one notice when it ends, in the place of one a receipt, so
+steps 4, 5, 11 and 12 no longer give the receipts' notices as written, and
+[journey 257](#257-one-notice-for-a-drain) reads the one there is. The
+page's own notices and the card's figures are as they were.
 
 1. **Before.** **Pass:** the figure is 0 over *pending items*, with no line
    under it; the switch is on; *Sync Now* and *Clear Queue* are held,
@@ -26436,7 +26564,7 @@ listener on `process-queued-image` only logs.
    the first raises an error notice for 7000 ms, *A queued receipt couldn't
    be imported. It stays in the queue for another try.*, over *2 being read*
    and *1 couldn't be imported*, with *Sync Now* free again; the second
-   raises *1 transaction imported* and leaves *1 being read* and *1 couldn't
+   raises *1 transaction imported.* and leaves *1 being read* and *1 couldn't
    be imported*; the third raises the first's sentence and leaves *2
    couldn't be imported* alone. The entries read `failed` with one try,
    `completed`, and `failed` with one try, its error *No transaction could
@@ -27725,6 +27853,11 @@ more refuses a row: `TransactionService.addTransaction` on the root
 service rejects for *Journey row 3* while a flag is up, and calls through
 otherwise. A
 wrapper on `NotificationService` logs each notice and how long it is given.
+Since [ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)
+the drain's one notice says a half-landed receipt in other words (*1 queued
+receipt was partly imported and couldn't be finished.*, after the rows that
+landed), so the notices of steps 1 to 3 are no longer as written; what they
+ask of the rows and the entry stands, and so do the reconnect's notices.
 
 1. **Two of three land.** Queue one receipt, press *Sync Now* with a real
    Enter and answer the read. **Pass:** two new rows on `/transactions`;
@@ -28891,6 +29024,402 @@ text. The seed's flags have no spec: the script was run and its rows read
 back from the emulator. The probes over the app's real pages, and the
 seeded rows opened in them, are the journey's.
 
+### 254. A share that arrives during a review
+
+**Emulators**, as Alex in English at 1440 by 900, with no provider; the
+stash row and the call that announces it are **diagnostic-grade**
+([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md),
+[share-import.md](share-import.md), #696). A file shared while the wizard
+held a review was set aside with nothing said, and waited for a reload or
+the next share. Now the wizard says once that it waits, and takes it when
+the review ends. A real CSV run holds the review. The share is a row written
+into the stash as [journey 109](#109-a-shared-file-lands-in-the-upload-area)
+writes one, and its arrival is the wizard's own
+`shareIntake.navigateIfPending()`, called from the console: it is the call
+iOS's listener makes, and on the web the worker's redirect is a full load,
+which holds no review.
+
+1. **A review, and a share.** Pick a two-row CSV, *Process with AI*,
+   *Continue*; write the share, make the call. **Pass:** one info notice,
+   *A shared file is waiting. It will be added after this import.*; the
+   live announcer says it once; the same wizard, its two cards untouched;
+   the address `/import/file`; the row still in the stash.
+2. **The same share again.** Once the notice has gone, make the call again,
+   then route to `/import/file?source=share`. **Pass:** nothing is said.
+3. **Confirmed.** *Continue*, then *Import 2 Transactions*. **Pass:**
+   *Successfully imported 2 transactions*; the page goes to
+   `/transactions` and on to a fresh wizard whose list and selection are
+   the shared file, with its thumbnail; the stash is empty.
+4. **Left by the browser's Back.** From `/transactions`, open the wizard,
+   hold a one-row review, let a share arrive, and go Back once. **Pass:**
+   the arrival has added no entry to `navigation.entries()`; that one Back
+   leaves the wizard; a fresh one opens with the shared file; the stash is
+   empty.
+5. **Left by the page's own arrow**, *Back to transactions*. **Pass:** as
+   step 4, in one press.
+6. **The review's own *Back***, to Processing. **Pass:** the share goes on
+   waiting and nothing is said.
+
+The run of 2026-12-30, on the tree at `d7f52467`, read the six steps, with
+one fault in step 4. The pane was hidden, the frame probe giving 0 frames in
+400 ms, so every reading is of the DOM, and the screenshots taken are frames
+the pane was forced to draw ([In a hidden pane](#in-a-hidden-pane)). Steps
+were scripted from the console. The notice stood at 844 to 892 of 900, 439
+wide.
+
+**Found and fixed after the run: an entry for every arrival.** Step 4 took
+two presses of Back. Each arrival had pushed a further `/import/file` entry,
+three arrivals adding three, so the first press landed on another entry of
+the same wizard, its review unchanged. The step then said to go Back until
+the wizard was left. `c8f0b6d3` has a share that arrives on the open wizard
+take the wizard's own entry, and the step asks for one press since. The fix
+is held over a real router by *takes one entry of the history for the wizard
+however many shares arrive on it, so one Back leaves it*
+(`share-intake.service.spec.ts`).
+
+A second run of 2026-12-30, on the tree at `afd09ccb`, read step 4 with three
+shares arriving over the held review. `navigation.entries()` stayed at 16 with
+the wizard's own entry current, each arrival said its notice once, and the
+review kept its card. One Back of the browser's own left the wizard: the page
+went to `/transactions` and on to a fresh wizard listing the three files, the
+stash empty. The next Back went to `/transactions` and stayed there. DOM-grade:
+the window was off screen and the frames came with the screenshots alone.
+
+On that tree the notice said *A shared file is waiting* where three were. Since
+`151fb55b1`, later on 2026-12-30, it names the count, *3 shared files are
+waiting. They will be added after this import.*, which specs hold and no
+browser run has read.
+
+Not read: the share target's POST and the worker's redirect; the native
+container and the iOS Share Extension, since no device or simulator was
+driven; a review longer than the 30-minute claim window; Japanese and
+Traditional Chinese; a real press on any step but 4; and the journey in view, which is
+owed.
+
+**What stays in the specs, and why.** `share-stash.store.spec.ts` holds the
+stopped claim window, which a journey would have to wait half an hour for.
+`import-wizard.component.spec.ts` holds the notice in three catalogs, a
+further share said again, and the re-pick and the failed run's card a share
+waits for. `import-wizard.smoke.spec.ts` holds a review confirmed, refused
+and left, over the real stash.
+
+### 255. A share that waited too long
+
+**Emulators**, as Alex in English at 1440 by 900; the stash rows are
+**diagnostic-grade**, written as
+[journey 109](#109-a-shared-file-lands-in-the-upload-area) writes them but
+with no `userId` and a `receivedAt` 31 minutes old, one past the claim
+window's 30
+([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md),
+[share-import.md](share-import.md), #696). Such a file was deleted unread
+with nothing said. Now one sentence says so and names no file, since it may
+be another account's.
+
+1. **On the share's address.** Write the row, load
+   `/import/file?source=share`. **Pass:** one info notice, *A shared file
+   waited too long and wasn't taken. Share it again to import it.*; the
+   live announcer says it once; the file's name is nowhere on the page; no
+   file is listed; the address is `/import/file`; the stash is empty.
+2. **A reload.** **Pass:** nothing is said in 8 s.
+3. **On another page.** Write a second row, load `/dashboard`. **Pass:**
+   the same sentence once, on the dashboard, the wizard not opened; a
+   reload says nothing.
+
+The run of 2026-12-30, on the tree at `d7f52467`, read the three steps as
+written, scripted from the console, in a hidden pane (0 frames in 400 ms), so
+every reading is of the DOM. The sentence came at 1.1 s and 1.0 s of the two
+loads.
+
+Not read: an expired share found beside a live one, or during a review; an
+expired file in the iOS container; one found on the lock screen; Japanese and
+Traditional Chinese; and the journey in view, which is owed.
+
+**What stays in the specs, and why.** `share-intake.service.spec.ts` holds
+the sentence in three catalogs, the container of expired files completed with
+no wizard opened, and the container left alone while signed out;
+`import-wizard.component.spec.ts` the expired share said beside a file the
+wizard takes, and joined to a lost one.
+
+### 256. A share lost at sign-in and behind the lock
+
+**Emulators**, as Alex at 1440 by 900, in English, step 5 in Japanese and
+Traditional Chinese; the sign-in is the seeded session record, so a full
+load rather than the popup, and **diagnostic-grade**
+([ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md),
+[share-import.md](share-import.md), [app-lock.md](app-lock.md), #697). The
+share worker says that files were lost by its address, and a reader the
+sign-in or the app lock turned away could land in the app with nothing said
+([journey 224](#224-a-lost-share-says-so) reads the same address signed in
+and unlocked). The loss is now noted as the arrival is turned away. The
+history is read from `navigation.entries()`.
+
+1. **Signed out.** On a clean origin load
+   `/import/file?source=share&error=1`. **Pass:** the page is `/login`,
+   nothing is said, and no history entry holds `error=1`.
+2. **Signed in.** Write the record, load `/login`. **Pass:** on
+   `/dashboard` one error notice, *The shared files couldn't be received.
+   Share them again to import them.*, announced once; the note
+   `homeaccount_share_lost` is gone from `sessionStorage`.
+3. **A reload, and Back twice.** **Pass:** nothing is said, and no entry
+   holds `error=1`.
+4. **Behind the lock.** Set a test PIN in Settings' App Lock, turn the lock
+   on, load the address. **Pass:** `/lock`, with nothing said; unlocked,
+   `/import/file` with the notice once; a reload, unlocked again, and Back
+   say nothing; no entry holds `error=1`.
+5. **In two languages.** Switch the language and repeat step 4's load and
+   unlock. **Pass:** once each,
+   「共有されたファイルを受け取れませんでした。もう一度共有してインポートしてください。」
+   and 「無法接收分享的檔案。請再分享一次以匯入。」
+
+The run of 2026-12-30, on the tree at `d7f52467`, read the five steps as
+written, scripted from the console, in a hidden pane (0 frames in 400 ms), so
+every reading is of the DOM. In step 2 the first-run welcome dialog opened on
+the same page. In Japanese the notice took two lines at 1440, the second
+holding 「い。」 alone. The PIN was removed and the lock turned off after.
+
+Not read: the Google popup; an earlier share waiting behind the lock, in
+either order of the stash's count and the redirect; a second account; a
+relock of a session already open; reload and Back in Japanese and Traditional
+Chinese; biometrics; and the journey in view, which is owed.
+
+**What stays in the specs, and why.** `share-intake.service.spec.ts`, over
+the real guards, lock and router, holds what the run did not stage: both
+orders beside an earlier share, a second account, and a note that outlived a
+reload. `auth.guard.spec.ts` and `app-lock.service.spec.ts` hold who writes
+the note, `import-wizard.component.spec.ts` the 4 s a lost share waits for a
+source that does not answer, and `routes-arrival.smoke.spec.ts` the sign-in
+on the emulators.
+
+### 257. One notice for a drain
+
+**Emulators**, as Alex on `/import/file`, in English at 1440 by 900, then in
+English, Japanese and Traditional Chinese at 320 by 700 and text size 1.3;
+the provider, the queueing, the `online` event and, at 320, the receipt
+quota's answer are **diagnostic-grade**, as in
+[journey 225](#225-the-drained-refunds-notice)
+([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md), [receipt-import.md](receipt-import.md)). The offline queue's drain
+raised a notice for every receipt, each taking the place of the one before.
+It now raises one when it ends, which counts the rows, says what stays in the
+queue, and opens the first row that wants a second look.
+
+1. **Four receipts, two doubted.** Queue four, answered by a purchase, a
+   refund, a purchase and an amount graded 0.4; dispatch `online`.
+   **Pass:** the queue is empty; one notice, *4 transactions imported. 2
+   rows need a second look.*, up 5000 ms with *View*; the announcer adds
+   *View opens the first of them.*
+2. ***View*.** **Pass:** `/transactions`, one *Edit Transaction* form, on
+   the refund, the first doubted row. *Cancel*. **Pass:** focus is on that
+   row's menu button, or on the page's heading where the row is not listed.
+3. **One of three refused.** The stand-in throws for the second. **Pass:**
+   one error notice, *2 transactions imported. 1 row needs a second look. 1
+   queued receipt couldn't be imported. It stays in the queue for another
+   try.*, 11000 ms, with *Close* and no *View*; the entry reads `failed`.
+   Where photos do not attach, their own sentence stands after the first,
+   with 2000 ms more, *The transactions were saved, but 2 receipt photos were
+   not attached — image storage limit reached.* past the image limit; no row
+   is called skipped for its photo. A second `online` that fails again says
+   the last two sentences alone, 7000 ms.
+4. **At 320 and 1.3, three languages.** Three receipts, two doubted; then
+   two, one refused; then the longest message, raised by hand on the
+   service. **Pass:** each box inside the window and above the bottom bar,
+   its button whole, no text cut that does not scroll.
+
+The run of 2026-12-30, on the tree at `d7f52467`, read the four steps but for
+the two faults below, scripted from the console, in a hidden pane (0 frames
+in 400 ms), so every reading is of the DOM. At 320 by 700 the page was 320
+wide, every box stood from 8 to 312 across with its bottom at 628, and the
+bottom bar's top was 636:
+
+| Notice | en | ja | tc |
+|---|---|---|---|
+| two doubted, *View* | 548 to 628, 80 high | 522 to 628, 106 | 548 to 628, 80 |
+| one refused | 470 to 628, 158 | 392 to 628, 236 | 470 to 628, 158 |
+| the longest, by hand | 278 to 628, 350, the label scrolling 470 | 278 to 628, 350, the label scrolling 574 | 288 to 628, 340, no scroll |
+
+The buttons were 64 to 79 by 40, none cut. Past the rules, every landed row
+is stored with no `fieldConfidence`, refunds as income on `other_income`. The
+vendor read gave `[]`.
+
+**Found and fixed after the run, and read again since.**
+
+- **A photo counted as a transaction.** Step 3's notice opened *2
+  transactions imported, 2 skipped.* Both rows had landed; the two were
+  photos past the account's image limit. `c413600e` counts only refused rows
+  as skipped and says the photos in their own sentence.
+- **Focus lost after *View*'s form.** *Cancel* left focus on `body` at 1440
+  and at 320, 2 s after the close, since the notice's button had gone with
+  the notice. `0d5458c7` gives it to the row, or to the page's heading, and
+  step 2 asks for it since.
+
+A second run of 2026-12-30, on the tree at `afd09ccb`, read both, DOM-grade,
+the window off screen and the frames coming with the screenshots alone.
+
+- **The photos.** With the account at its 200 photos and no stand-in for the
+  quota, two receipts landed without theirs. One info notice, 5000 ms, with
+  *Close*: *2 transactions imported. The transactions were saved, but 2 receipt
+  photos were not attached — image storage limit reached*. No row was called
+  skipped. At 320 by 700 and text size 1.3 every box stood from 8 to 312 across
+  with its bottom at 628, over the bottom bar's top at 636, its button whole,
+  nothing cut and nothing scrolling:
+
+  | Notice | en | ja | tc |
+  |---|---|---|---|
+  | two rows, their photos past the limit | 444 to 628, 184 high | 418 to 628, 210 | 522 to 628, 106 |
+  | the same with a doubted row, *View*, 7000 ms | 418 to 628, 210 | 392 to 628, 236 | 470 to 628, 158 |
+  | the same with a refused receipt too, 13000 ms | 340 to 628, 288 | not read | not read |
+
+- **Focus.** *View* opened *Edit Transaction* on the doubted row, the second
+  of its drain. At 320, by real clicks, *Cancel* put focus on *More actions for
+  e2e-259 view2 doubt*, and *Save Changes*, on a second drain's row, on that
+  row's; each row stood in view above the bottom bar. At 1440 by 900, by a
+  real **Enter** on *View*, *Cancel* and *Save Changes*, each focused from the
+  console, the same, the button matching `:focus-visible` with its ring drawn.
+
+On that tree the photos' sentence ended with no stop where it was the last,
+after a sentence that has one. Since `90487678e`, later on 2026-12-30, every
+notice of a drain ends with its language's stop, as step 3 asks; specs hold it
+and no browser run has read it.
+
+**Found and left: the notice over the select bar.** On `/transactions` at 320
+and 1.3, with rows being selected and the page at its top, the box covered
+most of the bar's three buttons (513 to 589) while it was up. Scrolling moves
+the bar.
+
+Not read: *Sync Now*; a doubted row's *View* in Japanese and Traditional
+Chinese; the 30 s cap; the longest message out of a real drain; a real
+provider and a real loss of connection; dark; and the journey in view, which
+is owed.
+
+**What stays in the specs, and why.** `offline-queue-processor.service.spec.ts`
+holds every join of the notice's sentences with its tone and time, and the
+photos' sentences; `offline-queue-processor.service.smoke.spec.ts` a mixed
+drain's one notice on the emulators; `transactions.component.spec.ts` where
+focus goes as the form closes.
+
+### 258. The parser's reason on the card and in the form
+
+**Emulators**, as Alex at 1440 by 900, in English, the cards in Japanese and
+Traditional Chinese too; the recogniser and the model are
+**diagnostic-grade**, the stand-in of
+[journey 110](#110-the-shipped-parser-on-a-rendered-review-card-diagnostic-grade)
+([ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md), [receipt-import.md](receipt-import.md),
+[import-fields.md](import-fields.md)). A total the on-device parser doubted
+was flagged with the same words whatever had made it doubt. The flag now says
+what did. Seven texts, each under its merchant's line and today's date:
+
+| Text | Read as | Amount grade, reason |
+|---|---|---|
+| `Total: $15.00 / Cash $20.00 / Change $5.00` | 15 | 0.6, tender |
+| `Total: $120.50 / (Reg $150.00)` | 120.50 | 0.6, aside |
+| `Room 412 $89.00` | 89 | 0.6, count |
+| `Rope 1 $3.00 / Coupon -$1.00 / Total: $2.00` | 2 | 0.6, discount |
+| `Eggs $10.86 / Tax $0.87 / Total 11.73` | 11.73 | 0.6, unmarked |
+| `Total: $12.50` | 12.50 | 0.8, none |
+| the same, a model answering 21.50 | 21.50 | 0.5, none |
+
+1. **The cards.** Hand the seven on in one review. **Pass:** the amount
+   button's name and the flag's tooltip read *Double-check this amount —*
+   and then: *a larger figure was read as the cash handed over, not the
+   total*; *the scan could not tell whether a figure printed in parentheses
+   is the total*; *a larger whole number was read as a count or a code, not
+   the total*; *the scan could not tell whether the figure before a discount
+   or the one after it is the total*; *the scan could not tell whether a
+   figure printed with no currency mark is the total*. The sixth has no
+   flag; the seventh keeps *the scan could not read it for certain*.
+2. **In Japanese and Traditional Chinese.** **Pass:** each card's own
+   sentence from the catalog.
+3. **Another amount on a card.** 15 to 16. **Pass:** the flag and the
+   sentence go; focus is on the amount's button.
+4. **The form.** *Add Transaction*, one scan of each text. **Pass:** the
+   same sentence on the amount's flag as on the card, no flag for the sixth
+   and the general sentence for the seventh.
+5. **Another amount in the form.** Type the same value another way,
+   `15.00`, `120.50`, `89.0`; then 33.33 for each flagged one. **Pass:** the
+   first keeps the flag; 33.33 takes the flag and the sentence off, the
+   aside's type flag staying.
+
+The run of 2026-12-30, on the tree at `d7f52467`, read the five steps as
+written, scripted from the console, in a hidden pane (0 frames in 400 ms), so
+every reading is of the DOM. A review card does not open in the form, so step
+4 reads the same text through the form's own *Scan Receipt*, `processReceipt`
+answered by the same stand-in, with the page's provider armed so that the
+button is offered. The discount sentence was also read in the form in
+Japanese and Traditional Chinese. No card was imported and no form saved.
+
+**Found and fixed after the run: a flag under 24px.** The form's amount flag,
+which takes focus, was 40 by 16, and points 11px above and below its middle
+missed it. `13304da5` makes the amount's and the date's flags 24px targets
+with their fields where they stood; it is held by a case in
+`transaction-form.component.spec.ts`. A second run of 2026-12-30, on the tree
+at `afd09ccb`, read both flags in the add form at 1024 by 768, on a scan
+answered from the page: each 40 by 24, the points 11px above, below and to
+either side of its middle hitting it, and the form's first five fields in the
+same boxes with the flags, without them, and with the fix's two declarations
+undone, when the flags were 40 by 16 and the points above and below missed.
+DOM-grade, not in view.
+
+Not read: a photo or a device's recogniser; the form's other sentences in
+Japanese and Traditional Chinese; a touch on the flag; a phone's width; and
+the journey in view, which is owed.
+
+**What stays in the specs, and why.** `native-receipt.service.spec.ts` holds
+the reason each kind of text leaves with its amount,
+`import-review.utils.spec.ts` the sentence each reason becomes, and
+`transaction-preview-table.component.spec.ts` and
+`transaction-form.component.spec.ts` that sentence on a card and in the form,
+and a typed amount that drops it. The shipped
+parser's reason carried onto a rendered card and into the real form, in the
+served catalogs' words, is the journey's.
+
+### 259. Four earlier journeys, read again
+
+**Emulators**, as Alex at 1024 by 768 and, for journey 223's step 10, at 320
+by 568 with text size 1.3, in English, Japanese and Traditional Chinese; what
+is **diagnostic-grade** is what each journey says is. Journeys
+[221](#221-the-refund-print-and-the-time-through-the-pages-stand-in-for-the-device-diagnostic-grade),
+[223](#223-a-doubted-readings-sentence-by-keyboard),
+[224](#224-a-lost-share-says-so) and [225](#225-the-drained-refunds-notice)
+were last read on 2026-12-26. The words two of them read, 221 and 225, and
+the arrival 224 rests on have been changed since, by
+[ADR 0321](ADR/0321-a-share-that-waits-expires-or-is-lost-says-so-once-and-a-review-stops-its-claim-window.md),
+[ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md) and
+[ADR 0323](ADR/0323-the-amount-flag-says-what-made-the-parser-doubt-the-total-and-another-amount-typed-drops-the-doubt.md).
+On both seeds as run, before anything has spent the two receipt photos they
+leave under the limit:
+
+1. **Journey 221**, its eight steps. **Pass:** as written, with step 4's
+   amount flag naming the discount.
+2. **Journey 223**, its twelve steps, every key a real one. Take a screenshot
+   straight before step 9's **Page Down** where the pane is out of view.
+   **Pass:** as written; step 9 is recorded.
+3. **Journey 224**, its three steps. **Pass:** as written.
+4. **Journey 225**, its six steps. **Pass:** steps 1, 3 and 6 as written; in
+   2, 4 and 5 one notice with *View*, *1 transaction imported. 1 row needs a
+   second look.*, up 5000 ms, and past the image limit the photo's own sentence
+   between the two, up 7000 ms.
+
+The run of 2026-12-30, on the tree at `afd09ccb`, passed the four; the
+figures stand under each journey. It was not in view. The pane was shown at
+the start, but the window was reported off screen from first to last, and in
+the app the frame probe read 0 to 8 in 400 ms, and 24 to 26 for a while after
+each screenshot ([In a hidden pane](#in-a-hidden-pane)). So every reading is
+of the DOM, with the frames a screenshot drew. The keys were real presses
+through the pane, as were *Process with AI*, *Continue* and the form's opening
+and *Cancel*; the loads, the hand-offs, the scans, the queueing and the
+language switches were scripted. Journey 225's step 3 was read before its
+notice had a stop.
+
+**Found, not fixed: an open sentence stays behind when its page scrolls.**
+Journey 223's step 9: the control scrolls away and its sentence stays open
+where it was, over the header (low).
+
+The console's error entries were the share worker's registration, which the
+pane refuses, and nothing else in these four.
+
+Not read: the four in view, which is owed; and what each lists as not read.
+
+**What stays in the specs, and why.** What each of the four names.
+
 ## Device journeys
 
 Eight journeys driven on the iPhone simulator, an iPhone 17 on iOS 26.2, for
@@ -29146,7 +29675,10 @@ the morning half reads it, and builds nothing.
    catch-all here being *Other*. Shot: `d4-scan-jp-en.png`. Not passed on
    2026-11-27 for the total: the tendered 現金 ¥1,000 was read
    ([the ledger's F41](ui-audit/ledger-2026-11.md#f41-the-on-device-read-of-the-japanese-fixture-takes-the-tendered-cash-for-its-total)),
-   as D7 and D8 read it again.
+   as D7 and D8 read it again. A rule for the text the device returns landed on
+   2026-12-30, which reads 538 with the amount flagged
+   ([ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md));
+   no build that carries it has been scanned with.
    And the device's sentence was not reached on either card that day: both
    stood on the catch-all with the unplaced sentence
    ([The runs on record](#the-runs-on-record)).
@@ -29393,9 +29925,12 @@ tap, could press the button under it.
    - `refund-euro`. **Pass:** *HARBOUR SUPPLIES*, +€16.04 EUR, Income with
      the type flag.
    - `refund-tender`. Recorded as read.
-   - `jp`. A pass is セブン-イレブン, -¥538 JPY, an expense. No parser rule
-     has landed for the text the device returns, so any other card is
-     recorded, not passed.
+   - `jp`. A pass is セブン-イレブン, -¥538 JPY, an expense. On 2026-12-26 no
+     parser rule had landed for the text the device returns, so any other card
+     was recorded, not passed. One has since 2026-12-30
+     ([ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)),
+     and from then on a pass also has the amount flagged. **Not run on a build
+     that carries it**, which is what #604 waits for.
 3. **A long press on a flag.** On the `refund` card, untouched since its
    scan, a press held 1.5 s on the type flag's icon. **Pass:** after the
    lift its sentence stands, *Double-check income or expense — the scan
@@ -29778,6 +30313,50 @@ No application code changed during the pass. Torn down after the last
 reading: the origin cleared from a static page, the 4300 server, the
 emulators and the probes' static server on 4399 stopped, the sessions file
 and the logs deleted, and both ports checks printing nothing.
+
+**2026-12-30, journeys 254 to 258, in the desktop browser pane.** The tree at
+`d7f52467`, the auth, firestore and storage emulators and the app on port
+4300 started from this checkout, both seeds run, the audit's with
+`--detected-recurring` alone, Alex signed in by the session record. The pane
+was hidden throughout, the frame probe at 0 frames in 400 ms, and the steps
+were scripted from the console, so every reading is of the DOM, the model and
+computed boxes, with the frames a capture forced, at 1440 by 900 and, for
+journey 257, at 320 by 700 and text size 1.3.
+
+| Journey | Result |
+|---|---|
+| [254](#254-a-share-that-arrives-during-a-review) | Six steps read. Step 4 took a further press of Back for each arrival: fixed after the run in `c8f0b6d3` |
+| [255](#255-a-share-that-waited-too-long) | Three steps read |
+| [256](#256-a-share-lost-at-sign-in-and-behind-the-lock) | Five steps read |
+| [257](#257-one-notice-for-a-drain) | Four steps read. Two photos past the image limit were counted as skipped transactions: fixed in `c413600e`. *Cancel* of the form *View* opened left focus on `body`: fixed in `0d5458c7`. At 320 the notice covers most of the select bar's buttons while it is up: left |
+| [258](#258-the-parsers-reason-on-the-card-and-in-the-form) | Five steps read. The form's amount flag was a target 16px high: fixed in `13304da5` |
+
+The four fixes each have a case that failed first, and the run below read
+them. Two cosmetic things were seen and left: at 1440 in Japanese
+the wizard's stepper line starts where its label ends, with nothing between
+them, and the lost-share notice wraps to a last line of 「い。」 alone. The
+console's error entries were the share worker's registration, which the pane
+refuses, and the stand-ins' own refusals. No device or simulator was driven,
+so the iOS Share Extension was not run. Torn down after the last reading.
+
+**2026-12-30, the four fixes and journey 259, in the desktop browser pane.**
+The tree at `afd09ccb`, the same venue started afresh, both seeds run, the
+audit's with `--detected-recurring` alone, the receipt count left as seeded.
+The pane was shown but its window was off screen throughout, the frame probe
+at 0 to 8 in 400 ms in the app but for a while after a screenshot, so the
+readings are DOM-grade; keys and clicks were real presses.
+
+| Journey | Result |
+|---|---|
+| [254](#254-a-share-that-arrives-during-a-review), step 4 | Passed: three arrivals added no entry, and one Back left the wizard |
+| [257](#257-one-notice-for-a-drain), steps 2 and 3 | Passed: focus on the row after *Cancel* and *Save Changes*, at 1440 and at 320; photos said as photos, the box inside the window at 320 and 1.3 in three languages |
+| [258](#258-the-parsers-reason-on-the-card-and-in-the-form), the form's flags | Passed: the amount's and the date's each 40 by 24, their fields unmoved |
+| [259](#259-four-earlier-journeys-read-again) | Journeys 221, 223, 224 and 225 passed, with the changed readings each names. An open sentence stays behind when its page scrolls: left |
+
+The vendor read gave `[]` on each armed page. Torn down after
+the last reading: the origin cleared from a static page, the server, the
+emulators and the static server stopped, the sessions file deleted and the
+ports free.
 
 ## Evidence
 

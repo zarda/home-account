@@ -7,21 +7,26 @@ import { AiSettingsPageComponent } from './ai-settings-page.component';
 import { AIStrategyService } from '../../../core/services/ai-strategy.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { OfflineQueueService } from '../../../core/services/offline-queue.service';
+import { OfflineQueueProcessorService } from '../../../core/services/offline-queue-processor.service';
+import { TransactionService } from '../../../core/services/transaction.service';
+import { ReceiptAttempt, ReceiptAttemptService } from '../../../core/services/receipt-attempt.service';
+import { CategoryService } from '../../../core/services/category.service';
 import { CloudLLMProviderService } from '../../../core/services/cloud-llm-provider.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
 import { TagMemoryService } from '../../../core/services/tag-memory.service';
 import { ProviderKeyService } from '../../../core/services/provider-key.service';
-import { NotificationService } from '../../../core/services/notification.service';
+import { ActionNotice, NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { catalogTranslationStub, provideNoMotion } from '../../../core/services/testing';
 
-describe('AiSettingsPageComponent over the real offline queue, on the browser\'s own IndexedDB with nothing reading the receipts', () => {
+describe('AiSettingsPageComponent over the real offline queue, on the browser\'s own IndexedDB with nothing reading the receipts unless a case starts the reader', () => {
   const ACCOUNT = 'queue-card-account';
   let fixture: ComponentFixture<AiSettingsPageComponent>;
   let queue: OfflineQueueService;
   let online: WritableSignal<boolean>;
   let notifications: jasmine.SpyObj<NotificationService>;
+  let strategy: jasmine.SpyObj<AIStrategyService>;
 
   async function waitFor(pred: () => boolean, timeout = 3000): Promise<void> {
     const start = Date.now();
@@ -59,10 +64,10 @@ describe('AiSettingsPageComponent over the real offline queue, on the browser\'s
 
   beforeEach(async () => {
     online = signal(true);
-    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info']);
-    const strategy = jasmine.createSpyObj<AIStrategyService>('AIStrategyService', [
+    notifications = jasmine.createSpyObj<NotificationService>('NotificationService', ['success', 'error', 'info', 'withAction']);
+    strategy = jasmine.createSpyObj<AIStrategyService>('AIStrategyService', [
       'preferences', 'updatePreferences', 'canUseCloud', 'canUseNative', 'canUseAppleIntelligence',
-      'useNativeOCR', 'platform', 'applyProviderKey',
+      'useNativeOCR', 'platform', 'applyProviderKey', 'cloudProvidersReady', 'processReceipt',
     ]);
     strategy.preferences.and.returnValue({ autoSync: true } as ReturnType<AIStrategyService['preferences']>);
     strategy.canUseCloud.and.returnValue(true);
@@ -70,6 +75,14 @@ describe('AiSettingsPageComponent over the real offline queue, on the browser\'s
     strategy.canUseAppleIntelligence.and.returnValue(false);
     strategy.useNativeOCR.and.returnValue(false);
     strategy.platform.and.returnValue('web');
+    strategy.cloudProvidersReady.and.resolveTo(true);
+    const ledger = jasmine.createSpyObj<TransactionService>('TransactionService', ['addTransaction', 'hasTransaction']);
+    ledger.hasTransaction.and.resolveTo(false);
+    ledger.addTransaction.and.resolveTo('new-id');
+    const attempts = jasmine.createSpyObj<ReceiptAttemptService>('ReceiptAttemptService', ['begin']);
+    attempts.begin.and.returnValue(
+      jasmine.createSpyObj<ReceiptAttempt>('ReceiptAttempt', ['succeeded', 'failed', 'queued']),
+    );
     const cloud = jasmine.createSpyObj<CloudLLMProviderService>('CloudLLMProviderService', ['isProviderAvailable']);
     cloud.isProviderAvailable.and.returnValue(false);
     const keys = jasmine.createSpyObj<ProviderKeyService>(
@@ -95,6 +108,9 @@ describe('AiSettingsPageComponent over the real offline queue, on the browser\'s
         { provide: NotificationService, useValue: notifications },
         { provide: TranslationService, useValue: catalogTranslationStub('en') },
         { provide: AIStrategyService, useValue: strategy },
+        { provide: TransactionService, useValue: ledger },
+        { provide: ReceiptAttemptService, useValue: attempts },
+        { provide: CategoryService, useValue: { categoriesOrDefaults: () => [] } },
         { provide: PwaService, useValue: { isOnline: online } },
         { provide: CloudLLMProviderService, useValue: cloud },
         { provide: AuthService, useValue: { userId: signal(ACCOUNT), currentUser: signal(user) } },
@@ -164,5 +180,39 @@ describe('AiSettingsPageComponent over the real offline queue, on the browser\'s
       ['1 queued receipt couldn\'t be imported after 3 tries. Scan it again.', { durationMs: 7000 }],
     ]);
     expect(notifications.info).not.toHaveBeenCalled();
+  });
+
+  it('says what Sync Now sent before any receipt can answer, so the notice that asks for a second look is the one left standing', async () => {
+    const processor = TestBed.inject(OfflineQueueProcessorService);
+    try {
+      strategy.processReceipt.and.resolveTo({
+        transactions: [{
+          date: new Date(2026, 5, 15), description: 'Harbour Supplies', amount: 120.5, type: 'income',
+          currency: 'USD', confidence: 0.9, source: 'cloud', fieldConfidence: { type: 0.5 },
+        }],
+        source: 'cloud', confidence: 0.9, processingTimeMs: 1,
+      });
+      const raised: string[] = [];
+      for (const tone of ['success', 'error', 'info'] as const) {
+        notifications[tone].and.callFake((message: string) => void raised.push(message));
+      }
+      const notice = jasmine.createSpyObj<ActionNotice>('ActionNotice', ['onAction', 'afterDismissed', 'onHold', 'dismiss']);
+      notifications.withAction.and.callFake((message: string) => {
+        raised.push(message);
+        return notice;
+      });
+      await queue.queueImages([receipt('a.jpg'), receipt('b.jpg')]);
+      fixture.detectChanges();
+
+      button('Sync Now').click();
+      await waitFor(() => notifications.withAction.calls.any());
+
+      expect(raised).withContext('the page\'s notice, then the drain\'s').toEqual([
+        'Reading 2 queued receipts.',
+        '2 transactions imported. 2 rows need a second look.',
+      ]);
+    } finally {
+      processor.ngOnDestroy();
+    }
   });
 });

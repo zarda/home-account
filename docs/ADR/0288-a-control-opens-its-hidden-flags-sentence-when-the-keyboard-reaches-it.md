@@ -309,6 +309,10 @@ each:
   attribute.
 - **A second tooltip in one control** is not counted. The directive opens
   one, the first its query finds.
+  *2026-12-30: since
+  [0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md)
+  it is counted. A hidden flag beside a second tooltip in its control fails,
+  unless the two stand in arms that never show together.*
 - **The attribute is read, and not the component's imports.** A template
   that carries `appOpenFlagTooltip` in a component that does not list the
   directive passes the gate with a plain attribute that opens nothing.
@@ -357,6 +361,10 @@ each:
   `defaultPrevented`. No browser of the lanes sends a click after a
   scripted touch, so no case can read that the control was not pressed:
   that is the device's reading.
+  *2026-12-30: since
+  [0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md)
+  the file holds 28 cases, sixteen of them for a finger held on the flag. The
+  two added hold that a touch start goes with the flag it landed on.*
 - **The long press at two sites.** On the card: *prevents the default of
   the lift that ends a long press on a scanned refund's type flag, so the
   browser sends the toggle no click and the press that read the flag
@@ -369,7 +377,11 @@ each:
   closes an open tooltip that its scroll container clips*. It scrolls the
   toggle to the area's top edge, leaves the window room for a sentence
   above, and reads the sentence's box inside the area and under the
-  toggle. It reads where the sentence stands, not that it stays open. The
+  toggle. It reads where the sentence stands, not that it stays open.
+  *2026-12-30: since
+  [0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md)
+  the case scrolls under the open sentence and reads that it stays open, and
+  is named for that.* The
   emulator case of the form, in `routes-arrival.smoke.spec.ts`, reads that
   the sentence opens, says the catalog's words and closes on Escape, and
   passes with either place.
@@ -755,6 +767,12 @@ the sentence is already up during the hold.
   that closing on the form, at the area's top edge. The rest are readings
   of the code: no case scrolls under an open sentence, and the journey's
   Page Down could not be read out of view.
+  *2026-12-30: narrowed by
+  [0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md):
+  a case scrolls the form under its open type sentence, which stays open under
+  its toggle. On the card, journey 223's run of 2026-12-30 read it out of view:
+  the control scrolled away and the sentence stayed open where it was. Not
+  fixed, and no case scrolls the card under one.*
 - **An open sentence can cover the line above its control.** The card's
   three ask for the place above, and the date, currency and type buttons
   stand in the row under the description and the amount. At 320 by 568
@@ -774,6 +792,9 @@ the sentence is already up during the hold.
   passes the gate** (*A fourteenth rule in the icon-labels gate*). So do a
   bound `aria-hidden`, a second tooltip in one control, and a flag in a
   template stamped from outside its control.
+  *2026-12-30: narrowed by
+  [0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md):
+  a second tooltip in one control fails now. The other three pass as before.*
 - **No spec presses a real Tab.** The cases place focus through
   `FocusMonitor.focusVia(…, 'keyboard')` and read that the control then
   matches `:focus-visible`. A tap is staged with `focusVisible: false`,

@@ -804,6 +804,11 @@ build went otherwise:
   paper is left to read.
 - **A minus glued to kana, or to an uncased label of another script** — Thai,
   Arabic, Hebrew, Devanagari — is a miss. Only Han and Hangul are named.
+  *Narrowed by
+  [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md):
+  a minus glued to a label in those four scripts asks about the type, graded
+  0.3, and files no credit, since purchases print the same. Kana is still a
+  miss.*
 - **A reference glued to a Han label reads as a negative.** `伝票-1234` now
   marks its figure, so where that figure wins the amount the receipt is a
   credit — flagged, with the wrong amount.
@@ -836,6 +841,10 @@ build went otherwise:
   the receipt's notice now asks about a type the reader doubted on a row that
   landed. It still writes unreviewed, with no grade, no success record and no
   event.*
+  *Narrowed by
+  [0322](0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md):
+  the drain's one notice counts the rows with a doubted type, amount or date,
+  and *View* opens the first.*
 - **A failed read-back sends no event.** The wizard reports from the record it
   read back; a confirm whose rows landed and whose read-back failed reports
   nothing.

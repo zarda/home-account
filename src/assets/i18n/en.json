@@ -1473,6 +1473,14 @@
     },
     "importSavedHistoryUnavailable": "Import finished, but the summary could not be loaded. See Import History for details.",
     "shareLost": "The shared files couldn't be received. Share them again to import them.",
+    "shareWaiting": {
+      "one": "A shared file is waiting. It will be added after this import.",
+      "other": "{{count}} shared files are waiting. They will be added after this import."
+    },
+    "shareExpired": {
+      "one": "A shared file waited too long and wasn't taken. Share it again to import it.",
+      "other": "{{count}} shared files waited too long and weren't taken. Share them again to import them."
+    },
     "scanJoined": {
       "one": "Added {{count}} row from the new scan to this review",
       "other": "Added {{count}} rows from the new scan to this review"
@@ -1611,6 +1619,11 @@
     "verifyDateOnDevice": "Double-check this date — the scan could not read it for certain",
     "verifyAmountItemSum": "Double-check this amount — no printed total was read, so it is added up from the lines that were",
     "verifyAmountTotalDisagrees": "Double-check this amount — the printed total is far from the sum of the lines read",
+    "verifyAmountTender": "Double-check this amount — a larger figure was read as the cash handed over, not the total",
+    "verifyAmountAside": "Double-check this amount — the scan could not tell whether a figure printed in parentheses is the total",
+    "verifyAmountCount": "Double-check this amount — a larger whole number was read as a count or a code, not the total",
+    "verifyAmountDiscount": "Double-check this amount — the scan could not tell whether the figure before a discount or the one after it is the total",
+    "verifyAmountUnmarked": "Double-check this amount — the scan could not tell whether a figure printed with no currency mark is the total",
     "verifyDateUnread": "Double-check this date — no date could be read, so today's is filled in",
     "currencyFellBack": "Currency not read from the source — showing your base currency",
     "dateAssumedTooltip": "The scanned date couldn't be read reliably, so this row is dated today — keep it or change it here.",
@@ -1703,15 +1716,26 @@
     "fileTypeUnsupported": "{{name}} is not a supported file type",
     "fileEmpty": "{{name}} is empty",
     "shareBackup": "{{name}} is a backup: pick it here to import it",
-    "queuedReceiptNotImported": "A queued receipt couldn't be imported. It stays in the queue for another try.",
-    "queuedReceiptGivenUp": "A queued receipt couldn't be imported after {{tries}} tries. Scan it again.",
-    "queuedReceiptPartlyImported": {
-      "one": "{{count}} transaction from a queued receipt was imported, but the receipt couldn't be finished. It stays in the queue for another try.",
-      "other": "{{count}} transactions from a queued receipt were imported, but the receipt couldn't be finished. It stays in the queue for another try."
+    "drainedPhotosNoRow": {
+      "one": "{{count}} receipt photo was not attached, as its transaction was skipped.",
+      "other": "{{count}} receipt photos were not attached, as their transactions were skipped."
     },
-    "queuedReceiptPartlyGivenUp": {
-      "one": "{{count}} transaction from a queued receipt was imported, but the receipt couldn't be finished after {{tries}} tries. Check it against the receipt and add what is missing.",
-      "other": "{{count}} transactions from a queued receipt were imported, but the receipt couldn't be finished after {{tries}} tries. Check them against the receipt and add what is missing."
+    "drainedRowsToCheck": {
+      "one": "{{count}} row needs a second look.",
+      "other": "{{count}} rows need a second look."
+    },
+    "drainedActionOpensFirst": "{{action}} opens the first of them.",
+    "drainedReceiptsStay": {
+      "one": "{{count}} queued receipt couldn't be imported. It stays in the queue for another try.",
+      "other": "{{count}} queued receipts couldn't be imported. They stay in the queue for another try."
+    },
+    "drainedReceiptsPartlyStay": {
+      "one": "{{count}} queued receipt was partly imported and couldn't be finished. It stays in the queue for another try.",
+      "other": "{{count}} queued receipts were partly imported and couldn't be finished. They stay in the queue for another try."
+    },
+    "drainedReceiptsUnfinishedStay": {
+      "one": "{{count}} queued receipt couldn't be fully imported. It stays in the queue for another try.",
+      "other": "{{count}} queued receipts couldn't be fully imported. They stay in the queue for another try."
     },
     "errorQueueWritePartial": "Some images could not be saved for later. The ones that were saved are on your device and will be processed when you are back online.",
     "errorInvalidKey": "Your AI API key is invalid or expired. Update it in Settings → AI Processing.",

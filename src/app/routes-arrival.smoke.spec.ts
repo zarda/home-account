@@ -24,7 +24,8 @@
  * page, marking none (#605). The add form, opened from its page and filled
  * by a scan that doubted the type, opens the flag's sentence when the
  * keyboard reaches the checked segment, and Escape closes the sentence and
- * not the form (#464).
+ * not the form (#464). A share lost while its reader was signed out is said
+ * once, on the first page after the sign-in (#697).
  *
  * The title and arrival cases, one walking the twelve pages in English and
  * one each in Japanese and in Traditional Chinese after a switch on the
@@ -56,11 +57,13 @@ import { FocusMonitor } from '@angular/cdk/a11y';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NavigationStart, Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialog, MatDialogState } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, signInWithCustomToken, signOut, Auth } from '@angular/fire/auth';
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, Firestore, Timestamp } from '@angular/fire/firestore';
@@ -78,13 +81,17 @@ import { CurrencyService } from './core/services/currency.service';
 import { GroundingHistoryService } from './core/services/grounding-history.service';
 import { HouseholdService } from './core/services/household.service';
 import { InsightSnapshotService } from './core/services/insight-snapshot.service';
+import { OfflineQueueProcessorService } from './core/services/offline-queue-processor.service';
 import { PAGE_RELOAD } from './core/services/page-reload';
 import { NotificationService } from './core/services/notification.service';
 import { keptDeletesKey } from './core/services/pending-delete-store';
 import { PendingDeleteService } from './core/services/pending-delete.service';
 import { ReceiptAttemptService } from './core/services/receipt-attempt.service';
+import { ShareIntakeService } from './core/services/share-intake.service';
 import { STORED_DATA_KINDS } from './core/services/stored-data.service';
+import { ShareStashStore } from './core/services/share-stash.store';
 import { TagSuggestionService } from './core/services/tag-suggestion.service';
+import { TransactionService } from './core/services/transaction.service';
 import { type SupportedLocale, TranslationService } from './core/services/translation.service';
 import {
   CATALOGS,
@@ -99,7 +106,9 @@ import {
   provideProviderStandIn,
   storeStandInKey
 } from './core/services/testing';
+import { ImportWizardComponent } from './features/ai/import/import-wizard/import-wizard.component';
 import { TransactionFormComponent } from './features/transactions/transaction-form/transaction-form.component';
+import { LOST_SHARE_STORAGE_KEY } from './core/utils/lost-share.utils';
 import { DEFAULT_USER_PREFERENCES } from './models';
 import { emulatorCustomToken } from './core/services/testing/emulator-custom-token';
 import { silenceFirebaseWarnings } from './core/services/testing/silence-firebase-warnings';
@@ -381,6 +390,7 @@ describe('the route table: the guard on every move, titles, arrivals and section
     } finally {
       if (app) await deleteApp(app).catch(() => undefined);
       if (account) localStorage.removeItem(keptDeletesKey(account));
+      sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
       document.documentElement.lang = foundLang;
       document.title = foundTitle;
       await new Promise(resolve => setTimeout(resolve));
@@ -481,6 +491,62 @@ describe('the route table: the guard on every move, titles, arrivals and section
       expect(household.membershipsFailed()).withContext('the memberships read, once things settle').toBeFalse();
       expect(rowDrawn).withContext('the notice that the households could not be loaded, drawn at any moment').toBeFalse();
       expect(page.querySelector('.household-unavailable')).withContext('the notice, once things settle').toBeNull();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    'says a share lost while signed out once, on the first page after the sign-in, and not again on a move or Back',
+    async () => {
+      const uid = `routes-arrival-lost-share-${Date.now()}`;
+      const client = await bringOnlineAs(uid);
+      sessionStorage.removeItem(LOST_SHARE_STORAGE_KEY);
+      configure(client, { realAuth: true });
+      TestBed.inject(ShareIntakeService);
+      const authService = TestBed.inject(AuthService);
+      await waitFor('the signed-out session to settle', () => !authService.isLoading() && !authService.isAuthenticated());
+      const error = spyOn(TestBed.inject(NotificationService), 'error').and.callThrough();
+      const said = () => error.calls.allArgs().filter(([message]) => message === 'import.shareLost').length;
+      const router = TestBed.inject(Router);
+      const location = TestBed.inject(Location);
+      router.setUpLocationChangeListener();
+
+      harness = await RouterTestingHarness.create();
+      harness.fixture.autoDetectChanges();
+      location.replaceState('/import/file?source=share&error=1');
+      await harness.navigateByUrl('/import/file?source=share&error=1');
+      const signIn = (): HTMLButtonElement | null => harness?.routeNativeElement?.querySelector<HTMLButtonElement>('button.google-btn') ?? null;
+      await waitFor('the lost share, sent to /login', () => router.url === '/login' && !!signIn(), 15000, () => `router at ${router.url}`);
+      expect(said()).withContext('on the sign-in page').toBe(0);
+
+      spyOn(authService, 'signInWithGoogle').and.callFake(async () => {
+        await authService['ownAccountChange'](() => signInWithCustomToken(client.auth, emulatorCustomToken(uid)));
+        await waitFor('the session, signed in on the stored profile', () => !authService.isLoading() && authService.currentUser()?.id === uid);
+        return authService.currentUser()!;
+      });
+      signIn()!.click();
+      await waitFor('the dashboard, reached by the sign-in', () => router.url === '/dashboard', 15000, () => `router at ${router.url}`);
+      await waitFor(
+        'the lost share, said on the dashboard',
+        () => (document.querySelector('.snackbar-error')?.textContent ?? '').includes('import.shareLost')
+      );
+      expect(said()).withContext('on the first page').toBe(1);
+      expect(sessionStorage.getItem(LOST_SHARE_STORAGE_KEY)).withContext('the note, which a reload would read').toBeNull();
+
+      await harness.navigateByUrl('/budgets');
+      location.back();
+      await waitFor('Back, on the dashboard', () => router.url === '/dashboard', 15000, () => `router at ${router.url}`);
+      expect(said()).withContext('after a move and Back').toBe(1);
+
+      const met: string[] = [];
+      const popped = location.subscribe(event => met.push(event.url ?? ''));
+      for (let steps = 6; steps > 0 && met.length === 0; steps -= 1) location.historyGo(-steps);
+      expect(met.length).withContext('the first entry, reached').toBe(1);
+      expect(met[0]).withContext("the first entry, once the lost share's own").not.toContain('error=1');
+      await new Promise(resolve => setTimeout(resolve, 500));
+      popped.unsubscribe();
+      expect(said()).withContext('after Back to the first entry').toBe(1);
+      TestBed.inject(MatSnackBar).dismiss();
     },
     CASE_TIMEOUT
   );
@@ -1409,6 +1475,73 @@ describe('the route table: the guard on every move, titles, arrivals and section
       expect(segment('income')!.querySelector('.verify-flag'))
         .withContext('nothing was answered: the flag still stands')
         .not.toBeNull();
+    },
+    CASE_TIMEOUT
+  );
+
+  it(
+    "opens a stored row's form from a drain's View pressed on a wizard whose review holds a share, and the wizard on that share only once the reader leaves /transactions",
+    async () => {
+      const client = await bringOnline('view-over-held-share');
+      configure(client);
+      const router = TestBed.inject(Router);
+      const stash = TestBed.inject(ShareStashStore);
+      let waiting = 0;
+      spyOn(stash, 'count').and.callFake(async () => waiting);
+      spyOn(stash, 'consume').and.callFake(async () => {
+        const taken = waiting;
+        waiting = 0;
+        return Array.from({ length: taken }, () => ({
+          id: 'view-over-held-share', name: 'held-share.png', type: 'image/png', blob: new Blob(['x'], { type: 'image/png' }), receivedAt: Date.now()
+        }));
+      });
+      const id = await TestBed.inject(TransactionService).addTransaction({
+        type: 'expense',
+        amount: 6.4,
+        currency: 'USD',
+        categoryId: 'food',
+        description: 'Corner Bakery',
+        date: new Date()
+      });
+      const where = (): string => `router at ${router.url}, ${waiting} waiting, ${TestBed.inject(MatDialog).openDialogs.length} dialogs`;
+      const wizard = (): ImportWizardComponent | null =>
+        harness?.fixture.debugElement.query(By.directive(ImportWizardComponent))?.componentInstance ?? null;
+      await open('/import/file', 'app-file-dropzone');
+      wizard()!.extractedTransactions.set([{
+        id: 'held-row',
+        description: 'Held Review',
+        amount: 12.5,
+        currency: 'USD',
+        date: new Date(),
+        type: 'expense',
+        suggestedCategoryId: 'other_expense',
+        categoryConfidence: 0.9,
+        isDuplicate: false,
+        selected: true
+      }]);
+      waiting = 1;
+      await harness!.navigateByUrl('/import/file?source=share');
+      await waitFor('the notice that the share waits', () => !!document.querySelector('.snackbar-info'), 15000, where);
+
+      TestBed.inject(OfflineQueueProcessorService)['openRow'](id, client.uid);
+      const form = (): HTMLElement | null => document.querySelector<HTMLElement>('mat-dialog-container app-transaction-form');
+      await waitFor("the row's form, open", () => !!form()?.querySelector('button.submit-button'), 15000, where);
+      expect(form()!.querySelector<HTMLInputElement>('input[formcontrolname="description"]')?.value)
+        .withContext('the row the form opened on')
+        .toBe('Corner Bakery');
+      expect(router.url).withContext('the page under the form').toBe('/transactions');
+      expect(waiting).withContext('the share, still at its source').toBe(1);
+
+      await closeEveryDialog();
+      await harness!.navigateByUrl('/dashboard');
+      await waitFor(
+        'the wizard, open on the share',
+        () => router.url === '/import/file' && wizard()?.selectedFiles().map(file => file.name).join() === 'held-share.png',
+        15000,
+        where
+      );
+      expect(waiting).withContext('the share, taken').toBe(0);
+      TestBed.inject(MatSnackBar).dismiss();
     },
     CASE_TIMEOUT
   );

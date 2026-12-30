@@ -1165,6 +1165,20 @@ export class TransactionListComponent {
   }
 
   /**
+   * The page's word that the form a View opened over row `id` has closed.
+   * Focus goes to where it can stand on the row (landingsOf), or to `heading`,
+   * the page's, where the row is not listed: a changed date or a filter can
+   * have left it out. Only focus that dropped to the document, or was given
+   * back to `heading`, moves.
+   */
+  rowOpened(id: string, heading: HTMLElement | null): void {
+    const host = this.host.nativeElement;
+    const landing = (): HTMLElement | null =>
+      this.landingsOf(id).map(at => host.querySelector<HTMLElement>(at)).find(Boolean) ?? heading;
+    focusWhenRendered(this.focus, landing, { onlyIfDropped: true, from: heading });
+  }
+
+  /**
    * A row whose delete was confirmed is listed again: the page hid it the
    * moment the confirm closed, and it is back. It is followed no more; it is
    * scrolled to, and focus goes to its menu button if focus dropped, or was

@@ -1,8 +1,6 @@
 import { MultiImageExtractedTransaction } from '../services/gemini.service';
 import { modelTypeGrade, readTransactionType } from './receipt-extraction.utils';
-import { REVIEW_AMOUNT_CONFIDENCE } from '../../models';
-
-export { REVIEW_AMOUNT_CONFIDENCE };
+import { REVIEW_AMOUNT_CONFIDENCE } from '../../models/import-history.model';
 
 /**
  * Format receipt line items as "name — CURRENCY amount", one per line.

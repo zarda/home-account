@@ -399,6 +399,10 @@ Silent, pinned, and unchanged by this record:
   larger than the total, marked or not (P44, P45).
 - A discount where the larger item is not the first and no subtotal is
   printed (`Bread $1.10 / Milk $4.80 / Coupon -$1.50 / Total $4.40`).
+  *Narrowed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  it reads 4.40 at 0.6, the items above the largest added first. A saving
+  larger than any item still reads as the total.*
 - A total printed bare before a smaller figure with nothing, or only marks or
   a percent figure, between them, over its tax (C120, C178), and any bare
   total split onto a line of its own (C121, split).
@@ -408,8 +412,16 @@ Silent, pinned, and unchanged by this record:
   the cash; cash printed above its total; and cash where neither the total
   nor the change is beside a currency mark (`Total 12 $0.96 / Cash $20.00 /
   Change 8`).
+  *Narrowed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  the last of the three reads its total, at 0.6. The other two read the cash as
+  before.*
 - The 189 of 3,000 round-total cash receipts, and the 591 of 3,000 marked
   discounts, the harness still reads silently, which are these shapes.
+  *Narrowed by
+  [0325](0325-a-discount-under-several-items-and-cash-between-two-unmarked-figures-leave-the-total-and-a-price-beside-a-count-or-a-code-is-no-sure-date.md):
+  of the marked discounts, 281 after 0286, 134 are left. The cash receipts are
+  the 189 they were.*
 
 Flagged costs are listed under Consequences.
 

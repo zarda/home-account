@@ -1416,28 +1416,37 @@ the failure happens
   ([ADR 0279](ADR/0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md)).
 - **A drained receipt's notice, on screen.** The same file drains a refund
   through the real strategy and reads the one notice the drain raises (*a
-  drained refund's one notice says it landed and asks about its type, and the
-  row is stored as income with no grades*). The cloud reader's answer is stood
+  drained refund's one notice says it landed and needs a second look, and the
+  row is stored as income with no grades*). Another drains two receipts and
+  reads one notice for both (*raises one notice when a drain lands two receipts,
+  one with a doubted type, and its View opens the doubted row by the id the
+  ledger holds*). The cloud reader's answer is stood
   in for and so is `NotificationService`, so the case reads the words and the
   time asked for, and no snackbar. Journey 225 in
   [e2e.md](e2e.md#225-the-drained-refunds-notice) read the snackbar's text in
-  en, ja and tc on 26 December, not in view (diagnostic-grade). In a drain of
-  two receipts each notice replaces the one before. That both are raised is
-  read by a unit case, and on the emulators where one lands and one fails; no
-  browser run drains two
-  ([ADR 0290](ADR/0290-the-drains-notice-asks-about-a-type-its-reader-doubted.md)).
+  en, ja and tc on 26 December, not in view (diagnostic-grade), when each
+  receipt still had a notice of its own. A drain now raises one when it ends.
+  [Journey 257](e2e.md#257-one-notice-for-a-drain) drained four receipts at once
+  on 30 December and read the one notice and its *View* in English, and the
+  notice's box in the three languages, of the DOM and not in view, with the
+  provider, the queueing and the `online` event stood in for
+  ([ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
 - **A drained receipt that fails.** No provider runs against the emulators to
   refuse one, so the same file has a stand-in reader refuse it. *says a queued
   receipt its provider refused was not imported and counts it failed, not
   waiting, and says it is given up on the try that spends the last* syncs one
-  receipt through its three tries, and *raises both notices when one drain
-  lands one receipt and fails another, and counts only the failed one* drains
-  two. The queue's own store, its three counts and the landed row are real; the
+  receipt through its three tries, and *raises one notice when one drain
+  lands one receipt and fails another, saying both, and counts only the failed
+  one* drains two. A third drains one that lands doubted beside one that fails
+  (*counts a landed row that needs a second look in the one error notice of a
+  drain in which another receipt failed, with nothing to press*). The queue's
+  own store, its three counts and the landed row are real; the
   notices are the English catalog's words handed to a `NotificationService`
   double. The cases ask the queue for the sync themselves: *Sync Now*, its
   notice, the card's lines on `/ai` and a sync that breaks off are held by
   `ai-settings-page.component.spec.ts` and `offline-queue.service.spec.ts`
-  ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
+  ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md),
+  [ADR 0322](ADR/0322-one-notice-says-what-a-drain-did-and-view-opens-the-first-row-it-doubted.md)).
 - **Focus when a control leaves by itself.** Three cases of
   `failed-reads.smoke.spec.ts` read `document.activeElement` after a failure
   took the focused control away. Two shut the client down for real: *hands
@@ -1473,7 +1482,13 @@ the failure happens
   a refund slip whose total stands in accounting parentheses, a space after its
   sign, reaches the review card as income, with its type flagged and its amount
   not*; *an on-device scan whose date is printed before a time of hours and
-  minutes reaches the review card on the day printed, 15 January 2026*). They
+  minutes reaches the review card on the day printed, 15 January 2026*). A case
+  there of a total whose digits a plain space groups in accounting parentheses
+  prints that total alone (*an on-device scan of a refund slip whose total alone
+  is printed and groups its digits with a plain space in accounting parentheses
+  reaches the review card as income for the whole figure, with its type flagged
+  and its amount not*). It says nothing of a slip that prints its items above
+  such a total, which the parser reads as a purchase of the dearest item. They
   prove what the app makes of a text, and not that a device returns it. That is
   read only in the native build. D7, on the iPhone simulator on 25 December,
   printed what Vision returned for four receipts of the model probe's page. The
@@ -1482,15 +1497,22 @@ the failure happens
   returned it (`receipt-text-parser.spec.ts`: *reads the euro refund slip as
   the device returns it, every figure in spaced accounting parentheses, as a
   credit*). The Japanese receipt's price column came back after every other
-  line, with a middle dot where each of that column's yen signs is printed, and
-  no case holds that text. D8, on 26 December, read the cards the parser makes
-  of those pictures: the euro slip as income with its type flagged, and the
-  Japanese receipt still as the cash handed over. Each picture is a render of
-  the page put in the simulator's library. A photo a camera took of a printed
-  receipt, a phone, a text the on-device model structured, and a time with
-  seconds beside a date are in no device run
+  line, with a middle dot where each of that column's yen signs is printed. That
+  text is pinned too, read as 538 and flagged (*reads the total of the Japanese
+  receipt as the device returns it, its price column after its labels and each
+  yen sign of that column a middle dot, graded under the bar*), as are the two
+  dollar slips in the order the device returned them. D8, on 26 December, read
+  the cards the parser makes of those pictures: the euro slip as income with its
+  type flagged, and the Japanese receipt still as the cash handed over, on a
+  build with no rule for its dots. No device has read that card since the rule
+  landed. Each picture is a render of the page put in the simulator's library. A
+  photo a camera took of a printed receipt, a phone, a text the on-device model
+  structured, a time with seconds beside a date, and a refund slip in Thai,
+  Hindi, Hebrew or Arabic are in no device run
   ([ADR 0286](ADR/0286-accounting-parentheses-take-a-sign-one-space-from-the-figure-and-a-colon-parts-no-date.md),
-  [ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md)).
+  [ADR 0287](ADR/0287-what-the-device-reads-from-the-japanese-receipt.md),
+  [ADR 0324](ADR/0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md),
+  [ADR 0326](ADR/0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md)).
 - **Where a flag's sentence stands.** Two smoke cases bring keyboard focus to a
   control that holds a hidden flag and read its sentence open, a surface with
   height in the catalog's words, and closed by Escape:
@@ -1753,12 +1775,12 @@ close:
 | The busy state between a click and its answer | the transaction form's save held open under axe in both schemes; every other busy control in its component spec, by one helper | `app.smoke.spec.ts`, `busy-control.ts`, above |
 | Upcoming Bills before its first answer | the rules' read held by hand | `app.smoke.spec.ts`, above |
 | A real reconnect draining the offline queue | the `online` event dispatched by hand, with the switch off and on | `offline-queue-processor.service.smoke.spec.ts`, above |
-| A drained receipt's notice on screen | the words and the time asked for, with the reader's answer and the notification service stood in for; the snackbar's text in three languages in a driven journey (diagnostic-grade); two receipts drained together in no browser run | `offline-queue-processor.service.smoke.spec.ts`, [e2e.md](e2e.md) journey 225, above |
-| A drained receipt that fails | a stand-in reader that refuses, over the queue's real store: the notice's words on each of three tries, the counts, and one receipt landing beside one that fails; *Sync Now* and the card in the unit specs | `offline-queue-processor.service.smoke.spec.ts`, `ai-settings-page.component.spec.ts`, above |
+| A drained receipt's notice on screen | the words and the time asked for, with the reader's answer and the notification service stood in for; one notice for two receipts, and the row its *View* opens; the snackbar in three languages in driven journeys, one of them of four receipts drained together, not in view (diagnostic-grade) | `offline-queue-processor.service.smoke.spec.ts`, [e2e.md](e2e.md) journeys 225 and 257, above |
+| A drained receipt that fails | a stand-in reader that refuses, over the queue's real store: the notice's words on each of three tries, the counts, and the one notice where a receipt lands beside one that fails; *Sync Now* and the card in the unit specs | `offline-queue-processor.service.smoke.spec.ts`, `ai-settings-page.component.spec.ts`, above |
 | A settings save the server refuses | the case's own client shut down under the switch, the choice read back from the server; the rules' own refusal of a profile patched past them; overlapping saves over doubles | `analytics.service.smoke.spec.ts`, `security-settings.component.smoke.spec.ts`, `profile-settings.component.smoke.spec.ts`, the settings panels' component specs, above |
 | Focus when a control leaves by itself | `document.activeElement` in a headless browser, after a real shutdown or a memberships listener stopped by a stand-in; a device's landing in the unit specs; what is heard in no run | `failed-reads.smoke.spec.ts`, above |
 | A `?panel=` that changes under the open page | the router's own move and the test bed's Back; a pressed link and the browser's history in neither | `routes-arrival.smoke.spec.ts`, above |
-| What Vision reads from a photo | the text handed to the lane by every case and browser journey, one of them the euro refund slip's as a device returned it; the texts of four receipts and the cards made of them read in the native build on the simulator; a camera's photo, a phone and the on-device model in no run | `native-receipt.service.smoke.spec.ts`, `import-wizard.smoke.spec.ts`, `receipt-text-parser.spec.ts`, [e2e.md](e2e.md) D7 and D8, above |
+| What Vision reads from a photo | the text handed to the lane by every case and browser journey, the euro refund slip's, the two dollar slips' and the Japanese receipt's pinned as a device returned them; the texts of four receipts and the cards made of them read in the native build on the simulator; a camera's photo, a phone and the on-device model in no run | `native-receipt.service.smoke.spec.ts`, `import-wizard.smoke.spec.ts`, `receipt-text-parser.spec.ts`, [e2e.md](e2e.md) D7 and D8, above |
 | Where a flag's sentence stands | the sentence opened by keyboard focus, its words and its close on the emulators; the form's place below its toggle in one unit case; the boxes in a driven journey, not in view | `import-wizard.smoke.spec.ts`, `routes-arrival.smoke.spec.ts`, `transaction-form.component.spec.ts`, [e2e.md](e2e.md) journey 223, above |
 | A share lost beside one that waits | the order of the two navigations made by the case's own guard; full loads of the worker's address in a driven journey (diagnostic-grade); the worker's own POST and redirect in neither | `import-wizard.smoke.spec.ts`, [e2e.md](e2e.md) journey 224, above |
 | The click a browser makes of a long press on a flag | the lift's `defaultPrevented` on dispatched touches; the control left unpressed in the native build on the simulator; a real finger in no run | `open-flag-tooltip.directive.spec.ts`, [e2e.md](e2e.md) D8, above |

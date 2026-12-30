@@ -106,6 +106,11 @@ for that, beside the bar it sits under: `receipt-consolidation.ts`, where it
 lived, imports values a script cannot follow. That file still exports the
 constant, so the five specs that read it there keep their path.
 
+*Amended by
+[0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md):
+the second export is gone, and the five specs read the constant where it is
+declared.*
+
 ### Two model files must stay loadable alone
 
 The harness loads every version from source text: transpiled with the
@@ -504,6 +509,10 @@ by 105,934 bytes on `origin/main`'s code, and the move crossed nothing.
   `judge`, `sameAmount`, `count` or the review bar moves the fixed rows with
   the same digest printed above them, and only the record that makes the
   change can say so.
+  *Closed by
+  [0326](0326-a-price-column-whose-signs-come-back-as-middle-dots-gives-its-total-where-the-cash-less-the-change-is-it.md):
+  the self-test holds a table of what the three functions answer, written out
+  as values, and a moved bar fails it.*
 - **The fixed set holds thirty-one classes for good.** A shape added later
   is never in it, and it judges no date, as the six sets judge none.
 - **Against a base that holds no lane file, a lane change does not show.**
@@ -531,6 +540,10 @@ by 105,934 bytes on `origin/main`'s code, and the move crossed nothing.
   `origin/main`'s code before this record. The warning is not moved here.
   What grew the bundle past it is not read here, and goes to a follow-up
   issue.
+  *Narrowed by
+  [0327](0327-a-hidden-flag-shares-its-control-with-no-second-tooltip-a-flag-that-leaves-takes-its-touch-and-the-bundles-growth-is-attributed.md):
+  what grew it is read, about half in newer packages and half in the app's own
+  source. The warning still stands under the figure.*
 
 ### The self-test
 
