@@ -1663,6 +1663,20 @@ describe('parseReceiptOcrText', () => {
       }
     });
 
+    it('reads the cash, flagged, and asks nothing about the type, where a refund prints its bare total after a tax in parentheses over cash printed twice and under a subtotal in a print a purchase shares, the known gap', () => {
+      const cases: [text: string, amount: number][] = [
+        ['REFUND\nTea $54.00\nSubtotal ( $54.00 )\nPoints $27.00\nTotal (VAT $2.16) -27\nPaid $30.00\nCash $30.00\nChange 3', 30],
+        ['REFUND\nTea ฿26.00\nSubtotal ( ฿26.00 )\nCoupon -฿13.00\nTax ฿1.04\nTotal (VAT ฿1.04) 13\nPaid ฿15.00\nCash ฿15.00\nChange 2.00', 15],
+      ];
+      for (const [text, amount] of cases) {
+        expect(parseReceiptOcrText(text))
+          .withContext(text)
+          .toEqual(
+            jasmine.objectContaining({ amount, amountConfidence: 0.6, amountDemotion: 'discount', direction: 'debit', directionConfidence: 0 }),
+          );
+      }
+    });
+
     it('reads the bare total after a tax in parentheses that a discount leaves of an item, a subtotal, or an item in a print a refund shares, flagged', () => {
       for (const text of [
         'Shop\nTea $53.00\nSubtotal $53.00\nCoupon -$7.00\nTotal (Tax $3.68) 46',
