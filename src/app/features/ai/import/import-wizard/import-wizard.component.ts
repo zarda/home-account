@@ -1,6 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, ErrorHandler, Injector, OnDestroy, OnInit, ViewChild, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, concatMap, filter, from, map, merge, take, tap } from 'rxjs';
+import { Subject, concatMap, filter, from, map, merge, skipWhile, take, tap } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { MatStepperModule, MatStepper } from '@angular/material/stepper';
@@ -1123,8 +1123,13 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   /**
    * A share still deferred outlives the wizard, whichever way the reader
    * left: a fresh wizard opens on it once the navigation that closed this one
-   * has ended, and not before, since the two would replace each other. A lost
-   * share no turn has said yet is left to the page that navigation opens.
+   * has ended, and not before, since the two would replace each other. Where
+   * that navigation is a notice's View, which lands on Transactions with a row
+   * to open, the wizard waits until the reader leaves that page: opened at
+   * once, it would take the page away while it still reads the row. The page
+   * takes the row off its address with a navigation of its own, so what is
+   * waited for is another path. A lost share no turn has said yet is left to
+   * the page the first navigation opens.
    */
   ngOnDestroy(): void {
     this.revokePreviews();
@@ -1134,8 +1139,14 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       this.shareIntake.sayLostShareLater();
     }
     if (!this.shareDeferred()) return;
+    let toRow = false;
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd),
+      skipWhile(({ urlAfterRedirects }, index) => {
+        const [path, query] = urlAfterRedirects.split(/[?#]/);
+        if (index === 0) toRow = new URLSearchParams(query).has('tx');
+        return toRow && path === '/transactions';
+      }),
       take(1)
     ).subscribe(() => void this.shareIntake.openIfPending());
   }

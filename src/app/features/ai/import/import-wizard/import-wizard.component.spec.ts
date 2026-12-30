@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { BehaviorSubject, Subject, of, EMPTY } from 'rxjs';
-import { EnvironmentInjector, ErrorHandler, NO_ERRORS_SCHEMA, WritableSignal, computed, createEnvironmentInjector, signal } from '@angular/core';
-import { ActivatedRoute, Navigation, NavigationEnd, NavigationStart, ParamMap, Router, convertToParamMap } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, EnvironmentInjector, ErrorHandler, NO_ERRORS_SCHEMA, OnInit, WritableSignal, computed, createEnvironmentInjector, inject, signal } from '@angular/core';
+import { ActivatedRoute, Navigation, NavigationEnd, NavigationStart, ParamMap, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatStepper } from '@angular/material/stepper';
 import { FocusMonitor, LiveAnnouncer } from '@angular/cdk/a11y';
@@ -26,6 +27,11 @@ import { ConsumedShares, ShareIntakeService } from '../../../../core/services/sh
 import { ReceiptAttempt, ReceiptAttemptService } from '../../../../core/services/receipt-attempt.service';
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { AppLockService } from '../../../../core/services/app-lock.service';
+import { NativeShareService } from '../../../../core/services/native-share.service';
+import { OfflineQueueProcessorService } from '../../../../core/services/offline-queue-processor.service';
+import { ShareStashStore } from '../../../../core/services/share-stash.store';
+import { TransactionFormComponent } from '../../../transactions/transaction-form/transaction-form.component';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
   expectBusyControl,
@@ -4652,6 +4658,160 @@ describe('ImportWizardComponent', () => {
       expect(row('txn1').isDuplicate).toBeFalse();
       expect(mockAnnouncer.announce).not.toHaveBeenCalled();
     }));
+  });
+
+  describe('View pressed on a notice over a review that holds a share, over a real router', () => {
+    let router: Router;
+    let harness: RouterTestingHarness;
+    let waiting: number;
+    /** What the page of transactions opened a form on, and what lets its read of the row answer. */
+    let opened: string[];
+    let answerRow: () => void;
+
+    /** The page of transactions as far as `?tx=` goes: it takes the parameter off its address, reads the row, and opens it where it still stands. */
+    @Component({ selector: 'app-linked-row-stub', template: '', changeDetection: ChangeDetectionStrategy.OnPush })
+    class LinkedRowPage implements OnInit {
+      private route = inject(ActivatedRoute);
+      private pageRouter = inject(Router);
+      private destroyRef = inject(DestroyRef);
+
+      async ngOnInit(): Promise<void> {
+        const tx = this.route.snapshot.queryParamMap.get('tx');
+        if (!tx) return;
+        void this.pageRouter.navigate([], {
+          relativeTo: this.route,
+          queryParams: { tx: null, action: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true
+        });
+        await new Promise<void>(resolve => { answerRow = resolve; });
+        if (!this.destroyRef.destroyed) opened.push(tx);
+      }
+    }
+
+    @Component({ selector: 'app-other-page-stub', template: '', changeDetection: ChangeDetectionStrategy.OnPush })
+    class OtherPage {}
+
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 5; i += 1) {
+        harness.detectChanges();
+        await new Promise(resolve => setTimeout(resolve));
+      }
+    };
+    const wizardShown = (): ImportWizardComponent | null => {
+      const shown: unknown = harness.routeDebugElement?.componentInstance;
+      return shown instanceof ImportWizardComponent ? shown : null;
+    };
+
+    beforeEach(async () => {
+      waiting = 0;
+      opened = [];
+      answerRow = () => undefined;
+      const stash = jasmine.createSpyObj<ShareStashStore>('ShareStashStore', [
+        'count', 'consume', 'clearAll', 'holdClaimWindow', 'releaseClaimWindow', 'takeExpired'
+      ]);
+      stash.count.and.callFake(async () => waiting);
+      stash.takeExpired.and.returnValue(0);
+      stash.consume.and.callFake(async () => {
+        const taken = waiting;
+        waiting = 0;
+        return Array.from({ length: taken }, (_, index) => ({
+          id: `share-${index}`, name: 'shared.png', type: 'image/png', blob: new Blob(['x']), receivedAt: Date.now()
+        }));
+      });
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [ImportWizardComponent],
+        providers: [
+          { provide: NotificationService, useValue: notifications },
+          { provide: AIImportService, useValue: mockImportService },
+          { provide: AIStrategyService, useValue: strategy },
+          { provide: CategoryService, useValue: mockCategoryService },
+          { provide: TranslationService, useValue: mockTranslationService },
+          { provide: MatSnackBar, useValue: mockSnackBar },
+          { provide: AnnouncerService, useValue: mockAnnouncer },
+          { provide: DuplicateDetectionService, useValue: mockDuplicateService },
+          { provide: ReceiptAttemptService, useValue: attempts.service },
+          { provide: AnalyticsService, useValue: analytics },
+          { provide: CurrencyService, useValue: { formatCurrency: (a: number, c: string) => `${c} ${a}` } },
+          { provide: AuthService, useValue: { userId: signal('user1') } },
+          { provide: AppLockService, useValue: { isLocked: signal(false) } },
+          { provide: ShareStashStore, useValue: stash },
+          { provide: NativeShareService, useValue: jasmine.createSpyObj('NativeShareService', ['addListener']) },
+          provideRouter([
+            { path: 'import/file', component: ImportWizardComponent },
+            { path: 'transactions', component: LinkedRowPage },
+            { path: 'dashboard', component: OtherPage }
+          ]),
+          provideNoMotion()
+        ],
+        schemas: [NO_ERRORS_SCHEMA]
+      })
+        .overrideComponent(ImportWizardComponent, { set: { template: '<div></div>', providers: [] } })
+        .compileComponents();
+      router = TestBed.inject(Router);
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/import/file');
+      await settle();
+      wizardShown()?.extractedTransactions.set(mockTransactions);
+      waiting = 1;
+      await harness.navigateByUrl('/import/file?source=share');
+      await settle();
+      expect(notifications.info.calls.allArgs().map(([message]) => message))
+        .withContext('precondition: the share waits')
+        .toEqual(['import.shareWaiting']);
+    });
+
+    const views: [string, (id: string) => void][] = [
+      ["a drain's notice", id => {
+        const drain = { router, authService: { userId: () => 'user1' } } as unknown as OfflineQueueProcessorService;
+        OfflineQueueProcessorService.prototype['openRow'].call(drain, id, 'user1');
+      }],
+      ['the notice of a saved transaction', id => {
+        let press: () => void = () => undefined;
+        const form = {
+          router,
+          data: { mode: 'add' },
+          translationService: mockTranslationService,
+          notifications: { withAction: () => ({ onAction: (action: () => void) => { press = action; } }) }
+        } as unknown as TransactionFormComponent;
+        TransactionFormComponent.prototype['saySaved'].call(form, 'Coffee', id);
+        press();
+      }]
+    ];
+
+    for (const [notice, view] of views) {
+      it(`opens the row of ${notice}, and the wizard on the share once the reader leaves that page`, async () => {
+        view('row-1');
+        await settle();
+        expect(router.url).withContext('while the row is read').toBe('/transactions');
+        answerRow();
+        await settle();
+
+        expect(opened).toEqual(['row-1']);
+        expect(router.url).withContext('over the open row').toBe('/transactions');
+        expect(waiting).withContext('the share, still at its source').toBe(1);
+
+        await router.navigateByUrl('/transactions?type=expense');
+        await settle();
+        expect(router.url).withContext('a filter set on the same page').toBe('/transactions?type=expense');
+
+        await router.navigateByUrl('/dashboard');
+        await settle();
+
+        expect(router.url).toBe('/import/file');
+        expect(wizardShown()?.selectedFiles().map(file => file.name)).toEqual(['shared.png']);
+        expect(waiting).toBe(0);
+      });
+    }
+
+    it('opens the wizard on the share at once where the reader left for the transactions and no row of them', async () => {
+      await router.navigateByUrl('/transactions');
+      await settle();
+
+      expect(router.url).toBe('/import/file');
+      expect(wizardShown()?.selectedFiles().map(file => file.name)).toEqual(['shared.png']);
+    });
   });
 
   describe('the processing step as the user sees it', () => {
