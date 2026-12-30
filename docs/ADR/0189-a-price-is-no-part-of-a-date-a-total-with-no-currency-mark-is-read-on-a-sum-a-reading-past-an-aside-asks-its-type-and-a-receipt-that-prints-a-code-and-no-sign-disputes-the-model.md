@@ -478,6 +478,10 @@ Silent, pinned, and unchanged by this record:
   with no minus under the cash-tendered rule, seven with the total negative
   inside labelled parentheses (C193) and nine with it in glued accounting
   parentheses.*
+  *Narrowed by
+  [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md):
+  the 16 are asked about their type. The amount read is still the item's,
+  flagged.*
 - The nine and eleven receipts of the sets named under The score, and the
   split-layout shapes they belong to.
 

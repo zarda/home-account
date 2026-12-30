@@ -724,6 +724,10 @@ From 0189:
     the sign glued (`REFUND / Tea -¥3,587 / Latte ¥4,638 / (¥8,225)` reads
     4,638 the same way). Pin: C193, for the first form; the second has no
     battery row.
+    *Narrowed by
+    [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md):
+    the 16 are asked about their type, graded 0.3, the amount still the item's
+    and still flagged. The labelled aside is still no refund.*
 14. **The nine and eleven receipts of the sets 0189 names, and the
     split-layout shapes they belong to.** Measured by 0189 and accepted
     there by name; this record adds none. A sign spaced from two bare
@@ -741,6 +745,12 @@ From 0189:
   `(1 234,56 €)`, which reads 234.56 as a purchase, before and after. A
   currency's letters inside (`(16,04 Euro)`, `(1,280 円)`) stay a label,
   and the type is asked.
+  *Narrowed by
+  [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md):
+  the receipt's own code, and one space against either parenthesis with a sign
+  inside, ask about the type, and a figure grouped with a plain space reads
+  whole and as a credit. Two spaces, and a space with no sign inside, read as
+  before.*
 - **Split**, a sign printed before its figure is parted from it, and the
   refund reads as a purchase graded 0 with its amount at 0.5 (C182, C184),
   before and after.
@@ -749,6 +759,9 @@ From 0189:
   0, before and after; split, `(ALL$ 15.00)` under `Total $12.50` reads
   12.50 at 0.6, `'unmarked'`, and the receipt's currency is read as ALL in
   both layouts.
+  *Closed by
+  [0324](0324-a-refund-mark-that-purchases-print-too-asks-about-the-type-and-digits-grouped-inside-accounting-parentheses-read-whole.md):
+  each has its pin, and each still reads as it did.*
 - **Around the colon**: the costs under Consequences, of which the
   colon-and-space time and the fullwidth time on a refund's total line are
   pinned by no case.
