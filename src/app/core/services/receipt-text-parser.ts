@@ -1100,6 +1100,8 @@ function dottedTotal(
  * above its cash is no discount on the cash. A mark in doubt
  * (`AmountCandidate.doubtful`) makes a figure a discount, and leaves it an
  * item or a total as well: รวม-฿58.00 under ฿67.00 less ฿9.00 is the total.
+ * So does standing bare after a tax in parentheses (`AmountCandidate.lone`,
+ * which `tier` holds here): Total (Tax $3.68) 46 under $53.00 less $7.00.
  *
  * The reading moves only where `movable` holds; where it does not, the pick
  * is kept and still graded under the bar, since the sum says it may not be
@@ -1414,7 +1416,7 @@ function readAmount(lines: string[], marker: string): AmountReading {
           )
         : [];
     const tendered = tenderedDemotion(pick, tier.of, counts, unmarked, isNotCopied);
-    const discounted = tendered ? undefined : discountDemotion(pick, tier.of, movable);
+    const discounted = tendered ? undefined : discountDemotion(pick, [...tier.of, ...counts.filter(c => c.lone)], movable);
     const bare = index === 0 ? unmarkedTotal(pick, tier.of, candidates, movable) : undefined;
     const winner = tendered ?? discounted ?? bare?.read ?? pick;
     const rivals = countsThatMayBeTotal(winner, tier.of, counts);
