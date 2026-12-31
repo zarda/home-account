@@ -1264,6 +1264,23 @@
  *   - **A control of another kind, or a role bound or set by a host**, is not
  *     read, as the thirteenth rule does not read one.
  *
+ * A sixteenth rule keeps a router link on something that is a link. RouterLink
+ * takes any element: it listens for a click and writes `tabindex="0"`, and
+ * gives no role, no answer to Enter and no address. A `<div routerLink>` is
+ * then a stop the keyboard reaches and cannot press, which a screen reader
+ * calls nothing. The rule: a `routerLink`, `[routerLink]` or
+ * `bind-routerLink` stands on an `<a>` or a `<button>` (readRouterLinks,
+ * scanLinksOffAnchors). A control's literal role on another element does not
+ * clear it, since the role answers no key either.
+ *
+ * What it cannot see, each limit with what to do about it:
+ *
+ *   - **A router link a host sets**, through `hostDirectives` or a component
+ *     that binds one on its own host, and a click handler that calls
+ *     `router.navigate`. Render an `<a>` in the template instead.
+ *   - **What the link is for.** A `<button routerLink>` that reads as a link
+ *     passes.
+ *
  * Reference documentation lives in docs/accessibility.md.
  */
 
@@ -4797,6 +4814,36 @@ export function scanSecondTooltips(source) {
     });
 }
 
+/** The spellings that give an element a router link: literal, interpolated or not, and bound. */
+const ROUTER_LINK = new Set(['routerLink', '[routerLink]', 'bind-routerLink']);
+
+/** The elements a router link may stand on: a link, and a button, which a menu item and a page's call to act are. */
+const LINK_TAGS = new Set(['a', 'button']);
+
+/**
+ * The router links of one template (ROUTER_LINK), as `{ line, tag, attr,
+ * reached }`, `line` the attribute's own and `reached` whether its element is
+ * one the keyboard reaches and a screen reader names a control (LINK_TAGS).
+ */
+function readRouterLinks(source) {
+  const links = [];
+  walkTemplate(source, ({ name, attrs, line }) => {
+    for (const attribute of attrs.matchAll(ATTRIBUTE)) {
+      if (!ROUTER_LINK.has(attribute[1])) continue;
+      const at = line + attrs.slice(0, attribute.index).split('\n').length - 1;
+      links.push({ line: at, tag: name, attr: attribute[1], reached: LINK_TAGS.has(name) });
+    }
+  });
+  return links;
+}
+
+/** Every router link on an element that is no `<a>` and no `<button>` (readRouterLinks), as `{ line, tag, attr }`. */
+export function scanLinksOffAnchors(source) {
+  return readRouterLinks(source)
+    .filter(({ reached }) => !reached)
+    .map(({ line, tag, attr }) => ({ line, tag, attr }));
+}
+
 /**
  * Which templates belong to a component rendered once per item somewhere.
  * `templates` is a list of `{ key, selector, source }`, `selector` being the
@@ -5361,6 +5408,16 @@ function run() {
     }
   }
 
+  let routerLinks = 0;
+  let linksOffAnchors = 0;
+  for (const template of sources) {
+    routerLinks += readRouterLinks(template.source).length;
+    for (const hit of scanLinksOffAnchors(template.source)) {
+      linksOffAnchors++;
+      findings.push({ rule: 'router-link', site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag, attr: hit.attr });
+    }
+  }
+
   const templates = files.filter((file) => file.endsWith('.html')).length;
   console.log(
     `Checked ${icons} mat-icon tag(s) across ${templates} template(s) and ` +
@@ -5446,6 +5503,10 @@ function run() {
     `Checked the same ${controlFlags} hidden tooltip icon(s) for a second tooltip in their control: ` +
       `${secondTooltips} of them stand beside one.`
   );
+  console.log(
+    `Checked ${routerLinks} router link(s) across ${sources.length} template(s): ` +
+      `${linksOffAnchors} of them stand on an element that is no link and no button.`
+  );
 
   if (findings.length > 0) {
     findings.sort((a, b) => a.site.localeCompare(b.site));
@@ -5469,6 +5530,7 @@ function run() {
     const flagFindings = findings.filter((f) => f.rule === 'flag');
     const secondTooltipFindings = findings.filter((f) => f.rule === 'second-tooltip');
     const sharedSpinnerFindings = findings.filter((f) => f.rule === 'shared-spinner');
+    const routerLinkFindings = findings.filter((f) => f.rule === 'router-link');
 
     if (iconFindings.length > 0) {
       console.error(`\n${iconFindings.length} icon(s) carry a name nothing can read:\n`);
@@ -5917,6 +5979,22 @@ function run() {
       );
     }
 
+    if (routerLinkFindings.length > 0) {
+      console.error(`\n${routerLinkFindings.length} router link(s) stand on an element that is no link and no button:\n`);
+      for (const finding of routerLinkFindings) {
+        console.error(`  ${finding.site}  <${finding.tag}> ${finding.attr}`);
+        console.error(`    → put it on an <a>, inside or around the <${finding.tag}>\n`);
+      }
+      console.error(
+        `RouterLink gives any element a click and a tabindex, and nothing else: on a\n` +
+          `<div> the keyboard lands on something Enter does not open, a screen reader\n` +
+          `says no link and no button, and there is no address to copy or to open in\n` +
+          `a new tab. Put it on an <a>, as each row of data-hub.component.html does,\n` +
+          `or on a <button> where the control is a menu's item or a page's action.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
     process.exit(1);
   }
 
@@ -5938,7 +6016,8 @@ function run() {
       `shows, in en, ja and tc, or is frozen by name, and every file input stands outside the elements ` +
       `whose click reads its reference, no spinner or progress bar inside a button, a link or a role="button" takes focus, ` +
       `every shared spinner inside one hides its arc and draws the words that name it, or stands in a control that names itself, ` +
-      `and every hidden tooltip icon inside a control stands in one that opens it and holds no other tooltip.`
+      `and every hidden tooltip icon inside a control stands in one that opens it and holds no other tooltip, ` +
+      `and every router link stands on a link or a button.`
   );
 }
 
@@ -11966,6 +12045,48 @@ function selfTest() {
       { line: 2, control: 'button', opened: true },
       { line: 3, control: 'mat-button-toggle', opened: false },
     ]
+  );
+
+  /** The sixteenth rule's hits over `source`, each `line <tag> attr`. */
+  const linkHits = (source) => scanLinksOffAnchors(source).map(({ line, tag, attr }) => `${line} <${tag}> ${attr}`);
+
+  check(
+    'a routerLink on an element that is no <a> and no <button> is a hit in each spelling, at the attribute\'s own line',
+    [
+      linkHits('<div routerLink="/data">Data</div>'),
+      linkHits('<li\n  class="kind"\n  [routerLink]="kind.route"\n>Data</li>'),
+      linkHits('<span bind-routerLink="route()">Data</span>'),
+      linkHits('<mat-card routerLink="/{{ page }}" role="link" tabindex="0">Data</mat-card>'),
+      linkHits('<app-tile routerLink />'),
+    ],
+    [['1 <div> routerLink'], ['3 <li> [routerLink]'], ['1 <span> bind-routerLink'], ['1 <mat-card> routerLink'], ['1 <app-tile> routerLink']]
+  );
+  check(
+    'a routerLink on an <a> or a <button> is no hit, with Material\'s attribute on it or not',
+    linkHits('<a routerLink="/data">Data</a>\n<a mat-button [routerLink]="r">Data</a>\n<button mat-menu-item routerLink="/settings">Settings</button>'),
+    []
+  );
+  check(
+    'only the whole attribute is a routerLink: routerLinkActive and its options, a reference to one, a word inside another attribute\'s value and a commented-out tag are no hit',
+    linkHits(
+      [
+        '<li routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" #rla="routerLinkActive"><a routerLink="/a">A</a></li>',
+        '<div title="routerLink" [class.on]="routerLink">A</div>',
+        '<!-- <div routerLink="/data">Data</div> -->',
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a routerLink inside a block, inside an <ng-template> and in an inline template is read, the last at its line in the .ts file',
+    [
+      linkHits('@if (open()) {\n  <ng-template #row>\n    <tr routerLink="/a"></tr>\n  </ng-template>\n}'),
+      (() => {
+        const inline = inlineTemplateOf(['@Component({', '  template: `', '    <p routerLink="/a">A</p>', '  `,', '})'].join('\n'));
+        return inline === null ? null : scanLinksOffAnchors(inline.source).map(({ line }) => line + inline.offset);
+      })(),
+    ],
+    [['3 <tr> routerLink'], [3]]
   );
 
   const failed = cases.filter((c) => !c.ok);
