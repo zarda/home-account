@@ -1633,6 +1633,25 @@ describe('HouseholdComponent', () => {
       });
     }
 
+    it("keeps the setup choice's words the colour they rest in while it is hovered and focused, beside the side navigation", async () => {
+      drawSideList();
+      showMember(HOUSEHOLD, [membership(HOUSEHOLD)]);
+      await settleRoute();
+      openSwitcher();
+      const choice = document.querySelector<HTMLElement>('.switcher-setup')!;
+      const probe = choice.appendChild(document.createElement('span'));
+      const colour = (token: string): string => {
+        probe.style.color = `var(${token}, transparent)`;
+        return getComputedStyle(probe).color;
+      };
+
+      const resting = getComputedStyle(choice.querySelector(':scope > .mdc-list-item__primary-text')!).color;
+      for (const state of ['hover', 'focus']) {
+        expect(colour(`--mat-list-list-item-${state}-label-text-color`)).withContext(state).toBe(resting);
+      }
+      probe.remove();
+    });
+
     it("paints each household choice's name and the owner's role at AA on the open panel, at rest, active and chosen, with a household shown and with the setup shown, in the four palettes", async () => {
       const names: string[] = [];
       const roles: string[] = [];
