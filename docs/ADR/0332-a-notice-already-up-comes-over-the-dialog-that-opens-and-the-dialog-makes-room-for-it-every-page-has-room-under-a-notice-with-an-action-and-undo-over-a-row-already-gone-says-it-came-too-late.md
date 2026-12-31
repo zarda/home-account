@@ -124,7 +124,7 @@ adopts its scroller before its rows fill it, does not.
 | Focus after a press | the same file, *its button pressed over the dialog*; `transaction-list.component.spec.ts`, *with a dialog open over the list* |
 | The room in the dialog | the same file, *the dialog's last control, above the action row* and *the room it gave the dialog's content* |
 | The room in the page | `main-layout.component.spec.ts`, *leaves the last row of a full … page clear of a notice with an action*, at the two widths |
-| The late Undo | `pending-delete-resume.spec.ts` |
+| The late Undo | `pending-delete-resume.spec.ts`; there too, a row found already gone whose budget step a client that shut down refuses, once the window ends and once Undo is pressed: *marks landed, never kept as a delete to make* |
 | The title | `receipt-limit-dialog.component.spec.ts` |
 | The walk | `scroller-of.spec.ts` |
 

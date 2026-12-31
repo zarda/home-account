@@ -146,7 +146,7 @@ an icon over cards that stay, does not count itself.
 | The shutdown told from the SDK's own code | `firebase-error.utils.spec.ts`, `ledger-share.service.spec.ts` |
 | The profile | `auth.service.spec.ts`, *on a client known gone*, and `auth.service.smoke.spec.ts` |
 | A save's words | `failed-save-words.service.spec.ts`, `global-error-handler.spec.ts`, and a case in the spec of each place that raises them |
-| The delete | `pending-delete.service.spec.ts`, *refused by a client known gone (#675)*; `delete-undo.smoke.spec.ts` makes it at the next start |
+| The delete | `pending-delete.service.spec.ts`, *refused by a client known gone (#675)*, and *on a client that has shut down (#675)*, six cases of a delete the next start's finish had taken up as the client went: refused, it ends kept with its record unmarked, or restored with the record gone where Undo was pressed; made but for its budget step, it never ends kept and its record is marked landed; `pending-delete-resume.spec.ts`, *leaves a delete to its page, which keeps it, when the client shuts down as the finish deletes the row (#675)*; `delete-undo.smoke.spec.ts` makes it at the next start |
 | The queue | `offline-queue-processor.service.spec.ts`, *on a client known gone (#675)*; `offline-queue.service.spec.ts` and `queue-sync-notice.service.spec.ts`, *on a page whose Firestore client has shut down* |
 | The line | `stale-line.component.spec.ts`; `failed-reads.spec.ts`, *under the shell's stale line, on a client that shut down*, over the tabs of `/budgets` and Reports; `dashboard-shutdown.smoke.spec.ts` |
 
