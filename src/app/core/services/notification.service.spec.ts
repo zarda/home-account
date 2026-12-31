@@ -2020,6 +2020,111 @@ describe("NotificationService: a notice raised over an open dialog's action row"
       expect(full - content().scrollHeight).withContext('the room, gone with the notice, px').toBe(64);
     });
 
+    describe("the room it gave the dialog's content", () => {
+      const contents = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-dialog-content'));
+      const roomOf = (box: HTMLElement): string[] => [box.style.paddingBottom, box.style.scrollPaddingBottom];
+
+      it('goes as the dialog starts to close ahead of the notice', async () => {
+        service.withAction('Deleted Coffee', 'Undo');
+        await shown();
+        const ref = await openDialog(2000);
+        const [box] = contents();
+        expect(roomOf(box)).withContext('the premise: the room, given').not.toContain('');
+
+        ref.close();
+
+        expect(roomOf(box)).withContext('the room, as the dialog starts to close').toEqual(['', '']);
+        await shown();
+        expect(notice()).withContext('the notice, still up').toBeDefined();
+      });
+
+      it('moves to a second dialog opened over the first, and back once that one closes', async () => {
+        await openDialog(2000);
+        service.withAction('Deleted Coffee', 'Undo');
+        await shown();
+
+        const second = await openDialog(2000);
+        const [under, over] = contents();
+        expect(roomOf(under)).withContext("the first dialog's, under the second").toEqual(['', '']);
+        expect(roomOf(over)).withContext("the second dialog's").not.toContain('');
+
+        second.close();
+        await shown();
+        expect(roomOf(under)).withContext("the first dialog's, once the second has closed").not.toContain('');
+      });
+
+      it('passes to a notice raised in its place and goes with that one', async () => {
+        await openDialog(2000);
+        service.withAction('Deleted Coffee', 'Undo');
+        await shown();
+        const [box] = contents();
+
+        service.error('Could not save');
+        await shown();
+        expect(roomOf(box)).withContext('the room, with the second notice up').not.toContain('');
+        expectClearOfTheRow();
+
+        snackBar.dismiss();
+        await shown();
+        expect(roomOf(box)).withContext('the room, with both gone').toEqual(['', '']);
+      });
+
+      it('goes with the service, destroyed while the notice is lifted', async () => {
+        const injector = createEnvironmentInjector([NotificationService], TestBed.inject(EnvironmentInjector));
+        injector.get(NotificationService).withAction('Deleted Coffee', 'Undo');
+        await shown();
+        const ref = await openDialog(2000);
+        const [box] = contents();
+        expectClearOfTheRow();
+
+        injector.destroy();
+
+        expect(roomOf(box)).toEqual(['', '']);
+        expect(notice().style.marginBottom).withContext('the lift written on the notice').toBe('');
+        ref.componentInstance.height.set(20);
+        await shown();
+        ref.componentInstance.height.set(2000);
+        await shown();
+        expect(notice().style.marginBottom).withContext('the lift, once the dialog has changed size').toBe('');
+        expect(roomOf(box)).withContext('the room, once the dialog has changed size').toEqual(['', '']);
+      });
+    });
+
+    for (const [tone, raise, live] of [
+      ['an Undo', (): unknown => service.withAction('Deleted Coffee', 'Undo'), 'off'],
+      ['a failure', (): unknown => service.error('Could not save'), 'polite'],
+    ] as const) {
+      it(`comes over the dialog with ${tone}'s live region untouched, nothing announced again and focus where the dialog put it`, async () => {
+        raise();
+        await shown();
+        const region = notice().querySelector('[aria-live]')!;
+        expect(region.getAttribute('aria-live')).withContext('how the live region speaks').toBe(live);
+        const settled = region.textContent;
+        const announced = (TestBed.inject(AnnouncerService).announce as jasmine.Spy).calls.count();
+        dialog.open(NoticeTallDialogComponent, { data: { height: 2000 }, autoFocus: '.last' });
+        const host = notice().parentElement!.parentElement!;
+        const hidden = spyOn(host, 'hidePopover').and.callThrough();
+        const changes = new MutationObserver(() => undefined);
+        changes.observe(region, { childList: true, characterData: true, subtree: true, attributes: true });
+        const moves = jasmine.createSpy('focusout');
+        document.addEventListener('focusout', moves);
+
+        await shown();
+
+        document.removeEventListener('focusout', moves);
+        const seen = changes.takeRecords();
+        changes.disconnect();
+        expect(hidden).withContext('the premise: the notice, stacked again').toHaveBeenCalledTimes(1);
+        expect(seen).withContext('changes to the live region').toEqual([]);
+        expect(region.textContent).toBe(settled);
+        expect(TestBed.inject(AnnouncerService).announce).toHaveBeenCalledTimes(announced);
+        expect(document.activeElement).withContext('focus').toBe(document.querySelector('.mat-mdc-dialog-content .last'));
+        expect(moves.calls.allArgs().map(([event]) => (event as FocusEvent).target))
+          .withContext('what focus left, as the dialog opened')
+          .not.toContain(document.querySelector('.mat-mdc-dialog-content .last'));
+      });
+    }
+
     it('stays under a dialog with no action row, whose content it would cover with nothing to stand clear of', async () => {
       service.withAction('Deleted Coffee', 'Undo');
       await shown();
