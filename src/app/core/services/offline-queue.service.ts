@@ -3,7 +3,8 @@ import { openDB, DBSchema, IDBPDatabase } from 'idb';
 import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
-import { QueueSyncNoticeService } from './queue-sync-notice.service';
+import { ClientGoneService } from './client-gone.service';
+import { QueueSyncNoticeService, QueueSyncOutcome } from './queue-sync-notice.service';
 import { newSeed, opaqueRowId } from '../utils/opaque-id.utils';
 
 /**
@@ -141,6 +142,7 @@ export class OfflineQueueService implements OnDestroy {
   private authService = inject(AuthService);
   private aiStrategy = inject(AIStrategyService);
   private syncNotice = inject(QueueSyncNoticeService);
+  private client = inject(ClientGoneService);
 
   private db: IDBPDatabase<OfflineQueueDB> | null = null;
   private syncInProgress = false;
@@ -532,11 +534,17 @@ export class OfflineQueueService implements OnDestroy {
    * `brokeOff` is true when a queue read or write threw and ended the sync
    * before every entry was gone through; the counts hold what it had done by
    * then. The call never rejects, so this is the only way a caller learns of it.
+   *
+   * `clientGone` is true when the page's Firestore client has shut down: no
+   * row can be written until a reload, so no further entry is marked, and
+   * `sent` is 0. An entry marked before the shutdown is handed over all the
+   * same, since the processor gives it back unread with no try spent.
    */
-  async syncQueue(): Promise<{ sent: number; failed: number; brokeOff: boolean; partly?: number }> {
+  async syncQueue(): Promise<QueueSyncOutcome> {
     if (this.syncInProgress || !this.pwaService.isOnline() || !this.currentUserId()) {
       return { sent: 0, failed: 0, brokeOff: false };
     }
+    if (this.client.gone()) return { sent: 0, failed: 0, brokeOff: false, clientGone: true };
 
     this.syncInProgress = true;
     this._isSyncing.set(true);
@@ -562,6 +570,7 @@ export class OfflineQueueService implements OnDestroy {
       let processed = 0;
 
       for (const image of pendingImages) {
+        if (this.client.gone()) break;
         if (image.retryCount >= MAX_RETRY_COUNT) {
           await this.updateImageStatus(image.id, 'failed', 'Max retries exceeded');
           failed++;
@@ -577,7 +586,7 @@ export class OfflineQueueService implements OnDestroy {
         this._syncProgress.set(Math.round((processed / total) * 100));
       }
 
-      this._lastSyncTime.set(Date.now());
+      if (!this.client.gone()) this._lastSyncTime.set(Date.now());
       await this.logSync('sync_completed', undefined, `Sent: ${handOver.length}, Failed: ${failed}`);
     } catch (error) {
       brokeOff = true;
@@ -596,9 +605,14 @@ export class OfflineQueueService implements OnDestroy {
     for (const id of handOver) {
       window.dispatchEvent(new CustomEvent('process-queued-image', { detail: { id } }));
     }
-    return partly > 0
-      ? { sent: handOver.length, failed, brokeOff, partly }
-      : { sent: handOver.length, failed, brokeOff };
+    const clientGone = this.client.gone();
+    return {
+      sent: clientGone ? 0 : handOver.length,
+      failed,
+      brokeOff,
+      ...(partly > 0 ? { partly } : {}),
+      ...(clientGone ? { clientGone } : {}),
+    };
   }
 
   /**

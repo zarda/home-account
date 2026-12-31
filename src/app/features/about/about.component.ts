@@ -32,6 +32,7 @@ import {
 import { AuthService } from '../../core/services/auth.service';
 import { DateFormatService } from '../../core/services/date-format.service';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { FailedSaveWordsService } from '../../core/services/failed-save-words.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { OnboardingService } from '../../core/services/onboarding.service';
 import { PageArrivalService } from '../../core/services/page-arrival.service';
@@ -71,6 +72,7 @@ export class AboutComponent implements OnInit, OnDestroy {
   private dialog = inject(MatDialog);
   private feedbackService = inject(FeedbackService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private authService = inject(AuthService);
   private dateFormat = inject(DateFormatService);
   private translationService = inject(TranslationService);
@@ -225,8 +227,8 @@ export class AboutComponent implements OnInit, OnDestroy {
               ? this.translationService.t('about.feedback.deleted', { date })
               : this.translationService.t('about.feedback.deletedUndated')
           );
-        } catch {
-          this.notifications.error(this.translationService.t('about.feedback.deleteFailed'));
+        } catch (error) {
+          this.notifications.error(this.failedSave.words(error, this.translationService.t('about.feedback.deleteFailed')));
         }
       });
   }

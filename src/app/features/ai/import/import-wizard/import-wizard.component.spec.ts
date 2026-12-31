@@ -79,6 +79,7 @@ import { ThemeService } from '../../../../core/services/theme.service';
 import { blankImportRow, closeSentence, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
 import { LOST_SHARE_STORAGE_KEY, noteLostShare } from '../../../../core/utils/lost-share.utils';
 import { AIErrorInfo, AI_QUEUE_WRITE_FAILED, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
+import { ClientShutDownError } from '../../../../core/utils/firebase-error.utils';
 
 function attemptStub() {
   const handle = jasmine.createSpyObj<ReceiptAttempt>('ReceiptAttempt', ['succeeded', 'failed', 'queued']);
@@ -2186,6 +2187,16 @@ describe('ImportWizardComponent', () => {
           mockImportService.confirmImport.and.rejectWith(
             new Error(IMPORT_NOT_STARTED, { cause: rulesRefusal() })
           );
+        });
+
+        it('says to reload, not to check the connection, when a shut-down client refused it (#675)', async () => {
+          mockImportService.confirmImport.and.rejectWith(
+            new Error(IMPORT_NOT_STARTED, { cause: new ClientShutDownError() })
+          );
+
+          await component.confirmImport();
+
+          expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle', { durationMs: 5000 }]]);
         });
 
         it('says nothing was saved, in a sentence with no slot for the thrown text', async () => {

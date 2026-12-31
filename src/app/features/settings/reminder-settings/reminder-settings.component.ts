@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ReminderService } from '../../../core/services/reminder.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -30,6 +31,7 @@ export class ReminderSettingsComponent {
   private authService = inject(AuthService);
   private reminders = inject(ReminderService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private translation = inject(TranslationService);
 
   readonly enabled = this.reminders.enabled;
@@ -61,10 +63,11 @@ export class ReminderSettingsComponent {
     try {
       await this.authService.updateUserPreferences({ enableReminders: enabled });
       return true;
-    } catch {
-      this.notifications.error(
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(
+        error,
         saveFailedNotice('settings.reminderNotificationsEnable', (key, params) => this.translation.t(key, params))
-      );
+      ));
       this.revert(event);
       return false;
     }

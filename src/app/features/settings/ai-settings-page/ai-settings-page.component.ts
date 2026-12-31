@@ -34,6 +34,7 @@ import {
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { QueueSyncNoticeService } from '../../../core/services/queue-sync-notice.service';
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
@@ -95,6 +96,7 @@ let queueCardSeq = 0;
 })
 export class AiSettingsPageComponent implements OnInit {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private strategyService = inject(AIStrategyService);
   private pwaService = inject(PwaService);
   private offlineQueue = inject(OfflineQueueService);
@@ -352,8 +354,8 @@ export class AiSettingsPageComponent implements OnInit {
     try {
       await this.categoryMemory.clear();
       this.notifications.success(this.translationService.t('aiPage.categoryMemoryCleared'));
-    } catch {
-      this.notifications.error(this.translationService.t('aiPage.categoryMemoryClearFailed'));
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.categoryMemoryClearFailed')));
     } finally {
       this.clearingCategoryMemory.set(false);
     }
@@ -365,8 +367,8 @@ export class AiSettingsPageComponent implements OnInit {
     try {
       await this.tagMemory.clear();
       this.notifications.success(this.translationService.t('aiPage.tagMemoryCleared'));
-    } catch {
-      this.notifications.error(this.translationService.t('aiPage.tagMemoryClearFailed'));
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.tagMemoryClearFailed')));
     } finally {
       this.clearingTagMemory.set(false);
     }
@@ -529,7 +531,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] API key not saved:', error);
       if ((this.authService.currentUser()?.id ?? null) !== account) return;
-      this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.keySaveFailed')));
       const field = this.keyFields()[provider];
       if (!value && !field()) field.set(this.providerKeys.keys()?.[provider] ?? '');
       return;
@@ -670,7 +672,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] OpenRouter sign-in not started:', error);
       this.isConnectingOpenrouter.set(false);
-      this.notifications.error(this.translationService.t('aiPage.openrouterConnectFailed'));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.openrouterConnectFailed')));
     }
   }
 
@@ -691,7 +693,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] OpenRouter not connected:', error instanceof Error ? error.message : 'unknown');
       this.openrouterAwaitingCode.set(false);
-      this.notifications.error(this.translationService.t('aiPage.openrouterConnectFailed'));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.openrouterConnectFailed')));
     } finally {
       this.isConnectingOpenrouter.set(false);
     }
@@ -712,7 +714,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] OpenRouter not disconnected:', error);
       this.openrouterApiKey.set(held);
-      this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.keySaveFailed')));
     } finally {
       this.isConnectingOpenrouter.set(false);
     }
@@ -790,8 +792,8 @@ export class AiSettingsPageComponent implements OnInit {
     try {
       await this.authService.updatePreferenceFields('llmProviderPreferences', { [key]: { set: provider } });
       return true;
-    } catch {
-      this.reportSaveFailure(PROVIDER_PREFERENCE_LABELS[key]);
+    } catch (error) {
+      this.reportSaveFailure(error, PROVIDER_PREFERENCE_LABELS[key]);
       return false;
     }
   }
@@ -801,16 +803,17 @@ export class AiSettingsPageComponent implements OnInit {
     try {
       await this.authService.updateUserPreferences(pref);
       return true;
-    } catch {
-      this.reportSaveFailure(labelKey);
+    } catch (error) {
+      this.reportSaveFailure(error, labelKey);
       return false;
     }
   }
 
-  private reportSaveFailure(labelKey: string): void {
-    this.notifications.error(
+  private reportSaveFailure(error: unknown, labelKey: string): void {
+    this.notifications.error(this.failedSave.words(
+      error,
       saveFailedNotice(labelKey, (key, params) => this.translationService.t(key, params))
-    );
+    ));
   }
 
   /**

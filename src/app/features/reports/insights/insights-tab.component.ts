@@ -6,6 +6,7 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { InsightsService } from '../../../core/services/insights.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { RecurringService } from '../../../core/services/recurring.service';
@@ -72,6 +73,7 @@ export class InsightsTabComponent implements OnInit {
   private snapshots = inject(InsightSnapshotService);
   private translation = inject(TranslationService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private recurringService = inject(RecurringService);
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
@@ -227,8 +229,8 @@ export class InsightsTabComponent implements OnInit {
         await this.snapshots.regenerate(monthKey);
         this.staleness.set(await this.snapshots.staleness(monthKey));
         this.notifications.success(this.translation.t('insights.snapshotRegenerated'));
-      } catch {
-        this.notifications.error(this.translation.t('insights.regenerateFailed'));
+      } catch (error) {
+        this.notifications.error(this.failedSave.words(error, this.translation.t('insights.regenerateFailed')));
       } finally {
         this.isRegenerating.set(false);
       }

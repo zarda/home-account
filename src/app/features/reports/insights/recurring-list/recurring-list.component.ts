@@ -5,6 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { CategoryService } from '../../../../core/services/category.service';
+import { FailedSaveWordsService } from '../../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { RecurringService } from '../../../../core/services/recurring.service';
 import { TranslationService } from '../../../../core/services/translation.service';
@@ -65,6 +66,7 @@ export class RecurringListComponent {
   private translation = inject(TranslationService);
   private recurringService = inject(RecurringService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private dialog = inject(MatDialog);
 
   summary = input.required<StorableRecurringSummary>();
@@ -155,8 +157,8 @@ export class RecurringListComponent {
         await this.recurringService.createRecurring(dto);
         this.notifications.success(
           this.translation.t('insights.ruleCreatedFromGroup', { name: dto.name }));
-      } catch {
-        this.notifications.error(this.translation.t('insights.ruleCreateFailed'));
+      } catch (error) {
+        this.notifications.error(this.failedSave.words(error, this.translation.t('insights.ruleCreateFailed')));
       } finally {
         this.converting.set(null);
       }

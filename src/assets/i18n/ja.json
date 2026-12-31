@@ -732,6 +732,7 @@
     "deleteAll": "すべて削除",
     "amountsRecalculated": "新しい通貨で金額を再計算しました",
     "amountsRecalculateFailed": "新しい通貨での金額の再計算に失敗しました",
+    "amountsRecalculateCutOff": "新しい通貨は保存されましたが、再計算されていない金額があります。再読み込みしても再計算は続行されません。",
     "signOutDescription": "アカウントからログアウト",
     "backupExported": "バックアップをエクスポートしました",
     "backupExportFailed": "バックアップのエクスポートに失敗しました",

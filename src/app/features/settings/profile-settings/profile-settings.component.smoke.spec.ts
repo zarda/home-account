@@ -517,7 +517,7 @@ describe('Theme, Language and Reduce motion against their services (emulator smo
       await settled('the notice of the refused theme', () => notifications.error.calls.count() > 0);
       await new Promise(resolve => setTimeout(resolve, 500));
 
-      expect(notifications.error).withContext('the notices').toHaveBeenCalledTimes(1);
+      expect(notifications.error.calls.allArgs()).withContext('the notices').toEqual([['insights.clientGoneTitle']]);
       expect(theme.theme()).withContext('the pick, kept on this device').toBe('dark');
       expect(account.currentUser()?.preferences?.theme).withContext('the profile the page runs on').toBe('light');
       const stored = await getDocumentAsOwner(`users/${uid}`);

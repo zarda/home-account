@@ -14,6 +14,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { CategoryHelperService } from '../../../../core/services/category-helper.service';
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { HouseholdBudgetInput } from '../../../../core/services/household-plans.service';
+import { FailedSaveWordsService } from '../../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { BUDGET_ALERT_THRESHOLDS } from '../../../../core/utils/budget-alert.utils';
@@ -105,6 +106,7 @@ export class HouseholdBudgetDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<HouseholdBudgetDialogComponent, boolean>>(MatDialogRef);
   readonly data = inject<HouseholdBudgetDialogData>(MAT_DIALOG_DATA);
   private readonly notification = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private readonly translation = inject(TranslationService);
   private readonly categoryHelper = inject(CategoryHelperService);
 
@@ -187,7 +189,7 @@ export class HouseholdBudgetDialogComponent {
         endDate: value.endDate,
         alertThreshold: value.alertThreshold
       }),
-      error => this.notification.error(writeFailureMessage(error, key => this.translation.t(key)))
+      error => this.notification.error(this.failedSave.words(error, writeFailureMessage(error, key => this.translation.t(key))))
     );
   }
 

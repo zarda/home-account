@@ -33,6 +33,7 @@ import { TranslationService, SupportedLocale, mapLocaleTag } from './translation
 import { ThemeService, ThemePreference } from './theme.service';
 import { AccessibilityService } from './accessibility.service';
 import { SecurityLogService } from './security-log.service';
+import { FailedSaveWordsService } from './failed-save-words.service';
 import { NotificationService } from './notification.service';
 import { PwaService } from './pwa.service';
 import { ClientGoneService } from './client-gone.service';
@@ -138,6 +139,7 @@ export class AuthService {
   private accessibilityService = inject(AccessibilityService);
   private securityLog = inject(SecurityLogService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private pwa = inject(PwaService);
   private reloadPage = inject(PAGE_RELOAD);
   private client = inject(ClientGoneService);
@@ -289,7 +291,10 @@ export class AuthService {
                 ...buildNewUserProfile(firebaseUser, this.translationService.requestedLocale())
               });
               this.profileDegraded.set(true);
-              this.notifications.error(this.translationService.t('auth.profileLoadDegraded'));
+              this.notifications.error(this.failedSave.words(
+                error,
+                this.translationService.t('auth.profileLoadDegraded')
+              ));
             }
           }
         } else {

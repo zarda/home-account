@@ -732,6 +732,7 @@
     "deleteAll": "全部刪除",
     "amountsRecalculated": "已用新幣別重新計算金額",
     "amountsRecalculateFailed": "以新幣別重新計算金額失敗",
+    "amountsRecalculateCutOff": "新幣別已儲存，但仍有金額未重新計算，重新載入也不會繼續計算。",
     "signOutDescription": "登出你的帳戶",
     "backupExported": "備份匯出成功",
     "backupExportFailed": "備份匯出失敗",

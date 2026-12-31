@@ -28,6 +28,7 @@ import {
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { HouseholdInvite, HouseholdMembership, LEDGER_COPY_FIELDS, MAX_HOUSEHOLDS_PER_ACCOUNT } from '../../../models';
 import { HouseholdPageFocus } from '../household-focus';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -235,6 +236,14 @@ describe('HouseholdSetupComponent', () => {
       await submit();
 
       expect(notification.error).toHaveBeenCalledOnceWith('household.errors.offline');
+    });
+
+    it('says to reload when the failure the service worded was a shut-down client (#675)', async () => {
+      household.create.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+      typeName('The Lins');
+      await submit();
+
+      expect(notification.error).toHaveBeenCalledOnceWith('insights.clientGoneTitle');
     });
 
     it('shows any other failure as the generic copy', async () => {

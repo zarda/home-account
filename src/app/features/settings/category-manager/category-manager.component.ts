@@ -33,6 +33,7 @@ import { CategoryChipComponent } from '../../../shared/components/category-chip/
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import {
   FocusContext,
@@ -66,6 +67,7 @@ import { dialogSize } from '../../../core/config/dialog.config';
 })
 export class CategoryManagerComponent implements OnInit {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private announcer = inject(AnnouncerService);
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
@@ -230,8 +232,8 @@ export class CategoryManagerComponent implements OnInit {
     return this.categoryService.reorderCategories(ids).then(() => {
       const message = this.translationService.t('settings.categoriesReordered');
       this.notifications.success(message);
-    }).catch(() => {
-      this.notifications.error(this.translationService.t('settings.categoriesReorderFailed'));
+    }).catch((error: unknown) => {
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('settings.categoriesReorderFailed')));
     });
   }
 
@@ -287,8 +289,8 @@ export class CategoryManagerComponent implements OnInit {
         }).then(() => {
           const message = this.translationService.t('settings.categoryCreated');
           this.notifications.success(message);
-        }).catch(() => {
-          this.notifications.error(this.translationService.t('settings.categoryCreateFailed'));
+        }).catch((error: unknown) => {
+          this.notifications.error(this.failedSave.words(error, this.translationService.t('settings.categoryCreateFailed')));
         });
       }
     });
@@ -315,8 +317,8 @@ export class CategoryManagerComponent implements OnInit {
         }).then(() => {
           const message = this.translationService.t('settings.categoryUpdated');
           this.notifications.success(message);
-        }).catch(() => {
-          this.notifications.error(this.translationService.t('settings.categoryUpdateFailed'));
+        }).catch((error: unknown) => {
+          this.notifications.error(this.failedSave.words(error, this.translationService.t('settings.categoryUpdateFailed')));
         });
       }
     });
@@ -339,8 +341,8 @@ export class CategoryManagerComponent implements OnInit {
         this.categoryService.deleteCategory(category.id).then(() => {
           const message = this.translationService.t('settings.categoryDeleted');
           this.notifications.success(message);
-        }).catch(() => {
-          this.notifications.error(this.translationService.t('settings.categoryDeleteFailed'));
+        }).catch((error: unknown) => {
+          this.notifications.error(this.failedSave.words(error, this.translationService.t('settings.categoryDeleteFailed')));
         });
       }
     });

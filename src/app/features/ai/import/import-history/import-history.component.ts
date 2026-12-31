@@ -46,6 +46,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { LoadFailedComponent } from '../../../../shared/components/load-failed/load-failed.component';
 import { readFailed } from '../../../../core/utils/firebase-error.utils';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
+import { FailedSaveWordsService } from '../../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { LLM_PROVIDER_NAMES } from '../../../../core/config/llm-providers';
 import {
@@ -200,6 +201,7 @@ const PAGE_HEADING = 'h1.page-title';
 })
 export class ImportHistoryComponent implements OnInit, OnDestroy {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private importHistoryService = inject(ImportHistoryService);
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
@@ -554,8 +556,8 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
           await this.importHistoryService.deleteImportHistory(item.id);
           const message = this.t('import.historyDeleted');
           this.notifications.success(message);
-        } catch {
-          const message = this.t('import.deleteHistoryFailed');
+        } catch (error) {
+          const message = this.failedSave.words(error, this.t('import.deleteHistoryFailed'));
           this.notifications.error(message);
         }
       }
@@ -594,8 +596,8 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
           await this.importHistoryService.clearImportHistory();
           this.notifications.success(this.t('import.historyCleared'));
           this.cleared.set(true);
-        } catch {
-          this.notifications.error(this.t('import.clearHistoryFailed'));
+        } catch (error) {
+          this.notifications.error(this.failedSave.words(error, this.t('import.clearHistoryFailed')));
         }
       }
     });

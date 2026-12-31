@@ -1,4 +1,5 @@
 import { ErrorHandler, Injectable, Injector, inject } from '@angular/core';
+import { FailedSaveWordsService } from './failed-save-words.service';
 import { NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { swallowed } from '../utils/swallowed.utils';
@@ -25,6 +26,9 @@ function isUnimplementedPluginCall(error: unknown): boolean {
  * without a .catch(), a throw inside a template or an effect. Before this,
  * such failures reached the console at best and the user saw a screen that
  * simply did not react.
+ *
+ * A write or a read refused because the page's Firestore client has shut down
+ * says to reload, as a caught save does (`FailedSaveWordsService`).
  */
 @Injectable()
 export class GlobalErrorHandler implements ErrorHandler {
@@ -52,7 +56,7 @@ export class GlobalErrorHandler implements ErrorHandler {
     try {
       const notifications = this.injector.get(NotificationService);
       const translation = this.injector.get(TranslationService);
-      notifications.error(translation.t('common.error'));
+      notifications.error(this.injector.get(FailedSaveWordsService).words(unwrapped, translation.t('common.error')));
       this.lastNotifiedAt = now;
     } catch (notifyFailure) {
       swallowed(notifyFailure, 'bootstrap has not reached the snackbar yet, and the console entry above holds the error');

@@ -8,6 +8,7 @@ import { AccessibilityService } from '../../../core/services/accessibility.servi
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
@@ -50,6 +51,7 @@ export class AccessibilitySettingsComponent {
   private accessibility = inject(AccessibilityService);
   private authService = inject(AuthService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private translation = inject(TranslationService);
   private analytics = inject(AnalyticsService);
   private keyboardShortcuts = inject(KeyboardShortcutService);
@@ -148,10 +150,11 @@ export class AccessibilitySettingsComponent {
     try {
       await this.authService.updateUserPreferences(patch);
       return true;
-    } catch {
-      this.notifications.error(
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(
+        error,
         saveFailedNotice(labelKey, (key, params) => this.translation.t(key, params))
-      );
+      ));
       return false;
     }
   }

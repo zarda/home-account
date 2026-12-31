@@ -13,6 +13,7 @@ import {
 import { PwaService } from './pwa.service';
 import { AuthService } from './auth.service';
 import { AIStrategyService } from './ai-strategy.service';
+import { ClientGoneService } from './client-gone.service';
 import { QueueSyncNoticeService } from './queue-sync-notice.service';
 
 async function waitFor(pred: () => boolean, timeout = 3000): Promise<void> {
@@ -589,6 +590,46 @@ describe('OfflineQueueService', () => {
       }
 
       expect(handed).toEqual([marked]);
+    });
+
+    describe('on a page whose Firestore client has shut down', () => {
+      it('marks and hands over nothing, spends no try, and says so to its caller', async () => {
+        const id = await service.queueImage(imageFile());
+        TestBed.inject(ClientGoneService).mark();
+        const update = spyOn(service, 'updateImageStatus').and.callThrough();
+        const dispatch = spyOn(window, 'dispatchEvent').and.callThrough();
+
+        expect(await service.syncQueue()).toEqual({ sent: 0, failed: 0, brokeOff: false, clientGone: true });
+
+        expect(update).not.toHaveBeenCalled();
+        expect(dispatch).not.toHaveBeenCalled();
+        const entry = await service.peekQueuedImage(id);
+        expect(entry?.status).toBe('pending');
+        expect(entry?.retryCount).toBe(0);
+      });
+
+      it('marks no further receipt when the client goes partway, hands over the one it had marked so it is given back, and counts none as sent', async () => {
+        const marked = await service.queueImage(imageFile('a.jpg'));
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const left = await service.queueImage(imageFile('b.jpg'));
+        const update = service.updateImageStatus.bind(service);
+        spyOn(service, 'updateImageStatus').and.callFake(async (id, status, error) => {
+          const recorded = await update(id, status, error);
+          TestBed.inject(ClientGoneService).mark();
+          return recorded;
+        });
+        const handed: string[] = [];
+        const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
+        window.addEventListener('process-queued-image', listener);
+        try {
+          expect(await service.syncQueue()).toEqual({ sent: 0, failed: 0, brokeOff: false, clientGone: true });
+        } finally {
+          window.removeEventListener('process-queued-image', listener);
+        }
+
+        expect(handed).toEqual([marked]);
+        expect((await service.peekQueuedImage(left))?.status).toBe('pending');
+      });
     });
 
     it('does not say a sync that ran clean broke off', async () => {

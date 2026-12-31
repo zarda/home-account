@@ -27,6 +27,7 @@ import { Subscription } from 'rxjs';
 import { BudgetService } from '../../core/services/budget.service';
 import { CategoryService } from '../../core/services/category.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { FailedSaveWordsService } from '../../core/services/failed-save-words.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { Budget, Category } from '../../models';
 import { BudgetOverviewComponent } from './budget-overview/budget-overview.component';
@@ -85,6 +86,7 @@ export class BudgetsComponent implements OnInit, OnDestroy {
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private dialog = inject(MatDialog);
   private accessibility = inject(AccessibilityService);
   private route = inject(ActivatedRoute);
@@ -355,7 +357,10 @@ export class BudgetsComponent implements OnInit, OnDestroy {
           this.notifications.success(this.translationService.t('budget.deleted', { name: budget.name }));
         } catch (error) {
           console.error('[Budgets] Delete failed:', error);
-          this.notifications.error(this.translationService.t('budget.deleteFailed', { name: budget.name }));
+          this.notifications.error(this.failedSave.words(
+            error,
+            this.translationService.t('budget.deleteFailed', { name: budget.name })
+          ));
         }
       }
     });

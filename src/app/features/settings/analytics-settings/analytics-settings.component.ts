@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { canDisableUsageAnalytics, usageAnalyticsEnabled } from '../../../models';
@@ -32,6 +33,7 @@ import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 export class AnalyticsSettingsComponent {
   private authService = inject(AuthService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private translation = inject(TranslationService);
 
   readonly enabled = computed(() => usageAnalyticsEnabled(this.authService.currentUser()));
@@ -48,10 +50,11 @@ export class AnalyticsSettingsComponent {
       await this.authService.updateUserPreferences({
         enableUsageAnalytics: event.checked,
       });
-    } catch {
-      this.notifications.error(
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(
+        error,
         saveFailedNotice('analytics.enable', (key, params) => this.translation.t(key, params))
-      );
+      ));
       this.revert(event);
     }
   }

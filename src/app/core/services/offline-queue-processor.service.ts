@@ -395,8 +395,9 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * back before it is sent to be read, and one the shutdown caught later is
    * handed back in place of its `failed` mark, with the rows that had landed
    * and no try spent: three syncs on such a page would otherwise retire a
-   * receipt that never failed. Nothing is said, since nothing came of the
-   * receipt, and the shell's line already says to reload.
+   * receipt that never failed. Nothing is said from here, since nothing came
+   * of the receipt: a *Sync Now* on such a page is answered by the sync itself
+   * (`OfflineQueueService.syncQueue`), and the shell's line says to reload.
    */
   private async processQueuedImage(id: string, pass: DrainPass): Promise<void> {
     let owner: string | undefined;

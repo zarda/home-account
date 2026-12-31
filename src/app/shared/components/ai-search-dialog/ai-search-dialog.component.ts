@@ -27,6 +27,7 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { GoalService } from '../../../core/services/goal.service';
 import { NlSearchService } from '../../../core/services/nl-search.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PendingFiltersService } from '../../../core/services/pending-filters.service';
 import { SearchAnswerHistoryService } from '../../../core/services/search-answer-history.service';
@@ -88,6 +89,7 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
   private dateFormatService = inject(DateFormatService);
   private answerHistory = inject(SearchAnswerHistoryService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
 
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
@@ -230,7 +232,7 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
       this.notifications.success(this.translationService.t('aiSearch.historyRefreshed'));
     } catch (error) {
       console.error('[AiSearchDialog] Refreshing the stored answer failed:', error);
-      this.notifications.error(this.translationService.t('aiSearch.historyRefreshFailed'));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiSearch.historyRefreshFailed')));
     } finally {
       this.isRefreshing.set(false);
     }
@@ -256,8 +258,8 @@ export class AiSearchDialogComponent implements OnInit, OnDestroy {
         try {
           await this.answerHistory.deleteAnswer(record.id);
           this.notifications.success(this.translationService.t('aiSearch.historyDeleted', { query: record.query }));
-        } catch {
-          this.notifications.error(this.translationService.t('aiSearch.historyDeleteFailed', { query: record.query }));
+        } catch (error) {
+          this.notifications.error(this.failedSave.words(error, this.translationService.t('aiSearch.historyDeleteFailed', { query: record.query })));
         }
       }
     });

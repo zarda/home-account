@@ -50,6 +50,7 @@ import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
 import { dialogSize } from '../../../core/config/dialog.config';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 describe('RecurringTransactionsComponent', () => {
   let component: RecurringTransactionsComponent;
@@ -423,6 +424,13 @@ describe('RecurringTransactionsComponent', () => {
       tick();
 
       expect(notifications.error).toHaveBeenCalledWith('settings.recurringCreateFailed');
+
+      mockRecurringService.createRecurring.and.returnValue(Promise.reject(new ClientShutDownError()));
+      component.openAddDialog();
+      tick();
+
+      expect(notifications.error.calls.mostRecent().args[0])
+        .withContext('refused by a shut-down client').toBe('insights.clientGoneTitle');
     }));
   });
 

@@ -801,6 +801,7 @@
     "deleteAll": "Delete All",
     "amountsRecalculated": "Amounts recalculated in the new currency",
     "amountsRecalculateFailed": "Failed to recalculate amounts in the new currency",
+    "amountsRecalculateCutOff": "Your new currency is saved, but not every amount was recalculated, and reloading won't finish it.",
     "signOutDescription": "Sign out of your account",
     "backupExported": "Backup exported successfully",
     "backupExportFailed": "Failed to export backup",

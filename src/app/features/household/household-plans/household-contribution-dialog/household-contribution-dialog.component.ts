@@ -8,6 +8,7 @@ import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormFieldDefaultOptions, MatFormFiel
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
+import { FailedSaveWordsService } from '../../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { startOfDay } from '../../../../core/utils/transaction-date.utils';
@@ -60,6 +61,7 @@ export class HouseholdContributionDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<HouseholdContributionDialogComponent, boolean>>(MatDialogRef);
   readonly data = inject<HouseholdContributionDialogData>(MAT_DIALOG_DATA);
   private readonly notification = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private readonly translation = inject(TranslationService);
 
   readonly saving = signal(false);
@@ -80,7 +82,7 @@ export class HouseholdContributionDialogComponent {
       this.dialogRef,
       this.saving,
       () => this.data.save(amount as number, date as Date),
-      error => this.notification.error(writeFailureMessage(error, key => this.translation.t(key)))
+      error => this.notification.error(this.failedSave.words(error, writeFailureMessage(error, key => this.translation.t(key))))
     );
   }
 

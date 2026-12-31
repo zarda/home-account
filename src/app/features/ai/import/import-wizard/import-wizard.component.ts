@@ -11,6 +11,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatChipListboxChange, MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
+import { FailedSaveWordsService } from '../../../../core/services/failed-save-words.service';
 import { AIImportService, AI_QUEUED_OFFLINE, IMPORT_NOT_STARTED, IMPORT_READBACK_FAILED } from '../../../../core/services/ai-import.service';
 import { AIStrategyService } from '../../../../core/services/ai-strategy.service';
 import { DuplicateDetectionService } from '../../../../core/services/duplicate-detection.service';
@@ -124,6 +125,7 @@ export const LOST_SHARE_WAIT_MS = 4000;
 })
 export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private announcer = inject(AnnouncerService);
   private importService = inject(AIImportService);
   private strategyService = inject(AIStrategyService);
@@ -1750,7 +1752,7 @@ export class ImportWizardComponent implements OnInit, AfterViewInit, OnDestroy {
       }
       if (notStarted) {
         this.restoreHandedOverReview();
-        this.raiseRoundNotice('error', [this.t('import.importFailed')]);
+        this.raiseRoundNotice('error', [this.failedSave.words(error, this.t('import.importFailed'))]);
         return;
       }
       const key = wholeImportFailureKey({

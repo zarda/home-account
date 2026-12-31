@@ -39,6 +39,7 @@ import type { LedgerShareProgress } from '../../../core/services/ledger-share.se
 import { INVITE_MAIL_DEADLINE_MS } from '../../../core/services/household-invite-callable';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -242,6 +243,7 @@ interface MailAnswer {
 export class HouseholdMembersComponent {
   private readonly household = inject(HouseholdService);
   private readonly notification = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private readonly translation = inject(TranslationService);
   private readonly dateFormat = inject(DateFormatService);
   private readonly analytics = inject(AnalyticsService);
@@ -658,7 +660,7 @@ export class HouseholdMembersComponent {
     try {
       await work();
     } catch (error) {
-      this.notification.error(writeFailureMessage(error, key => this.t(key)));
+      this.notification.error(this.failedSave.words(error, writeFailureMessage(error, key => this.t(key))));
     } finally {
       this.pending.set(false);
     }
@@ -713,7 +715,7 @@ export class HouseholdMembersComponent {
         ? this.t('household.members.purgeFailed', {
           name: memberDisplayName(removal.displayName, (key, params) => this.t(key, params), 'start', removal.listNumber)
         })
-        : writeFailureMessage(error, key => this.t(key))
+        : this.failedSave.words(error, writeFailureMessage(error, key => this.t(key)))
     );
   }
 

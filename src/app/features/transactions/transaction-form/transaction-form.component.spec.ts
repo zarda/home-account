@@ -128,6 +128,7 @@ const renderExpenseCategory = createCategory({ id: 'food', type: 'expense', name
 const renderIncomeCategory = createCategory({ id: 'salary', type: 'income', name: 'salary' });
 import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { quotedTransactionName } from '../../../core/utils/transaction-display.utils';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 function attemptStub() {
   const handle = jasmine.createSpyObj<ReceiptAttempt>('ReceiptAttempt', ['succeeded', 'failed', 'queued']);
@@ -594,6 +595,17 @@ describe('TransactionFormComponent', () => {
         has_location: false,
         receipt_image_count: 0,
       });
+    });
+
+    it('says to reload when a shut-down client refuses the save (#675)', async () => {
+      transactionService.addTransaction.and.rejectWith(new ClientShutDownError());
+      spyOn(console, 'error');
+      const component = build().componentInstance;
+      validForm(component);
+
+      await component.onSubmit();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
     });
 
     it('names the save when it fails for a reason the form has no words for, instead of swallowing it', async () => {
@@ -2097,6 +2109,22 @@ describe('TransactionFormComponent', () => {
         expect(transactionService.updateTransaction).toHaveBeenCalledTimes(2);
         expect('receiptFiles' in transactionService.updateTransaction.calls.mostRecent().args[1]).toBeFalse();
         expect(dialogRef.close).toHaveBeenCalledWith(true);
+      });
+
+      it('names the split, and says to reload, when the client shuts down after the edit was saved', async () => {
+        transactionService.splitTransaction.and.rejectWith(new ClientShutDownError());
+        spyOn(console, 'error');
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expect(transactionService.updateTransaction).toHaveBeenCalledTimes(1);
+        expect(notifications.error).toHaveBeenCalledTimes(1);
+        const [message] = notifications.error.calls.mostRecent().args;
+        expect(message).toContain('transactions.splitFailed');
+        expect(message).toContain('insights.clientGoneTitle');
       });
 
       it('names the split when the add seam refuses it, rather than the generic error', async () => {

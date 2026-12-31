@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { FailedSaveWordsService } from './failed-save-words.service';
 import {
   NOTICE_MS_PER_EXTRA_SENTENCE,
   NOTIFICATION_DURATION_MS,
@@ -14,6 +15,8 @@ export interface QueueSyncOutcome {
   brokeOff: boolean;
   /** Of `failed`, how many have rows in the ledger already. Absent reads as none. */
   partly?: number;
+  /** True when the sync stopped, or sent nothing, because the page's Firestore client has shut down. */
+  clientGone?: boolean;
 }
 
 /**
@@ -35,16 +38,18 @@ export interface QueueSyncOutcome {
 export class QueueSyncNoticeService {
   private notifications = inject(NotificationService);
   private translation = inject(TranslationService);
+  private failedSave = inject(FailedSaveWordsService);
 
   /**
-   * One notice for what *Sync Now* did, in up to four parts: how many
+   * One notice for what *Sync Now* did, in up to five parts: how many
    * receipts went to the reader, how many were already out of tries with
    * nothing imported, how many were out of tries with some of their rows in
-   * the ledger, and that the sync broke off. The two out-of-tries parts are
+   * the ledger, that the sync broke off, and that the page has to be
+   * reloaded before any receipt can be read. The two out-of-tries parts are
    * told apart because the first ends *Scan them again* and a new scan of the
    * second would write its landed rows twice; that one says to check the
    * rows against the receipt and add what is missing. It is an error unless
-   * the first part stands alone. A sync with none of the four raises nothing. A notice of more than one sentence
+   * the first part stands alone. A sync with none of the five raises nothing. A notice of more than one sentence
    * stays up `NOTICE_MS_PER_EXTRA_SENTENCE` longer for each past the first.
    */
   afterSyncNow(outcome: QueueSyncOutcome, tries: number): void {
@@ -57,24 +62,27 @@ export class QueueSyncNoticeService {
    * how many with some of their rows in the ledger, and that the sync broke
    * off. How many went to the reader is left unsaid: nobody asked for
    * the sync, and the drain's own notice says what came of them. A sync that
-   * only sent receipts, or did nothing, raises nothing.
+   * only sent receipts, or did nothing, raises nothing. Nor does one a client
+   * that shut down stopped: the shell's line already says to reload.
    */
   afterReconnect(outcome: QueueSyncOutcome, tries: number): void {
     this.raise(outcome, tries, false);
   }
 
-  private raise({ sent, failed, brokeOff, partly = 0 }: QueueSyncOutcome, tries: number, sayReading: boolean): void {
+  private raise({ sent, failed, brokeOff, partly = 0, clientGone }: QueueSyncOutcome, tries: number, asked: boolean): void {
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.translation.t(key, params);
-    const reading = sayReading && sent > 0 ? t('aiPage.queueSent', { count: sent }) : '';
+    const reading = asked && sent > 0 ? t('aiPage.queueSent', { count: sent }) : '';
     const half = Math.min(Math.max(partly, 0), failed);
     const spent = failed > half ? t('aiPage.queueOutOfTries', { count: failed - half, tries }) : '';
     const halfSpent = half > 0 ? t('aiPage.queuePartlyOutOfTries', { count: half, tries }) : '';
     const broken = brokeOff ? t('aiPage.queueSyncFailed') : '';
-    const message = joinSentences(t, joinSentences(t, joinSentences(t, reading, spent), halfSpent), broken);
+    const reload = asked && clientGone ? this.failedSave.clientGone() : '';
+    const message = [reading, spent, halfSpent, broken, reload]
+      .reduce((lead, next) => joinSentences(t, lead, next), '');
     if (!message) return;
 
-    const tone = failed > 0 || brokeOff ? 'error' : 'info';
+    const tone = failed > 0 || brokeOff || reload ? 'error' : 'info';
     const extra = countSentences(message) - 1;
     if (extra > 0) {
       this.notifications[tone](message, {
