@@ -164,8 +164,8 @@ In scope:
 - the Swift sources, Capacitor's own package under `ios/App/CapApp-SPM/`
   aside.
 
-That is 1,243 files on 31 December 2026: under `src`, 445 non-spec scripts (the
-testing helpers among them), 471 unit, smoke and forced-colours specs, 98
+That is 1,245 files on 31 December 2026: under `src`, 446 non-spec scripts (the
+testing helpers among them), 472 unit, smoke and forced-colours specs, 98
 templates and `index.html`, and 107 stylesheets; 38 under `scripts/`, its two
 shell scripts among them; 25 tool scripts under `docs/`; 31 under
 `functions/src/`; the 6 root scripts; the worker; 3 under `landing/`; the 2

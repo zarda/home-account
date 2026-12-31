@@ -4639,7 +4639,7 @@ code (a host binding, `Renderer2`, a custom property bound as
 
 The live run ends *Colours are where the baseline says: 0 frozen in 0
 file(s), 146 marked in 17, 107 defined in 2 token source(s).*, after
-*Checked 106 stylesheets, 97 templates and 379 TypeScript sources*; its
+*Checked 106 stylesheets, 97 templates and 380 TypeScript sources*; its
 self-test has 238 cases. The script runs through a link to it as it does
 by its own path: it resolves both before comparing them, where it used to
 print nothing and exit 0.
