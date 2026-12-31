@@ -653,6 +653,9 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
         expect(container.getBoundingClientRect().top)
           .withContext(`on ${lines}, the notice's top edge, above the bottom edge of the last row at the page's end`)
           .toBeLessThan(last.getBoundingClientRect().bottom);
+        expect(getComputedStyle(page()).paddingBottom)
+          .withContext(`on ${lines}, the page's end: the notice's height and 8px`)
+          .toBe(`${container.offsetHeight + 8}px`);
 
         last.focus();
 
