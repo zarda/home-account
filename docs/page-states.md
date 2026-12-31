@@ -453,7 +453,11 @@ failed with `retried` false, then the marked reads through `refresh()`.
 - **The period totals on `/transactions`** opened by *Refresh* or by
   another *Retry* are not announced.
 - **The transaction list's own *Retry*** opens the list's read alone. The
-  other controls open the list's with theirs.
+  other controls open the list's failed first load with theirs. They leave
+  an edge row's failed page to that row's *Retry*, which holds the rows in
+  place as it fetches: a page added at one end trims the other, and a
+  *Refresh* pressed from the top of the list would take away the rows on
+  screen.
 - **`refresh()`** still opens the marked reads alone, for the household's
   create and join, which are no press for the page's failed reads.
 

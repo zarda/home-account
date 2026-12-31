@@ -3254,13 +3254,27 @@ describe('TransactionsComponent, through its own template', () => {
         expect(totals.retry).withContext('recounts, over figures').not.toHaveBeenCalled();
         expect(windowMock.retry).withContext('pages, over rows').not.toHaveBeenCalled();
         totals.status.set({ kind: 'unavailable' });
-        windowMock.loadError.set('next');
+        windowMock.loadError.set('initial');
 
         stale.reopenStopped();
 
         expect(totals.retry).withContext('recounts').toHaveBeenCalledTimes(1);
         expect(windowMock.retry).withContext("the list's page").toHaveBeenCalledTimes(1);
       });
+
+      for (const edge of ['next', 'prev'] as const) {
+        it(`leaves the list's failed ${edge} page, whose rows would move the list under the reader, to its own Retry`, () => {
+          renderUnavailable();
+          settleReadyOnRetry();
+          windowMock.loadError.set(edge);
+
+          retryButton()!.click();
+          TestBed.inject(StaleReadsService).reopenStopped();
+
+          expect(totals.retry).withContext('recounts').toHaveBeenCalledTimes(1);
+          expect(windowMock.retry).withContext("the list's page").not.toHaveBeenCalled();
+        });
+      }
 
       describe('once the client has shut down', () => {
         let reload: jasmine.Spy;
@@ -3632,7 +3646,7 @@ describe('TransactionsComponent, through its own template', () => {
               lined[0].next({ value: 'kept', fromServer: true });
               spyOn(console, 'warn');
               lined[0].error(Object.assign(new Error('stopped'), { code: 'unavailable' }));
-              windowMock.loadError.set('next');
+              windowMock.loadError.set('initial');
               windowMock.retry.and.callFake(async () => windowMock.loadError.set(null));
 
               press(true);

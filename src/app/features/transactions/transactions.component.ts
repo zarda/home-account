@@ -394,7 +394,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     });
 
     this.staleReads.registerFailed({
-      stands: () => this.windowSource.loadError() !== null,
+      stands: () => this.windowSource.loadError() === 'initial',
       reopen: () => void this.windowSource.retry(),
     });
 
@@ -598,8 +598,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
 
   /**
    * The totals' *Retry*: a recount, followed as `followTotals` says, and with
-   * it every other read of the app that stopped, the list's failed page among
-   * them.
+   * it every other read of the app that stopped, the list's failed first page
+   * among them. A failed page at an edge of the list is left to its own
+   * *Retry*, which keeps the rows in place as it fetches: opened from here,
+   * its rows would trim the other end and move the list under the reader.
    */
   async onRetryTotals(): Promise<void> {
     this.staleReads.reopenStopped(this.failedTotals);
