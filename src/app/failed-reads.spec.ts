@@ -2664,6 +2664,35 @@ describe("A period's read that fails at its listener (#564)", () => {
         });
       }
 
+      it("keeps the comparison's landing owed when the period's read, owed one of its own, lands first, so a further period change takes it over", () => {
+        const now = new Date();
+        const twoMonthsAgo = windowFrom(monthWindow({ year: now.getFullYear(), month: now.getMonth() - 2 }).start);
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const before = line(lastMonth());
+        mount(DashboardComponent);
+        fail(before, 'unavailable');
+        line(lastMonth());
+        press('.previous-period-failed .load-failed-retry');
+        const replacing = line(lastMonth());
+        const compared = line(twoMonthsAgo);
+        tapLastMonth();
+        fail(compared, 'unavailable');
+        line(twoMonthsAgo);
+        press('.previous-period-failed .load-failed-retry');
+        expect(document.activeElement).withContext('focus, while both reads are out').toBe(found('h1.page-title'));
+        replacing.emit(lunch());
+        settle();
+        expect(document.activeElement).withContext("focus, held for the comparison's read, once the period's answered").toBe(found('h1.page-title'));
+        const last = line(thisMonth());
+
+        found('app-period-selector mat-button-toggle[value="thisMonth"] button').click();
+        settle();
+        last.emit(lunch());
+        settle();
+
+        expect(document.activeElement).withContext("focus, once the last period's read answered").toBe(found(CHOSEN));
+      });
+
       it("hands focus on from its own hold when it is pressed while the comparison's retried read is still out", () => {
         const now = new Date();
         const twoMonthsAgo = windowFrom(monthWindow({ year: now.getFullYear(), month: now.getMonth() - 2 }).start);

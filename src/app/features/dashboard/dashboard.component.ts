@@ -1077,7 +1077,10 @@ export class DashboardComponent implements OnInit {
   /**
    * The landing a Retry of the period's or of the period before's is still
    * owed: set as its read opens, kept across a read that replaces that one,
-   * and cleared as the landing is queued. Null when neither is out.
+   * and cleared as the landing is queued. Null when neither is out. The
+   * comparison's Retry can be pressed while a period's read owed a landing is
+   * still out: the comparison's is the one owed from then on, and the period's
+   * read landing first leaves it owed.
    */
   private landingOwed: 'period' | 'previous' | null = null;
 
@@ -1106,7 +1109,7 @@ export class DashboardComponent implements OnInit {
    * else stays there, on the page's heading itself too.
    */
   private focusAfterRetry(): void {
-    this.landingOwed = null;
+    if (this.landingOwed === 'period') this.landingOwed = null;
     this.handFocusOnFrom('period', [
       'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
       '.period-load-failed .load-failed-landing',
