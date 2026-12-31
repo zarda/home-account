@@ -781,8 +781,10 @@ already says what is happening, where a name would say it twice. The shared
 its `message` under the arc, and a control takes its name from all it holds,
 so an arc named by the same words would say them twice. With `inControl` the
 arc carries a literal `aria-hidden="true"` and no `aria-label`, and the drawn
-words alone name the control; it needs a `message`, or the control is left
-with no words. A control that carries its own `aria-label` or
+words alone name the control, so it needs a `message`. While a bound
+message is empty when drawn, the arc keeps the name `common.loading` and
+is not hidden, or the control would be left with no name; a control that
+names itself by `aria-label` or `aria-labelledby` keeps the hidden arc. A control that carries its own `aria-label` or
 `aria-labelledby` takes no name from what it holds, so a shared spinner
 there says nothing twice and needs neither. Two controls use it: the transaction form's receipt preview,
 *Receipt image 2 of 2 Converting…* while it works, and `/data`'s import
@@ -2424,10 +2426,11 @@ header slides back, and opens it below its button once the slide has ended,
 the button answering a hit test at its centre*, and beside them a host whose
 transition is off, the app's reduced-motion class, a `transitionend` that is
 not the header's own slide, a header that leaves again before its slide back
-has ended and focus a tap handed over, and five cases of a cancelled slide
+has ended and focus a tap handed over, and six cases of a cancelled slide
 (*opens the tooltip below its button when the slide back is cancelled
 without ending, its transition taken off the host half-way, and no
-transitionend comes*, *stays shut when a return interrupts the slide that
+transitionend comes*, the same with the header taken out of layout
+half-way and drawn again, *stays shut when a return interrupts the slide that
 takes the header away: the cancel of that slide is heard with the slide
 back already running, and rests nothing*, a `transitioncancel` that is not
 the header's own slide, one heard while the header leaves again, and the
@@ -3706,7 +3709,10 @@ page and adds nothing; Ctrl or Cmd+K and Ctrl or Cmd+Z never read the
 switch. The palette's Shortcuts section then lists only the chords and says
 where to turn the keys back on, and the header's `?` hint stands down. The switch
 acts on the device the moment it moves, as *High contrast* does, and a save
-that fails puts it back; a switch made on another device reaches this one
+that fails puts it back to what the account holds as the refusal arrives,
+unless the switch was flipped again since: the newer flip's own save then
+decides (`NewestPick`,
+[page-states.md](page-states.md#a-setting-that-saves-as-it-is-picked)); a switch made on another device reaches this one
 at its next profile read
 ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md);
 [shortcuts.md](shortcuts.md)).

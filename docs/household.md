@@ -635,16 +635,20 @@ does focus on the button as the client goes
 A budget or goal made moves
 focus to its card's heading, one deleted to *Budgets and goals*, and a
 contribution deleted to its goal's heading. A memberships read that fails by
-itself takes the member view or the setup, and the switcher with it, off the
-page for the notice, and focus on a control in any of them goes to the
-notice's button, or on a device whose client has shut down to its sentence
-(`focusNoticeInPlaceOf`,
+itself takes what the page shows, and the switcher with it, off the
+page for the notice: the member view, the setup, a household still loading,
+one that is not loaded on this device or one that had failed already. Focus
+on a control in any of them goes to the
+notice's button, or on a device whose client has shut down to its sentence.
+A reader who has just chosen a household in the switcher, and one who only
+stands on it while a household loads, both land on *Retry*
+(`focusNotice`,
 [ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
 Focus on the page's heading, which stays, is left, and so is focus outside
-the page or nowhere. A first load moves nothing, one that fails included,
-and nor does a change made on another device, unless it ends in such a
-failed read. *Show more* keeps focus and says how many
-rows are shown and that the new ones are above it; the press that shows the
+the page or nowhere. A first load moves nothing, one that fails included
+unless focus was on a control the notice took away, and nor does a change
+made on another device, unless it ends in such a failed read. *Show more*
+keeps focus and says how many rows are shown and that the new ones are above it; the press that shows the
 last of them moves focus to the first row it revealed.
 
 Every one of these hand-offs goes through the app's one
@@ -1498,7 +1502,8 @@ the first sign.
   member's removal to ask about no one else, and the landing after a lost
   household to leave focus a render hook moved in the same tick. A
   memberships read that fails by itself is held to hand focus to the notice
-  from the member view, the setup and the switcher, and to leave it on the
+  from the member view, the setup and the switcher, while a household loads
+too, and to leave it on the
   page's heading (*leaves focus on the page heading, which stays, when the
   read fails by itself*). Each of
   the six per-item buttons is held to its name in en, ja and tc, and the

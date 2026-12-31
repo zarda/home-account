@@ -100,7 +100,8 @@ region.
 
 Inside a button, a link or a `role="button"` the spinner also takes
 `[inControl]="true"`, which hides the arc from a screen reader so the drawn
-words name the control once
+words name the control once; while its message is empty the arc is named
+*Loading…* instead, unless the control names itself
 ([accessibility.md](accessibility.md#a-progress-indicator-is-named-or-hidden-inside-the-control-that-names-it),
 [ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md)).
 
@@ -392,6 +393,14 @@ failed. A reader who pressed the period control themselves holds focus
 there, and `onlyIfDropped` leaves it. Once a landing has run nothing is
 owed, and a later period change moves no focus.
 
+The dashboard and Forecast keep one the same way. A period change on the
+dashboard takes over the period's *Retry* and the comparison's, the hold
+either made with it, and lands as the period's *Retry* does. A horizon
+change on Forecast takes over a retried read that is still out; a horizon
+change that replaces no retried read owes nothing and moves no focus from
+the page's heading. Forecast's toggle is off the page while its retried
+read is out, so no press reaches that case today.
+
 On the Analysis tab the body's first control is the *Show as table* button
 under Spending Analysis's trend, so focus lands there once the read lands;
 before that button, the body held no control and focus went to the tab's
@@ -439,7 +448,8 @@ failed with `retried` false, then the marked reads through `refresh()`.
 *Refresh* names no read, nor does the *Retry* in AI Insights' note.
 
 - **Focus follows the pressed *Retry* alone.** A read opened with `retried`
-  false hands focus nowhere when it lands, and neither does a marked one.
+  false hands focus nowhere when it lands, and neither does a marked one,
+  but for the case below.
 - **A read another opens with itself is not opened twice.** The period
   before on the dashboard, and the year before on Reports, stand only while
   the period's own read does not stand failed.
@@ -449,7 +459,12 @@ failed with `retried` false, then the marked reads through `refresh()`.
   again* or from *Refresh*, they keep their failed state until they land,
   since the spinner would take away the control or the heading that holds
   focus. The dashboard shows its thin refetch bar meanwhile; Reports shows
-  nothing.
+  nothing. The period's own *Retry* stays a tab stop under such a read, so
+  a reader can be on it as the read answers and takes it away: focus then
+  goes where that *Retry* would have landed it, and the page stays where
+  the reader is while that *Retry* is in view; focused but scrolled away,
+  the page scrolls to the landing (`handOnFromPeriodRetry`). A read that
+  fails again leaves the button, and the focus on it.
 - **The period totals on `/transactions`** opened by *Refresh* or by
   another *Retry* are not announced.
 - **The transaction list's own *Retry*** opens the list's read alone. The
@@ -952,9 +967,11 @@ what a refusal leaves is the control itself:
   insights detail and the time to undo a delete. A look this device already
   shows stays as picked: the theme, the language, the text size, high
   contrast and reduced motion ([ADR 0293](ADR/0293-a-failed-save-names-its-setting-and-a-control-only-the-account-holds-goes-back.md)).
+  The single-key shortcuts' switch acts on the device as it moves and goes
+  back too, the keys with it.
 - **Only the newest pick puts a control back.** Two picks on one control
   are two saves out at once, answering in any order. Each of the first ten
-  controls above counts its picks (`NewestPick`,
+  controls above, and the single-key shortcuts' switch, counts its picks (`NewestPick`,
   `core/utils/newest-pick.utils.ts`); an older pick that is refused raises
   its notice and leaves the control to the newer save, which shows already
   if it lands and puts the control back itself if it is refused. Before, the
@@ -975,10 +992,11 @@ what a refusal leaves is the control itself:
   before its write, so every other put-back above still reads the stored
   value.
 
-The unit specs of the three panels that take a ticket (profile, security
-and AI) hold the orders two saves can answer in,
-under *two picks on one select, both saves out at once* and *picks made one
-after the other, their saves out at once*.
+The unit specs of the four panels that take a ticket (profile, security,
+AI and accessibility) hold the orders two saves can answer in,
+under *two picks on one select, both saves out at once*, *picks made one
+after the other, their saves out at once* and *flipped again while a save
+is out*.
 `profile-settings.component.smoke.spec.ts` has the emulator's own rules
 refuse a date format, on a profile the rules no longer accept an update to,
 and reads the select and its example back at the account's and the server
@@ -1042,8 +1060,9 @@ carries no description
 ([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md);
 [receipt-import.md](receipt-import.md)). `ai-settings-page.queue.spec.ts`
 reads both buttons over the real queue, on the browser's IndexedDB, as one
-entry is queued, handed over, marked failed and left offline; the nine
-standings of `ai-settings-page.component.spec.ts` set the counts on a
+entry is queued, handed over, marked failed and left offline, while a sync
+is still running, and once the queue has closed for another tab's upgrade;
+the nine standings of `ai-settings-page.component.spec.ts` set the counts on a
 stand-in ([ADR 0306](ADR/0306-a-queue-that-half-landed-says-so-a-reconnect-says-what-is-out-of-tries-and-a-hand-back-that-throws-spends-no-try.md)).
 
 The queue's notices are not page states: they are raised by root services,
@@ -1157,7 +1176,7 @@ widths; `pending-delete-resume.spec.ts` the late Undo.
 
 | File | Holds |
 |---|---|
-| `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, the heading each surface stands focus on while its retried read is out (`holdsFocusOnItsHeading`, for every surface, Reports, its comparison, Forecast and the dashboard's five), the same landings with a read held stale opened by the same press, every failed read opened by *Refresh*, *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
+| `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, the heading each surface stands focus on while its retried read is out (`holdsFocusOnItsHeading`, for every surface, Reports, its comparison, Forecast and the dashboard's five), the same landings with a read held stale opened by the same press, every failed read opened by *Refresh*, *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, one that replaces a retried read included, focus on the period's *Retry* as a read another control opened answers under it, a retried card in a page shorter than the card, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
 | `src/app/core/services/testing/failing-listener.ts` | `failingListener()`, the stand-in a spec hands to `subscribeToCollection` (`stream`) or `subscribeToCollectionAnswers` (`answers`): it emits rows as it opens if given any, `emit` delivers a later snapshot as the server's, `tell` one from the cache or a repeat, and `fail` an error inside the Angular zone ([testing.md](testing.md#a-read-that-fails-at-its-listener)) |
 | `src/app/shared/components/load-failed/load-failed.component.spec.ts` | the component: alert, description, output, labels, layout; *once the client has shut down*, the reload, the device's sentence, the landing, and focus handed from the button to the sentence on a device |
 | `transaction-list.component.spec.ts`, `transactions.component.spec.ts`, `household.component.spec.ts`, `insights-tab.component.spec.ts` | their own failed rows: the button that reloads, and focus when the client goes under it; the list's under *an edge row's Retry*, focus while a page is out |
