@@ -5524,11 +5524,12 @@ did not describe
 
 ### Names and readers
 
-- **Nameless members are numbered on the members list alone.** There two or
-  more read *a member (1)*, *a member (2)* by their order; the overview's
-  chips, the plans' contribution rows and a shared row's chip still read *A
-  member* for each, and the number moves when the list's order does. **Two
-  invites from households of one name, sent by accounts with no name, read
+- **A shared row's chip carries no number.** Two or more nameless members
+  read *A member (1)*, *A member (2)* by the members list's order, there, on
+  the overview's member lines and on the plans' contribution rows alike
+  (`HouseholdService.memberListNumbers`); a shared row's chip on the overview
+  still reads *A member* for each, and the numbers move when the list's order
+  does. **Two invites from households of one name, sent by accounts with no name, read
   alike** on *Accept* and *Decline*, which name the inviter only where the
   invite carries a name
   ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).

@@ -591,10 +591,14 @@ utility, and `stylesheet:check` fails a source file that holds the word),
 and each reads `household.unnamedMemberNumbered`, *A member (1)*
 (*a member (2)* mid-sentence; メンバー（1）, 成員（1）), on its chip, its
 buttons, its confirmation and its notice; a removal keeps the number its row
-had when it was pressed. An invite that carries its inviter's name reads
-`household.setup.acceptNamedFrom` and `declineNamedFrom`, *Accept the invite
-to {{name}} from {{inviter}}*, so two invites from households of one name
-are told apart; one with no inviter name keeps the keys above
+had when it was pressed. The numbers are one map,
+`HouseholdService.memberListNumbers`, counted over the members list, and the
+overview's member lines and a goal's contributions read the same one, so
+*A member (1)* is one person on all three. An invite that carries its
+inviter's name reads `household.setup.acceptNamedFrom` and
+`declineNamedFrom`, *Accept the invite to {{name}} from {{inviter}}*, so two
+invites from households of one name are told apart; one with no inviter name
+keeps the keys above
 ([Known gaps](#known-gaps);
 [ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). The members,
 plans and setup specs read each name through the real catalogs in en, ja and
@@ -1762,9 +1766,9 @@ too, and to leave it on the
   sees the copy, and a device the account never opens again never finishes
   it
   ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
-- **Nameless members are numbered on the members list alone, by its
-  order.** The overview's chips, the plans' contribution rows and a shared
-  row's chip read *A member* for each, the number is stored nowhere, and a
+- **Nameless members are numbered by the members list's order, and a shared
+  row's chip carries no number.** That chip, in the overview's list of
+  rows, reads *A member* for each. The number is stored nowhere, and a
   nameless member who leaves renumbers those after them. A removal keeps
   the number its row had when it was pressed, so while its purge runs or
   stands failed that number can match the one a remaining member now reads,
