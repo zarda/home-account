@@ -179,6 +179,16 @@ export class TransactionWindowService {
   });
 
   /**
+   * Whether both ends of the account have been read since the search began,
+   * whatever the window has trimmed since. `searchReach` is null then, as it
+   * also is while a search has only started.
+   */
+  readonly readWhole = computed(() => {
+    const read = this.read();
+    return !!read && read.fromStart && read.toEnd;
+  });
+
+  /**
    * Starts true: the page renders before the filter bar emits its initial
    * filter set (which triggers the first reset), and the spinner covers that gap.
    * The newest reset, refresh or jump lowers it as it ends, landed or failed:

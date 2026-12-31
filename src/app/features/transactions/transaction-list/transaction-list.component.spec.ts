@@ -33,7 +33,8 @@ import { PwaService } from '../../../core/services/pwa.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { RowSharingService } from '../../../core/services/row-sharing.service';
 import { ShareDialogComponent, ShareDialogData } from '../sharing/share-dialog.component';
-import { MAX_BULK_SHARE, Transaction } from '../../../models';
+import { MAX_BULK_SHARE, Transaction, TransactionFilters } from '../../../models';
+import { dayKey } from '../../../core/utils/transaction-date.utils';
 import { provideAppDialogs } from '../../../core/config/dialog.config';
 import {
   MockAuthService,
@@ -5839,13 +5840,16 @@ describe('TransactionListComponent a search over an account longer than the wind
   let source: TransactionWindowService;
   let firestore: MockFirestoreService;
   let seeded: Transaction[];
+  let say: (key: string, params?: Record<string, string | number>) => string;
 
   beforeEach(async () => {
+    say = key => key;
     const currency = jasmine.createSpyObj('CurrencyService', ['formatCurrency', 'amountInBase']);
     currency.amountInBase.and.callFake((t: { amount: number }) => t.amount);
     currency.formatCurrency.and.callFake((a: number, c: string) => `${c} ${a}`);
-    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRelativeDate']);
-    dateFormat.formatDate.and.returnValue('date');
+    const dateFormat = jasmine.createSpyObj('DateFormatService', ['formatDate', 'formatRelativeDate', 'formatRange']);
+    dateFormat.formatDate.and.callFake((date: Timestamp) => dayKey(date.toDate()));
+    dateFormat.formatRange.and.callFake((start: Timestamp, end: Timestamp) => [start, end].map(date => dayKey(date.toDate())).sort().join(' – '));
     dateFormat.formatRelativeDate.and.returnValue('rel');
     const categoryHelper = jasmine.createSpyObj('CategoryHelperService', [
       'getCategoryName', 'getCategoryIcon', 'getCategoryColor',
@@ -5864,7 +5868,7 @@ describe('TransactionListComponent a search over an account longer than the wind
         { provide: CurrencyService, useValue: currency },
         { provide: DateFormatService, useValue: dateFormat },
         { provide: CategoryHelperService, useValue: categoryHelper },
-        { provide: TranslationService, useValue: { t: (key: string) => key } },
+        { provide: TranslationService, useValue: { t: (key: string, params?: Record<string, string | number>) => say(key, params) } },
         { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         provideNoMotion(),
@@ -5982,6 +5986,341 @@ describe('TransactionListComponent a search over an account longer than the wind
       await source.reset({ searchQuery: 'No such words' });
       await untilNoPageIsAsked();
       expect(firestore.getPageSpy.calls.length).withContext('the changed search').toBe(23);
+    });
+
+    describe('the line at the foot', () => {
+      const line = (): HTMLElement | null => page().querySelector<HTMLElement>('.search-reach');
+      const words = (): string => line()?.querySelector('p')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      const button = (): HTMLButtonElement | null => line()?.querySelector('button') ?? null;
+      const label = (): string => button()?.querySelector('.mdc-button__label')?.textContent?.trim() ?? '';
+      let said: string[];
+
+      beforeEach(() => {
+        say = catalogTranslator('en', { strict: true });
+        said = [];
+        spyOn(TestBed.inject(AnnouncerService), 'announce').and.callFake(message => void said.push(message));
+      });
+
+      /** Searches for Grocery run and lets the list read until it stops. */
+      async function search(filters: TransactionFilters = { searchQuery: 'Grocery run' }): Promise<void> {
+        await source.reset(filters);
+        await untilNoPageIsAsked();
+      }
+
+      /** Presses the line's button as a reader who has focus on it, and lets the list read until it stops. */
+      async function press(): Promise<void> {
+        button()!.focus();
+        button()!.click();
+        await untilNoPageIsAsked();
+      }
+
+      const back = (i: number): string => `Searched back to ${dayKey(seeded[i].date.toDate())}.`;
+
+      it('says how far a search that lists nothing has read, offers older matches, and says both aloud', async () => {
+        seedAccount(400);
+        await search();
+
+        expect(words()).toBe(back(FIRST_STOP - 1));
+        expect(label()).toBe('Search older');
+        expect(button()!.getAttribute('aria-describedby')).withContext('the button, described by the line').toBe(line()!.querySelector('p')!.id);
+        expect(page().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+        expect(said).toEqual([`0 transactions shown. ${back(FIRST_STOP - 1)}`]);
+      });
+
+      it('says it under the rows of a search that lists a few', async () => {
+        seedAccount(400, [3, 120]);
+        await search();
+
+        expect(shownIds().length).toBe(2);
+        expect(words()).toBe(back(FIRST_STOP - 1));
+        const last = Array.from(page().querySelectorAll('[data-tx-id]')).at(-1)!;
+        expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(line()!.getBoundingClientRect().top);
+        expect(said).toEqual([`2 transactions shown. ${back(FIRST_STOP - 1)}`]);
+      });
+
+      it('draws no line while the ten are being read, nor over a search read to its end', async () => {
+        for (const [rows, stops] of [[400, true], [147, false]] as const) {
+          seedAccount(rows, [3]);
+          said.length = 0;
+          const before = firestore.getPageSpy.calls.length;
+          await source.reset({ searchQuery: 'Grocery run' });
+          const read = new Set<number>();
+          while (!source.reachedEnd() && source.mayRead('next')) {
+            fixture.detectChanges();
+            TestBed.tick();
+            expect(line()).withContext(`${rows} rows, with ${source.window().length} read`).toBeNull();
+            read.add(source.window().length);
+            await new Promise<void>(resolve => setTimeout(resolve));
+          }
+          expect(read.size).withContext(`${rows} rows: the pages the line was looked for after`).toBeGreaterThan(2);
+          await untilNoPageIsAsked();
+          expect(firestore.getPageSpy.calls.length - before).withContext('pages read').toBe(stops ? 11 : 5);
+          expect(line() !== null).withContext(`${rows} rows, once it stopped`).toBe(stops);
+          expect(said.length).withContext('the page announces a search that ends').toBe(stops ? 1 : 0);
+        }
+      });
+
+      it('reads ten more pages for a press, lists what they hold, and keeps focus on the button', async () => {
+        seedAccount(700, [3, 390]);
+        await search();
+        said.length = 0;
+        await press();
+
+        expect(firestore.getPageSpy.calls.length).withContext('pages read').toBe(21);
+        expect(shownIds()).toEqual([seeded[3].id, seeded[390].id]);
+        expect(words()).toBe(back(549));
+        expect(document.activeElement).toBe(button());
+        expect(said).toEqual([`2 transactions shown. ${back(549)}`]);
+      });
+
+      it('holds the button while its pages are read, where a second press asks for nothing more', async () => {
+        seedAccount(700);
+        await search();
+        button()!.focus();
+        button()!.click();
+        fixture.detectChanges();
+        expect(button()!.getAttribute('aria-disabled')).withContext('while reading').toBe('true');
+        expect(document.activeElement).withContext('focus while reading').toBe(button());
+        button()!.click();
+        await untilNoPageIsAsked();
+
+        expect(firestore.getPageSpy.calls.length).toBe(21);
+        expect(button()!.getAttribute('aria-disabled')).withContext('once read').not.toBe('true');
+      });
+
+      it('gives way to the empty state once the oldest row is read with no match, and hands it focus', async () => {
+        seedAccount(400);
+        await search();
+        said.length = 0;
+        await press();
+
+        expect(source.reachedEnd()).toBeTrue();
+        expect(line()).toBeNull();
+        expect(page().querySelector('app-empty-state')).not.toBeNull();
+        expect(document.activeElement).toBe(page().querySelector('app-empty-state button'));
+        expect(said).withContext('the empty state is a status of its own').toEqual([]);
+      });
+
+      it('leaves once the oldest row is read with matches, and hands focus to the first the press found', async () => {
+        seedAccount(400, [3, 390, 395]);
+        await search();
+        said.length = 0;
+        await press();
+
+        expect(line()).toBeNull();
+        expect(shownIds()).toEqual([3, 390, 395].map(i => seeded[i].id));
+        expect(document.activeElement?.closest('[data-tx-id]')?.getAttribute('data-tx-id')).toBe(seeded[390].id);
+        expect(said).toEqual(['3 transactions shown']);
+      });
+
+      it('says to set dates at 1,050 rows held, with no button, and stands focus on that sentence', async () => {
+        seedAccount(1200, [3]);
+        await search();
+        await press();
+        await press();
+        said.length = 0;
+        await press();
+
+        const limit = `${back(1049)} One search reads no further. Set dates to narrow it.`;
+        expect(source.window().length).toBe(1050);
+        expect(words()).toBe(limit);
+        expect(button()).toBeNull();
+        expect(document.activeElement).toBe(line()!.querySelector('p'));
+        expect(said).toEqual([`1 transaction shown. ${limit}`]);
+      });
+
+      it('names both ends, and offers more rather than older, for a search read oldest first', async () => {
+        seedAccount(400);
+        firestore.setMockCollection(PATH, [...seeded].reverse());
+        await source.reset({ searchQuery: 'Grocery run' }, 'asc');
+        await untilNoPageIsAsked();
+
+        const reach = source.searchReach()!;
+        expect(words()).toBe(`Searched ${dayKey(reach.first.toDate())} – ${dayKey(reach.last.toDate())}.`);
+        expect(label()).toBe('Search more');
+      });
+
+      it('names both ends for a search read round a jump, whose newer rows are unread too', async () => {
+        seedAccount(900);
+        await source.reset({ searchQuery: 'Grocery run' });
+        await source.jumpTo(seeded[400].date);
+        await untilNoPageIsAsked();
+
+        expect(words()).toMatch(/^Searched \S+ – \S+\.$/);
+        expect(label()).toBe('Search more');
+      });
+
+      const between = (newer: number, older: number): string =>
+        `Searched ${dayKey(seeded[older].date.toDate())} – ${dayKey(seeded[newer].date.toDate())}.`;
+
+      it('is said aloud too where a jump landed by the oldest row and the ten pages were read upward', async () => {
+        seedAccount(900);
+        await search();
+        said.length = 0;
+        await source.jumpTo(seeded[880].date);
+        await untilNoPageIsAsked();
+
+        expect(source.reachedEnd()).withContext('the oldest row is read').toBeTrue();
+        const first = 880 - 25 * 11;
+        expect(words()).toBe(between(first, 899));
+        expect(said).toEqual([`0 transactions shown. ${between(first, 899)}`]);
+      });
+
+      it('reads the newer rows first for a press after a jump, then the older ones with what is left of the ten', async () => {
+        seedAccount(900, [130, 720]);
+        await search();
+        await source.jumpTo(seeded[400].date);
+        await untilNoPageIsAsked();
+        expect(shownIds()).withContext('round the jump').toEqual([]);
+
+        said.length = 0;
+        await press();
+        expect(shownIds()).withContext('after one press').toEqual([seeded[130].id]);
+        expect(said).toEqual([`1 transaction shown. ${between(125, 699)}`]);
+
+        said.length = 0;
+        await press();
+        expect(shownIds()).withContext('after two').toEqual([seeded[130].id, seeded[720].id]);
+        expect(said).withContext('one message for the press').toEqual([`2 transactions shown. ${back(799)}`]);
+      });
+
+      it('is not said again for a refresh that leaves it reading as it did, with one row deleted and one older read', async () => {
+        seedAccount(400, [3, 120]);
+        await search();
+        said.length = 0;
+        const read = words();
+        firestore.setMockCollection(PATH, seeded.filter((_, i) => i !== 120));
+        await source.refresh();
+        await untilNoPageIsAsked();
+
+        expect(source.window().at(-1)!.id).withContext('the last row read').toBe(seeded[FIRST_STOP].id);
+        expect(words()).toBe(read);
+        expect(said).toEqual([]);
+      });
+
+      it('says how many are listed when a press reads the oldest row with the newest ones trimmed', async () => {
+        seedAccount(320);
+        await search({ minAmount: 1 });
+        const box = page().querySelector<HTMLElement>('.searched-box')!;
+        for (let turn = 0; turn < 40 && !button(); turn++) {
+          box.scrollTop = box.scrollHeight;
+          await untilNoPageIsAsked();
+        }
+        box.scrollTop = box.scrollHeight;
+        said.length = 0;
+        await press();
+
+        expect(source.reachedEnd()).toBeTrue();
+        expect(source.reachedStart()).withContext('the newest rows are trimmed').toBeFalse();
+        expect(line()).toBeNull();
+        expect(said).toEqual([`${source.visibleWindow().length} transactions shown`]);
+      });
+
+      it('gives its place to a page that failed, whose Retry takes the focus, and returns once it is read', async () => {
+        seedAccount(700);
+        await search();
+        const getPage = firestore.getPage.bind(firestore);
+        const failing = spyOn(firestore, 'getPage').and.rejectWith(new Error('offline'));
+        await press();
+        for (let turn = 0; turn < 20; turn++) {
+          await new Promise<void>(resolve => setTimeout(resolve));
+          fixture.detectChanges();
+          TestBed.tick();
+        }
+
+        expect(line()).toBeNull();
+        const retry = page().querySelector<HTMLButtonElement>('.edge-row .load-failed-landing');
+        expect(document.activeElement).toBe(retry);
+
+        failing.and.callFake(getPage);
+        retry!.click();
+        await untilNoPageIsAsked();
+        expect(words()).toBe(back(549));
+      });
+
+      it("takes the focus of the list's own Retry once the search it loaded has stopped with no row", async () => {
+        seedAccount(400);
+        const getPage = firestore.getPage.bind(firestore);
+        const failing = spyOn(firestore, 'getPage').and.rejectWith(new Error('offline'));
+        const errors = spyOn(console, 'error');
+        await search();
+        expect(errors).toHaveBeenCalled();
+        failing.and.callFake(getPage);
+
+        const retry = page().querySelector<HTMLButtonElement>('.initial-error button')!;
+        retry.focus();
+        retry.click();
+        await untilNoPageIsAsked();
+
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
+      it('takes the focus of a deleted row that was the only one the search listed', async () => {
+        seedAccount(400, [3]);
+        await search();
+        (TestBed.inject(MatDialog) as jasmine.SpyObj<MatDialog>).open.and.returnValue({ afterClosed: () => of(true) } as MatDialogRef<unknown>);
+        const list = fixture.debugElement.query(By.directive(TransactionListComponent)).componentInstance as TransactionListComponent;
+        page().querySelector<HTMLElement>('[data-tx-id] .action-btn, [data-tx-id] .row-menu-btn')!.focus();
+        list.confirmDelete(seeded[3]);
+        firestore.setMockCollection(PATH, seeded.filter((_, i) => i !== 3));
+        await source.refresh();
+        await untilNoPageIsAsked();
+
+        expect(shownIds()).toEqual([]);
+        expect(document.activeElement).toBe(button());
+      });
+
+      it('says nothing of a press whose search was changed while its pages were read', async () => {
+        seedAccount(700);
+        await search();
+        said.length = 0;
+        button()!.click();
+        await source.reset({ searchQuery: 'row 1' });
+        await untilNoPageIsAsked();
+
+        expect(said.filter(message => !message.includes('Searched'))).toEqual([]);
+      });
+
+      it('says nothing of a press whose search was changed for one that reads whole at once', async () => {
+        seedAccount(700);
+        await search();
+        said.length = 0;
+        button()!.click();
+        firestore.setMockCollection(PATH, seeded.slice(0, 20));
+        await source.reset({ searchQuery: 'row' });
+        await untilNoPageIsAsked();
+
+        expect(source.reachedEnd()).toBeTrue();
+        expect(shownIds().length).toBeGreaterThan(0);
+        expect(said).withContext('the page announces the changed search').toEqual([]);
+      });
+
+      for (const locale of ['en', 'ja', 'tc'] as const) {
+        it(`has no accessibility violation, its button 24px or more, inside a 320px list at the largest text, in ${locale}`, async () => {
+          say = catalogTranslator(locale, { strict: true });
+          page().style.cssText = 'display: block; inline-size: 320px; font-family: Verdana;';
+          seedAccount(400);
+          await search();
+          atExtraLarge(fixture);
+          const box = page().getBoundingClientRect();
+          for (const part of [line()!.querySelector('p')!, button()!]) {
+            const drawn = part.getBoundingClientRect();
+            expect(drawn.left).toBeGreaterThanOrEqual(box.left);
+            expect(drawn.right).toBeLessThanOrEqual(box.right);
+          }
+          expect(button()!.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+          expect(summarizeViolations(await runAxe(line()!))).toEqual([]);
+        });
+      }
+
+      it('paints its words in --text-muted, at AA, in both themes', async () => {
+        seedAccount(400);
+        await search();
+        for (const theme of ['light', 'dark'] as const) {
+          withTheme(theme, () => expectPainted(line()!.querySelector('p')!, '--text-muted', `${theme} reach line`));
+        }
+      });
     });
 
     it('reads a list with no search on past ten pages as it is scrolled, and holds a hundred rows of it', async () => {
