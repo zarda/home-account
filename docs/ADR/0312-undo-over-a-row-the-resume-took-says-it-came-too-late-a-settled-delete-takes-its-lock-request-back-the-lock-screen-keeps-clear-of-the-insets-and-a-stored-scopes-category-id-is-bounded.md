@@ -259,6 +259,9 @@ that case counted two records.
 - **A row the finish found already gone tells the page nothing.**
   `finishOne` clears such a record without a delete of its own, so an Undo
   over it still says the row was restored.
+  *Closed by
+  [0332](0332-a-notice-already-up-comes-over-the-dialog-that-opens-and-the-dialog-makes-room-for-it-every-page-has-room-under-a-notice-with-an-action-and-undo-over-a-row-already-gone-says-it-came-too-late.md):
+  the page is told of it as of a delete made, and Undo says it came too late.*
 - **The finish in another tab tells this page nothing.** `finishingKept`
   is a call within one app. Another tab's finish leaves a row this page
   holds alone by its lock; a row it deleted a moment before the lock was
