@@ -27,6 +27,7 @@ import { NotificationService } from '../../../core/services/notification.service
 import { PendingFiltersService } from '../../../core/services/pending-filters.service';
 import { SearchAnswerHistoryService } from '../../../core/services/search-answer-history.service';
 import { SmartSearchOpenerService } from '../../../core/services/smart-search-opener.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
   recordToAnswer,
@@ -90,6 +91,7 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
   private dateFormatService = inject(DateFormatService);
   private notifications = inject(NotificationService);
   private failedSave = inject(FailedSaveWordsService);
+  private staleReads = inject(StaleReadsService);
   private smartSearch = inject(SmartSearchOpenerService);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
@@ -177,12 +179,23 @@ export class SearchAnswerHistoryComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Runs the saved answers read again, on a new listener, as a first load runs. */
+  /**
+   * The saved answers read as the shell's *Refresh* and *Retry* reach it while it stands
+   * failed: run again, on a new listener, as a first load runs.
+   */
+  private readonly failedAnswers = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => {
+      this.loadFailed.set(false);
+      this.subscription?.unsubscribe();
+      this.loadAnswers(retried);
+    },
+  });
+
+  /** Opens the saved answers read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnHeading();
-    this.loadFailed.set(false);
-    this.subscription?.unsubscribe();
-    this.loadAnswers(true);
+    this.staleReads.reopenStopped(this.failedAnswers);
   }
 
   /**

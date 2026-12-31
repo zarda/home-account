@@ -16,7 +16,9 @@ const PAGE_HEADINGS = ['h1.page-title', 'h1'] as const;
  * The shell's one word on rows that have stopped updating (#642): while a
  * live read that had answered stands stopped, a line under the header saying
  * that some of what is shown may be out of date, with a *Refresh* that opens
- * the stopped reads again, on every page the shell frames.
+ * the stopped reads again, on every page the shell frames. The press opens
+ * with them any read the page itself says failed, as the page's *Retry* opens
+ * the marked ones (`StaleReadsService.reopenStopped`).
  *
  * The paragraph is a polite status region that is always in the page and
  * empty while nothing is marked, as the offline line's is, and for the same
@@ -183,10 +185,14 @@ export class StaleLineComponent {
     });
   }
 
-  /** The button's press: a reload once the client has shut down, else a refresh unless one is out. */
+  /**
+   * The button's press: a reload once the client has shut down, else every
+   * read that stopped opened again, one the page says failed included, unless
+   * a refresh is out.
+   */
   protected act(): void {
     if (this.reloads()) this.client.reload();
-    else if (!this.busy()) this.reads.refresh();
+    else if (!this.busy()) this.reads.reopenStopped();
   }
 
   /** Whether focus is on the line's button, read before the render that removes it. */

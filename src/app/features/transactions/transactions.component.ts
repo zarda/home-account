@@ -23,6 +23,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { Subscription, take } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { StaleReadsService } from '../../core/services/stale-reads.service';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
 import { TransactionWindowService, WindowSortDirection } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService } from '../../core/services/period-totals.service';
@@ -119,6 +120,7 @@ interface HiddenRow {
 })
 export class TransactionsComponent implements OnInit, OnDestroy {
   private transactionService = inject(TransactionService);
+  private staleReads = inject(StaleReadsService);
   readonly windowSource = inject(TransactionWindowService);
   readonly periodTotals = inject(PeriodTotalsService);
   /**
@@ -391,6 +393,11 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       if (gone.length > 0) untracked(() => this.unhide(...gone));
     });
 
+    this.staleReads.registerFailed({
+      stands: () => this.windowSource.loadError() !== null,
+      reopen: () => void this.windowSource.retry(),
+    });
+
     this.client.offersWayOut(
       () => this.totalsState() === 'unavailable' || this.windowSource.loadError() !== null
     );
@@ -589,9 +596,31 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     await this.followTotals(() => this.periodTotals.calculate());
   }
 
+  /**
+   * The totals' *Retry*: a recount, followed as `followTotals` says, and with
+   * it every other read of the app that stopped, the list's failed page among
+   * them.
+   */
   async onRetryTotals(): Promise<void> {
-    await this.followTotals(() => this.periodTotals.retry());
+    this.staleReads.reopenStopped(this.failedTotals);
+    await this.recount;
   }
+
+  /** The recount the totals' *Retry* last asked for, as it is followed. */
+  private recount: Promise<void> = Promise.resolve();
+
+  /**
+   * The totals as the shell's *Refresh* and their own *Retry* reach them
+   * while they stand unavailable. Only *Retry* has its recount followed: a
+   * *Refresh* is pressed for the page, and says and moves nothing for them.
+   */
+  private readonly failedTotals = this.staleReads.registerFailed({
+    stands: () => this.totalsState() === 'unavailable',
+    reopen: retried => {
+      if (retried) this.recount = this.followTotals(() => this.periodTotals.retry());
+      else void this.periodTotals.retry();
+    },
+  });
 
   /**
    * Runs a sweep the totals' own button asked for, and announces the line it

@@ -334,8 +334,8 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
      * says how many: with `unavailable` unless the case names another code.
      */
     failOpen: (code?: string) => number;
-    /** Opens the SDK's own listener under every named read that `wait` left silent, and says how many. */
-    answerWaiting: () => number;
+    /** Opens the SDK's own listener under every named read that `wait` left silent, or those of `path` alone, and says how many. */
+    answerWaiting: (path?: string) => number;
   }
 
   /**
@@ -351,7 +351,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     const reads = TestBed.inject(FirestoreService);
     const zone = TestBed.inject(NgZone);
     const open = new Set<(code?: string) => void>();
-    const waiting = new Set<() => void>();
+    const waiting = new Map<() => void, string>();
     const tap: Tap = {
       mode,
       sdkOpens: 0,
@@ -360,9 +360,9 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         for (const fail of failing) fail(code);
         return failing.length;
       },
-      answerWaiting: () => {
-        const answering = [...waiting];
-        for (const listen of answering) listen();
+      answerWaiting: (path?: string) => {
+        const answering = [...waiting].filter(([, of]) => path === undefined || of === path);
+        for (const [listen] of answering) listen();
         return answering.length;
       }
     };
@@ -392,7 +392,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
           }
           open.add(fail);
           if (tap.mode === 'sdk') listen();
-          else waiting.add(listen);
+          else waiting.set(listen, path);
           return () => {
             open.delete(fail);
             waiting.delete(listen);
@@ -688,6 +688,42 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     },
     CASE_TIMEOUT
   );
+
+  for (const control of ['common.retry', 'common.refresh'] as const) {
+    it(
+      `clears a goals tab whose first read failed and the stale line over the budgets with one press of ${control}, the emulator answering both reads`,
+      async () => {
+        const { firestore, uid } = await bringOnline(`one-control-${control === 'common.retry' ? 'retry' : 'refresh'}`);
+        await seed(firestore, uid);
+        quietConsole('warn', ['[Budgets]', '[Goals]']);
+        const reads = tapReads(path => path === `users/${uid}/budgets` || path === `users/${uid}/goals`, 'wait');
+        harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl('/budgets');
+        const page = harness.routeNativeElement!;
+        expect(reads.answerWaiting(`users/${uid}/budgets`)).withContext('budgets listeners opened').toBeGreaterThan(0);
+        await waitFor('the seeded budget, held', () => !!page.querySelector('app-budgets .budget-grid')?.textContent?.includes(BUDGET));
+
+        expect(reads.failOpen()).withContext('open reads stopped, the goals one before it answered').toBeGreaterThan(1);
+        page.querySelectorAll<HTMLElement>('app-budgets [role="tab"]')[2].click();
+        await waitFor('the goals tab, failed', () => !!page.querySelector('app-goals app-load-failed'));
+        await waitFor('the stale line', () => staleLine(page).shown);
+        const retry = expectFailedState(page, 'app-goals', 'goal.loadFailed', 'common.retry');
+        const opens = reads.sdkOpens;
+
+        reads.mode = 'sdk';
+        const pressed = control === 'common.retry' ? retry : staleLine(page).button;
+        expect(wordsOf(pressed)).withContext("the control's words").toBe(control);
+        pressed?.click();
+
+        await waitFor('the goal, drawn', () => !!page.querySelector('app-goals')?.textContent?.includes(GOAL));
+        await waitFor('the stale line gone', () => !staleLine(page).shown);
+        expect(page.querySelector('app-goals app-load-failed')).withContext('the failed state').toBeNull();
+        expect(reads.sdkOpens).withContext('listeners the press opened, one for each collection').toBeGreaterThan(opens + 1);
+        expect(reload).withContext('reloads').not.toHaveBeenCalled();
+      },
+      CASE_TIMEOUT
+    );
+  }
 
   it(
     "keeps the stale line through a Refresh that hears only the device's own copy, hides it under the offline line, says the refresh failed at the bound, and clears it when the server answers",

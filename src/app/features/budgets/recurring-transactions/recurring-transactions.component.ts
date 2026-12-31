@@ -22,6 +22,7 @@ import { MatDialog } from '@angular/material/dialog';
 
 import { RecurringService, INVALID_FREQUENCY_ERROR, RULE_ENDED_ERROR } from '../../../core/services/recurring.service';
 import { CategoryService } from '../../../core/services/category.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CATEGORY_FALLBACK_COLOR, RecurringTransaction, Category, CreateRecurringDTO } from '../../../models';
 import { toDate } from '../../../core/utils/transaction-date.utils';
@@ -70,6 +71,7 @@ import { dialogSize } from '../../../core/config/dialog.config';
 export class RecurringTransactionsComponent implements OnInit {
   private notifications = inject(NotificationService);
   private failedSave = inject(FailedSaveWordsService);
+  private staleReads = inject(StaleReadsService);
   private recurringService = inject(RecurringService);
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
@@ -156,11 +158,22 @@ export class RecurringTransactionsComponent implements OnInit {
       });
   }
 
-  /** Runs the tab's reads again, on new listeners, as a first load runs. */
+  /**
+   * The rules read as the shell's *Refresh* and *Retry* reach it while it stands
+   * failed: run again, on a new listener, as a first load runs.
+   */
+  private readonly failedRules = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => {
+      this.loadFailed.set(false);
+      this.loadData(retried);
+    },
+  });
+
+  /** Opens the rules read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnPageHeading();
-    this.loadFailed.set(false);
-    this.loadData(true);
+    this.staleReads.reopenStopped(this.failedRules);
   }
 
   /**

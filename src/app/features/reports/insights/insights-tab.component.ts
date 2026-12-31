@@ -10,6 +10,7 @@ import { FailedSaveWordsService } from '../../../core/services/failed-save-words
 import { NotificationService } from '../../../core/services/notification.service';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { RecurringService } from '../../../core/services/recurring.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InsightCard, InsightSnapshot, SnapshotStaleness } from '../../../models';
 import { sortInsightCards } from '../../../core/utils/insight-card.utils';
@@ -78,6 +79,7 @@ export class InsightsTabComponent implements OnInit {
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
   private client = inject(ClientGoneService);
+  private staleReads = inject(StaleReadsService);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -300,6 +302,21 @@ export class InsightsTabComponent implements OnInit {
 
   refresh(): void {
     this.insights.refresh(this.period());
+  }
+
+  /**
+   * The window's read as the shell's *Refresh* and *Try again* reach it while
+   * it stands failed. The banner's own refresh, over patterns that loaded, is
+   * `refresh` alone: nothing stopped there.
+   */
+  private readonly failedWindow = this.staleReads.registerFailed({
+    stands: () => this.hasFailed(),
+    reopen: () => this.refresh(),
+  });
+
+  /** Opens the window's read again, and with it every other read of the app that stopped. */
+  retry(): void {
+    this.staleReads.reopenStopped(this.failedWindow);
   }
 
   /**

@@ -65,6 +65,7 @@ import { CategoryHelperService } from '../../core/services/category-helper.servi
 import { ClientGoneService } from '../../core/services/client-gone.service';
 import { FirestoreService } from '../../core/services/firestore.service';
 import { PAGE_RELOAD } from '../../core/services/page-reload';
+import { StaleReadsService } from '../../core/services/stale-reads.service';
 import { ClientShutDownError } from '../../core/utils/firebase-error.utils';
 import { keptDeletesKey } from '../../core/services/pending-delete-store';
 import { provideAppDialogs } from '../../core/config/dialog.config';
@@ -80,6 +81,7 @@ function createMockWindowSource() {
     countBasis: signal<CountBasis | null>(null),
     countReadsStarted: jasmine.createSpy('countReadsStarted').and.returnValue(0),
     loadError: signal<WindowLoadError | null>(null),
+    retry: jasmine.createSpy('retry').and.resolveTo(undefined),
     resetSeq: signal(0),
     reset: jasmine.createSpy('reset').and.resolveTo(undefined),
     refresh: jasmine.createSpy('refresh').and.resolveTo(undefined),
@@ -3229,6 +3231,35 @@ describe('TransactionsComponent, through its own template', () => {
         retryButton()!.click();
 
         expect(retry).toHaveBeenCalled();
+      });
+
+      it("opens the list's failed page and the reads held stale again on a press, and the totals once", () => {
+        renderUnavailable();
+        settleReadyOnRetry();
+        windowMock.loadError.set('initial');
+        const refreshed = spyOn(TestBed.inject(StaleReadsService), 'refresh').and.callThrough();
+
+        retryButton()!.click();
+
+        expect(totals.retry).withContext('recounts').toHaveBeenCalledTimes(1);
+        expect(windowMock.retry).withContext("the list's page").toHaveBeenCalledTimes(1);
+        expect(refreshed).withContext('the marked reads').toHaveBeenCalledTimes(1);
+      });
+
+      it("is recounted by the shell's Refresh with the list's failed page, and neither while they stand", () => {
+        render();
+        mobile(placement === 'phone');
+        const stale = TestBed.inject(StaleReadsService);
+        stale.reopenStopped();
+        expect(totals.retry).withContext('recounts, over figures').not.toHaveBeenCalled();
+        expect(windowMock.retry).withContext('pages, over rows').not.toHaveBeenCalled();
+        totals.status.set({ kind: 'unavailable' });
+        windowMock.loadError.set('next');
+
+        stale.reopenStopped();
+
+        expect(totals.retry).withContext('recounts').toHaveBeenCalledTimes(1);
+        expect(windowMock.retry).withContext("the list's page").toHaveBeenCalledTimes(1);
       });
 
       describe('once the client has shut down', () => {

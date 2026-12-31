@@ -57,7 +57,7 @@ describe('StaleLineComponent', () => {
   let stale: ReturnType<typeof signal<boolean>>;
   let refreshing: ReturnType<typeof signal<boolean>>;
   let refreshFailed: ReturnType<typeof signal<boolean>>;
-  let refresh: jasmine.Spy;
+  let reopenStopped: jasmine.Spy;
   let reload: jasmine.Spy;
   let frame: HTMLElement | undefined;
   let heading: HTMLElement | undefined;
@@ -88,14 +88,14 @@ describe('StaleLineComponent', () => {
     stale = signal(false);
     refreshing = signal(false);
     refreshFailed = signal(false);
-    refresh = jasmine.createSpy('refresh');
+    reopenStopped = jasmine.createSpy('reopenStopped');
     reload = jasmine.createSpy('reload');
     TestBed.configureTestingModule({
       imports: [StaleLineComponent],
       providers: [
         provideNoMotion(),
         { provide: PwaService, useValue: { isOnline } },
-        ...(real ? [] : [{ provide: StaleReadsService, useValue: { stale, refreshing, refreshFailed, refresh } }]),
+        ...(real ? [] : [{ provide: StaleReadsService, useValue: { stale, refreshing, refreshFailed, reopenStopped } }]),
         { provide: TranslationService, useValue: catalogTranslationStub(locale) },
         { provide: PAGE_RELOAD, useValue: device ? null : reload },
       ],
@@ -262,13 +262,13 @@ describe('StaleLineComponent', () => {
     expect(button()!.type).toBe('button');
   });
 
-  it('asks the held reads to open again on a press of Refresh', () => {
+  it('asks for every stopped read again on a press of Refresh, the failed ones with the marked', () => {
     create();
     mark();
 
     button()!.click();
 
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(reopenStopped).toHaveBeenCalledTimes(1);
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -292,7 +292,7 @@ describe('StaleLineComponent', () => {
     expect(words()).withContext('busy wins over a failure of the refresh before').toBe(WORDS.en.stale);
 
     pressed.click();
-    expect(refresh).not.toHaveBeenCalled();
+    expect(reopenStopped).not.toHaveBeenCalled();
 
     refreshing.set(false);
     render();
@@ -301,7 +301,7 @@ describe('StaleLineComponent', () => {
     expect(pressed.getAttribute('aria-disabled')).toBeNull();
     expect(words()).toBe(WORDS.en.still);
     pressed.click();
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(reopenStopped).toHaveBeenCalledTimes(1);
   });
 
   it('shows a refresh is out by a spinner where the button\'s icon stands, the button no wider or taller and named the same', () => {
@@ -446,7 +446,7 @@ describe('StaleLineComponent', () => {
       if (!device) {
         button()!.click();
         expect(reload).toHaveBeenCalledOnceWith();
-        expect(refresh).not.toHaveBeenCalled();
+        expect(reopenStopped).not.toHaveBeenCalled();
       }
     });
 
@@ -470,7 +470,7 @@ describe('StaleLineComponent', () => {
     });
   }
 
-  it('still speaks for a marked read beside a failed state while the client runs, whose Retry opens another read', () => {
+  it('still speaks for a marked read beside a failed state while the client runs, whose Retry opens the marked read too', () => {
     create();
     TestBed.runInInjectionContext(() => TestBed.inject(ClientGoneService).offersWayOut(() => true));
     TestBed.tick();
@@ -508,7 +508,7 @@ describe('StaleLineComponent', () => {
     pressed.click();
 
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(refresh).not.toHaveBeenCalled();
+    expect(reopenStopped).not.toHaveBeenCalled();
   });
 
   it('says the refresh failed and to open the app again on a device whose client has shut down', () => {

@@ -22,6 +22,7 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { ForecastSeries, buildForecastSeries } from '../../../core/utils/forecast-series.utils';
 import { dateOf, parseDayKey } from '../../../core/utils/transaction-date.utils';
@@ -72,6 +73,7 @@ export type ForecastHorizon = 30 | 60 | 90;
 })
 export class ForecastComponent implements OnInit, OnDestroy {
   private recurringService = inject(RecurringService);
+  private staleReads = inject(StaleReadsService);
   private currencyService = inject(CurrencyService);
   private chartTheme = inject(ChartThemeService);
   private translationService = inject(TranslationService);
@@ -229,10 +231,19 @@ export class ForecastComponent implements OnInit, OnDestroy {
       }));
   }
 
-  /** Runs the rules read again for the horizon chosen, on a new listener. */
+  /**
+   * The rules read as the shell's *Refresh* and *Retry* reach it while it
+   * stands failed: run again for the horizon chosen, on a new listener.
+   */
+  private readonly failedRules = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => this.subscribeOccurrences({ retried, loading: true }),
+  });
+
+  /** Opens the rules read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnPageHeading();
-    this.subscribeOccurrences({ retried: true, loading: true });
+    this.staleReads.reopenStopped(this.failedRules);
   }
 
   /**

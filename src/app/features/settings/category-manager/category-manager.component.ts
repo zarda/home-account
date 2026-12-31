@@ -24,6 +24,7 @@ import { MatMenuModule } from '@angular/material/menu';
 
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { CategoryService } from '../../../core/services/category.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { Category } from '../../../models';
 import { CategoryFormDialogComponent } from './category-form-dialog/category-form-dialog.component';
@@ -68,6 +69,7 @@ import { dialogSize } from '../../../core/config/dialog.config';
 export class CategoryManagerComponent implements OnInit {
   private notifications = inject(NotificationService);
   private failedSave = inject(FailedSaveWordsService);
+  private staleReads = inject(StaleReadsService);
   private announcer = inject(AnnouncerService);
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
@@ -155,12 +157,23 @@ export class CategoryManagerComponent implements OnInit {
     this.loadCategories();
   }
 
-  /** Runs the categories read again, on a new listener, as a first load runs. */
+  /**
+   * The categories read as the shell's *Refresh* and *Retry* reach it while it stands
+   * failed: run again, on a new listener, as a first load runs.
+   */
+  private readonly failedCategories = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => {
+      this.loadFailed.set(false);
+      this.categoriesSub?.unsubscribe();
+      this.loadCategories(retried);
+    },
+  });
+
+  /** Opens the categories read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnPanelHeader();
-    this.loadFailed.set(false);
-    this.categoriesSub?.unsubscribe();
-    this.loadCategories(true);
+    this.staleReads.reopenStopped(this.failedCategories);
   }
 
   /**

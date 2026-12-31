@@ -23,6 +23,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 
+import { StaleReadsService } from '../../core/services/stale-reads.service';
 import { TransactionService } from '../../core/services/transaction.service';
 import { CategoryService } from '../../core/services/category.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -102,6 +103,7 @@ const COMPARISON_HEADING = 'app-monthly-comparison #monthly-details-title';
 })
 export class ReportsComponent implements OnInit, OnDestroy {
   private transactionService = inject(TransactionService);
+  private staleReads = inject(StaleReadsService);
   private categoryService = inject(CategoryService);
   private authService = inject(AuthService);
   private currencyService = inject(CurrencyService);
@@ -442,13 +444,22 @@ export class ReportsComponent implements OnInit, OnDestroy {
    * own Retry is taken over the same way, since this opens the year
    * before's read anew and draws the spinner over Monthly Details; what is
    * owed then is the period's landing.
+   *
+   * `aside` marks a failed read that another control opened again. The page
+   * stays as it is drawn, the failed state included, until that read lands:
+   * the spinner would take the tab strip off the page, and with it the tab
+   * the reader stands on or the *Try again* they pressed. Its landing moves
+   * no focus but the reader's own on the period's Retry, which that landing
+   * can take away (handOnFromPeriodRetry).
    */
-  private loadData(retried = false): void {
+  private loadData({ retried = false, aside = false } = {}): void {
     let answered = false;
     const lands = retried || this.landingOwed !== null;
     this.landingOwed = lands ? 'period' : null;
-    this.isLoading.set(true);
-    this.periodFailed.set(false);
+    if (!aside) {
+      this.isLoading.set(true);
+      this.periodFailed.set(false);
+    }
     const range = this.dateRange();
 
     this.loadPriorYear();
@@ -458,11 +469,15 @@ export class ReportsComponent implements OnInit, OnDestroy {
       next: () => {
         const first = !answered;
         answered = true;
+        if (aside) this.handOnFromPeriodRetry();
+        this.periodFailed.set(false);
         this.finishLoading();
         if (first && lands) this.focusAfterRetry();
       },
       error: (error: unknown) => {
-        this.periodFailed.set(!answered && readFailed(error));
+        const failed = !answered && readFailed(error);
+        if (aside && !failed) this.handOnFromPeriodRetry();
+        this.periodFailed.set(failed);
         this.finishLoading();
         if (!answered && lands) this.focusAfterRetry();
       }
@@ -504,10 +519,32 @@ export class ReportsComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** Runs the read of the year before again, alone, on a new listener. */
+  /**
+   * The period's read as the shell's *Refresh* and *Retry* reach it while it
+   * stands failed. It opens the year before's with it.
+   */
+  private readonly failedPeriod = this.staleReads.registerFailed({
+    stands: () => this.periodFailed(),
+    reopen: retried => this.loadData({ retried, aside: !retried }),
+  });
+
+  /**
+   * The read of the year before, in the same way, on its own while the
+   * period's stands: over a failed period it is opened with that one.
+   */
+  private readonly failedPriorYear = this.staleReads.registerFailed({
+    stands: () => this.priorYearFailed() && !this.periodFailed(),
+    reopen: retried => this.loadPriorYear(retried),
+  });
+
+  /**
+   * Runs the read of the year before again, on a new listener, and with it
+   * every other read of the app that stopped; the period's own, which
+   * answered, is left.
+   */
   retryPriorYear(): void {
     this.holdFocusOn(COMPARISON_HEADING);
-    this.loadPriorYear(true);
+    this.staleReads.reopenStopped(this.failedPriorYear);
   }
 
   /**
@@ -571,10 +608,13 @@ export class ReportsComponent implements OnInit, OnDestroy {
     );
   }
 
-  /** Runs the selected period's reads again, on new listeners, as a period change runs them. */
+  /**
+   * Runs the selected period's reads again, on new listeners, as a period
+   * change runs them, and with them every other read of the app that stopped.
+   */
   retry(): void {
     this.holdFocusOn(PAGE_HEADING);
-    this.loadData(true);
+    this.staleReads.reopenStopped(this.failedPeriod);
   }
 
   /**
@@ -597,6 +637,23 @@ export class ReportsComponent implements OnInit, OnDestroy {
       [`.mat-mdc-tab-body-active ${control}`, '.mat-mdc-tab[aria-selected="true"]', '.load-failed-landing'],
       { onlyIfDropped: true, held }
     );
+  }
+
+  /**
+   * Hands focus on from the period's Retry in the tab shown as a read another
+   * control opened lands under it: the button stays drawn, and a tab stop,
+   * while that read is out, and leaves by itself as it answers. Focus goes
+   * where it would had the reader pressed that Retry and been answered at
+   * once: the page is left where they are while that Retry is in view, and
+   * scrolls to the landing where they had scrolled away from it. Called
+   * before the render that takes the button away, and not for a read that
+   * failed again, which leaves the button and the focus on it. Focus anywhere
+   * else stays there.
+   */
+  private handOnFromPeriodRetry(): void {
+    if (!this.document.activeElement?.closest('.period-load-failed')) return;
+    this.holdFocusOn(PAGE_HEADING);
+    this.focusAfterRetry();
   }
 
   private finishLoading(): void {

@@ -11,6 +11,7 @@ import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { PwaService } from '../../../core/services/pwa.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
 import { InsightsService } from '../../../core/services/insights.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TransactionService } from '../../../core/services/transaction.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -565,6 +566,28 @@ describe('InsightsTabComponent, through its own template, its five feature child
 
       expect(refreshed).toHaveBeenCalledTimes(1);
       expect(reload).not.toHaveBeenCalled();
+    });
+
+    it("opens the reads held stale again on Try again, and is itself opened again by the shell's Refresh, but not while it holds its patterns", () => {
+      renderFailed();
+      const stale = TestBed.inject(StaleReadsService);
+      const refreshed = spyOn(stale, 'refresh').and.callThrough();
+      transactions.getTransactionsInRange.calls.reset();
+
+      action()!.click();
+
+      expect(refreshed).withContext('the marked reads, asked for').toHaveBeenCalledTimes(1);
+      expect(transactions.getTransactionsInRange).withContext('its own read, on Try again').toHaveBeenCalledTimes(1);
+      expect(component.hasFailed()).withContext('failed again').toBeTrue();
+      transactions.getTransactionsInRange.and.returnValue(of(historyRows()));
+
+      stale.reopenStopped();
+
+      expect(transactions.getTransactionsInRange).withContext('its own read, on Refresh').toHaveBeenCalledTimes(2);
+      expect(component.hasFailed()).withContext('failed, once answered').toBeFalse();
+
+      stale.reopenStopped();
+      expect(transactions.getTransactionsInRange).withContext('its own read, over its patterns').toHaveBeenCalledTimes(2);
     });
 
     it('offers a reload in place of a retry once the client has shut down, since no read on this page can answer', () => {

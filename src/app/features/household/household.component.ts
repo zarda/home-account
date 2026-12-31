@@ -29,6 +29,7 @@ import { HouseholdLedgerService } from '../../core/services/household-ledger.ser
 import { HouseholdPlansService } from '../../core/services/household-plans.service';
 import type { LedgerShareService } from '../../core/services/ledger-share.service';
 import { PwaService } from '../../core/services/pwa.service';
+import { StaleReadsService } from '../../core/services/stale-reads.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { sentenceLead } from '../../core/utils/import-review.utils';
 import { focusDropped } from '../../core/utils/focus.utils';
@@ -178,6 +179,7 @@ export class HouseholdComponent implements OnInit {
    * native app says to open the app again.
    */
   readonly client = inject(ClientGoneService);
+  private readonly staleReads = inject(StaleReadsService);
   private readonly ledger = inject(HouseholdLedgerService);
   private readonly plans = inject(HouseholdPlansService);
   private readonly pageFocus = inject(HouseholdPageFocus);
@@ -414,14 +416,28 @@ export class HouseholdComponent implements OnInit {
    * Focus the reader holds anywhere else stays there. The hold is kept with
    * the swap this press waits for (heldOn), so only that swap's landing
    * moves focus on from the heading.
+   *
+   * Every other read of the app that stopped is opened with them.
    */
   retry(): void {
     const hold = holdFocusWhenRendered(this.focus, PAGE_HEADING, this.heldOn?.hold ?? null);
-    this.householdService.disconnect();
-    this.householdService.connect();
+    this.staleReads.reopenStopped(this.failedHousehold);
     this.pageFocus.afterSwapTo('member', 'none', 'unavailable');
     this.heldOn = { hold, swap: this.pageFocus.awaited() };
   }
+
+  /**
+   * The household's listeners as the shell's *Refresh* and *Retry* reach them
+   * while the notice stands. Only *Retry* arms a swap, so a household that
+   * comes in after a *Refresh* leaves focus where the reader has it.
+   */
+  private readonly failedHousehold = this.staleReads.registerFailed({
+    stands: () => this.view() === 'unavailable',
+    reopen: () => {
+      this.householdService.disconnect();
+      this.householdService.connect();
+    }
+  });
 
   /**
    * The hold a Retry made on the page's heading (holdFocusWhenRendered), and

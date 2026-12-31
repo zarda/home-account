@@ -1,7 +1,7 @@
-import { computed } from '@angular/core';
+import { EnvironmentInjector, computed, createEnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, Subscription, take } from 'rxjs';
-import { HeldAnswer, REFRESH_BOUND_MS, StaleReadsService } from './stale-reads.service';
+import { FailedRead, HeldAnswer, REFRESH_BOUND_MS, StaleReadsService } from './stale-reads.service';
 import { consoleLines, expectEveryHeldLineRead, quietConsole } from './testing/console-quiet';
 
 describe('StaleReadsService', () => {
@@ -657,6 +657,138 @@ describe('StaleReadsService', () => {
       expect(service.stale()).withContext('books heard only its cache').toBeTrue();
       expect(service.refreshing()).withContext('books is still out').toBeTrue();
       expect(stoppedLines('books').length + stoppedLines('maps').length).withContext('warnings').toBe(2);
+    });
+  });
+
+  describe('one press for every read that stopped', () => {
+    /** A failed read as a page registers one: up until it is reopened, unless it fails again at once. */
+    function failedRead(again = false): { read: FailedRead; reopened: boolean[]; standing: () => boolean } {
+      let standing = true;
+      const reopened: boolean[] = [];
+      const read = TestBed.runInInjectionContext(() =>
+        service.registerFailed({
+          stands: () => standing,
+          reopen: retried => {
+            reopened.push(retried);
+            standing = again;
+          },
+        })
+      );
+      return { read, reopened, standing: () => standing };
+    }
+
+    it('marks nothing for a read that failed before it answered, so no line is drawn for it', () => {
+      const bills = failedRead();
+
+      expect(bills.standing()).withContext('standing failed').toBeTrue();
+      expect(service.stale()).withContext('stale').toBeFalse();
+      expect(service.refreshing()).withContext('refreshing').toBeFalse();
+    });
+
+    it('opens every failed read and every marked read once each', () => {
+      const bills = failedRead();
+      const goals = failedRead();
+      const books = marked();
+
+      service.reopenStopped();
+
+      expect(bills.reopened).withContext('the bills').toEqual([false]);
+      expect(goals.reopened).withContext('the goals').toEqual([false]);
+      expect(books.listeners.length).withContext('listeners on the marked read').toBe(2);
+      expect(service.refreshing()).withContext('refreshing').toBeTrue();
+      expect(stoppedLines().length).withContext('the stop, warned of').toBe(1);
+    });
+
+    it('opens a failed read with no read marked, and calls no refresh out for it', () => {
+      const bills = failedRead();
+
+      service.reopenStopped();
+
+      expect(bills.reopened).toEqual([false]);
+      expect(service.refreshing()).withContext('refreshing').toBeFalse();
+    });
+
+    it('leaves a registered read that does not stand failed as it is', () => {
+      const bills = failedRead();
+      service.reopenStopped();
+
+      service.reopenStopped();
+
+      expect(bills.reopened).toEqual([false]);
+    });
+
+    it('opens the read whose Retry was pressed first and tells it alone so, for its landing', () => {
+      const order: string[] = [];
+      const register = (name: string): FailedRead =>
+        TestBed.runInInjectionContext(() =>
+          service.registerFailed({
+            stands: () => !order.some(opened => opened.startsWith(name)),
+            reopen: retried => order.push(`${name} ${retried ? 'retried' : 'reopened'}`),
+          })
+        );
+      register('bills');
+      const goals = register('goals');
+
+      service.reopenStopped(goals);
+
+      expect(order).toEqual(['goals retried', 'bills reopened']);
+    });
+
+    it('leaves a failed read that the pressed one reopened with it', () => {
+      let previousFailed = true;
+      const reopen = jasmine.createSpy('reopen');
+      const period = TestBed.runInInjectionContext(() => {
+        service.registerFailed({ stands: () => previousFailed, reopen });
+        return service.registerFailed({ stands: () => true, reopen: () => (previousFailed = false) });
+      });
+
+      service.reopenStopped(period);
+
+      expect(reopen).not.toHaveBeenCalled();
+    });
+
+    it('opens a read that fails again as it is reopened once for one press', () => {
+      const bills = failedRead(true);
+      const goals = failedRead(true);
+
+      service.reopenStopped(bills.read);
+
+      expect(bills.reopened).withContext('the one pressed').toEqual([true]);
+      expect(goals.reopened).withContext('the other').toEqual([false]);
+    });
+
+    it('leaves the failed reads alone on refresh, which a landed create or join asks for', () => {
+      const bills = failedRead();
+      const books = marked();
+
+      service.refresh();
+
+      expect(bills.reopened).toEqual([]);
+      expect(books.listeners.length).withContext('listeners on the marked read').toBe(2);
+      expect(stoppedLines().length).withContext('the stop, warned of').toBe(1);
+    });
+
+    it('opens the failed reads while a refresh is out, and no marked read a second time', () => {
+      const bills = failedRead();
+      const books = marked();
+      service.refresh();
+
+      service.reopenStopped();
+
+      expect(bills.reopened).toEqual([false]);
+      expect(books.listeners.length).withContext('listeners on the marked read').toBe(2);
+      expect(stoppedLines().length).withContext('the stop, warned of').toBe(1);
+    });
+
+    it('forgets a failed read as the page that registered it goes', () => {
+      const page = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+      const reopen = jasmine.createSpy('reopen');
+      runInInjectionContext(page, () => service.registerFailed({ stands: () => true, reopen }));
+
+      page.destroy();
+      service.reopenStopped();
+
+      expect(reopen).not.toHaveBeenCalled();
     });
   });
 

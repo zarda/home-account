@@ -23,6 +23,18 @@ interface HeldRead {
   abandon: () => void;
 }
 
+/** A page's read that can stand failed: stopped before it answered, with the page saying so beside a *Retry*. */
+export interface FailedRead {
+  /** Whether the read stands failed now. */
+  stands: () => boolean;
+  /**
+   * Opens the read again. `retried` is true where the press was this read's
+   * own *Retry*, whose landing hands focus on, and false where another
+   * control reopened it, which moves no focus.
+   */
+  reopen: (retried: boolean) => void;
+}
+
 /**
  * How long, in milliseconds, a `refresh` waits for the reads it opened. A
  * listener opened on a client whose storage was cleared neither answers nor
@@ -36,7 +48,11 @@ export const REFRESH_BOUND_MS = 15000;
  * already shows its rows keeps them when its listener later fails, and until
  * now nothing said that they had stopped updating. A service wraps its live
  * read in `hold`; the shell reads `stale` to say once that what is shown may
- * be out of date, and its Refresh calls `refresh`.
+ * be out of date, and its Refresh calls `reopenStopped`.
+ *
+ * A read that stopped before it answered is the page's to say, with a
+ * *Retry*. The page registers it (`registerFailed`), apart from the marks, so
+ * that either control opens both kinds again (#675).
  *
  * It knows nothing of Firestore: a read is whatever `open` answers, each
  * value saying for itself whether the server gave it (`HeldAnswer`), and a
@@ -48,6 +64,7 @@ export const REFRESH_BOUND_MS = 15000;
 export class StaleReadsService {
   private marks = new Set<HeldRead>();
   private awaited = new Set<HeldRead>();
+  private failed = new Set<FailedRead>();
   private anyStale = signal(false);
   private out = signal(false);
   private failedAgain = signal(false);
@@ -176,6 +193,41 @@ export class StaleReadsService {
     for (const held of reopened) {
       if (this.awaited.has(held)) held.reopen();
     }
+  }
+
+  /**
+   * Keeps `read` among the reads `reopenStopped` opens again whenever it
+   * stands failed, until the caller goes, and hands it back for the caller's
+   * own *Retry* to name. Called in the caller's injection context. It raises
+   * no mark: `stale` says that rows on the page are old, and a read that
+   * failed before it answered has brought none.
+   */
+  registerFailed(read: FailedRead): FailedRead {
+    inject(DestroyRef).onDestroy(() => this.failed.delete(read));
+    this.failed.add(read);
+    return read;
+  }
+
+  /**
+   * Opens again every read that stopped, whichever way: each registered one
+   * that stands failed, and each marked one, as `refresh` does. The shell's
+   * *Refresh* and a page's *Retry* both call it, so that one press is enough
+   * where a page has a read of each kind.
+   *
+   * `pressed` is the read whose own *Retry* was pressed. It is opened first,
+   * and alone told so. Another that it opened along with itself no longer
+   * stands failed by its turn and is left, and one that fails again as it is
+   * reopened is not opened a second time.
+   */
+  reopenStopped(pressed?: FailedRead): void {
+    const others = [...this.failed].filter(read => read !== pressed);
+    untracked(() => {
+      pressed?.reopen(true);
+      for (const read of others) {
+        if (read.stands()) read.reopen(false);
+      }
+    });
+    this.refresh();
   }
 
   /** Ends a refresh whose bound ran out: the reads still waited for keep their marks. */

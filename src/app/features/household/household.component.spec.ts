@@ -38,6 +38,7 @@ import { PwaService } from '../../core/services/pwa.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { RecurringService } from '../../core/services/recurring.service';
 import { type SupportedLocale, TranslationService } from '../../core/services/translation.service';
+import { StaleReadsService } from '../../core/services/stale-reads.service';
 import {
   PALETTES,
   catalogTranslator,
@@ -511,6 +512,38 @@ describe('HouseholdComponent', () => {
       await settleFocus();
 
       expect(document.activeElement).toBe(element().querySelector('button.household-retry'));
+    });
+
+    it("listens afresh on the shell's Refresh while its notice stands, and moves no focus once the household comes in", async () => {
+      const stale = TestBed.inject(StaleReadsService);
+      service.connect.calls.reset();
+      stale.reopenStopped();
+      expect(service.connect).withContext('connections, with no notice up').not.toHaveBeenCalled();
+      service.disconnect.and.callFake(() => status.set('idle'));
+      status.set('unavailable');
+      render();
+
+      stale.reopenStopped();
+      await settleFocus();
+      expect(service.connect).withContext('connections, with the notice up').toHaveBeenCalledTimes(1);
+      household.set(HOUSEHOLD);
+      status.set('member');
+      await settleFocus();
+
+      expect(overviewTitle()).withContext("the household's first heading").not.toBeNull();
+      expect(document.activeElement).withContext('focus').toBe(document.body);
+    });
+
+    it('opens the reads held stale again on its Retry', () => {
+      const refreshed = spyOn(TestBed.inject(StaleReadsService), 'refresh').and.callThrough();
+      status.set('unavailable');
+      render();
+      service.connect.calls.reset();
+
+      element().querySelector<HTMLButtonElement>('button.household-retry')!.click();
+
+      expect(refreshed).toHaveBeenCalledTimes(1);
+      expect(service.connect).withContext('connections').toHaveBeenCalledTimes(1);
     });
 
     describe('while a retry is out', () => {

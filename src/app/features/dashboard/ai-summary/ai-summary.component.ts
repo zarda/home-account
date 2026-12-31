@@ -142,7 +142,7 @@ export class AiSummaryComponent {
    * has something to reopen; false while the retried read is out.
    */
   canRetryLeftOut = input(false);
-  /** The note's Retry was pressed: the page reopens each left-out read that stands failed. */
+  /** The note's Retry was pressed: the page reopens every read that stopped, the left-out ones among them. */
   readonly retryLeftOut = output<void>();
 
   /**

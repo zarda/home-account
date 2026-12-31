@@ -25,6 +25,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { ImportHistoryService } from '../../../../core/services/import-history.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
 import { DateFormatService } from '../../../../core/services/date-format.service';
+import { StaleReadsService } from '../../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CurrencyService } from '../../../../core/services/currency.service';
@@ -202,6 +203,7 @@ const PAGE_HEADING = 'h1.page-title';
 export class ImportHistoryComponent implements OnInit, OnDestroy {
   private notifications = inject(NotificationService);
   private failedSave = inject(FailedSaveWordsService);
+  private staleReads = inject(StaleReadsService);
   private importHistoryService = inject(ImportHistoryService);
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
@@ -295,12 +297,23 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Runs the history read again, on a new listener, as a first load runs. */
+  /**
+   * The history read as the shell's *Refresh* and *Retry* reach it while it stands
+   * failed: run again, on a new listener, as a first load runs.
+   */
+  private readonly failedHistory = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => {
+      this.loadFailed.set(false);
+      this.subscription?.unsubscribe();
+      this.loadHistory(retried);
+    },
+  });
+
+  /** Opens the history read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnHeading();
-    this.loadFailed.set(false);
-    this.subscription?.unsubscribe();
-    this.loadHistory(true);
+    this.staleReads.reopenStopped(this.failedHistory);
   }
 
   /**
