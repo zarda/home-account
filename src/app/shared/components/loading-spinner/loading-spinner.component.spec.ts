@@ -1,7 +1,28 @@
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LoadingSpinnerComponent } from './loading-spinner.component';
 import { TranslationService } from '../../../core/services/translation.service';
-import { createTranslationStub, provideNoMotion } from '../../../core/services/testing';
+import { accessibleName, createTranslationStub, provideNoMotion } from '../../../core/services/testing';
+
+/** A button that holds the spinner alone while it is busy, its message bound, and a name of its own where given one. */
+@Component({
+  selector: 'app-busy-button',
+  standalone: true,
+  imports: [LoadingSpinnerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <span id="own-words">Import a file</span>
+    <span id="no-words"> </span>
+    <button type="button" [attr.aria-label]="label()" [attr.aria-labelledby]="labelledBy()">
+      <app-loading-spinner [inControl]="true" [message]="message()" />
+    </button>
+  `,
+})
+class BusyButtonComponent {
+  readonly message = signal<string | undefined>('');
+  readonly label = signal<string | null>(null);
+  readonly labelledBy = signal<string | null>(null);
+}
 
 describe('LoadingSpinnerComponent', () => {
   let component: LoadingSpinnerComponent;
@@ -84,5 +105,64 @@ describe('LoadingSpinnerComponent', () => {
     expect(spinner.getAttribute('tabindex')).toBeNull();
     expect(spinner.getAttribute('aria-label')).toBe('settings.processingFile');
     expect(fixture.nativeElement.querySelector('.spinner-message').textContent.trim()).toBe('settings.processingFile');
+  });
+
+  describe('in a control whose bound message is empty when drawn', () => {
+    let busy: ComponentFixture<BusyButtonComponent>;
+    const button = (): HTMLButtonElement => busy.nativeElement.querySelector('button');
+    const arc = (): HTMLElement => busy.nativeElement.querySelector('mat-spinner');
+
+    beforeEach(() => {
+      busy = TestBed.createComponent(BusyButtonComponent);
+    });
+
+    for (const [what, message] of [['empty', ''], ['missing', undefined], ['blank', '  ']] as const) {
+      it(`names the arc, and by it the control, with the loading word while the message is ${what}`, () => {
+        busy.componentInstance.message.set(message);
+        busy.detectChanges();
+
+        expect(arc().getAttribute('aria-hidden')).withContext('hidden').toBeNull();
+        expect(arc().getAttribute('aria-label')).withContext("the arc's name").toBe('common.loading');
+        expect(accessibleName(button())).withContext("the control's name").toBe('common.loading');
+      });
+    }
+
+    it('hides the arc again once the message has words, which then name the control alone', () => {
+      busy.detectChanges();
+      busy.componentInstance.message.set('settings.processingFile');
+      busy.detectChanges();
+
+      expect(arc().getAttribute('aria-hidden')).withContext('hidden').toBe('true');
+      expect(accessibleName(button())).withContext("the control's name").toBe('settings.processingFile');
+    });
+
+    for (const own of ['label', 'labelledBy'] as const) {
+      it(`leaves the arc hidden where the control names itself, by ${own === 'label' ? 'its label' : 'words beside it'}`, () => {
+        busy.componentInstance[own].set(own === 'label' ? 'Import a file' : 'own-words');
+        busy.detectChanges();
+
+        expect(arc().getAttribute('aria-hidden')).withContext('hidden').toBe('true');
+        expect(arc().getAttribute('aria-label')).withContext("the arc's name").toBeNull();
+        expect(accessibleName(button())).withContext("the control's name").toBe('Import a file');
+      });
+    }
+
+    for (const [what, ids] of [['an id nothing has', 'gone'], ['words that are blank', 'no-words'], ['neither of two', 'gone no-words']] as const) {
+      it(`names the arc with the loading word where the control is labelled by ${what}`, () => {
+        busy.componentInstance.labelledBy.set(ids);
+        busy.detectChanges();
+
+        expect(arc().getAttribute('aria-hidden')).withContext('hidden').toBeNull();
+        expect(accessibleName(button())).withContext("the control's name").toBe('common.loading');
+      });
+    }
+
+    it('leaves the arc hidden where one of the ids the control is labelled by has words', () => {
+      busy.componentInstance.labelledBy.set('gone own-words');
+      busy.detectChanges();
+
+      expect(arc().getAttribute('aria-hidden')).withContext('hidden').toBe('true');
+      expect(accessibleName(button())).withContext("the control's name").toBe('Import a file');
+    });
   });
 });
