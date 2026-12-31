@@ -207,5 +207,19 @@ motion* and *lets the case run on a page that does not*.
   macOS alone.
 - **The emulator lane and the date lane were not run under forced
   reduced motion.**
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  both ran once by hand, and the emulator date lane with them, every case
+  green.*
 - **A card, a tonal surface and a disabled button** are not read in
   forced colours, and no journey reads forced colours in a browser.
+  *Narrowed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  a card is read, in five shapes and in the six that draw a border of their
+  own.*
+
+*2026-12-31:* the forced-colours lane holds four files and thirty-one cases.
+The new one, `card-shape.forced-colors.spec.ts`, found the first boundary this
+lane read that the product had to change: six cards drew two lines, and draw
+one now
+([0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md)).

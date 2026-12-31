@@ -273,6 +273,11 @@ that case counted two records.
 - **The walkthrough opens no `/lock`.** The pass over it lives in
   `app-lock.smoke.spec.ts`, in the PIN state the guard opens; the Face ID,
   wrong-PIN and waiting states are read in the component spec only.
+  *Narrowed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  a wrong PIN, the wait after the third and a Face ID prompt that failed or
+  was locked out are read there too, on the routed screen. The walkthrough
+  still opens none.*
 - **A session ended under any page but the dashboard** is held over fakes,
   as is every listener code other than `aborted` and `permission-denied`.
 - **No slot sweep is read on the second client's finish.** Unit cases hold

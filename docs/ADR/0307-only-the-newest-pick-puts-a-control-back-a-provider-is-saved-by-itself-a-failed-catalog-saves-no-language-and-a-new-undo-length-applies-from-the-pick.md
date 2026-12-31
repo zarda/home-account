@@ -411,10 +411,17 @@ value read at the refusal is already the newer pick, and they pin that.
   recalculated when it is read; until then the notice is the only sign.
 - **`SaveLandedError` is raised and handled in unit specs only.** No
   emulator case fails a budget read after a row's commit.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  an added row, an edited row and a budget's edit each land on the emulators
+  and have the budget step after them refused.*
 - **Recurring entries and a household plan's budget write their own rows**
   and were not changed.
 - **The tickets are held in unit specs only.** No emulator case sends two
   saves of one control and refuses the first.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  two Date Format picks are out at once and the older one is refused first.*
 - **The emulator's refusal is of the whole profile, not of the value.** The
   rules hold no preference's value, so the case makes the profile one they
   accept no update to. A rule that refused one preference would be read by

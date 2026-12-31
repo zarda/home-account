@@ -1000,6 +1000,9 @@ lays nothing out inline, and reads the off-screen host's `display` as
   [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
   the thirteen are folded onto `expectPainted` and `expectToken`; the
   reads made before any settle remain.*
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  those reads end the page's transitions first.*
 - **Three reads stay inline by choice**: `theme-aliases.spec.ts`'s probe
   inside the menu panel, and the transaction form's scan button and the
   recurring list's glyph hovered under the state layer, which

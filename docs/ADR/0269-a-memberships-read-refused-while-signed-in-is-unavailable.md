@@ -255,6 +255,10 @@ and 320px.
   stands is not known.** If it ends the listener with a refusal, the page
   now says the read failed; if with another code, it already did. Neither
   was driven.
+  *Narrowed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  it was driven for a refresh that fails for want of a network. The note at
+  the end has what was heard.*
 - **The emulator cannot refuse an owner their own index.** The rules
   never do, so the smoke case refuses another account's index and has
   its auth double call that account signed in. No emulator case drives a
@@ -263,3 +267,14 @@ and 320px.
 - **The sign-out smoke case does not prove the session's question**, as
   said above: the listeners are closed before any ending is heard.
 - **Not driven on a device.**
+
+*2026-12-31:* what a listener hears while the token cannot be refreshed and
+the session stands was tried on the emulators
+([0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md)).
+With the token expired, every refresh failing as a network error and the
+stream reopened, the SDK asked for a token again and again and ended no
+listener, with a refusal or with any other code. A plain listener's last
+answer came from the cache; the household and its members stood as last
+answered, so the page has no failure to say. Once a refresh succeeded the
+listeners heard what had changed meanwhile. A refresh the server itself
+refuses, for a revoked or a disabled account, was not driven.
