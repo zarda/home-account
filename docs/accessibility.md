@@ -861,7 +861,7 @@ npm run icon-labels:check
 ```
 
 `scripts/check-icon-labels.mjs` holds sixteen rules over every template,
-inline templates included, and its self-test has 639 cases. Every freeze
+inline templates included, and its self-test has 640 cases. Every freeze
 list it keeps is empty:
 
 - a `mat-icon` carrying `role="img"` or a label also carries a literal
@@ -1069,8 +1069,8 @@ list it keeps is empty:
   alone fails. Its freeze, `UNNAMED_FROZEN`, is empty and stays so: the
   slider and the switch it froze are named. The run reads *Checked 40
   checkbox, slide toggle, radio button and button toggle tag(s), 5 chip
-  option(s) and chip row(s), 366 button(s), link(s) and element(s) with a
-  control's role, and 1 slider(s) across 107 template(s): 265 take their
+  option(s) and chip row(s), 369 button(s), link(s) and element(s) with a
+  control's role, and 1 slider(s) across 107 template(s): 269 take their
   name from what they hold, 22 of them hold a control-flow block; 0 name
   nothing in some state of their blocks or in all, 0 frozen by name*, the
   22 being every such control that holds a block at any depth, whether or
@@ -1119,7 +1119,7 @@ list it keeps is empty:
   *Close* do; a handler that reads a name the template declares, a second
   event binding, a route, a menu or stepper trigger, a copy, a `type` other
   than `button` or a two-way binding makes two actions. It has no freeze.
-  The run reads *Checked 293 control(s) rendered once and named by an
+  The run reads *Checked 295 control(s) rendered once and named by an
   aria-label or by their own text, or as a field by its mat-label, with a
   key with no parameters across 107 template(s), each template read alone
   and with the components it stamps once: 0 share a key with a control that
@@ -1185,7 +1185,7 @@ list it keeps is empty:
   `LABEL_IN_NAME_FROZEN`, is empty. The run reads *Checked 42 name(s) of
   catalog keys set beside the catalog keys their control shows, 3 of them
   given by a literal aria-labelledby and read where it points, across 107
-  template(s), 46 pair(s) of a name's key and a shown key that can show
+  template(s), 48 pair(s) of a name's key and a shown key that can show
   together, each in en, ja, tc: 0 name(s) do not hold the words their
   control shows in some language, 0 hit(s) frozen by name*. Run over the
   tree as it stood before the rule, it reads 29 names and 32 pairs; the
@@ -4639,8 +4639,8 @@ code (a host binding, `Renderer2`, a custom property bound as
 
 The live run ends *Colours are where the baseline says: 0 frozen in 0
 file(s), 146 marked in 17, 107 defined in 2 token source(s).*, after
-*Checked 106 stylesheets, 97 templates and 376 TypeScript sources*; its
-self-test has 234 cases. The script runs through a link to it as it does
+*Checked 106 stylesheets, 97 templates and 379 TypeScript sources*; its
+self-test has 238 cases. The script runs through a link to it as it does
 by its own path: it resolves both before comparing them, where it used to
 print nothing and exit 0.
 
