@@ -1964,6 +1964,19 @@ describe('TransactionFiltersComponent', () => {
         .toEqual([true, true, true, true]);
     }
 
+    it("names each panel's box by that panel's own caption, with two on the page", fakeAsync(() => {
+      const one = openOver('utilities');
+      fixture = TestBed.createComponent(TransactionFiltersComponent);
+      component = fixture.componentInstance;
+      const other = openOver('travel');
+
+      for (const { caption, box } of [one, other]) {
+        expect(box.id).withContext("the box's id").not.toBe('');
+        expect(caption.htmlFor).withContext("the caption's for, its own box's id").toBe(box.id);
+      }
+      expect(one.box.id).not.toBe(other.box.id);
+    }));
+
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`names the box by its caption, shown above the query the box holds and after it is emptied, in ${l}`, fakeAsync(() => {
         const t = inLocale(l);
@@ -3167,6 +3180,25 @@ describe('TransactionFiltersComponent', () => {
         expect(describedBy(to)).toBe(reason());
         expect(describedBy(from)).withContext('From is not what was refused').toBe('');
         expect(to.getAttribute('aria-describedby')).not.toBe(from.getAttribute('aria-describedby'));
+      }));
+
+      it("describes each panel's From and To by that panel's own texts, with two on the page", fakeAsync(() => {
+        const errorIds = (): string[] => {
+          render();
+          const texts = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.date-error'));
+          expect(texts.length).withContext("From's text and To's").toBe(2);
+          return dateInputs().map((input, at) => {
+            expect(input.getAttribute('aria-describedby')?.split(/\s+/)).withContext('described by its own text').toContain(texts[at].id);
+            return texts[at].id;
+          });
+        };
+
+        const one = errorIds();
+        fixture = TestBed.createComponent(TransactionFiltersComponent);
+        component = fixture.componentInstance;
+        const other = errorIds();
+
+        expect(new Set([...one, ...other]).size).withContext(`four ids: ${[...one, ...other].join(', ')}`).toBe(4);
       }));
 
       it('says nothing while the reader is still typing, as the outline does not show yet', fakeAsync(() => {

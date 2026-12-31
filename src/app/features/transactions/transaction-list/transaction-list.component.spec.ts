@@ -6119,6 +6119,21 @@ describe('TransactionListComponent a search over an account longer than the wind
         expect(said).toEqual([`0 transactions shown. ${back(FIRST_STOP - 1)}`]);
       });
 
+      it('gives the line of each list on the page an id of its own, which its own button is described by', async () => {
+        seedAccount(400);
+        await search();
+        const second = TestBed.createComponent(SearchedListHost);
+        second.detectChanges();
+
+        const [one, other] = [page(), second.nativeElement as HTMLElement].map(root => {
+          const id = root.querySelector('.search-more')?.getAttribute('aria-describedby');
+          expect(id).withContext('the id its button is described by').toBeTruthy();
+          expect(root.querySelector(`[id="${id}"]`)).withContext('the line that id names, in its own list').toBe(root.querySelector('.search-reach-text'));
+          return id;
+        });
+        expect(one).not.toBe(other);
+      });
+
       it('says it under the rows of a search that lists a few', async () => {
         seedAccount(400, [3, 120]);
         await search();

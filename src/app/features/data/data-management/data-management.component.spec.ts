@@ -1436,6 +1436,24 @@ describe('DataManagementComponent, through its own template', () => {
       expect(control.getAttribute('aria-describedby')).withContext(`${where}: a description`).toBeNull();
     }
 
+    it('describes each held action by the reason on its own page, with two pages in the document', async () => {
+      counts.set(everyKindAt(0));
+      quota.imageCount.set(0);
+      transactions.hasIndexedHouseholds.and.resolveTo(false);
+      const reasonIds = async (): Promise<(string | null)[]> => {
+        await mount();
+        return [fullBackup(), transactionsCsv(), manageImages(), deleteAll()].map(control => {
+          const id = control.getAttribute('aria-describedby');
+          expect(el().querySelector(`.action-reason[id="${id}"]`)).withContext(`the reason ${id} names, on its own page`).not.toBeNull();
+          return id;
+        });
+      };
+
+      const ids = [...(await reasonIds()), ...(await reasonIds())];
+
+      expect(new Set(ids).size).withContext(`eight ids: ${ids.join(', ')}`).toBe(8);
+    });
+
     describe('Full Backup', () => {
       it('is held, with its reason, once every countable kind counts 0', async () => {
         counts.set(everyKindAt(0));

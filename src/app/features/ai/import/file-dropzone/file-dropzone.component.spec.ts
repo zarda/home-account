@@ -666,6 +666,21 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(all('.file-type').length).toBe(4);
   });
 
+  it('describes the Browse of each zone on the page by the hint in that zone', () => {
+    const hintId = (): string => {
+      fixture.detectChanges();
+      const id = el().querySelector('.hint')!.id;
+      expect(id).withContext("the hint's id").not.toBe('');
+      expect(el().querySelector('.browse-btn')?.getAttribute('aria-describedby')).withContext("its own zone's hint").toBe(id);
+      return id;
+    };
+
+    const one = hintId();
+    fixture = TestBed.createComponent(FileDropzoneComponent);
+
+    expect(hintId()).not.toBe(one);
+  });
+
   it('shows the file list in the empty zone\'s place once a file is picked', () => {
     fixture.detectChanges();
     dropFiles([csvFile()]);
