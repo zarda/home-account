@@ -202,8 +202,11 @@ an icon over cards that stay, does not count itself.
   soon after another uncaught error is only logged.
 - **The write of `lastLoginAt` has no guard of its own.** It follows a read
   that has one, and nobody waits for it.
-- **Not driven in a browser or on a device.** The cases hold it over fakes
-  and, for the calls, the delete, a profile save and the dashboard, on the
-  emulators. The native words are the specs' alone.
+- **Read in a browser in part, and on no device.**
+  [Journey 261](../e2e.md#261-a-client-that-shut-down-says-to-reload) reads
+  the shell's line page by page, a refused setting, a form that stays open
+  and a delete finished after the reload, in a window that stayed out of
+  view. A second tab that takes the client, a queued receipt, a phone and a
+  screen reader are unread there, and the native words are the specs' alone.
 - **The Japanese and Chinese sentences** have not been read by a native
   reader.
