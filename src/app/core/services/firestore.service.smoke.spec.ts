@@ -10,6 +10,7 @@ import {
   deleteDoc,
   disableNetwork,
   enableNetwork,
+  terminate,
   Firestore,
   Timestamp,
   serverTimestamp
@@ -21,6 +22,8 @@ import {
   PageQueryOptions,
   PageResult
 } from './firestore.service';
+import { isClientShutDown } from '../utils/firebase-error.utils';
+import { deleteDocumentAsOwner, listDocumentIdsAsOwner } from './testing/emulator-admin';
 import { HeldAnswer } from './stale-reads.service';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
@@ -812,6 +815,61 @@ describe('FirestoreService reads, writes and subscriptions (emulator smoke test)
       expect(await service.aggregateFromServer(path, {
         where: [{ field: 'categoryId', op: '==', value: 'agg_nothing' }]
       }, { count: true, sum: 'amount' })).toEqual({ count: 0, sum: 0 });
+    });
+  });
+
+  describe('on a client that shut down', () => {
+    let ownApp: FirebaseApp | undefined;
+
+    afterEach(async () => {
+      if (ownApp) await deleteApp(ownApp).catch(() => undefined);
+      ownApp = undefined;
+    });
+
+    it('refuses every write and one-shot read once a listener has told it of the shutdown, and the server keeps the row as it was', async () => {
+      ownApp = initializeApp(
+        { apiKey: 'fake-api-key', projectId: 'demo-home-account' },
+        `firestore-gone-smoke-${Date.now()}`
+      );
+      const ownAuth = getAuth(ownApp);
+      connectAuthEmulator(ownAuth, AUTH_URL, { disableWarnings: true });
+      const ownStore = getFirestore(ownApp);
+      connectFirestoreEmulator(ownStore, FIRESTORE_HOST, FIRESTORE_PORT);
+      const ownUid = (await signInAnonymously(ownAuth)).user.uid;
+      const rows = `users/${ownUid}/transactions`;
+      const kept = `${rows}/rw-gone`;
+      await setDoc(doc(ownStore, kept), legalRow(0, { userId: ownUid, description: 'as it was' }));
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [FirestoreService, { provide: Firestore, useValue: ownStore }]
+      });
+      const over = TestBed.inject(FirestoreService);
+      const ended = new Promise<unknown>(resolve => over.subscribeToDocument(kept).subscribe({ error: resolve }));
+      await terminate(ownStore);
+      expect((await ended as { code?: string }).code).withContext('what the listener ended with').toBe('aborted');
+
+      const calls: Record<string, () => Promise<unknown>> = {
+        getDocument: () => over.getDocument(kept),
+        getDocumentFromServer: () => over.getDocumentFromServer(kept),
+        getCollection: () => over.getCollection(rows),
+        getCollectionFromServer: () => over.getCollectionFromServer(rows),
+        aggregateFromServer: () => over.aggregateFromServer(rows, undefined, { count: true }),
+        addDocument: () => over.addDocument(rows, legalRow(1, { userId: ownUid })),
+        setDocument: () => over.setDocument(kept, legalRow(0, { userId: ownUid, description: 'written over' })),
+        updateDocument: () => over.updateDocument(kept, { description: 'written over' }),
+        deleteDocument: () => over.deleteDocument(kept),
+        commitBatch: () => over.commitBatch([{ op: 'delete', path: kept }]),
+        commitOnline: () => over.commitOnline([{ op: 'delete', path: kept }]),
+        waitForPendingWrites: () => over.waitForPendingWrites()
+      };
+      for (const [name, call] of Object.entries(calls)) {
+        const refused = await call().then(() => 'answered', isClientShutDown);
+        expect(refused).withContext(name).toBeTrue();
+      }
+
+      expect(await listDocumentIdsAsOwner(rows)).withContext('the rows the server holds').toEqual(['rw-gone']);
+      await deleteDocumentAsOwner(kept);
     });
   });
 

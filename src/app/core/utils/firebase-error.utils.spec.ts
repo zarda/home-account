@@ -1,4 +1,4 @@
-import { errorCode, isRefused, listenerStopped, readFailed } from './firebase-error.utils';
+import { ClientShutDownError, errorCode, isClientShutDown, isRefused, listenerStopped, readFailed } from './firebase-error.utils';
 
 describe('firebase-error.utils', () => {
   const firebaseError = (code: unknown) => Object.assign(new Error('failed'), { name: 'FirebaseError', code });
@@ -15,6 +15,24 @@ describe('firebase-error.utils', () => {
       expect(errorCode(null)).toBeUndefined();
       expect(errorCode(undefined)).toBeUndefined();
       expect(errorCode('permission-denied')).toBeUndefined();
+    });
+  });
+
+  describe('isClientShutDown', () => {
+    it("is true for the app's own refusal, alone or as the cause of another error", () => {
+      const refusal = new ClientShutDownError();
+
+      expect(isClientShutDown(refusal)).toBeTrue();
+      expect(isClientShutDown(new Error('not saved', { cause: refusal }))).toBeTrue();
+      expect(isClientShutDown(new Error('outer', { cause: new Error('inner', { cause: refusal }) }))).toBeTrue();
+    });
+
+    it("carries the SDK's code for a terminated client, and is not told by that code, which a missing index shares", () => {
+      expect(errorCode(new ClientShutDownError())).toBe('failed-precondition');
+      expect(isClientShutDown(firebaseError('failed-precondition'))).toBeFalse();
+      expect(isClientShutDown(firebaseError('aborted'))).toBeFalse();
+      expect(isClientShutDown(null)).toBeFalse();
+      expect(isClientShutDown(undefined)).toBeFalse();
     });
   });
 

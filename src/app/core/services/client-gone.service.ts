@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ClientShutDownError } from '../utils/firebase-error.utils';
 import { PAGE_RELOAD } from './page-reload';
 
 /**
@@ -48,6 +49,15 @@ export class ClientGoneService {
   /** Records that the client has shut down. */
   mark(): void {
     this.known.set(true);
+  }
+
+  /**
+   * Throws the shutdown's refusal once the client is known gone. It opens
+   * every call that would otherwise reach the SDK, which on a client whose
+   * storage was cleared can leave it unanswered for good.
+   */
+  assertRunning(): void {
+    if (untracked(this.known)) throw new ClientShutDownError();
   }
 
   /** Reloads the page, which starts a new client. Does nothing on a device. */

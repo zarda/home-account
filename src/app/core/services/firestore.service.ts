@@ -1,4 +1,4 @@
-import { Injectable, inject, untracked, EnvironmentInjector, runInInjectionContext } from '@angular/core';
+import { Injectable, inject, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import {
   Firestore,
   collection,
@@ -169,17 +169,6 @@ export function aggregateTotalsOf(fields: AggregateFields, data: AggregateTotals
   };
 }
 
-/**
- * What a listener, a page read or a count ends with when it is asked of a
- * client known to have shut down: an error carrying the SDK's own code for a
- * terminated client.
- */
-function clientShutDown(): Error {
-  return Object.assign(new Error('The Firestore client has shut down; reload the page to read again.'), {
-    code: 'failed-precondition'
-  });
-}
-
 @Injectable({ providedIn: 'root' })
 export class FirestoreService {
   private firestore = inject(Firestore);
@@ -197,11 +186,13 @@ export class FirestoreService {
    * answers nor fails. So once this is true the four `subscribeTo*` reads
    * no longer ask the SDK and end at once with `failed-precondition`
    * instead, and both shutdowns look the same to every page: its own
-   * failed state, never a spinner. `getPage` and `countDocuments` refuse the
-   * same way; the other one-shot reads and every write are not guarded
-   * here. It never turns false again: only a reload brings a new
-   * client. The flag itself is kept by `ClientGoneService`, which a failed
-   * state reads without building this service.
+   * failed state, never a spinner. Every one-shot read and every write
+   * refuses the same way, with a rejected promise and nothing asked of the
+   * SDK, so a save fails at once where it would wait for good and no write
+   * is queued on a client that will send none. It never turns false again:
+   * only a reload brings a new client. The flag itself is kept by
+   * `ClientGoneService`, which a failed state reads without building this
+   * service.
    */
   readonly clientGone = this.gone.gone;
 
@@ -217,6 +208,7 @@ export class FirestoreService {
 
   /** Get a single document by path */
   async getDocument<T>(path: string): Promise<T | null> {
+    this.gone.assertRunning();
     const docRef = doc(this.firestore, path);
     const docSnap = await getDoc(docRef);
 
@@ -262,6 +254,7 @@ export class FirestoreService {
 
   /** Get all documents from a collection with optional query options */
   async getCollection<T>(collectionPath: string, options?: QueryOptions): Promise<T[]> {
+    this.gone.assertRunning();
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints = this.buildQueryConstraints(options);
     const q = query(collectionRef, ...constraints);
@@ -281,6 +274,7 @@ export class FirestoreService {
    * for reads whose caller has to fail loudly rather than accept a subset.
    */
   async getCollectionFromServer<T>(collectionPath: string, options?: QueryOptions): Promise<T[]> {
+    this.gone.assertRunning();
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints = this.buildQueryConstraints(options);
     const q = query(collectionRef, ...constraints);
@@ -305,7 +299,7 @@ export class FirestoreService {
    * can mean a missing index.
    */
   async getPage<T>(collectionPath: string, options: PageQueryOptions): Promise<PageResult<T>> {
-    if (untracked(this.gone.gone)) throw clientShutDown();
+    this.gone.assertRunning();
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints: QueryConstraint[] = [];
 
@@ -340,7 +334,7 @@ export class FirestoreService {
    * same reason, and it never sets `clientGone` either.
    */
   async countDocuments(collectionPath: string, options?: QueryOptions): Promise<number> {
-    if (untracked(this.gone.gone)) throw clientShutDown();
+    this.gone.assertRunning();
     const collectionRef = collection(this.firestore, collectionPath);
     const constraints = this.buildQueryConstraints(options);
     const q = query(collectionRef, ...constraints);
@@ -359,6 +353,7 @@ export class FirestoreService {
     options: QueryOptions | undefined,
     fields: AggregateFields
   ): Promise<AggregateTotals> {
+    this.gone.assertRunning();
     const spec = aggregateSpecOf(fields);
     const collectionRef = collection(this.firestore, collectionPath);
     const q = query(collectionRef, ...this.buildQueryConstraints(options));
@@ -386,7 +381,7 @@ export class FirestoreService {
     open: (subscriber: Subscriber<T>, stopped: (error: unknown) => void) => () => void
   ): Observable<T> {
     return new Observable<T>((subscriber) => {
-      if (untracked(this.gone.gone)) throw clientShutDown();
+      this.gone.assertRunning();
       return runInInjectionContext(this.injector, () => {
         try {
           const unsubscribe = open(subscriber, (error) => {
@@ -545,6 +540,7 @@ export class FirestoreService {
     collectionPath: string,
     data: T
   ): Promise<string> {
+    this.gone.assertRunning();
     const collectionRef = collection(this.firestore, collectionPath);
     const docRef = await addDoc(collectionRef, {
       ...data,
@@ -560,6 +556,7 @@ export class FirestoreService {
     data: T,
     merge = false
   ): Promise<void> {
+    this.gone.assertRunning();
     const docRef = doc(this.firestore, path);
     await setDoc(docRef, {
       ...data,
@@ -572,6 +569,7 @@ export class FirestoreService {
     path: string,
     data: Partial<T>
   ): Promise<void> {
+    this.gone.assertRunning();
     const docRef = doc(this.firestore, path);
     await updateDoc(docRef, {
       ...data,
@@ -581,6 +579,7 @@ export class FirestoreService {
 
   /** Deletes the document at `path`, leaving its subcollections; a document that is not there deletes without error. */
   async deleteDocument(path: string): Promise<void> {
+    this.gone.assertRunning();
     const docRef = doc(this.firestore, path);
     await deleteDoc(docRef);
   }
@@ -601,6 +600,7 @@ export class FirestoreService {
    * only while every write is issued before this first returns.
    */
   async commitBatch(ops: readonly BatchOp[]): Promise<void> {
+    this.gone.assertRunning();
     const batch = writeBatch(this.firestore);
     for (const op of ops) {
       const ref = doc(this.firestore, op.path);
@@ -660,6 +660,7 @@ export class FirestoreService {
     updateFn: (transaction: FirestoreTransaction) => Promise<T>,
     options?: TransactionOptions
   ): Promise<T> {
+    this.gone.assertRunning();
     return runTransaction(this.firestore, updateFn, options);
   }
 
@@ -669,6 +670,7 @@ export class FirestoreService {
    * waited for. Offline it stays pending until the connection returns.
    */
   async waitForPendingWrites(): Promise<void> {
+    this.gone.assertRunning();
     return waitForPendingWrites(this.firestore);
   }
 

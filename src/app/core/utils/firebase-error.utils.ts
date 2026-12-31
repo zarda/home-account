@@ -15,6 +15,29 @@ export function errorCode(error: unknown): string | undefined {
 export const isRefused = (error: unknown): boolean => errorCode(error) === 'permission-denied';
 
 /**
+ * What `FirestoreService` and `AuthService` refuse a call with on a client
+ * known to have shut down (`ClientGoneService.gone`). It carries the SDK's
+ * own code for a terminated client, which a missing index shares, so a
+ * caller that has to tell the two apart asks `isClientShutDown`.
+ */
+export class ClientShutDownError extends Error {
+  readonly code = 'failed-precondition';
+
+  constructor() {
+    super('The Firestore client has shut down; reload the page to go on.');
+    this.name = 'ClientShutDownError';
+  }
+}
+
+/** Whether an error is that refusal, or was raised over it (`cause`). */
+export function isClientShutDown(error: unknown): boolean {
+  for (let each = error; each instanceof Error; each = each.cause) {
+    if (each instanceof ClientShutDownError) return true;
+  }
+  return false;
+}
+
+/**
  * Whether an error that ended a read is a failure a page should own up to
  * (#564): true unless it is a refusal or an abort. A refusal is what an open
  * listener hears when the account signs out under it, and an abort is
