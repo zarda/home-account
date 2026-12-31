@@ -635,10 +635,21 @@ or, in the native app, the reopen words ([Stale](#stale)). It stands aside
 while a failed state on the page already offers that way out.
 `ClientGoneService.wayOutOffered` answers it: `app-load-failed` counts
 itself through `offersWayOut` while it has an action, and so do the
-`/transactions` page for its list's and its totals' failed rows and
-`/household` for its notice. A page that draws a failed row of its own
-calls `offersWayOut` with what shows it. Spending Patterns' banner is an
-icon over cards that stay and does not count itself.
+`/transactions` page for its list's and its totals' failed rows,
+`/household` for its notice, and Spending Patterns for its failed tab,
+whose own sentence says the way out and which on a device has no action. A
+page that draws a failed row of its own calls `offersWayOut` with what
+shows it. Spending Patterns' banner is an icon over cards that stay and
+does not count itself.
+
+A failed state counts only while it is drawn. `offersWayOut` takes the
+caller's element, and after each render the service asks whether it is in
+the document, has a box and is not hidden. The bodies of the tabs on
+`/budgets`, and of Reports' first three, are built at once and live on out
+of the document while another tab is open, so Goals failed in a tab nobody
+sees leaves the line over the budgets that stand on screen, and the line
+goes once the reader opens Goals. A page with tabs or panels does nothing
+for this.
 
 **Every call is refused, not sent.** `FirestoreService` and `AuthService`
 open each read and write with `ClientGoneService.assertRunning()`, which
@@ -652,20 +663,34 @@ tell the two apart asks `isClientShutDown(error)`
 |---|---|
 | A save, a create or a delete from a control | its error notice says what Spending Patterns' failed tab says, `insights.clientGoneTitle` or on a device `insights.clientGoneReopen`, in place of its own words |
 | A save that half landed: some households took the rows, an import had begun, a member's rows are not all out | its own words, which say what did land |
+| Work of several writes that the client went under: the split after an edit was saved, a restore, *Delete all transactions* | its own words, then the reload sentence |
+| The amounts after a change of currency, once the currency is saved | *Your new currency is saved, but not every amount was recalculated, and reloading won't finish it.* (`settings.amountsRecalculateCutOff`), then the reload sentence |
 | A transaction's delete, once its Undo has closed | the row stays off the list and the delete stays kept on the device; *Reload the page to finish deleting …* (`transactions.deleteKeptReload`, on a device `transactions.deleteKeptReopen`), as a neutral notice. The next start makes it |
 | The same delete where the device kept no record of it | *Couldn't delete …*, and the row comes back |
-| A queued receipt | handed back `pending`, no try spent, with the rows that had landed counted; it is not sent to be read. Nothing is said |
+| A queued receipt | *Sync Now* marks and sends none, and says the reload sentence; a reconnect says nothing. One already handed over goes back `pending`, no try spent, with the rows that had landed counted, and nothing is said of it |
+| A write or a one-shot read nothing catches: a text search kept in the history, a paused rule, a pinned answer | the reload sentence, from `GlobalErrorHandler`, in place of *Error* |
 
 `FailedSaveWordsService.words(error, own)`
 (`core/services/failed-save-words.service.ts`) is where the first row is
 decided. A `catch` that raises a save's notice passes its error and its own
-sentence through it.
+sentence through it. `sayCutOff(error, own, cutOff?)` beside it raises the
+notice of work that may have landed in part: `own` alone on any other
+failure, and on a gone client both sentences, up 2 s longer for each past
+the first.
 
 What is still not told: a client terminated with no listener open to hear
 of it is not known gone until one is opened, and a call made before then
 gets the SDK's own error and its caller's own words. Pausing a recurring
-rule and pinning a saved answer raise no notice of their own on any
-failure. A failed export and a failed account deletion keep their own
+rule, pinning a saved answer and keeping, applying or removing a search
+have no words of their own: any other failure of theirs reads *Error*, and
+`GlobalErrorHandler` raises one notice in ten seconds, so a refusal soon
+after another uncaught error is only logged. A restore or a CSV import that
+the client goes under counts each row it could not write as skipped and
+says so, without the reload sentence. Nothing takes up the recalculation of
+the amounts after a reload: the rows it had not reached keep the old
+currency's figure and are converted as they are read
+([money-snapshots.md](money-snapshots.md)), until the currency is changed
+again. A failed export and a failed account deletion keep their own
 sentences.
 
 ### Every surface and its failed sentence
@@ -777,7 +802,7 @@ after `app-offline-line` and before the routed page, in the page's column:
 - **Offline the line is empty.** The offline line speaks, and a refresh
   could not answer. It is back with the connection if the mark stands.
 - **On a client that shut down** the line shows with no read marked, unless
-  a failed state on the page offers the way out itself
+  a failed state in sight offers the way out itself
   ([above](#a-client-that-shut-down)). The button reads *Reload page* and is
   never busy; in the native app there is no button and the sentence goes
   on, on a line of its own, with *Close the app and open it again.*
@@ -1132,8 +1157,9 @@ widths; `pending-delete-resume.spec.ts` the late Undo.
 | `src/app/core/services/testing/failing-listener.ts` | `failingListener()`, the stand-in a spec hands to `subscribeToCollection` (`stream`) or `subscribeToCollectionAnswers` (`answers`): it emits rows as it opens if given any, `emit` delivers a later snapshot as the server's, `tell` one from the cache or a repeat, and `fail` an error inside the Angular zone ([testing.md](testing.md#a-read-that-fails-at-its-listener)) |
 | `src/app/shared/components/load-failed/load-failed.component.spec.ts` | the component: alert, description, output, labels, layout; *once the client has shut down*, the reload, the device's sentence, the landing, and focus handed from the button to the sentence on a device |
 | `transaction-list.component.spec.ts`, `transactions.component.spec.ts`, `household.component.spec.ts`, `insights-tab.component.spec.ts` | their own failed rows: the button that reloads, and focus when the client goes under it; the list's under *an edge row's Retry*, focus while a page is out |
-| `src/app/core/services/client-gone.service.spec.ts` | the flag, true for good, the reload on the web and on a device, the refusal, and the count of failed states that offer the way out |
-| `src/app/core/services/failed-save-words.service.spec.ts` | a save's notice on a gone client, on the web and on a device, a refusal read under another error, and every other failure's own words |
+| `src/app/core/services/client-gone.service.spec.ts` | the flag, true for good, the reload on the web and on a device, the refusal, and the failed states that offer the way out, counted only while drawn |
+| `src/app/core/services/failed-save-words.service.spec.ts` | a save's notice on a gone client, on the web and on a device, a refusal read under another error, both sentences for work cut off partway, and every other failure's own words |
+| `src/app/core/services/global-error-handler.spec.ts` | a refusal nothing caught says to reload, on the web and on a device |
 | `src/app/core/services/stale-reads.service.spec.ts` | the hold: what passes through, what is marked, the refresh, its bound; *an answer says where it came from*: a cached value delivered and marking nothing, the mark kept over it and cleared by the server's, a repeat delivering nothing, and the bound over a server that never answers; *one press for every read that stopped*: the failed reads kept apart from the marks, each opened once, and gone with the page that registered them |
 | the nine services' specs, *a read held through a late stop*, over `core/services/testing/held-read.ts` | each held read kept open through a late failure, warned of once, marked, given again from the cache with the mark standing, and cleared by the server's answer |
 | `src/app/core/services/household.service.spec.ts`, *listeners* | each of the household's four reads held through a late failure with the view and the other listeners kept, a *Refresh* reopening it (the mark outlasting the cache's answer for all but the members read), and the mark dropped with its listener, on a move, a disconnect and an account change; no mark over four reads the cache alone answered; the held reads opened again by a create, a join, a leave and a dissolve that landed; the own-member listener aborted on a gone client reading `unavailable` |

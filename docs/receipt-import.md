@@ -1869,9 +1869,11 @@ that a sign-out or a newer bring-up superseded makes no further arm call, so
 the previous account's keys landing late cannot undo the answer the wait
 gives for this one
 ([ADR 0179](ADR/0179-a-provider-arm-applies-only-if-nothing-superseded-it.md)).
-Then three things send the entry back to pending with no error, so
+Then four things send the entry back to pending with no error, so
 no retry is spent: nobody signed in, another account signed in during the
-wait, or the device offline once it ends. A wait that joined a key save goes
+wait, the device offline once it ends, or the page's Firestore client shut
+down, which leaves nowhere to write the rows until a reload
+([page-states.md](page-states.md#a-client-that-shut-down)). A wait that joined a key save goes
 on at a sign-out or another account's sign-in even while the save's write is
 still out, which the Firestore SDK keeps until that account is current again.
 A pending entry is dispatched again by the queue's next drain, as above. A
@@ -1907,7 +1909,10 @@ reader, none of them read yet; the entries already out of tries, which no
 drain sends; and whether a read or a write of the queue threw and ended the
 sync part-way, with the two counts holding what it had done by then. Where
 some of the entries out of tries have rows in the ledger, it adds `partly`,
-how many of `failed` those are. It never rejects. One notice says it, an error unless *sent* stands alone, and up 2 s
+how many of `failed` those are. On a page whose Firestore client has shut
+down it marks nothing and adds `clientGone`, with `sent` 0; where the client
+goes while it marks, the entries marked so far are handed over and come
+straight back pending. It never rejects. One notice says it, an error unless *sent* stands alone, and up 2 s
 more for each sentence past its first
 ([ADR 0292](ADR/0292-sync-now-says-what-it-sent-a-receipt-that-could-not-be-imported-says-so-and-the-card-counts-three-states-apart.md)).
 The sentences are composed in one root service, `QueueSyncNoticeService`,
@@ -1922,6 +1927,7 @@ which has a door for each caller: `afterSyncNow` for the page and
 | both | the two joined, in that order, error | 9 s |
 | broke off with neither | `aiPage.queueSyncFailed`, *Failed to sync queue.*, error | 5 s |
 | broke off after either or both | what it did, as above, then *Failed to sync queue.*, error | 7 s after sent, 9 s after out of tries, 11 s after both |
+| the page's Firestore client has shut down | *This page lost its connection to your data. Reload to carry on.* (`insights.clientGoneTitle`, on a device `insights.clientGoneReopen`), error, after what it had found out of tries by then | 7 s, 11 s after one of those |
 | none of these: a drain already running, no connection, nobody signed in, nothing queued | none | |
 
 Turning *Auto-sync when online* on over a waiting queue runs the same method
@@ -1941,7 +1947,8 @@ out-of-tries sentence present adds its 4 s.
 queue's `online` handler passes what its sync answered to `afterReconnect`,
 which raises the out-of-tries and broke-off rows of the table above and never
 the first: nobody asked for the sync, and each receipt it sent speaks for itself
-when it is read. So a reconnect that only sent receipts says nothing, one
+when it is read. Nor does it raise the shut-down client's row, which the
+shell's line already says. So a reconnect that only sent receipts says nothing, one
 that met receipts out of tries says *1 queued receipt couldn't be imported
 after 3 tries. Scan it again.* for 7 s, one that broke off says *Failed to
 sync queue.* for 5 s, and one that did both says the two for 9 s, each as an
@@ -1981,8 +1988,9 @@ An image the earlier app queued has no seed, and its rows keep that app's
 `{queue id}-{index}`, so a drain it left half done resumes at the documents it
 wrote. The drain reads each entry once and takes the owner, the photo and the
 seed off that one record, so the three cannot disagree. An entry whose record
-is gone fails as *Image not found in queue*, and one another account owns goes
-back to pending without spending a retry
+is gone fails as *Image not found in queue*, and one another account owns, or
+one met on a client that has shut down, goes back to pending without spending
+a retry
 ([ADR 0174](ADR/0174-a-postings-digest-carries-a-salt-only-its-rule-holds-and-the-drain-reads-once.md)).
 The owner is checked again after the provider wait above, for the account
 that may have signed in while it ran.
@@ -2060,7 +2068,9 @@ found by its id and skipped. An owner who leaves after the last row and
 before the mark therefore costs one more read. One who leaves while the
 mark is being written keeps the mark and is told nothing. A read that throws
 after its owner left is handed back as pending like one that answers, with
-no try spent, no notice and no failure record
+no try spent, no notice and no failure record. So is a receipt whose read
+throws, or whose rows cannot be written, because the client shut down under
+it, with the rows that had landed counted on the entry
 ([ADR 0301](ADR/0301-a-held-queue-button-is-described-by-its-card-and-the-drain-asks-whose-receipt-it-was-before-it-writes.md)).
 
 **One notice says what a drain did.** The receipts one sync hands over are one
