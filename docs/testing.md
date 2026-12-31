@@ -2098,6 +2098,12 @@ alone, with no `button-name` line
 
 ## Karma's frame is 413 px tall
 
+**413px is the Mac's frame; the Linux runner's reads as 436px.** So a case
+that needs a dialog, whose cap is a part of the window's height, to stand
+within a few pixels of something placed from the window's foot works the
+height out from measured boxes, or sets the frame's height itself, as
+`openReaching` and `inWindow` do in `notification.service.spec.ts`.
+
 An axe pass reads clean wherever it does not look, and a short frame hides
 three places it does not:
 

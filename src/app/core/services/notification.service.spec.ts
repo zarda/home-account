@@ -1856,6 +1856,41 @@ describe("NotificationService: a notice raised over an open dialog's action row"
     return gap;
   }
 
+  /**
+   * A dialog whose row's foot stands `past` px below the top of the notice `raise` puts up, in that
+   * notice's own place, with no notice up. The dialog is centred, so its foot goes down by half of
+   * what its content grows by: the height is worked out from the boxes, and the foot is read again
+   * once it is set. A walk down from the cap ends where the window's height has it end: the
+   * dialog's cap is a part of that height, and the notice's place is not.
+   */
+  async function openReaching(past: number, raise: () => unknown): Promise<MatDialogRef<NoticeTallDialogComponent>> {
+    raise();
+    await shown();
+    const top = notice().getBoundingClientRect().top;
+    snackBar.dismiss();
+    await shown();
+    const ref = await openDialog(20);
+    const reach = (): number => row().getBoundingClientRect().bottom - top;
+    expect(reach()).withContext("the premise: the shortest dialog's foot, short of the notice's place, px").toBeLessThan(0);
+    ref.componentInstance.height.set(20 + 2 * (past - reach()));
+    await shown();
+    expect(reach()).withContext("the premise: the row's foot past the top of the notice's place, px").toBeCloseTo(past, 0);
+    return ref;
+  }
+
+  /** Runs `work` in a window `height` px tall, and puts the window back. */
+  async function inWindow(height: number, work: () => Promise<void>): Promise<void> {
+    const page = window.frameElement as HTMLElement;
+    const own = page.style.height;
+    page.style.height = `${height}px`;
+    try {
+      expect(window.innerHeight).withContext("the premise: the window's height, px").toBe(height);
+      await work();
+    } finally {
+      page.style.height = own;
+    }
+  }
+
   for (const [where, mark] of [['off a phone', false], ["with the phone's bottom bar shown", true]] as const) {
     it(`stands 8px above the action row of a dialog at the panel's cap, ${where}, and leaves the row's buttons to a press`, async () => {
       if (mark) document.body.classList.add('bottom-nav-shown');
@@ -2274,21 +2309,14 @@ describe("NotificationService: a notice raised over an open dialog's action row"
     });
 
     it("stands 8px above a row whose foot alone reaches the notice, by less than 6px, and only once the dialog has its size", async () => {
-      service.withAction('Deleted Coffee', 'Undo');
-      await shown();
-      const resting = notice().getBoundingClientRect().top;
-      const measured = await openDialog(2000);
-      let height = measured.componentInstance.height() - (content().scrollHeight - content().clientHeight);
-      const room = (): number => parseFloat(content().style.scrollPaddingBottom) || 0;
-      const foot = (): number => row().getBoundingClientRect().bottom - room() / 2;
-      do {
-        measured.componentInstance.height.set((height -= 4));
-        await shown();
-      } while (foot() - resting > 6);
-      expect(foot() - resting).withContext("the premise: the row's foot past the notice's top, px").toBeGreaterThan(0);
+      const undo = (): unknown => service.withAction('Deleted Coffee', 'Undo');
+      const measured = await openReaching(3, undo);
+      const height = measured.componentInstance.height();
       measured.close();
       await shown();
-      expect(notice().style.marginBottom).withContext('the premise: the notice, back in its own place').toBe('');
+      undo();
+      await shown();
+      expect(notice().style.marginBottom).withContext('the premise: the notice, in its own place').toBe('');
 
       await openScaled(height);
       await shown();
@@ -2452,30 +2480,14 @@ describe("NotificationService: a notice raised over an open dialog's action row"
       expect(errors.calls.allArgs().map(([event]) => (event as ErrorEvent).message)).toEqual([]);
     });
 
-    /** A dialog so far short of its cap that its row's foot barely reaches where a notice stands. */
-    async function openBarelyReached(): Promise<MatDialogRef<NoticeTallDialogComponent>> {
-      const ref = await openShortOfCap(2);
-      let height = ref.componentInstance.height();
-      const reach = (): number => {
-        const resting = window.innerHeight - 8 - 48;
-        return row().getBoundingClientRect().bottom - resting;
-      };
-      while (reach() > 4 && height > 20) {
-        ref.componentInstance.height.set((height -= 4));
-        await shown();
-      }
-      return ref;
-    }
+    const failure = (): unknown => service.error('Could not save');
 
     it('is followed through a second growth of the dialog, once the first has been answered', async () => {
-      const page = window.frameElement as HTMLElement;
-      const own = page.style.height;
-      page.style.height = '320px';
-      try {
-        const ref = await openBarelyReached();
+      await inWindow(320, async () => {
+        const ref = await openReaching(2, failure);
         const height = ref.componentInstance.height();
         ref.componentInstance.height.set(20);
-        service.error('Could not save');
+        failure();
         await shown();
         expect(notice().style.marginBottom).withContext('the premise: the short dialog lifts nothing').toBe('');
 
@@ -2490,20 +2502,31 @@ describe("NotificationService: a notice raised over an open dialog's action row"
           .withContext("the premise: how far the second growth moved the row, which a window this short leaves room for, px")
           .toBeGreaterThan(2);
         expectClearOfTheRow();
-      } finally {
-        page.style.height = own;
-      }
+      });
     });
 
     it('is clear with no scroll where the dialog has the space to grow by the whole room', async () => {
-      await openBarelyReached();
+      await inWindow(320, async () => {
+        const tall = (): number => document.querySelector<HTMLElement>('.mat-mdc-dialog-surface')!.offsetHeight;
+        const ref = await openReaching(2, failure);
+        const height = ref.componentInstance.height();
+        const short = tall();
+        ref.componentInstance.height.set(2000);
+        await shown();
+        const space = tall() - short;
+        ref.componentInstance.height.set(height);
+        await shown();
 
-      service.error('Could not save');
-      await shown();
+        failure();
+        await shown();
 
-      expect(notice().style.marginBottom).withContext('the premise: the notice, lifted').not.toBe('');
-      expect(content().scrollHeight).withContext('the content, with nothing to scroll').toBe(content().clientHeight);
-      expect(clear()).withContext("from the last control to the notice's top, px").toBeGreaterThanOrEqual(7.5);
+        expect(notice().style.marginBottom).withContext('the premise: the notice, lifted').not.toBe('');
+        expect(space)
+          .withContext("the premise: what the dialog can grow by, the notice's height and 8px on either side of it at least, px")
+          .toBeGreaterThanOrEqual(notice().offsetHeight + 16);
+        expect(content().scrollHeight).withContext('the content, with nothing to scroll').toBe(content().clientHeight);
+        expect(clear()).withContext("from the last control to the notice's top, px").toBeGreaterThanOrEqual(7.5);
+      });
     });
 
     for (const [tone, raise] of [
