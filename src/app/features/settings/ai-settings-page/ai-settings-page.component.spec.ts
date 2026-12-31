@@ -51,6 +51,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
 import { PageArrivalService } from '../../../core/services/page-arrival.service';
 import { saveFailed } from '../../../core/services/testing/save-failed';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 @Component({
   standalone: true,
@@ -2753,6 +2754,36 @@ describe('AiSettingsPageComponent', () => {
         .withContext('the flag after a rejected clear, which left raised would freeze the button for the session')
         .toBeFalse();
     });
+  });
+
+  describe('on a client that shut down', () => {
+    const refuse = (write: jasmine.Spy) => write.and.rejectWith(new ClientShutDownError());
+    const SAVES: readonly [string, () => unknown, () => Promise<unknown>][] = [
+      ['clearing the remembered categories', () => refuse(categoryMemoryMock.clear), () => component.clearCategoryMemory()],
+      ['clearing the remembered tags', () => refuse(tagMemoryMock.clear), () => component.clearTagMemory()],
+      [
+        'a typed key',
+        () => { component.keysLoaded.set(true); component.geminiApiKey.set('typed-key'); refuse(strategyServiceMock.applyProviderKey); },
+        () => component.onGeminiApiKeyChange(),
+      ],
+      ['disconnecting OpenRouter', () => refuse(strategyServiceMock.applyProviderKey), () => component.disconnectOpenrouter()],
+      [
+        "a feature's provider",
+        () => refuse(authServiceMock.updatePreferenceFields),
+        () => component.onProviderPreferenceChange('translation', { value: 'claude', source: {} } as MatSelectChange),
+      ],
+    ];
+    for (const [what, arrange, save] of SAVES) {
+      it(`says to reload when the client refuses ${what}`, async () => {
+        spyOn(console, 'error');
+        arrange();
+
+        await save();
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+    }
   });
 
   describe('a memory clear that fails, in words that name what was not cleared', () => {

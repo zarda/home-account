@@ -31,6 +31,7 @@ import {
 } from '../../../core/services/testing';
 import { saveFailed } from '../../../core/services/testing/save-failed';
 import { UndoWindowService } from '../../../core/services/undo-window.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 
 describe('AccessibilitySettingsComponent', () => {
@@ -171,6 +172,25 @@ describe('AccessibilitySettingsComponent', () => {
 
       expect(notifications.error).toHaveBeenCalledWith(saveFailed('Font size'));
     });
+  });
+
+  describe('on a client that shut down', () => {
+    const SAVES: readonly [string, () => Promise<void>][] = [
+      ['the text size', () => component.onFontScaleChange(1.15)],
+      ['high contrast', () => component.onHighContrastChange(true)],
+      ['reduced motion', () => component.onReducedMotionChange(true)],
+      ['the single-key shortcuts', () => component.onCharacterShortcutsChange({ checked: false, source: {} } as never)],
+      ['the time to undo', () => component.onUndoWindowChange({ value: 30, source: {} } as never)],
+    ];
+    for (const [what, save] of SAVES) {
+      it(`says to reload when the client refuses ${what}`, async () => {
+        mockAuthService.updateUserPreferences.and.rejectWith(new ClientShutDownError());
+
+        await save();
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      });
+    }
   });
 
   describe('high contrast', () => {

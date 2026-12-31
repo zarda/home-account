@@ -21,6 +21,7 @@ import {
   tokenValue,
 } from '../../../core/services/testing';
 import { saveFailed } from '../../../core/services/testing/save-failed';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 
 describe('ReminderSettingsComponent', () => {
@@ -243,6 +244,15 @@ describe('ReminderSettingsComponent', () => {
 
       expect(notifications.error).toHaveBeenCalledWith(saveFailed('Send reminders'));
       expect(component.enabled()).toBeFalse();
+      expect(switchEl().getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('says to reload when the client that refused it has shut down', async () => {
+      mockAuthService.updateUserPreferences.and.callFake(() => Promise.reject(new ClientShutDownError()));
+
+      await flip(true);
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
       expect(switchEl().getAttribute('aria-checked')).toBe('false');
     });
 

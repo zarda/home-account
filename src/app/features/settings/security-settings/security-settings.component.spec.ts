@@ -25,6 +25,7 @@ import {
   tokenValue,
 } from '../../../core/services/testing';
 import { saveFailed } from '../../../core/services/testing/save-failed';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 
 describe('SecuritySettingsComponent', () => {
@@ -133,6 +134,29 @@ describe('SecuritySettingsComponent', () => {
       expect(authService.updateUserPreferences).toHaveBeenCalledOnceWith({ enableAppLock: false });
       expect(notifications.error).toHaveBeenCalledOnceWith(
         `PIN removed. ${saveFailed('Require a PIN')}`, { durationMs: 7000 }
+      );
+    });
+  });
+
+  describe('on a client that shut down', () => {
+    beforeEach(() => authService.updateUserPreferences.and.rejectWith(new ClientShutDownError()));
+
+    it('says to reload when the client refuses the time to lock after', async () => {
+      const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
+
+      select.selectionChange.emit(new MatSelectChange(select, 15));
+      await fixture.whenStable();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+    });
+
+    it('says the PIN was removed and then to reload when the account did not hear of it', async () => {
+      translation.t.and.callFake(catalogTranslator('en', { strict: true }));
+
+      await component.removePin();
+
+      expect(notifications.error).toHaveBeenCalledOnceWith(
+        'PIN removed. This page lost its connection to your data. Reload to carry on.', { durationMs: 9000 }
       );
     });
   });
