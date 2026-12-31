@@ -545,6 +545,9 @@ before are the must-not-hit ones.
 - **A spinner in an `<ng-template>` written outside the control that
   stamps it through `ngTemplateOutlet`** is still read where it is
   written, by neither rule. That half of #693's line stays open.
+  *Closed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  both rules read it in the control whose outlet names its template.*
 - **A control of another kind**: an element with another control's
   literal role, a `mat-button-toggle`, a chip that acts, a
   `mat-expansion-panel-header`, and a role bound or set by a host. That
@@ -597,8 +600,16 @@ before are the must-not-hit ones.
 - **A mix brought in by `@use`**, by a mixin other than `tinted-edge`, or
   by a function; `@use … with (…)`, `@include … using ($x)` and a
   `@function`'s `@return`.
+  *Narrowed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  a variable is followed through `@use` and `@forward`. The rest is as it
+  was.*
 - **A ring carried through a custom property, and what the `--shadow-*`
   tokens hold.** That part of #685's line stays open.
+  *Closed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  a carried mix fails where an edge or a ring reads it, and a ring among the
+  shadow tokens fails where it is declared.*
 - **Order is not read.** A variable overwritten with a token before the
   edge reads it still fails, and a nested declaration is taken to write an
   outer block's variable even where the outer one is declared later. Both
@@ -674,3 +685,10 @@ before are the must-not-hit ones.
 and its listing check asks after a `.rules` file as it does after the other
 kinds. Its self-test runs 161 cases, five more than the table above counts
 ([0335](0335-the-rules-files-carry-no-comments-the-reasons-document-holds-each-reason-and-the-comment-gate-reads-both-files.md)).
+Beside `colors:check`, whose reach is noted at its lines above,
+three of the gates here read more
+([0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md)).
+`icon-labels:check` has a sixteenth rule, a router link on a link or a button,
+and reads a chip written as an attribute; `material:check`'s self-test runs
+its whole check, as `analytics:check`'s does; and `busy:check` asks a button
+that is filled and disabled while busy for a recorded reading of its arc.

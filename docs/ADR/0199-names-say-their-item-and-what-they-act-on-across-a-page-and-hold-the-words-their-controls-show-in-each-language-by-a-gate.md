@@ -799,6 +799,9 @@ them:
   one needs a per-locale case there.
 - **A chip written as an attribute**, `<span mat-chip-option>` or
   `<div mat-basic-chip-row>`, is read by no rule; none is written so today.
+  *Closed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  every rule that reads a chip reads it as the chip it is.*
 - **What the ninth rule cannot see:** a router outlet, a dialog or an
   `NgComponentOutlet` on one page; a component whose selector is an attribute
   or a list; one component stamped twice by a page, read as one; a control in

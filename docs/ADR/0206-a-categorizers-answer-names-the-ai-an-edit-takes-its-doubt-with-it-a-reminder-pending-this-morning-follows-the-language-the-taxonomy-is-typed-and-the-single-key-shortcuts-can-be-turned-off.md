@@ -1053,6 +1053,10 @@ unpressed: read in both runs and judged in neither, it is left to the owner
   evaluators have their cases. Whether a directive named in a call's
   `directives` relabels at run time rests on the typings, since nothing
   creates a calendar in code.
+  *Closed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  the self-test runs the whole check over a small tree for each list. What a
+  directive named in a call does at run time still rests on the typings.*
 - **Of the ten calendar hosts, two were read after a switch**: the filters,
   in their spec, on the emulators and in the browser, and the household goal
   dialog in the browser. The other eight, the recurring dialog whose Save

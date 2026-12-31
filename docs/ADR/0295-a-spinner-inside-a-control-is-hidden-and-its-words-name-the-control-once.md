@@ -231,6 +231,10 @@ change; 375 wide; the arc turning; what a screen reader says.
   read**, nor is one in an `<ng-template>` written outside the control that
   stamps it. Such a spinner needs the binding where it is written, and a
   case in that component's spec.
+  *Narrowed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  one in an `<ng-template>` is read through the control's outlet; one another
+  component stamps is not.*
 - **Only a `<button>`, an `<a>` and a literal `role="button"` count as
   controls.** A role that is bound or set by a host, and a control of
   another kind, are not read by this rule.

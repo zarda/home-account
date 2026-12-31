@@ -910,6 +910,10 @@ lays nothing out inline, and reads the off-screen host's `display` as
   nodes in body, an open overlay, focus, `dir`, the title and the
   theme-color meta are read, put back and named, failing no run; a timer,
   storage and a class on body are still unread.*
+  *Narrowed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  a class on body and a key left in a storage are read, taken out and named; a
+  timer is still unread.*
 - **A scroll left behind is put back, never failed**, and the files that
   leave one are not fixed.
 - **The spec named is the one a change landed in.** A class or a scale that
