@@ -1,15 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ComponentRef,
   EnvironmentInjector,
   NgZone,
   Signal,
   afterNextRender,
   computed,
+  createComponent,
   inject,
   signal
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatListModule } from '@angular/material/list';
 import { MatSelect } from '@angular/material/select';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -38,6 +41,7 @@ import { PwaService } from '../../core/services/pwa.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { RecurringService } from '../../core/services/recurring.service';
 import { type SupportedLocale, TranslationService } from '../../core/services/translation.service';
+import { HeldAnswer, StaleReadsService } from '../../core/services/stale-reads.service';
 import {
   PALETTES,
   catalogTranslator,
@@ -55,6 +59,14 @@ import {
 import { planWindow } from '../../core/utils/household-plans.utils';
 import { Household, HouseholdBudget, HouseholdMember, HouseholdMembership } from '../../models';
 import { HouseholdPageFocus } from './household-focus';
+
+/** The side navigation's kind of list, whose stylesheet colours the words of every list item on the page, an option's too. */
+@Component({
+  selector: 'app-side-list',
+  imports: [MatListModule],
+  template: '<mat-nav-list><a mat-list-item href="#">Household</a></mat-nav-list>',
+})
+class SideListComponent {}
 
 /** The setup state has its own spec; here only its presence, and its first heading, are the question. */
 @Component({
@@ -146,7 +158,7 @@ describe('HouseholdComponent', () => {
    * `canReload` is set false for the native app before that. A double, since
    * the page is built before a case can choose its page reload.
    */
-  let client: { gone: Signal<boolean>; canReload: boolean; reload: jasmine.Spy };
+  let client: { gone: Signal<boolean>; canReload: boolean; reload: jasmine.Spy; offersWayOut: jasmine.Spy };
   let clientGoes: () => void;
   let status: ReturnType<typeof signal<HouseholdStatus>>;
   /** The memberships read is what failed: the service then reads `unavailable` whatever else it heard. */
@@ -290,7 +302,12 @@ describe('HouseholdComponent', () => {
     };
 
     const gone = signal(false);
-    client = { gone: gone.asReadonly(), canReload: true, reload: jasmine.createSpy('reload') };
+    client = {
+      gone: gone.asReadonly(),
+      canReload: true,
+      reload: jasmine.createSpy('reload'),
+      offersWayOut: jasmine.createSpy('offersWayOut')
+    };
     clientGoes = () => {
       gone.set(true);
       fixture.detectChanges();
@@ -508,6 +525,38 @@ describe('HouseholdComponent', () => {
       expect(document.activeElement).toBe(element().querySelector('button.household-retry'));
     });
 
+    it("listens afresh on the shell's Refresh while its notice stands, and moves no focus once the household comes in", async () => {
+      const stale = TestBed.inject(StaleReadsService);
+      service.connect.calls.reset();
+      stale.reopenStopped();
+      expect(service.connect).withContext('connections, with no notice up').not.toHaveBeenCalled();
+      service.disconnect.and.callFake(() => status.set('idle'));
+      status.set('unavailable');
+      render();
+
+      stale.reopenStopped();
+      await settleFocus();
+      expect(service.connect).withContext('connections, with the notice up').toHaveBeenCalledTimes(1);
+      household.set(HOUSEHOLD);
+      status.set('member');
+      await settleFocus();
+
+      expect(overviewTitle()).withContext("the household's first heading").not.toBeNull();
+      expect(document.activeElement).withContext('focus').toBe(document.body);
+    });
+
+    it('opens the reads held stale again on its Retry', () => {
+      const refreshed = spyOn(TestBed.inject(StaleReadsService), 'refresh').and.callThrough();
+      status.set('unavailable');
+      render();
+      service.connect.calls.reset();
+
+      element().querySelector<HTMLButtonElement>('button.household-retry')!.click();
+
+      expect(refreshed).toHaveBeenCalledTimes(1);
+      expect(service.connect).withContext('connections').toHaveBeenCalledTimes(1);
+    });
+
     describe('while a retry is out', () => {
       const pageTitle = (): HTMLElement | null => element().querySelector<HTMLElement>('h1.page-title');
       const retryButton = (): HTMLButtonElement | null => element().querySelector<HTMLButtonElement>('button.household-retry');
@@ -536,6 +585,41 @@ describe('HouseholdComponent', () => {
         status.set('member');
         await settleFocus();
 
+        expect(document.activeElement).withContext('focus, once the household came in').toBe(overviewTitle());
+      });
+
+      it("lands as it does alone with a read held stale opened again by the same press, whichever way the household's went", async () => {
+        const lined: Subject<HeldAnswer<string>>[] = [];
+        const stale = TestBed.inject(StaleReadsService);
+        const refresh = stale.refresh.bind(stale);
+        spyOn(stale, 'refresh').and.callFake(() => TestBed.inject(NgZone).runOutsideAngular(refresh));
+        stale
+          .hold('Household', 'rows kept elsewhere', () => {
+            const listener = new Subject<HeldAnswer<string>>();
+            lined.push(listener);
+            return listener;
+          })
+          .subscribe();
+        lined[0].next({ value: 'kept', fromServer: true });
+        spyOn(console, 'warn');
+        lined[0].error(Object.assign(new Error('stopped'), { code: 'unavailable' }));
+
+        await pressRetry();
+        expect(lined.length).withContext('listeners on the stale read').toBe(2);
+        lined[1].next({ value: 'newer', fromServer: true });
+        await settleFocus();
+        expect(document.activeElement).withContext('focus, once the stale read alone answered').toBe(pageTitle());
+
+        status.set('unavailable');
+        await settleFocus();
+        expect(document.activeElement).withContext('focus, once the retry failed again').toBe(retryButton());
+
+        retryButton()!.click();
+        await settleFocus();
+        expect(document.activeElement).withContext('focus, while the second retry is out').toBe(pageTitle());
+        household.set(HOUSEHOLD);
+        status.set('member');
+        await settleFocus();
         expect(document.activeElement).withContext('focus, once the household came in').toBe(overviewTitle());
       });
 
@@ -606,6 +690,16 @@ describe('HouseholdComponent', () => {
           elsewhere.remove();
         }
       });
+    });
+
+    it('tells the shell the way out is offered here only while its notice stands', () => {
+      showMember(HOUSEHOLD);
+      render();
+      const offered = client.offersWayOut.calls.mostRecent().args[0] as () => boolean;
+      expect(offered()).withContext('the household drawn').toBeFalse();
+
+      status.set('unavailable');
+      expect(offered()).withContext('the notice').toBeTrue();
     });
 
     it('moves to the reload when a retry finds the client gone', async () => {
@@ -1069,6 +1163,88 @@ describe('HouseholdComponent', () => {
         expect(document.activeElement).toBe(button());
       });
 
+      it("hands focus from the switcher to the notice's retry when the read fails while the household chosen in it still loads", async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        choose('Flat 4B');
+        await settleRoute();
+        await settleFocus();
+        const select = switcher()!;
+        expect(status()).withContext('the status, while the household loads').toBe('loading');
+        expect(document.activeElement).withContext('focus before').toBe(select);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(select.isConnected).withContext('the switcher left').toBeFalse();
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+        expect(pageFocus().awaited()).withContext('the switch, still waited for').toBeNull();
+      });
+
+      it("hands focus from the switcher to the notice's retry when the read fails while a household nobody chose there loads", async () => {
+        memberships.set([membership(HOUSEHOLD), membership(FLAT)]);
+        selected.set(HOUSEHOLD.id);
+        status.set('loading');
+        render();
+        const select = switcher()!;
+        select.focus();
+        expect(document.activeElement).withContext('focus before').toBe(select);
+        expect(pageFocus().awaited()).withContext('a swap, armed').toBeNull();
+
+        failMemberships();
+        await settleFocus();
+
+        expect(select.isConnected).withContext('the switcher left').toBeFalse();
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
+      it('leaves focus on the switcher, which stays, when the household that loads is what fails', async () => {
+        memberships.set([membership(HOUSEHOLD), membership(FLAT)]);
+        selected.set(HOUSEHOLD.id);
+        status.set('loading');
+        render();
+        const select = switcher()!;
+        select.focus();
+
+        status.set('unavailable');
+        await settleFocus();
+
+        expect(button()).withContext('the notice').not.toBeNull();
+        expect(document.activeElement).toBe(select);
+      });
+
+      it("hands focus from the switcher to the notice's retry when the read fails under a household that had failed already", async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        status.set('unavailable');
+        render();
+        const select = switcher()!;
+        select.focus();
+        expect(document.activeElement).withContext('focus before').toBe(select);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(select.isConnected).withContext('the switcher left').toBeFalse();
+        expect(document.activeElement).toBe(button());
+      });
+
+      it("hands focus from the notice that a household is not loaded here to the notice's retry when the read then fails", async () => {
+        memberships.set([membership(HOUSEHOLD)]);
+        selected.set(HOUSEHOLD.id);
+        status.set('notLoaded');
+        render();
+        const notice = element().querySelector<HTMLElement>('.household-not-loaded app-empty-state')!;
+        notice.focus();
+        expect(document.activeElement).withContext('focus before').toBe(notice);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
       it("hands focus to the notice's sentence on a device whose client has shut down, where there is no button", async () => {
         client.canReload = false;
         showMember(HOUSEHOLD);
@@ -1425,18 +1601,55 @@ describe('HouseholdComponent', () => {
       }
     }
 
-    it("paints the setup choice in --color-primary-text at AA on the open panel, at rest and active, and in the chosen fill's own words once the setup shows, in the four palettes", async () => {
-      const read: string[] = [];
-      await eachChoicePainted((choice, state, where) => {
-        if (!choice.classList.contains('switcher-setup')) return;
-        read.push(where);
-        expectPainted(
-          choice.querySelector(':scope > .mdc-list-item__primary-text'),
-          state === 'selected' ? '--mat-sys-on-secondary-container' : '--color-primary-text',
-          `${where}: the setup choice`
-        );
+    /**
+     * Draws the side navigation's kind of list beside the page, by hand:
+     * TestBed.createComponent takes the page made before off the document.
+     */
+    function drawSideList(): void {
+      const list = createComponent(SideListComponent, { environmentInjector: TestBed.inject(EnvironmentInjector) });
+      document.body.appendChild(list.location.nativeElement);
+      list.changeDetectorRef.detectChanges();
+      drawn.push(list);
+    }
+
+    const drawn: ComponentRef<SideListComponent>[] = [];
+    afterEach(() => drawn.splice(0).forEach(list => list.destroy()));
+
+    for (const beside of [false, true]) {
+      it(`paints the setup choice in --mat-sys-on-primary-container at 6:1 or better on the open panel, at rest and active, and in the chosen fill's own words at AA once the setup shows, in the four palettes${beside ? ', beside the side navigation too' : ''}`, async () => {
+        if (beside) drawSideList();
+        const read: string[] = [];
+        await eachChoicePainted((choice, state, where) => {
+          if (!choice.classList.contains('switcher-setup')) return;
+          read.push(where);
+          expectPainted(
+            choice.querySelector(':scope > .mdc-list-item__primary-text'),
+            state === 'selected' ? '--mat-sys-on-secondary-container' : '--mat-sys-on-primary-container',
+            `${where}: the setup choice`,
+            state === 'selected' ? 4.5 : 6
+          );
+        });
+        expect(read.length).withContext(`the setup choice read at rest and active in each palette, then chosen: ${read.join('; ')}`).toBe(12);
       });
-      expect(read.length).withContext(`the setup choice read at rest and active in each palette, then chosen: ${read.join('; ')}`).toBe(12);
+    }
+
+    it("keeps the setup choice's words the colour they rest in while it is hovered and focused, beside the side navigation", async () => {
+      drawSideList();
+      showMember(HOUSEHOLD, [membership(HOUSEHOLD)]);
+      await settleRoute();
+      openSwitcher();
+      const choice = document.querySelector<HTMLElement>('.switcher-setup')!;
+      const probe = choice.appendChild(document.createElement('span'));
+      const colour = (token: string): string => {
+        probe.style.color = `var(${token}, transparent)`;
+        return getComputedStyle(probe).color;
+      };
+
+      const resting = getComputedStyle(choice.querySelector(':scope > .mdc-list-item__primary-text')!).color;
+      for (const state of ['hover', 'focus']) {
+        expect(colour(`--mat-list-list-item-${state}-label-text-color`)).withContext(state).toBe(resting);
+      }
+      probe.remove();
     });
 
     it("paints each household choice's name and the owner's role at AA on the open panel, at rest, active and chosen, with a household shown and with the setup shown, in the four palettes", async () => {

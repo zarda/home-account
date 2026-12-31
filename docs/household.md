@@ -270,10 +270,13 @@ the invitee's index to refuse an account that already holds ten
   membership by name, *Owner* beside those the account owns, then *Start or
   join another household*. Arrow keys and typing on the closed switcher open
   its list rather than stepping through the households one by one. The setup
-  choice is painted in `--color-primary-text`, 7.39:1 on the open panel's
-  active layer and 10.14:1 at rest in dark, where `--color-primary` read
-  3.46:1 active; light, where the two tokens share #3F51B5, is unchanged
-  (`17c76c63`). The field is as wide as the column under the header, up to
+  choice is painted in `--mat-sys-on-primary-container`, on the open panel's
+  active layer and at rest 6.36:1 and 8.06:1 in light, 9.21:1 and 12.64:1 in
+  dark. It is the same with the side navigation on the page, whose list
+  brings a stylesheet that colours every list item's words, an option's
+  among them: the choice names its colour in that list's tokens as well
+  ([ADR 0334](ADR/0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md)).
+  The field is as wide as the column under the header, up to
   its own 28rem (448px at text size 1), in en, ja and tc and in both
   views, and its value ends clear of its arrow. The page header's text
   block takes the header row's free width and the switcher asks for all of
@@ -521,7 +524,11 @@ closes the listeners those marks would stand over. That is as far as the
 rule goes: a household or members read that fails before its first answer,
 while the memberships or the own-member read stands marked, draws the
 page's notice and its *Retry* beside the shell's line and its *Refresh*,
-and a mark another service's read raised shows over either notice. Offline
+and a mark another service's read raised shows over either notice. A press
+of either control then opens both, the household's listeners afresh and
+every marked read; only *Retry* moves focus
+([page-states.md](page-states.md#retry-and-refresh-open-the-same-reads)).
+Offline
 the stale line is empty, so *Household changes need a connection.* stands
 alone. The lost-access notice can stand with it; the two say different
 things ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
@@ -587,10 +594,14 @@ utility, and `stylesheet:check` fails a source file that holds the word),
 and each reads `household.unnamedMemberNumbered`, *A member (1)*
 (*a member (2)* mid-sentence; メンバー（1）, 成員（1）), on its chip, its
 buttons, its confirmation and its notice; a removal keeps the number its row
-had when it was pressed. An invite that carries its inviter's name reads
-`household.setup.acceptNamedFrom` and `declineNamedFrom`, *Accept the invite
-to {{name}} from {{inviter}}*, so two invites from households of one name
-are told apart; one with no inviter name keeps the keys above
+had when it was pressed. The numbers are one map,
+`HouseholdService.memberListNumbers`, counted over the members list, and the
+overview's member lines and a goal's contributions read the same one, so
+*A member (1)* is one person on all three. An invite that carries its
+inviter's name reads `household.setup.acceptNamedFrom` and
+`declineNamedFrom`, *Accept the invite to {{name}} from {{inviter}}*, so two
+invites from households of one name are told apart; one with no inviter name
+keeps the keys above
 ([Known gaps](#known-gaps);
 [ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)). The members,
 plans and setup specs read each name through the real catalogs in en, ja and
@@ -631,16 +642,20 @@ does focus on the button as the client goes
 A budget or goal made moves
 focus to its card's heading, one deleted to *Budgets and goals*, and a
 contribution deleted to its goal's heading. A memberships read that fails by
-itself takes the member view or the setup, and the switcher with it, off the
-page for the notice, and focus on a control in any of them goes to the
-notice's button, or on a device whose client has shut down to its sentence
-(`focusNoticeInPlaceOf`,
+itself takes what the page shows, and the switcher with it, off the
+page for the notice: the member view, the setup, a household still loading,
+one that is not loaded on this device or one that had failed already. Focus
+on a control in any of them goes to the
+notice's button, or on a device whose client has shut down to its sentence.
+A reader who has just chosen a household in the switcher, and one who only
+stands on it while a household loads, both land on *Retry*
+(`focusNotice`,
 [ADR 0296](ADR/0296-a-control-that-leaves-by-itself-hands-its-focus-on.md)).
 Focus on the page's heading, which stays, is left, and so is focus outside
-the page or nowhere. A first load moves nothing, one that fails included,
-and nor does a change made on another device, unless it ends in such a
-failed read. *Show more* keeps focus and says how many
-rows are shown and that the new ones are above it; the press that shows the
+the page or nowhere. A first load moves nothing, one that fails included
+unless focus was on a control the notice took away, and nor does a change
+made on another device, unless it ends in such a failed read. *Show more*
+keeps focus and says how many rows are shown and that the new ones are above it; the press that shows the
 last of them moves focus to the first row it revealed.
 
 Every one of these hand-offs goes through the app's one
@@ -1039,8 +1054,9 @@ array-contains`) are served by single-field indexes.
   Invites are never written by a client; either party may read or delete
   one. The quota and budget documents are refused to every client.
 
-**Lookups.** A read may make ten document lookups and a commit twenty. The
-rules' own comments count them:
+**Lookups.** A read may make ten document lookups and a commit twenty.
+[rules-reasons.md](rules-reasons.md#what-each-household-rule-looks-up) counts
+them rule by rule (*What each household rule looks up*); by operation they are:
 
 | Operation | Lookups |
 |---|---|
@@ -1493,8 +1509,8 @@ the first sign.
   member's removal to ask about no one else, and the landing after a lost
   household to leave focus a render hook moved in the same tick. A
   memberships read that fails by itself is held to hand focus to the notice
-  from the member view, the setup and the switcher, and to leave it on the
-  page's heading (*leaves focus on the page heading, which stays, when the
+  from the member view, the setup and the switcher, while a household loads
+  too, and to leave it on the page's heading (*leaves focus on the page heading, which stays, when the
   read fails by itself*). Each of
   the six per-item buttons is held to its name in en, ja and tc, and the
   switcher's open panel paints every choice's name and the owner's role at
@@ -1594,7 +1610,8 @@ the first sign.
 - **The twenty-lookup ceiling is untested.** The emulator does not enforce
   it — commits of 10 and of 40 contribution deletes beside a goal's delete
   were both allowed — so the goal delete's chunk of six is reasoned from the
-  rules' own count, not tested. Only a production delete, by a member who is
+  count in [rules-reasons.md](rules-reasons.md#what-each-household-rule-looks-up),
+  not tested. Only a production delete, by a member who is
   not the owner, of a goal holding more than six of the other members'
   contributions would prove it, and journey 78 makes no goal. The copy
   commit's chunk of five is reasoned the same way.
@@ -1679,7 +1696,8 @@ the first sign.
   second press forms a second household ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **The page's *Retry* can stand beside the shell's *Refresh*:** a
   household or members read that fails before its first answer while the
-  memberships or the own-member read stands marked ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+  memberships or the own-member read stands marked. Either one opens what
+  both would ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **An own member read whose only answer was *nothing cached*, and which
   then fails, is held:** the page waits under the stale line until a
   *Refresh* is answered ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
@@ -1750,9 +1768,9 @@ the first sign.
   sees the copy, and a device the account never opens again never finishes
   it
   ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
-- **Nameless members are numbered on the members list alone, by its
-  order.** The overview's chips, the plans' contribution rows and a shared
-  row's chip read *A member* for each, the number is stored nowhere, and a
+- **Nameless members are numbered by the members list's order, and a shared
+  row's chip carries no number.** That chip, in the overview's list of
+  rows, reads *A member* for each. The number is stored nowhere, and a
   nameless member who leaves renumbers those after them. A removal keeps
   the number its row had when it was pressed, so while its purge runs or
   stands failed that number can match the one a remaining member now reads,

@@ -31,6 +31,7 @@ import {
   HouseholdGoalInput,
   HouseholdPlansService
 } from '../../../core/services/household-plans.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -269,6 +270,7 @@ export class HouseholdPlansComponent {
   private readonly auth = inject(AuthService);
   private readonly dialog = inject(MatDialog);
   private readonly notification = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private readonly translation = inject(TranslationService);
   private readonly analytics = inject(AnalyticsService);
   private readonly focus: FocusContext = {
@@ -318,6 +320,14 @@ export class HouseholdPlansComponent {
 
   /** A list's listener failed before the server answered, so some plans may be missing from it. */
   readonly incomplete = this.plans.incomplete;
+
+  /**
+   * The numbers of the members who gave no name, as the members list gives
+   * them. The template reads them, not the goals' views: a goal still being
+   * counted keeps its last view, which would keep a number the list has
+   * since given to someone else.
+   */
+  readonly listNumbers = this.householdService.memberListNumbers;
 
   private readonly membersByUid = computed(
     () => new Map(this.householdService.members().map(member => [member.uid, member] as const))
@@ -606,7 +616,7 @@ export class HouseholdPlansComponent {
     try {
       await work();
     } catch (error) {
-      this.notification.error(writeFailureMessage(error, key => this.t(key)));
+      this.notification.error(this.failedSave.words(error, writeFailureMessage(error, key => this.t(key))));
     } finally {
       this.pending.set(false);
     }

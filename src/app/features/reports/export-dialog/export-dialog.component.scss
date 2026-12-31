@@ -135,12 +135,6 @@
 .btn-spinner {
   display: inline-block;
   margin-right: 8px;
-
-  ::ng-deep {
-    circle {
-      stroke: currentColor;
-    }
-  }
 }
 
 .export-hint {

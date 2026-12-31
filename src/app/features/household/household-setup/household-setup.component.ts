@@ -25,6 +25,7 @@ import {
 } from '../../../core/services/household.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -85,6 +86,7 @@ interface InviteView {
 export class HouseholdSetupComponent {
   private readonly household = inject(HouseholdService);
   private readonly notification = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private readonly translation = inject(TranslationService);
   private readonly dateFormat = inject(DateFormatService);
   private readonly dialog = inject(MatDialog);
@@ -158,7 +160,7 @@ export class HouseholdSetupComponent {
       this.notification.success(this.translation.t('household.setup.created'));
       this.analytics.trackHouseholdAction({ action: 'create' });
     } catch (error) {
-      this.notification.error(writeFailureMessage(error, key => this.translation.t(key)));
+      this.notification.error(this.failedSave.words(error, writeFailureMessage(error, key => this.translation.t(key))));
     } finally {
       this.creating.set(false);
     }
@@ -218,7 +220,7 @@ export class HouseholdSetupComponent {
     try {
       await work();
     } catch (error) {
-      this.notification.error(writeFailureMessage(error, key => this.translation.t(key)));
+      this.notification.error(this.failedSave.words(error, writeFailureMessage(error, key => this.translation.t(key))));
     } finally {
       this.answering.set(null);
     }

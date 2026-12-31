@@ -16,15 +16,13 @@ import { NoteTranslation } from '../../../core/services/llm-provider.interface';
 import { ReceiptTranslationService } from '../../../core/services/receipt-translation.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { transactionDisplayName } from '../../../core/utils/transaction-display.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 import { DialogHeaderComponent } from '../../../shared/components/dialog-header/dialog-header.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { FocusContext, FocusOptions, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
 import { Transaction, receiptImageSlots } from '../../../models';
 import { dialogSize } from '../../../core/config/dialog.config';
-
-/** One hint id per viewer, so a description never resolves to another dialog's hint. */
-let hintSeq = 0;
 
 export interface ReceiptViewerDialogData {
   transaction: Transaction;
@@ -148,7 +146,7 @@ export class ReceiptViewerDialogComponent {
   }
 
   /** What the held Translate and Retry buttons point their description at. */
-  readonly hintId = `receipt-translation-hint-${++hintSeq}`;
+  readonly hintId = uniqueElementId('receipt-translation-hint');
 
   /**
    * Bumped by every request that starts and by every move between images, so

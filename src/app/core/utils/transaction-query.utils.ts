@@ -76,6 +76,19 @@ export function onlyDatesSet(filters: TransactionFilters): boolean {
   return set.length > 0 && set.every(key => key === 'startDate' || key === 'endDate');
 }
 
+/**
+ * Whether `filters` sets anything only the client applies (`applyClientTransactionFilters`): an
+ * amount, a tag or a search. A zero amount is set; an empty search or tag list is not.
+ */
+export function hasClientOnlyFilter(filters: TransactionFilters): boolean {
+  return (
+    typeof filters.minAmount === 'number' ||
+    typeof filters.maxAmount === 'number' ||
+    !!filters.searchQuery ||
+    !!filters.tags?.length
+  );
+}
+
 type WhereClause = NonNullable<QueryOptions['where']>[number];
 
 /**

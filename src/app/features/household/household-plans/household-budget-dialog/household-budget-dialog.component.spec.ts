@@ -14,10 +14,12 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { HouseholdError } from '../../../../core/services/household.service';
 import { HouseholdBudgetInput } from '../../../../core/services/household-plans.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../../core/utils/firebase-error.utils';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { ThemeService } from '../../../../core/services/theme.service';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   AUDIT_SCHEMES,
   GLYPH_PROBE_COLOURS,
@@ -559,6 +561,15 @@ describe('HouseholdBudgetDialogComponent', () => {
       expect(component.saving()).toBeFalse();
     });
 
+    it('says to reload when the failure the service worded was a shut-down client (#675)', async () => {
+      save.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+
+      await component.submit();
+
+      expect(notification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(dialogRef.close).not.toHaveBeenCalled();
+    });
+
     it('says something went wrong for a failure the service did not word', async () => {
       save.and.rejectWith(new Error('boom'));
 
@@ -788,6 +799,24 @@ describe('HouseholdBudgetDialogComponent', () => {
       dialog.close();
     }
   }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it("draws Create's arc on the disabled fill at the contrast recorded for it", async () => {
+    const dialog = await openPlanDialog(HouseholdBudgetDialogComponent, { currency: 'USD', save }, {});
+    try {
+      dialog.ref.componentInstance.saving.set(true);
+      TestBed.tick();
+
+      expectBusyArcRecorded(
+        TestBed.inject(ThemeService),
+        dialog.container.querySelector('.plan-dialog-save') as HTMLButtonElement,
+        () => TestBed.tick(),
+        'the Create button',
+        { light: 4.82, dark: 8.17 }
+      );
+    } finally {
+      dialog.close();
+    }
+  });
 
   it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
     await readDialogActions(HouseholdBudgetDialogComponent, { data: { currency: 'USD', save } }, container => {

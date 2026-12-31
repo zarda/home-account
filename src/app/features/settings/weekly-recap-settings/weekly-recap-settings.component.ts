@@ -3,6 +3,7 @@ import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/sl
 import { Capacitor } from '@capacitor/core';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ReminderService } from '../../../core/services/reminder.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -40,6 +41,7 @@ export class WeeklyRecapSettingsComponent {
   private recap = inject(WeeklyRecapService);
   private reminders = inject(ReminderService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private translation = inject(TranslationService);
 
   readonly enabled = this.recap.enabled;
@@ -61,10 +63,11 @@ export class WeeklyRecapSettingsComponent {
     try {
       await this.authService.updateUserPreferences({ enableWeeklyRecap: enabled });
       return true;
-    } catch {
-      this.notifications.error(
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(
+        error,
         saveFailedNotice('settings.weeklyRecapEnable', (key, params) => this.translation.t(key, params))
-      );
+      ));
       this.revert(event);
       return false;
     }

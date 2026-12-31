@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EnvironmentInjector, createComponent, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { StaleLineComponent } from './stale-line.component';
@@ -24,6 +24,15 @@ import {
   withScheme,
 } from '../../../core/services/testing';
 import { consoleLines, quietConsole } from '../../../core/services/testing/console-quiet';
+
+@Component({ standalone: true, template: 'failed', changeDetection: ChangeDetectionStrategy.OnPush })
+class FailedStateComponent {
+  shown: () => boolean = () => false;
+
+  constructor() {
+    inject(ClientGoneService).offersWayOut(() => this.shown());
+  }
+}
 
 describe('StaleLineComponent', () => {
   const WORDS: Record<SupportedLocale, { stale: string; still: string; refresh: string; reload: string; reopen: string }> = {
@@ -57,11 +66,12 @@ describe('StaleLineComponent', () => {
   let stale: ReturnType<typeof signal<boolean>>;
   let refreshing: ReturnType<typeof signal<boolean>>;
   let refreshFailed: ReturnType<typeof signal<boolean>>;
-  let refresh: jasmine.Spy;
+  let reopenStopped: jasmine.Spy;
   let reload: jasmine.Spy;
   let frame: HTMLElement | undefined;
   let heading: HTMLElement | undefined;
   let elsewhere: HTMLElement | undefined;
+  let failedState: HTMLElement | undefined;
 
   const host = (): HTMLElement => fixture.nativeElement;
   const box = (): HTMLElement => host().querySelector('.stale-line-box') as HTMLElement;
@@ -88,14 +98,14 @@ describe('StaleLineComponent', () => {
     stale = signal(false);
     refreshing = signal(false);
     refreshFailed = signal(false);
-    refresh = jasmine.createSpy('refresh');
+    reopenStopped = jasmine.createSpy('reopenStopped');
     reload = jasmine.createSpy('reload');
     TestBed.configureTestingModule({
       imports: [StaleLineComponent],
       providers: [
         provideNoMotion(),
         { provide: PwaService, useValue: { isOnline } },
-        ...(real ? [] : [{ provide: StaleReadsService, useValue: { stale, refreshing, refreshFailed, refresh } }]),
+        ...(real ? [] : [{ provide: StaleReadsService, useValue: { stale, refreshing, refreshFailed, reopenStopped } }]),
         { provide: TranslationService, useValue: catalogTranslationStub(locale) },
         { provide: PAGE_RELOAD, useValue: device ? null : reload },
       ],
@@ -130,6 +140,17 @@ describe('StaleLineComponent', () => {
     render();
   }
 
+  /** A failed state on the page that carries the way out of a shutdown while `shown` answers true. */
+  function standFailedState(shown: () => boolean): void {
+    failedState = document.createElement('div');
+    document.body.appendChild(failedState);
+    createComponent(FailedStateComponent, {
+      environmentInjector: TestBed.inject(EnvironmentInjector),
+      hostElement: failedState,
+    }).instance.shown = shown;
+    TestBed.tick();
+  }
+
   /** A page heading under the line, as `app-page-header` draws it unless `focusable` is false, and a control of the page's own. */
   function standPage(focusable = true): void {
     heading = document.createElement('h1');
@@ -149,7 +170,8 @@ describe('StaleLineComponent', () => {
     frame?.remove();
     heading?.remove();
     elsewhere?.remove();
-    frame = heading = elsewhere = undefined;
+    failedState?.remove();
+    frame = heading = elsewhere = failedState = undefined;
   });
 
   it('keeps an empty status region and no button in the page while nothing is marked, taking no room', () => {
@@ -262,13 +284,13 @@ describe('StaleLineComponent', () => {
     expect(button()!.type).toBe('button');
   });
 
-  it('asks the held reads to open again on a press of Refresh', () => {
+  it('asks for every stopped read again on a press of Refresh, the failed ones with the marked', () => {
     create();
     mark();
 
     button()!.click();
 
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(reopenStopped).toHaveBeenCalledTimes(1);
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -292,7 +314,7 @@ describe('StaleLineComponent', () => {
     expect(words()).withContext('busy wins over a failure of the refresh before').toBe(WORDS.en.stale);
 
     pressed.click();
-    expect(refresh).not.toHaveBeenCalled();
+    expect(reopenStopped).not.toHaveBeenCalled();
 
     refreshing.set(false);
     render();
@@ -301,7 +323,7 @@ describe('StaleLineComponent', () => {
     expect(pressed.getAttribute('aria-disabled')).toBeNull();
     expect(words()).toBe(WORDS.en.still);
     pressed.click();
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(reopenStopped).toHaveBeenCalledTimes(1);
   });
 
   it('shows a refresh is out by a spinner where the button\'s icon stands, the button no wider or taller and named the same', () => {
@@ -432,6 +454,66 @@ describe('StaleLineComponent', () => {
     expect(button()).toBeNull();
   });
 
+  for (const device of [false, true]) {
+    const where = device ? 'on a device' : 'on the web';
+
+    it(`speaks for a client that has shut down with no read marked, ${where}`, () => {
+      create('en', { device });
+
+      clientGoes();
+
+      expect(host().classList).toContain('stale-line-shown');
+      expect(words()).toBe(device ? `${WORDS.en.stale}${WORDS.en.reopen}` : WORDS.en.stale);
+      expect(label()).toBe(device ? undefined : WORDS.en.reload);
+      if (!device) {
+        button()!.click();
+        expect(reload).toHaveBeenCalledOnceWith();
+        expect(reopenStopped).not.toHaveBeenCalled();
+      }
+    });
+
+    it(`stays out of a page whose failed state already holds the way out of a shutdown, a read marked or not, and speaks once that state has gone, ${where}`, () => {
+      create('en', { device });
+      const failed = signal(true);
+      standFailedState(failed);
+
+      clientGoes();
+      expect(words()).withContext('gone').toBe('');
+      expect(button()).withContext('gone').toBeNull();
+
+      mark();
+      expect(words()).withContext('gone, with a read marked').toBe('');
+
+      failed.set(false);
+      TestBed.tick();
+      render();
+      expect(host().classList).withContext('the failed state gone').toContain('stale-line-shown');
+    });
+  }
+
+  it('still speaks for a marked read beside a failed state while the client runs, whose Retry opens the marked read too', () => {
+    create();
+    standFailedState(() => true);
+
+    mark();
+
+    expect(words()).toBe(WORDS.en.stale);
+    expect(label()).toBe(WORDS.en.refresh);
+  });
+
+  it('is empty offline on a client that has shut down, and speaks once online', () => {
+    create();
+    clientGoes();
+
+    isOnline.set(false);
+    render();
+    expect(words()).toBe('');
+
+    isOnline.set(true);
+    render();
+    expect(words()).toBe(WORDS.en.stale);
+  });
+
   it('reloads the page from the same button once the client has shut down, a refresh out or not', () => {
     create();
     mark();
@@ -446,7 +528,7 @@ describe('StaleLineComponent', () => {
     pressed.click();
 
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(refresh).not.toHaveBeenCalled();
+    expect(reopenStopped).not.toHaveBeenCalled();
   });
 
   it('says the refresh failed and to open the app again on a device whose client has shut down', () => {

@@ -455,6 +455,7 @@ describe('SnapshotTimelineComponent, through its own template', () => {
       for (const theme of THEMES) {
         withTheme(theme, () => {
           const strip = find('.stale-strip');
+          settleAnimations(document);
           expect(channels(getComputedStyle(strip).backgroundColor).alpha)
             .withContext(`${theme} stale tint is opaque`)
             .toBe(1);

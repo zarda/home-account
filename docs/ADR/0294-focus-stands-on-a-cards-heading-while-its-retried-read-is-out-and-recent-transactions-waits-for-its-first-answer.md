@@ -388,6 +388,10 @@ that answers as it is subscribed to, which `failed-reads.spec.ts` holds.
   out of view is scrolled into view. A card's stands right above its failed
   state, so the move is small where the card fits the screen. No card was
   read on a screen shorter than itself.
+  *Narrowed by
+  [0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md):
+  three cards are read in a scroll port shorter than each, the heading and the
+  landing in view. The port is the spec's own.*
 - **The landing after the period's read still scrolls.** While the read is
   out the page stays where it was read. When it lands, focus goes to the
   period selector's chosen button, at the top of the page, and the page

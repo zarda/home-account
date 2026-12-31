@@ -32,6 +32,12 @@
  * while its save is out, swept by axe in both schemes; the dashboard's
  * Upcoming Bills and weekly recap before the recurring rules have answered;
  * and the end of the quick filters' row on a phone.
+ *
+ * A fourth describe opens Reports' Insights tab over an account old enough
+ * for a detector to answer, with a provider set up, so the insight cards and
+ * the written narrative the walkthrough's young account never draws meet a
+ * page's outline and axe. The months it seeds are its own account's and move
+ * no count read above.
  */
 import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -61,9 +67,10 @@ import {
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
 import { BehaviorSubject, Subject, switchMap, take } from 'rxjs';
 import { routes } from './app.routes';
-import { addDays, startOfMonth } from './core/utils/transaction-date.utils';
+import { addDays, addMonths, startOfMonth } from './core/utils/transaction-date.utils';
 import { currentScreenView } from './core/services/analytics-screen-view';
 import { pageFields } from './core/config/analytics.config';
+import { AIStrategyService } from './core/services/ai-strategy.service';
 import { AuthService } from './core/services/auth.service';
 import { CurrencyService } from './core/services/currency.service';
 import { HouseholdService } from './core/services/household.service';
@@ -115,6 +122,8 @@ import {
   waitOnPage,
   withTheme,
   provideNoMotion,
+  provideProviderStandIn,
+  storeStandInKey,
   type EmulatorPage
 } from './core/services/testing';
 import { BUDGET_TABS } from './features/budgets/budgets.component';
@@ -1674,7 +1683,7 @@ describe('App routes (emulator smoke test)', () => {
                 choice.classList.contains('mdc-list-item--selected') && !choice.classList.contains('mat-mdc-option-active');
               const where = `the /household switcher's ${name?.textContent?.trim() ?? 'setup'} choice in the ${scheme} scheme, axe leaving its words undecided on the panel's layers`;
               if (choice.classList.contains('switcher-setup')) {
-                expectPainted(words, chosenFill ? '--mat-sys-on-secondary-container' : '--color-primary-text', where);
+                expectPainted(words, chosenFill ? '--mat-sys-on-secondary-container' : '--mat-sys-on-primary-container', where);
                 continue;
               }
               expectPainted(name ?? null, chosenFill ? '--mat-sys-on-secondary-container' : '--mat-sys-on-surface', `${where}: its name`);
@@ -2007,5 +2016,87 @@ describe('a dialog at work, a card before its first answer and a phone\'s row of
       expect(Math.abs(past)).withContext("the row's inside past Custom and the row's own end padding, px").toBeLessThanOrEqual(1);
     },
     CASE_TIMEOUT
+  );
+});
+
+describe("Reports' Insights over months of rows, with a provider set up (emulator smoke test)", () => {
+  keepTheThemeWhereFound();
+  keepRatesCached();
+
+  let casePage: EmulatorPage | undefined;
+  let harness: RouterTestingHarness | undefined;
+
+  const waitFor = (label: string, predicate: () => boolean): Promise<void> =>
+    waitOnPage(label, predicate, () => harness?.detectChanges());
+
+  afterEach(async () => {
+    const page = casePage;
+    const routed = harness;
+    casePage = undefined;
+    harness = undefined;
+    await leaveEmulatorPage(page, routed);
+    for (const key of Object.keys(sessionStorage).filter(name => name.startsWith('insights-narrative'))) {
+      sessionStorage.removeItem(key);
+    }
+  }, 20000);
+
+  it(
+    "holds the narrative's and every insight card's title at h2 under the page's h1, the narrative's own headings under its title, and passes axe in both schemes",
+    async () => {
+      const { providers, standIn } = provideProviderStandIn({
+        patternNarrative: '# A steady rhythm\n\nOne payment came every month.'
+      });
+      const page = await bringEmulatorPageOnline('app-insights', providers, { ragInsightsLevel: 'light' });
+      casePage = page;
+      await storeStandInKey(page.firestore, page.uid);
+      const thisMonth = startOfMonth(new Date());
+      for (const back of [4, 3, 2, 1]) {
+        const day = Timestamp.fromDate(addDays(addMonths(thisMonth, -back), 9));
+        await addDoc(collection(page.firestore, `users/${page.uid}/transactions`), {
+          userId: page.uid,
+          type: 'expense',
+          categoryId: 'food',
+          amount: 15,
+          currency: 'USD',
+          amountInBaseCurrency: 15,
+          exchangeRate: 1,
+          description: 'Tea subscription',
+          date: day,
+          createdAt: day,
+          updatedAt: day,
+          isRecurring: false
+        });
+      }
+      expect(await TestBed.inject(AIStrategyService).cloudProvidersReady())
+        .withContext('the bring-up, which an initializer in app.config.ts starts in the app')
+        .toBeTrue();
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/reports');
+      const reports = harness.routeNativeElement!;
+      const tabs = (): HTMLElement[] => Array.from(reports.querySelectorAll<HTMLElement>('.mdc-tab'));
+      await waitFor("the reports' tabs", () => tabs().length === REPORT_TABS.length);
+      tabs()[REPORT_TABS.indexOf('insights')].click();
+      await waitFor('the insight cards', () => !!reports.querySelector('app-insight-card'));
+      await waitFor('the written narrative', () => !!reports.querySelector('.narrative-body') && !reports.querySelector('app-loading-spinner'));
+
+      const cards = Array.from(reports.querySelectorAll('app-insight-card h2'), title => title.textContent?.trim());
+      expect(cards).withContext("the insight cards' titles, the keys here as no catalog is served").toContain('insights.recurringPortfolioTitle');
+      expect(headingOutline(reports).slice(0, 3 + cards.length))
+        .withContext("/reports insights: the page's h1, the narrative's title and the heading its text opened with, then the cards")
+        .toEqual(['h1 reports.title', 'h2 insights.narrativeTitle', 'h3 A steady rhythm', ...cards.map(title => `h2 ${title}`)]);
+      await expectPageHeadingsInOrder(reports, '/reports insights, cards and narrative drawn');
+      for (const scheme of AUDIT_SCHEMES) {
+        await withScheme(TestBed.inject(ThemeService), scheme, async () => {
+          await new Promise(resolve => setTimeout(resolve));
+          harness!.detectChanges();
+          expect(unexpectedViolations(await runAxe(reports), '/reports'))
+            .withContext(`axe-core (wcag2a, wcag2aa) violations on /reports insights, cards and narrative drawn, in the ${scheme} scheme`)
+            .toEqual([]);
+        });
+      }
+      expect(standIn.sentFor('patternNarrative').length).withContext('the narrative asked for, once').toBe(1);
+      expect(standIn.unanswered).withContext('prompts the case staged no answer for').toEqual([]);
+    },
+    60000
   );
 });

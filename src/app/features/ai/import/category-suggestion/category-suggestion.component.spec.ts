@@ -633,6 +633,23 @@ describe('CategorySuggestionComponent, the chip through its own template', () =>
     }
   }
 
+  it('describes the category button of each row on the page by the sentence of its own row', () => {
+    const sentenceId = (): string => {
+      const id = chip().getAttribute('aria-describedby');
+      expect(id).withContext('the id the button is described by').toBeTruthy();
+      expect((fixture.nativeElement as HTMLElement).querySelector(`.cdk-visually-hidden[id="${id}"]`)).withContext("its own row's sentence").not.toBeNull();
+      return id!;
+    };
+
+    const one = sentenceId();
+    fixture = TestBed.createComponent(CategorySuggestionComponent);
+    fixture.componentRef.setInput('categories', mockCategories);
+    fixture.componentRef.setInput('suggestedCategoryId', 'transport');
+    fixture.detectChanges();
+
+    expect(sentenceId()).not.toBe(one);
+  });
+
   it('renders the suggested category', () => {
     expect(name()).toBe('Food & Dining');
     expect(icon().textContent?.trim()).toBe('restaurant');

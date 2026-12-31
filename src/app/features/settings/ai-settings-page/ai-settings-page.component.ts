@@ -34,6 +34,7 @@ import {
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LLM_PROVIDERS } from '../../../core/config/llm-providers';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { QueueSyncNoticeService } from '../../../core/services/queue-sync-notice.service';
 import { CategoryMemoryService } from '../../../core/services/category-memory.service';
@@ -44,6 +45,7 @@ import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
 import { landOnSection } from '../../../shared/utils/land-on-section';
 import { NewestPick } from '../../../core/utils/newest-pick.utils';
 import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 /** The sections a `?section=` link can land on, which the data hub's rows name. */
 export const AI_SECTIONS = ['category-memory', 'tag-memory', 'api-keys'] as const;
@@ -63,9 +65,6 @@ const PROVIDER_PREFERENCE_LABELS: Record<keyof LLMProviderPreferences, string> =
   search: 'settings.searchProvider',
   translation: 'settings.translationProvider',
 };
-
-/** Counts the pages built, so the ids a held queue button names are one page's alone. */
-let queueCardSeq = 0;
 
 /**
  * The AI settings page. Where a card's avatar tile is its `mat-icon` itself,
@@ -95,6 +94,7 @@ let queueCardSeq = 0;
 })
 export class AiSettingsPageComponent implements OnInit {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private strategyService = inject(AIStrategyService);
   private pwaService = inject(PwaService);
   private offlineQueue = inject(OfflineQueueService);
@@ -352,8 +352,8 @@ export class AiSettingsPageComponent implements OnInit {
     try {
       await this.categoryMemory.clear();
       this.notifications.success(this.translationService.t('aiPage.categoryMemoryCleared'));
-    } catch {
-      this.notifications.error(this.translationService.t('aiPage.categoryMemoryClearFailed'));
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.categoryMemoryClearFailed')));
     } finally {
       this.clearingCategoryMemory.set(false);
     }
@@ -365,8 +365,8 @@ export class AiSettingsPageComponent implements OnInit {
     try {
       await this.tagMemory.clear();
       this.notifications.success(this.translationService.t('aiPage.tagMemoryCleared'));
-    } catch {
-      this.notifications.error(this.translationService.t('aiPage.tagMemoryClearFailed'));
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.tagMemoryClearFailed')));
     } finally {
       this.clearingTagMemory.set(false);
     }
@@ -529,7 +529,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] API key not saved:', error);
       if ((this.authService.currentUser()?.id ?? null) !== account) return;
-      this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.keySaveFailed')));
       const field = this.keyFields()[provider];
       if (!value && !field()) field.set(this.providerKeys.keys()?.[provider] ?? '');
       return;
@@ -670,7 +670,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] OpenRouter sign-in not started:', error);
       this.isConnectingOpenrouter.set(false);
-      this.notifications.error(this.translationService.t('aiPage.openrouterConnectFailed'));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.openrouterConnectFailed')));
     }
   }
 
@@ -691,7 +691,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] OpenRouter not connected:', error instanceof Error ? error.message : 'unknown');
       this.openrouterAwaitingCode.set(false);
-      this.notifications.error(this.translationService.t('aiPage.openrouterConnectFailed'));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.openrouterConnectFailed')));
     } finally {
       this.isConnectingOpenrouter.set(false);
     }
@@ -712,7 +712,7 @@ export class AiSettingsPageComponent implements OnInit {
     } catch (error) {
       console.error('[AI Settings] OpenRouter not disconnected:', error);
       this.openrouterApiKey.set(held);
-      this.notifications.error(this.translationService.t('aiPage.keySaveFailed'));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('aiPage.keySaveFailed')));
     } finally {
       this.isConnectingOpenrouter.set(false);
     }
@@ -790,8 +790,8 @@ export class AiSettingsPageComponent implements OnInit {
     try {
       await this.authService.updatePreferenceFields('llmProviderPreferences', { [key]: { set: provider } });
       return true;
-    } catch {
-      this.reportSaveFailure(PROVIDER_PREFERENCE_LABELS[key]);
+    } catch (error) {
+      this.reportSaveFailure(error, PROVIDER_PREFERENCE_LABELS[key]);
       return false;
     }
   }
@@ -801,16 +801,17 @@ export class AiSettingsPageComponent implements OnInit {
     try {
       await this.authService.updateUserPreferences(pref);
       return true;
-    } catch {
-      this.reportSaveFailure(labelKey);
+    } catch (error) {
+      this.reportSaveFailure(error, labelKey);
       return false;
     }
   }
 
-  private reportSaveFailure(labelKey: string): void {
-    this.notifications.error(
+  private reportSaveFailure(error: unknown, labelKey: string): void {
+    this.notifications.error(this.failedSave.words(
+      error,
       saveFailedNotice(labelKey, (key, params) => this.translationService.t(key, params))
-    );
+    ));
   }
 
   /**
@@ -819,14 +820,14 @@ export class AiSettingsPageComponent implements OnInit {
    * lines, and the page's offline line. Each is on its element only while
    * that element is drawn.
    */
-  protected readonly queueLineIds = ((seq: number) => ({
-    count: `ai-queue-count-${seq}`,
-    label: `ai-queue-label-${seq}`,
-    reading: `ai-queue-reading-${seq}`,
-    failed: `ai-queue-failed-${seq}`,
-    closed: `ai-queue-closed-${seq}`,
-    offline: `ai-queue-offline-${seq}`,
-  }))(++queueCardSeq);
+  protected readonly queueLineIds = {
+    count: uniqueElementId('ai-queue-count'),
+    label: uniqueElementId('ai-queue-label'),
+    reading: uniqueElementId('ai-queue-reading'),
+    failed: uniqueElementId('ai-queue-failed'),
+    closed: uniqueElementId('ai-queue-closed'),
+    offline: uniqueElementId('ai-queue-offline'),
+  };
 
   /** The ids of the queue card's lines that are drawn now, in the order drawn. */
   private readonly queueLinesDrawn = computed<string[]>(() => [

@@ -22,6 +22,7 @@ import { LocaleFormatService } from '../../../../core/services/locale-format.ser
 import { DateFormatService } from '../../../../core/services/date-format.service';
 import { ImportCompletion, ImportError, ImportHistory } from '../../../../models';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../../core/utils/firebase-error.utils';
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import {
@@ -343,6 +344,17 @@ describe('ImportHistoryComponent', () => {
 
       expect(notifications.error).toHaveBeenCalledWith('import.deleteHistoryFailed');
     }));
+
+    it('says to reload when a shut-down client refuses the delete (#675)', fakeAsync(() => {
+      mockDialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+      mockImportHistoryService.deleteImportHistory.and.rejectWith(new ClientShutDownError());
+
+      component.deleteHistory(mockHistory[0]);
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+    }));
   });
 
   describe('clearHistory', () => {
@@ -377,6 +389,17 @@ describe('ImportHistoryComponent', () => {
       tick();
 
       expect(notifications.error).toHaveBeenCalledWith('import.clearHistoryFailed');
+    }));
+
+    it('says to reload when a shut-down client refuses the clearing (#675)', fakeAsync(() => {
+      mockDialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+      mockImportHistoryService.clearImportHistory.and.rejectWith(new ClientShutDownError());
+
+      component.clearHistory();
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
     }));
   });
 

@@ -577,18 +577,20 @@ failed state ([page-states.md](page-states.md#a-client-that-shut-down),
 The flag itself is kept by `ClientGoneService`, which a failed state reads
 to offer *Reload page* in place of *Retry*.
 
-**Two one-shot reads refuse there too: `getPage` and `countDocuments`.**
-The transaction list reads its pages with the first and its totals count
-with the second, so on a gone client `/transactions` shows its failed row
-and the totals reach *unavailable*, where a read the SDK never answered
-would have left both waiting. Each rejects with the listeners'
-`failed-precondition` before it asks the SDK. Neither ever **sets** the
-flag: a `failed-precondition` the SDK answers a query with can mean a
-missing index, which no reload mends
+**Every one-shot read refuses there too, and so does every write.** Each
+rejects with `ClientShutDownError`, which carries the listeners'
+`failed-precondition`, before it asks the SDK, where a call the SDK never
+answered would have left its caller waiting. So on a gone client
+`/transactions` shows its failed row and the totals reach *unavailable*.
+`AuthService`, which reads and writes the profile without `FirestoreService`,
+refuses the same way. None of them ever **sets** the flag: a
+`failed-precondition` the SDK answers a query with can mean a missing index,
+which no reload mends
 ([ADR 0251](ADR/0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md)).
-The one-shot reads in the registry above, `getCollection`,
-`getCollectionFromServer` and `getDocument` among them, are not guarded
-that way, and neither is any write.
+For the same reason a caller that reads that code as a missing index, the
+household ledger's total for one, asks `isClientShutDown` first. What the
+reader is told of each refusal is in
+[page-states.md](page-states.md#a-client-that-shut-down).
 
 **A live read that fails after it answered is held, not ended.** The
 services wrap their listeners in `StaleReadsService.hold`: a late failure

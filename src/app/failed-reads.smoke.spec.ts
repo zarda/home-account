@@ -76,6 +76,7 @@ import {
   MockAuthService,
   createMockUser,
   consoleLines,
+  expectEveryHeldLineRead,
   keepTheThemeWhereFound,
   pressAndReadTheHold,
   provideNoMotion,
@@ -112,6 +113,8 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   let harness: RouterTestingHarness | undefined;
   /** A read the case opened through the service itself, closed after it. */
   let ownRead: Subscription | undefined;
+  /** The case's `holdLines` spies, whose lines the afterEach expects read. */
+  const heldSpies: jasmine.Spy[] = [];
   /** The case's double of the page reload, which a press of Reload page must reach. */
   let reload: jasmine.Spy;
 
@@ -302,10 +305,16 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
   /**
    * The page on a client that has shut down: Retry is written nowhere on it,
-   * and a press of `button`, a Reload page, reaches the reload double once.
+   * the shell's stale line leaves the reload to the failed state, and a
+   * press of `button`, a Reload page, reaches the reload double once. The
+   * line follows what an application render has drawn, which the harness's
+   * own change detection does not run.
    */
   function expectReloadAlone(page: HTMLElement, button: HTMLButtonElement | null, name: string): void {
+    TestBed.tick();
+    harness?.detectChanges();
     expect(page.textContent).withContext(`${name}: a Retry anywhere on the page`).not.toContain('common.retry');
+    expect(staleLine(page).shown).withContext(`${name}: the stale line beside a failed state that reloads`).toBeFalse();
     expect(reload).withContext(`${name}: reloads before the press`).not.toHaveBeenCalled();
     button?.click();
     expect(reload).withContext(`${name}: reloads once Reload page is pressed`).toHaveBeenCalledTimes(1);
@@ -325,8 +334,8 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
      * says how many: with `unavailable` unless the case names another code.
      */
     failOpen: (code?: string) => number;
-    /** Opens the SDK's own listener under every named read that `wait` left silent, and says how many. */
-    answerWaiting: () => number;
+    /** Opens the SDK's own listener under every named read that `wait` left silent, or those of `path` alone, and says how many. */
+    answerWaiting: (path?: string) => number;
   }
 
   /**
@@ -342,7 +351,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     const reads = TestBed.inject(FirestoreService);
     const zone = TestBed.inject(NgZone);
     const open = new Set<(code?: string) => void>();
-    const waiting = new Set<() => void>();
+    const waiting = new Map<() => void, string>();
     const tap: Tap = {
       mode,
       sdkOpens: 0,
@@ -351,9 +360,9 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         for (const fail of failing) fail(code);
         return failing.length;
       },
-      answerWaiting: () => {
-        const answering = [...waiting];
-        for (const listen of answering) listen();
+      answerWaiting: (path?: string) => {
+        const answering = [...waiting].filter(([, of]) => path === undefined || of === path);
+        for (const [listen] of answering) listen();
         return answering.length;
       }
     };
@@ -383,7 +392,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
           }
           open.add(fail);
           if (tap.mode === 'sdk') listen();
-          else waiting.add(listen);
+          else waiting.set(listen, path);
           return () => {
             open.delete(fail);
             waiting.delete(listen);
@@ -455,6 +464,13 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     localStorage.removeItem(RATES_CACHE_KEY);
   });
 
+  /** Holds back the lines `quietConsole` would, for the case to read; the afterEach fails a case that left one unread. */
+  function holdLines(method: 'warn' | 'error', prefixes: readonly string[]): jasmine.Spy {
+    const spy = quietConsole(method, prefixes);
+    heldSpies.push(spy);
+    return spy;
+  }
+
   afterEach(async () => {
     const app = caseApp;
     const page = harness;
@@ -471,6 +487,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     } finally {
       if (app) await deleteApp(app).catch(() => undefined);
       await new Promise(resolve => setTimeout(resolve));
+      for (const spy of heldSpies.splice(0)) expectEveryHeldLineRead(spy);
     }
   }, 20000);
 
@@ -538,6 +555,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { firestore, uid } = await bringOnline('dashboard');
       await seed(firestore, uid);
+      const error = holdLines('error', ['[InsightSnapshot]']);
       const reads = TestBed.inject(FirestoreService);
       const loaded = await firstLoad(uid, 'transactions');
       expect([...loaded.names].sort())
@@ -573,6 +591,10 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(page.querySelector('app-ai-summary')).withContext('the insights card').toBeNull();
       expect(reads.clientGone()).withContext('clientGone').toBeTrue();
       expectReloadAlone(page, button, '/dashboard');
+      await waitFor("the closed months' backfill, refused by the client", () => consoleLines(error, '[InsightSnapshot] Generation failed').length > 0);
+      expect(consoleLines(error, '[InsightSnapshot] Generation failed').length)
+        .withContext("errors of the closed months' backfill")
+        .toBe(1);
     },
     CASE_TIMEOUT
   );
@@ -582,6 +604,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { firestore, uid } = await bringOnline('transactions');
       await seed(firestore, uid);
+      const error = holdLines('error', ['[TransactionWindow]']);
       const reads = TestBed.inject(FirestoreService);
       const loaded = await firstLoad(uid, 'transactions');
       expect(loaded.answers).withContext('answers of the first load').toBeGreaterThan(0);
@@ -600,6 +623,9 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(wordsOf(button)).withContext("the failed row's button").toBe('common.reloadPage');
       expect(page.textContent).withContext('a seeded row, which never loaded on this page').not.toContain('Failed read expense');
       expectReloadAlone(page, button, '/transactions');
+      expect(consoleLines(error, '[TransactionWindow] Initial page failed').length)
+        .withContext("errors of the list's first page")
+        .toBe(1);
     },
     CASE_TIMEOUT
   );
@@ -609,7 +635,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { firestore, uid } = await bringOnline('stale');
       await seed(firestore, uid);
-      const warn = quietConsole('warn', ['[Budgets]']);
+      const warn = holdLines('warn', ['[Budgets]']);
       const budgets = tapReads(path => path === `users/${uid}/budgets`, 'sdk');
 
       const page = await open('/budgets', 'app-budgets app-budget-overview');
@@ -663,12 +689,48 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     CASE_TIMEOUT
   );
 
+  for (const control of ['common.retry', 'common.refresh'] as const) {
+    it(
+      `clears a goals tab whose first read failed and the stale line over the budgets with one press of ${control}, the emulator answering both reads`,
+      async () => {
+        const { firestore, uid } = await bringOnline(`one-control-${control === 'common.retry' ? 'retry' : 'refresh'}`);
+        await seed(firestore, uid);
+        quietConsole('warn', ['[Budgets]', '[Goals]']);
+        const reads = tapReads(path => path === `users/${uid}/budgets` || path === `users/${uid}/goals`, 'wait');
+        harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl('/budgets');
+        const page = harness.routeNativeElement!;
+        expect(reads.answerWaiting(`users/${uid}/budgets`)).withContext('budgets listeners opened').toBeGreaterThan(0);
+        await waitFor('the seeded budget, held', () => !!page.querySelector('app-budgets .budget-grid')?.textContent?.includes(BUDGET));
+
+        expect(reads.failOpen()).withContext('open reads stopped, the goals one before it answered').toBeGreaterThan(1);
+        page.querySelectorAll<HTMLElement>('app-budgets [role="tab"]')[2].click();
+        await waitFor('the goals tab, failed', () => !!page.querySelector('app-goals app-load-failed'));
+        await waitFor('the stale line', () => staleLine(page).shown);
+        const retry = expectFailedState(page, 'app-goals', 'goal.loadFailed', 'common.retry');
+        const opens = reads.sdkOpens;
+
+        reads.mode = 'sdk';
+        const pressed = control === 'common.retry' ? retry : staleLine(page).button;
+        expect(wordsOf(pressed)).withContext("the control's words").toBe(control);
+        pressed?.click();
+
+        await waitFor('the goal, drawn', () => !!page.querySelector('app-goals')?.textContent?.includes(GOAL));
+        await waitFor('the stale line gone', () => !staleLine(page).shown);
+        expect(page.querySelector('app-goals app-load-failed')).withContext('the failed state').toBeNull();
+        expect(reads.sdkOpens).withContext('listeners the press opened, one for each collection').toBeGreaterThan(opens + 1);
+        expect(reload).withContext('reloads').not.toHaveBeenCalled();
+      },
+      CASE_TIMEOUT
+    );
+  }
+
   it(
     "keeps the stale line through a Refresh that hears only the device's own copy, hides it under the offline line, says the refresh failed at the bound, and clears it when the server answers",
     async () => {
       const { firestore, uid } = await bringOnline('stale-cache');
       await seed(firestore, uid);
-      const warn = quietConsole('warn', ['[Budgets]']);
+      const warn = holdLines('warn', ['[Budgets]']);
       const budgets = tapReads(path => path === `users/${uid}/budgets`, 'sdk');
       let kept = 0;
       const keepCached = onSnapshot(collection(firestore, `users/${uid}/budgets`), () => kept++);
@@ -754,7 +816,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         createdAt: stamp,
         updatedAt: stamp
       });
-      const warn = quietConsole('warn', ['[Recurring]']);
+      const warn = holdLines('warn', ['[Recurring]']);
       const rules = tapReads(path => path === `users/${uid}/recurring`, 'wait');
 
       harness = await RouterTestingHarness.create();
@@ -877,12 +939,26 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     return button;
   }
 
+  /**
+   * Reads the two lines HouseholdService prints for a client that has shut
+   * down: the page's memberships listener stopped, and the received invites'
+   * with it, which no notice on the page tells of.
+   */
+  async function expectShutdownWarnings(warn: jasmine.Spy): Promise<void> {
+    for (const listener of ['memberships', 'received invites']) {
+      await waitFor(
+        `the warning of the ${listener} listener`,
+        () => consoleLines(warn, `[HouseholdService] The ${listener} listener stopped`).length > 0
+      );
+    }
+  }
+
   it(
     'says the households could not be loaded, with a Retry and no set-up form, when the memberships read fails, and shows the household after the Retry',
     async () => {
       const { uid } = await bringOnline('household');
       await TestBed.inject(HouseholdService).create(HOUSEHOLD);
-      const warn = quietConsole('warn', ['[HouseholdService]']);
+      const warn = holdLines('warn', ['[HouseholdService]']);
       const memberships = tapReads(path => path === `users/${uid}/households`, 'refuse');
 
       const page = await open('/household', '.household-unavailable');
@@ -915,16 +991,14 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       const { firestore } = await bringOnline('household-gone');
       await TestBed.inject(HouseholdService).create(HOUSEHOLD);
       const reads = TestBed.inject(FirestoreService);
-      const warn = quietConsole('warn', ['[HouseholdService]']);
+      const warn = holdLines('warn', ['[HouseholdService]']);
 
       await terminate(firestore);
 
       const page = await open('/household', '.household-unavailable');
 
       const button = expectMembershipsUnavailable(page, 'common.reloadPage');
-      expect(consoleLines(warn, '[HouseholdService] The memberships listener stopped').length)
-        .withContext('warnings of the refused memberships listener')
-        .toBeGreaterThan(0);
+      await expectShutdownWarnings(warn);
       expect(reads.clientGone()).withContext('clientGone once a listener was refused as it opened').toBeTrue();
       expectReloadAlone(page, button, '/household');
     },
@@ -937,7 +1011,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       const { firestore } = await bringOnline('household-open');
       await TestBed.inject(HouseholdService).create(HOUSEHOLD);
       const reads = TestBed.inject(FirestoreService);
-      quietConsole('warn', ['[HouseholdService]']);
+      const warn = holdLines('warn', ['[HouseholdService]']);
 
       const page = await open('/household', '.member-view');
       expect(page.querySelector('app-household .page-subtitle')?.textContent?.trim())
@@ -952,6 +1026,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
       expectMembershipsUnavailable(page, 'common.reloadPage');
       expect(reads.clientGone()).withContext('clientGone once an open listener ended').toBeTrue();
+      await expectShutdownWarnings(warn);
     },
     CASE_TIMEOUT
   );
@@ -970,7 +1045,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { firestore } = await bringOnline('household-focus-gone');
       await TestBed.inject(HouseholdService).create(HOUSEHOLD);
-      quietConsole('warn', ['[HouseholdService]']);
+      const warn = holdLines('warn', ['[HouseholdService]']);
       const page = await focusInMemberView();
 
       await terminate(firestore);
@@ -980,6 +1055,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       expect(await focusRestsOn('common.reloadPage')).withContext(`focus on Reload page, and it is on ${focused()}`).toBeTrue();
       expect(document.activeElement).withContext("the focused button, the notice's own").toBe(button);
       expect(reload).withContext('reloads, which only a press asks for').not.toHaveBeenCalled();
+      await expectShutdownWarnings(warn);
     },
     CASE_TIMEOUT
   );
@@ -1016,7 +1092,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { uid } = await bringOnline('household-held');
       await TestBed.inject(HouseholdService).create(HOUSEHOLD);
-      const warn = quietConsole('warn', ['[HouseholdService]']);
+      const warn = holdLines('warn', ['[HouseholdService]']);
       const memberships = tapReads(path => path === `users/${uid}/households`, 'sdk');
       const page = await focusInMemberView();
       const field = document.activeElement;
@@ -1053,6 +1129,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { firestore, uid } = await bringOnline('list-focus-gone');
       await seed(firestore, uid);
+      const error = holdLines('error', ['[TransactionWindow]']);
       const reads = TestBed.inject(FirestoreService);
       const pages = spyOn(reads, 'getPage').and.callFake(() =>
         Promise.reject(Object.assign(new Error('The case failed this page'), { code: 'unavailable' }))
@@ -1060,6 +1137,9 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
       const page = await open('/transactions', 'app-transaction-list .initial-error button.load-failed-landing');
       expect(pages).withContext('pages asked for, each failed by the stand-in').toHaveBeenCalled();
+      expect(consoleLines(error, '[TransactionWindow] Initial page failed').length)
+        .withContext("errors of the list's first page, which the stand-in failed")
+        .toBe(1);
       const landing = (): HTMLButtonElement | null =>
         page.querySelector<HTMLButtonElement>('app-transaction-list .initial-error button.load-failed-landing');
       const retry = landing()!;
@@ -1083,7 +1163,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { firestore, uid } = await bringOnline('budgets-hold');
       await seed(firestore, uid);
-      quietConsole('warn', ['[Budgets]']);
+      holdLines('warn', ['[Budgets]']);
       const budgets = tapReads(path => path === `users/${uid}/budgets`, 'refuse');
 
       const page = await open('/budgets', 'app-budgets app-load-failed');
@@ -1115,7 +1195,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { firestore, uid } = await bringOnline('budgets-hold-left');
       await seed(firestore, uid);
-      quietConsole('warn', ['[Budgets]']);
+      holdLines('warn', ['[Budgets]']);
       const budgets = tapReads(path => path === `users/${uid}/budgets`, 'refuse');
       const elsewhere = document.body.appendChild(document.createElement('button'));
       try {
@@ -1149,7 +1229,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { firestore, uid } = await bringOnline('period-far');
       await seed(firestore, uid);
-      quietConsole('warn', ['[Transactions]']);
+      holdLines('warn', ['[Transactions]']);
       const recent = Date.now() - 200 * DAY_MS;
       const period = tapReads(
         (path, options) =>
@@ -1196,10 +1276,13 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { uid } = await bringOnline('household-hold');
       await TestBed.inject(HouseholdService).create(HOUSEHOLD);
-      quietConsole('warn', ['[HouseholdService]']);
+      const warn = holdLines('warn', ['[HouseholdService]']);
       const memberships = tapReads(path => path === `users/${uid}/households`, 'refuse');
 
       const page = await open('/household', '.household-unavailable');
+      expect(consoleLines(warn, '[HouseholdService] The memberships listener stopped').length)
+        .withContext('warnings of the failed memberships read')
+        .toBeGreaterThan(0);
       const retry = expectMembershipsUnavailable(page, 'common.retry');
       const heading = page.querySelector('app-household h1.page-title');
       expect(heading).withContext("the page's heading").not.toBeNull();
@@ -1228,6 +1311,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
     async () => {
       const { firestore, uid } = await bringOnline('list-hold');
       await seed(firestore, uid);
+      const error = holdLines('error', ['[TransactionWindow]']);
       const reads = TestBed.inject(FirestoreService);
       const sdkPage = reads.getPage.bind(reads) as (...asked: unknown[]) => Promise<unknown>;
       let failing = true;
@@ -1244,6 +1328,9 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
       const page = await open('/transactions', 'app-transaction-list .initial-error button.load-failed-landing');
       expect(pages).withContext('pages asked for, each failed by the stand-in').toHaveBeenCalled();
+      expect(consoleLines(error, '[TransactionWindow] Initial page failed').length)
+        .withContext("errors of the list's first page, which the stand-in failed")
+        .toBe(1);
       const retry = page.querySelector<HTMLButtonElement>('app-transaction-list .initial-error button.load-failed-landing');
       expect(wordsOf(retry)).withContext("the failed row's button").toBe('common.retry');
       const heading = page.querySelector('h1.page-title');
@@ -1298,14 +1385,16 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
   /**
    * The four reads whose Retry was held to its hand-off in a host built for
    * its spec alone, each here in the page the app mounts it in (#710): the
-   * collection the case refuses and then holds, the page and what marks its
-   * failed state, the heading or header focus is held on, and where it lands
-   * once the emulator answers.
+   * collection the case refuses and then holds, the prefix and the read's
+   * words its warning is printed with, the page and what marks its failed
+   * state, the heading or header focus is held on, and where it lands once the
+   * emulator answers.
    */
   const HELD_IN_THEIR_PAGES: readonly {
     name: string;
     collection: string;
     quiet: string;
+    words: string;
     url: string;
     host: string;
     sentence: string;
@@ -1317,6 +1406,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       name: 'the goals tab',
       collection: 'goals',
       quiet: '[Goals]',
+      words: 'goals',
       url: '/budgets?tab=goals',
       host: 'app-goals',
       sentence: 'goal.loadFailed',
@@ -1328,6 +1418,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       name: 'the recurring tab',
       collection: 'recurring',
       quiet: '[Recurring]',
+      words: 'recurring rules',
       url: '/budgets?tab=recurring',
       host: 'app-recurring-transactions',
       sentence: 'settings.recurringLoadFailed',
@@ -1339,6 +1430,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       name: 'the forecast',
       collection: 'recurring',
       quiet: '[Recurring]',
+      words: 'recurring rules',
       url: '/reports?tab=forecast',
       host: 'app-forecast',
       sentence: 'reports.forecastLoadFailed',
@@ -1350,6 +1442,7 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
       name: "Settings' category manager",
       collection: 'categories',
       quiet: '[Categories]',
+      words: 'categories',
       url: '/settings?panel=categories',
       host: 'app-category-manager',
       sentence: 'settings.categoriesLoadFailed',
@@ -1366,10 +1459,13 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
         const { firestore, uid } = await bringOnline(`held-${read.collection}-${read.host.replace(/\W+/g, '-')}`);
         await seed(firestore, uid);
         await addRule(firestore, uid);
-        quietConsole('warn', [read.quiet]);
+        const warn = holdLines('warn', [read.quiet]);
         const tap = tapReads(path => path === `users/${uid}/${read.collection}`, 'refuse');
 
         const page = await open(read.url, `${read.host} app-load-failed`);
+        expect(consoleLines(warn, `${read.quiet} The ${read.words} read stopped`).length)
+          .withContext(`warnings of the failed ${read.words} read`)
+          .toBeGreaterThan(0);
         const retry = expectFailedState(page, read.host, read.sentence, 'common.retry');
         const held = page.querySelector(read.held);
         expect(held).withContext(`what focus is held on, ${read.held}`).not.toBeNull();

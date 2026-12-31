@@ -8,14 +8,17 @@ import { AccessibilityService } from '../../../core/services/accessibility.servi
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { KeyboardShortcutService } from '../../../core/services/keyboard-shortcut.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import {
   FONT_SCALES,
   UNDO_WINDOW_SECONDS,
+  characterShortcutsEnabled,
   undoWindowLabel,
 } from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { NewestPick } from '../../../core/utils/newest-pick.utils';
 import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
 import { UndoWindowService } from '../../../core/services/undo-window.service';
 
@@ -50,10 +53,14 @@ export class AccessibilitySettingsComponent {
   private accessibility = inject(AccessibilityService);
   private authService = inject(AuthService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private translation = inject(TranslationService);
   private analytics = inject(AnalyticsService);
   private keyboardShortcuts = inject(KeyboardShortcutService);
   private undoWindow = inject(UndoWindowService);
+
+  /** Which flip of the single-key shortcuts' switch is its newest. */
+  private readonly picks = new NewestPick<'characterShortcuts'>();
 
   readonly fontScales = FONT_SCALES;
 
@@ -100,7 +107,10 @@ export class AccessibilitySettingsComponent {
    * moment the switch moves rather than once the account has saved it.
    * Unlike High contrast, whose look shows at once whether it holds, a save
    * that fails puts this switch back to what the account holds, so the
-   * switch and the keys never claim a change the account did not take.
+   * switch and the keys never claim a change the account did not take. What
+   * the account holds is read as the refusal arrives, and only the newest
+   * flip's refusal puts it back (NewestPick): an older one refused while a
+   * newer is out leaves the switch on the newer.
    *
    * The switch itself is set back as well. A save that fails before the
    * page has drawn the flip leaves `[checked]` where it began, so change
@@ -109,10 +119,15 @@ export class AccessibilitySettingsComponent {
    */
   async onCharacterShortcutsChange(event: MatSlideToggleChange): Promise<void> {
     const enabled = event.checked;
+    const newest = this.picks.take('characterShortcuts');
     this.keyboardShortcuts.setCharacterShortcuts(enabled);
     if (!(await this.persist({ characterShortcuts: enabled }, 'settings.characterShortcuts'))) {
-      this.keyboardShortcuts.setCharacterShortcuts(!enabled);
-      event.source.checked = this.characterShortcuts();
+      if (newest()) {
+        this.keyboardShortcuts.setCharacterShortcuts(
+          characterShortcutsEnabled(this.authService.currentUser()?.preferences)
+        );
+        event.source.checked = this.characterShortcuts();
+      }
     }
     this.analytics.trackSettingsChange({ setting: 'character_shortcuts' });
   }
@@ -148,10 +163,11 @@ export class AccessibilitySettingsComponent {
     try {
       await this.authService.updateUserPreferences(patch);
       return true;
-    } catch {
-      this.notifications.error(
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(
+        error,
         saveFailedNotice(labelKey, (key, params) => this.translation.t(key, params))
-      );
+      ));
       return false;
     }
   }

@@ -480,4 +480,24 @@
   </div>
 }
 
+@if (searchReach(); as reach) {
+  <div class="edge-row search-reach">
+    <p class="search-reach-text" [id]="reachId" [attr.tabindex]="reach.full ? -1 : null">{{ reachText() }}</p>
+    @if (!reach.full) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="search-more"
+        [disabled]="searchHeld()"
+        disabledInteractive
+        [attr.aria-describedby]="reachId"
+        (click)="searchOn()"
+      >
+        <mat-icon>history</mat-icon>
+        {{ (readsBack() ? 'transactions.searchOlder' : 'transactions.searchMore') | translate }}
+      </button>
+    }
+  </div>
+}
+
 <div #bottomSentinel class="window-sentinel" aria-hidden="true"></div>

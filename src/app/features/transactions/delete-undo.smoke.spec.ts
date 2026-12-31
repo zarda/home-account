@@ -23,6 +23,7 @@ import {
   persistentSingleTabManager,
   connectFirestoreEmulator,
   disableNetwork,
+  terminate,
   clearIndexedDbPersistence,
   collection,
   addDoc,
@@ -48,6 +49,7 @@ import { provideAppDialogs } from '../../core/config/dialog.config';
 import { AccessibilityService } from '../../core/services/accessibility.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BudgetService } from '../../core/services/budget.service';
+import { ClientGoneService } from '../../core/services/client-gone.service';
 import { CurrencyService } from '../../core/services/currency.service';
 import { FirestoreService } from '../../core/services/firestore.service';
 import { HouseholdService } from '../../core/services/household.service';
@@ -1005,10 +1007,11 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
       readonly storage: Storage;
     }
 
-    /** The notices a page opens, as the case reads them: each Undo notice a FakeNotice, and each error's message. */
+    /** The notices a page opens, as the case reads them: each Undo notice a FakeNotice, and each error's and each neutral one's message. */
     class Notices {
       readonly undo: FakeNotice[] = [];
       readonly errors: string[] = [];
+      readonly infos: string[] = [];
 
       withAction(message: string, action: string): FakeNotice {
         const notice = new FakeNotice(message, action);
@@ -1018,6 +1021,10 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
 
       error(message: string): void {
         this.errors.push(message);
+      }
+
+      info(message: string): void {
+        this.infos.push(message);
       }
     }
 
@@ -1075,6 +1082,7 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
           UndoWindowService,
           TransactionService,
           FirestoreService,
+          ClientGoneService,
           StorageService,
           BudgetService,
           ReceiptQuotaService,
@@ -1440,6 +1448,60 @@ describe('Delete, Undo and focus on the transactions page (emulator smoke test)'
             .toBe('storage/object-not-found');
           expect(await storedNumber(budgetPath, 'spent')).withContext('the budget, recalculated from the row left').toBe(4);
           expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once finished').toBeNull();
+        },
+        SPEC_TIMEOUT
+      );
+
+      it(
+        'keeps a delete its shut-down client refuses, says it finishes after a reload, and makes it at the next start (#675)',
+        async () => {
+          TestBed.configureTestingModule({ teardown: { destroyAfterEach: false } });
+          const stamp = Date.now();
+          const uid = `kept-gone-${stamp}`;
+          const client = await connect(`kept-gone-${stamp}`, uid);
+          const notices = new Notices();
+          const page = injectorOver(
+            client,
+            [
+              { provide: AuthService, useValue: signedInAs(uid) },
+              { provide: PwaService, useValue: { isOnline: signal(true) } },
+              { provide: PAGE_RELOAD, useValue: () => undefined }
+            ],
+            notices
+          );
+          const groceries = await addCategory(client.firestore, uid, 'Groceries', 'expense', 0);
+          const [rowId] = await seedRows(client.firestore, uid, [
+            { type: 'expense', categoryId: groceries, minutesAgo: 1, description: 'Corner Bakery' }
+          ]);
+          const rowPath = `users/${uid}/transactions/${rowId}`;
+          const reads = page.get(FirestoreService);
+          const row = await reads.getDocument<Transaction>(rowPath);
+          if (!row) throw new Error('The seeded row did not read back');
+          const deletes = page.get(PendingDeleteService);
+          const outcome = deletes.defer(row);
+          const lock = pendingDeleteLockName(uid, rowId);
+          await waitFor("the row's lock, held by the page that confirmed its delete", () => lockHeld(lock));
+
+          reads.subscribeToDocument(rowPath).subscribe({ error: () => undefined });
+          await terminate(client.firestore);
+          await waitFor('the shutdown, learned from the listener it ended', () => reads.clientGone());
+          await deletes.flush();
+
+          expect(await outcome).withContext('the delete, refused by the client').toBe('kept');
+          await waitFor('the notice', () => notices.infos.length > 0);
+          expect(notices.infos).withContext('the neutral notices').toEqual(['transactions.deleteKeptReload:{"description":"Corner Bakery"}']);
+          expect(notices.errors).withContext('the error notices').toEqual([]);
+          expect(await getDocumentAsOwner(rowPath)).withContext('the row, still on the server').not.toBeNull();
+          expect(keptOnDevice(uid))
+            .withContext('the kept delete, left for the next start')
+            .toEqual([{ id: rowId, slots: [], type: 'expense', categoryId: groceries }]);
+
+          await kill(page, client.app, lock);
+          const next = startOn(await connect(`kept-gone-next-${stamp}`, uid), uid);
+          await next.get(PendingDeleteResume).finishKeptDeletes(uid);
+
+          expect(await getDocumentAsOwner(rowPath)).withContext('the row, deleted at the next start').toBeNull();
+          expect(keptOnDevice(uid)).withContext('the kept delete, forgotten once made').toBeNull();
         },
         SPEC_TIMEOUT
       );

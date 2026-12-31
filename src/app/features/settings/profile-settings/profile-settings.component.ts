@@ -20,6 +20,7 @@ import { ThemeService, ThemePreference } from '../../../core/services/theme.serv
 import { TransactionService } from '../../../core/services/transaction.service';
 import { SUPPORTED_CURRENCIES, baseCurrencyOf} from '../../../models';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { SecurityActivityComponent } from '../security-activity/security-activity.component';
 import { SecuritySettingsComponent } from '../security-settings/security-settings.component';
@@ -71,6 +72,7 @@ interface DateFormatOption {
 })
 export class ProfileSettingsComponent {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private authService = inject(AuthService);
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
@@ -155,9 +157,9 @@ export class ProfileSettingsComponent {
     this.displayName.set(trimmed);
     try {
       await this.authService.updateUserProfile({ displayName: trimmed });
-    } catch {
+    } catch (error) {
       this.displayName.set(current);
-      this.reportSaveFailure('settings.displayName');
+      this.reportSaveFailure(error, 'settings.displayName');
     }
   }
 
@@ -170,6 +172,11 @@ export class ProfileSettingsComponent {
    * field, which the refusal of an earlier pick may have moved since. Only
    * the newest pick puts the select back: an older one refused while a newer
    * save is out leaves the select to that save (ADR 0307).
+   *
+   * A client that shuts down once the currency is saved leaves the rows not
+   * yet reached stamped with the old one. Nothing takes the recalculation up
+   * after a reload, so the notice says that too: until the currency is picked
+   * anew those rows are converted as they are read (`amountInBase`).
    */
   async onCurrencyChange(event: MatSelectChange): Promise<void> {
     const picked: string = event.value;
@@ -192,9 +199,11 @@ export class ProfileSettingsComponent {
       this.notifications.success(
         this.translationService.t('settings.amountsRecalculated')
       );
-    } catch {
-      this.notifications.error(
-        this.translationService.t('settings.amountsRecalculateFailed')
+    } catch (error) {
+      this.failedSave.sayCutOff(
+        error,
+        this.translationService.t('settings.amountsRecalculateFailed'),
+        this.translationService.t('settings.amountsRecalculateCutOff')
       );
     }
   }
@@ -277,15 +286,16 @@ export class ProfileSettingsComponent {
     try {
       await this.authService.updateUserPreferences(pref);
       return true;
-    } catch {
-      this.reportSaveFailure(labelKey);
+    } catch (error) {
+      this.reportSaveFailure(error, labelKey);
       return false;
     }
   }
 
-  private reportSaveFailure(labelKey: string): void {
-    this.notifications.error(
+  private reportSaveFailure(error: unknown, labelKey: string): void {
+    this.notifications.error(this.failedSave.words(
+      error,
       saveFailedNotice(labelKey, (key, params) => this.translationService.t(key, params))
-    );
+    ));
   }
 }

@@ -1,10 +1,11 @@
 /**
- * P1, sideways overflow. capture-overflow.mjs's measure() over its own watch
- * list (content outside a clip that does not scroll, a hidden overflow-x that
- * holds more than it shows, a box that cut off its own wrapped text, a box
- * past the window's edge), a row's drawer of swipe actions left out of what
- * its row holds, since it stands past the row's clip by design until a swipe
- * brings it in: the row's width is read with each `.row-swipe-actions`
+ * P1, sideways overflow, which capture-overflow.mjs evaluates in every page
+ * it sweeps. A watch list first (content outside a clip that does not scroll,
+ * a hidden overflow-x that holds more than it shows, a box that cut off its
+ * own wrapped text, a box past the window's edge), a row's drawer of swipe
+ * actions left out of what its row holds, since it stands past the row's clip
+ * by design until a swipe brings it in: the row's width is read with each
+ * `.row-swipe-actions`
  * directly inside it taken out of the layout, and the drawer is put back as
  * it was. Then whether the page or the shell's scroller
  * scrolls sideways and, when one does, the innermost elements that reach past

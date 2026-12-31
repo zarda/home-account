@@ -16,7 +16,9 @@ const PAGE_HEADINGS = ['h1.page-title', 'h1'] as const;
  * The shell's one word on rows that have stopped updating (#642): while a
  * live read that had answered stands stopped, a line under the header saying
  * that some of what is shown may be out of date, with a *Refresh* that opens
- * the stopped reads again, on every page the shell frames.
+ * the stopped reads again, on every page the shell frames. The press opens
+ * with them any read the page itself says failed, as the page's *Retry* opens
+ * the marked ones (`StaleReadsService.reopenStopped`).
  *
  * The paragraph is a polite status region that is always in the page and
  * empty while nothing is marked, as the offline line's is, and for the same
@@ -39,7 +41,11 @@ const PAGE_HEADINGS = ['h1.page-title', 'h1'] as const;
  * Once the Firestore client has shut down (#638) no read can answer, so the
  * button reads *Reload page* and reloads. In the native app, where there is
  * no page to reload, there is no button and the sentence goes on, on a line
- * of its own, to say to close the app and open it again.
+ * of its own, to say to close the app and open it again. The line speaks then
+ * with no read marked: a shutdown ends each listener `aborted`, which marks
+ * nothing, and the page keeps rows that nothing will update. A page whose
+ * failed state already carries the way out does not get the line as well
+ * (`ClientGoneService.wayOutOffered`).
  *
  * The box draws an edge in the colour of its words, as the offline line's
  * does: the fill alone reads 1.02:1 against the page in light, and no fill
@@ -150,8 +156,15 @@ export class StaleLineComponent {
   /** The sentence's id, which the button is described by. The shell holds one line, so one id. */
   readonly wordsId = 'stale-line-words';
 
-  /** A held read stands stopped and the connection is up: the line speaks. */
-  protected readonly shown = computed(() => this.reads.stale() && this.pwa.isOnline());
+  /**
+   * The line speaks, with the connection up: for a held read that stands
+   * stopped, or, on a client that has shut down, for whatever the page still
+   * shows, unless a failed state on it already carries the way out.
+   */
+  protected readonly shown = computed(() => {
+    if (!this.pwa.isOnline()) return false;
+    return this.client.gone() ? !this.client.wayOutOffered() : this.reads.stale();
+  });
   /** A refresh is out on a client that is running: the button is busy. */
   protected readonly busy = computed(() => this.reads.refreshing() && !this.client.gone());
   /** The last refresh came back failed and none is out. */
@@ -172,10 +185,14 @@ export class StaleLineComponent {
     });
   }
 
-  /** The button's press: a reload once the client has shut down, else a refresh unless one is out. */
+  /**
+   * The button's press: a reload once the client has shut down, else every
+   * read that stopped opened again, one the page says failed included, unless
+   * a refresh is out.
+   */
   protected act(): void {
     if (this.reloads()) this.client.reload();
-    else if (!this.busy()) this.reads.refresh();
+    else if (!this.busy()) this.reads.reopenStopped();
   }
 
   /** Whether focus is on the line's button, read before the render that removes it. */

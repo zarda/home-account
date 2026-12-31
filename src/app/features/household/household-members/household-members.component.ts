@@ -39,11 +39,12 @@ import type { LedgerShareProgress } from '../../../core/services/ledger-share.se
 import { INVITE_MAIL_DEADLINE_MS } from '../../../core/services/household-invite-callable';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnalyticsEventParams } from '../../../core/config/analytics-events';
-import { memberDisplayName, namelessOrdinals } from '../../../core/utils/person-name.utils';
+import { memberDisplayName } from '../../../core/utils/person-name.utils';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData
@@ -146,7 +147,7 @@ interface MemberView {
   name: string;
   /**
    * The member's place among those of the list who gave no name, when two
-   * or more gave none (`namelessOrdinals`); undefined otherwise.
+   * or more gave none (`memberListNumbers`); undefined otherwise.
    */
   listNumber: number | undefined;
   /** The DOM id of their Remove, where focus goes when a neighbour's row is removed. */
@@ -242,6 +243,7 @@ interface MailAnswer {
 export class HouseholdMembersComponent {
   private readonly household = inject(HouseholdService);
   private readonly notification = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private readonly translation = inject(TranslationService);
   private readonly dateFormat = inject(DateFormatService);
   private readonly analytics = inject(AnalyticsService);
@@ -331,11 +333,11 @@ export class HouseholdMembersComponent {
     const owner = this.isOwner();
     const translate = (key: string, params?: Record<string, string | number>) => this.t(key, params);
     const members = this.household.members();
-    const ordinals = namelessOrdinals(members);
+    const numbers = this.household.memberListNumbers();
     return members.map(member => ({
       member,
-      name: memberDisplayName(member.displayName, translate, 'inline', ordinals.get(member.uid)),
-      listNumber: ordinals.get(member.uid),
+      name: memberDisplayName(member.displayName, translate, 'inline', numbers.get(member.uid)),
+      listNumber: numbers.get(member.uid),
       removeId: `household-member-remove-${member.uid}`,
       owner: member.role === 'owner',
       self: member.uid === me,
@@ -658,7 +660,7 @@ export class HouseholdMembersComponent {
     try {
       await work();
     } catch (error) {
-      this.notification.error(writeFailureMessage(error, key => this.t(key)));
+      this.notification.error(this.failedSave.words(error, writeFailureMessage(error, key => this.t(key))));
     } finally {
       this.pending.set(false);
     }
@@ -713,7 +715,7 @@ export class HouseholdMembersComponent {
         ? this.t('household.members.purgeFailed', {
           name: memberDisplayName(removal.displayName, (key, params) => this.t(key, params), 'start', removal.listNumber)
         })
-        : writeFailureMessage(error, key => this.t(key))
+        : this.failedSave.words(error, writeFailureMessage(error, key => this.t(key)))
     );
   }
 

@@ -37,6 +37,7 @@ import {
   textLines,
   tokenValue,
   underRule,
+  withAppCascade,
   withTheme,
 } from '../../../core/services/testing';
 import { parseDayKey } from '../../../core/utils/transaction-date.utils';
@@ -329,89 +330,97 @@ describe('RecentTransactionsComponent', () => {
 
   describe('colours', () => {
     it('paints the title in the primary text token, at AA or better on the card, in both themes', () => {
-      const title = fixture.nativeElement.querySelector('.card-title') as HTMLElement;
-      for (const theme of ['light', 'dark'] as const) {
-        withTheme(theme, () => {
-          expectPainted(title, '--text-primary', `${theme} title on the card`);
-        });
-      }
+      withAppCascade(() => {
+        const title = fixture.nativeElement.querySelector('.card-title') as HTMLElement;
+        for (const theme of ['light', 'dark'] as const) {
+          withTheme(theme, () => {
+            expectPainted(title, '--text-primary', `${theme} title on the card`);
+          });
+        }
+      });
     });
 
     it('paints View all in the accent at rest, and a different AA colour hovered, in both themes', () => {
-      const link = fixture.nativeElement.querySelector('.view-all-link') as HTMLElement;
-      for (const theme of ['light', 'dark'] as const) {
-        withTheme(theme, () => {
-          try {
-            expectPainted(link, '--color-accent', `${theme} link at rest`);
-            const rest = getComputedStyle(link).color;
+      withAppCascade(() => {
+        const link = fixture.nativeElement.querySelector('.view-all-link') as HTMLElement;
+        for (const theme of ['light', 'dark'] as const) {
+          withTheme(theme, () => {
+            try {
+              expectPainted(link, '--color-accent', `${theme} link at rest`);
+              const rest = getComputedStyle(link).color;
 
-            link.style.color = hoverValue(link, '.view-all-link', 'color');
-            expect(ratio(paintedColor(link), paintedBackground(link)))
-              .withContext(`${theme} link hovered on the card`)
-              .toBeGreaterThanOrEqual(4.5);
-            expect(getComputedStyle(link).color).withContext(`${theme} hover differs from rest`).not.toBe(rest);
-          } finally {
-            link.style.removeProperty('color');
-          }
-        });
-      }
+              link.style.color = hoverValue(link, '.view-all-link', 'color');
+              expect(ratio(paintedColor(link), paintedBackground(link)))
+                .withContext(`${theme} link hovered on the card`)
+                .toBeGreaterThanOrEqual(4.5);
+              expect(getComputedStyle(link).color).withContext(`${theme} hover differs from rest`).not.toBe(rest);
+            } finally {
+              link.style.removeProperty('color');
+            }
+          });
+        }
+      });
     });
   });
 
   it("draws View All in the dashboard's page-link look: --text-sm at 500, a 40px row, a --text-lg chevron", () => {
-    const link = fixture.nativeElement.querySelector('.view-all-link') as HTMLElement;
-    const glyph = link.querySelector('mat-icon') as HTMLElement;
-    const style = getComputedStyle(link);
-    expect({
-      display: style.display,
-      alignItems: style.alignItems,
-      gap: style.columnGap,
-      minHeight: style.minHeight,
-      padding: style.padding,
-      fontSize: style.fontSize,
-      fontWeight: style.fontWeight,
-      letterSpacing: style.letterSpacing,
-      textDecoration: style.textDecorationLine,
-    })
-      .withContext('its row and type')
-      .toEqual({
-        display: 'flex',
-        alignItems: 'center',
-        gap: '2px',
-        minHeight: '40px',
-        padding: '0px',
-        fontSize: tokenValue('--text-sm', 'font-size'),
-        fontWeight: '500',
-        letterSpacing: 'normal',
-        textDecoration: 'none',
-      });
-    expect(glyph.textContent?.trim()).withContext('its glyph').toBe('chevron_right');
-    expect(iconBox(glyph))
-      .withContext('its glyph, one em of --text-lg, its box and line box the same')
-      .toEqual(iconSquare('--text-lg'));
+    withAppCascade(() => {
+      const link = fixture.nativeElement.querySelector('.view-all-link') as HTMLElement;
+      const glyph = link.querySelector('mat-icon') as HTMLElement;
+      const style = getComputedStyle(link);
+      expect({
+        display: style.display,
+        alignItems: style.alignItems,
+        gap: style.columnGap,
+        minHeight: style.minHeight,
+        padding: style.padding,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        letterSpacing: style.letterSpacing,
+        textDecoration: style.textDecorationLine,
+      })
+        .withContext('its row and type')
+        .toEqual({
+          display: 'flex',
+          alignItems: 'center',
+          gap: '2px',
+          minHeight: '40px',
+          padding: '0px',
+          fontSize: tokenValue('--text-sm', 'font-size'),
+          fontWeight: '500',
+          letterSpacing: 'normal',
+          textDecoration: 'none',
+        });
+      expect(glyph.textContent?.trim()).withContext('its glyph').toBe('chevron_right');
+      expect(iconBox(glyph))
+        .withContext('its glyph, one em of --text-lg, its box and line box the same')
+        .toEqual(iconSquare('--text-lg'));
+    });
   });
 
   it("sets its title in the dashboard's card-title look: --text-lg at 600, on a line one and a half times its size", () => {
-    const title = fixture.nativeElement.querySelector('.card-title') as HTMLElement;
-    const size = tokenValue('--text-lg', 'font-size');
-    const style = getComputedStyle(title);
-    expect({
-      fontSize: style.fontSize,
-      fontWeight: style.fontWeight,
-      lineHeight: style.lineHeight,
-      letterSpacing: style.letterSpacing,
-      textTransform: style.textTransform,
-      margin: style.margin,
-    })
-      .withContext('the type the insights summary, the narrative and Budget Progress share with this card')
-      .toEqual({
-        fontSize: size,
-        fontWeight: '600',
-        lineHeight: `${parseFloat(size) * 1.5}px`,
-        letterSpacing: 'normal',
-        textTransform: 'none',
-        margin: '0px',
-      });
+    withAppCascade(() => {
+      const title = fixture.nativeElement.querySelector('.card-title') as HTMLElement;
+      const size = tokenValue('--text-lg', 'font-size');
+      const style = getComputedStyle(title);
+      expect({
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        lineHeight: style.lineHeight,
+        letterSpacing: style.letterSpacing,
+        textTransform: style.textTransform,
+        margin: style.margin,
+      })
+        .withContext('the type the insights summary, the narrative and Budget Progress share with this card')
+        .toEqual({
+          fontSize: size,
+          fontWeight: '600',
+          lineHeight: `${parseFloat(size) * 1.5}px`,
+          letterSpacing: 'normal',
+          textTransform: 'none',
+          margin: '0px',
+        });
+    });
   });
 
   it('pads its header 16px 16px 12px, 14px 14px 10px at 480px and under, and rounds its corners at --radius-card', async () => {

@@ -12,6 +12,7 @@ import { OpenFlagTooltipDirective } from '../../../../shared/directives/open-fla
 import { CategoryGlyphPipe } from '../../../../shared/pipes/category-glyph.pipe';
 import { CategoryRowType, categoryFitsType } from '../../../../core/utils/categorization.utils';
 import { categoryDisplayName } from '../../../../core/utils/category-display.utils';
+import { uniqueElementId } from '../../../../core/utils/element-id.utils';
 
 /**
  * The dot's sentence for a grade whose source is known and is not a figure a
@@ -27,9 +28,6 @@ const SOURCE_SENTENCE_KEYS: Record<Exclude<CategorySource, 'reported'>, string> 
   device: 'import.categoryFromDevice',
   model: 'import.categoryFromModel',
 };
-
-/** Counts the instances, so each one's hidden sentence has an id of its own. */
-let sentenceSeq = 0;
 
 @Component({
   selector: 'app-category-suggestion',
@@ -130,7 +128,7 @@ export class CategorySuggestionComponent {
    * not the name: every row has a dot, and a name that led with its sentence
    * would put the same words before each row's category.
    */
-  readonly sentenceId = `category-sentence-${++sentenceSeq}`;
+  readonly sentenceId = uniqueElementId('category-sentence');
 
   /**
    * The dot's tooltip and the category button's description. It chooses on where the grade

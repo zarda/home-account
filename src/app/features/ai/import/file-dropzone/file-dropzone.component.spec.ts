@@ -666,6 +666,21 @@ describe('FileDropzoneComponent, through its own template', () => {
     expect(all('.file-type').length).toBe(4);
   });
 
+  it('describes the Browse of each zone on the page by the hint in that zone', () => {
+    const hintId = (): string => {
+      fixture.detectChanges();
+      const id = el().querySelector('.hint')!.id;
+      expect(id).withContext("the hint's id").not.toBe('');
+      expect(el().querySelector('.browse-btn')?.getAttribute('aria-describedby')).withContext("its own zone's hint").toBe(id);
+      return id;
+    };
+
+    const one = hintId();
+    fixture = TestBed.createComponent(FileDropzoneComponent);
+
+    expect(hintId()).not.toBe(one);
+  });
+
   it('shows the file list in the empty zone\'s place once a file is picked', () => {
     fixture.detectChanges();
     dropFiles([csvFile()]);
@@ -2202,8 +2217,8 @@ describe('FileDropzoneComponent, through its own template', () => {
      * resting value, since Karma cannot put the pointer over an element, and
      * hoverValue reads the `:hover` rules alone, so neither weighs a rule
      * without `:hover` that wins over them. A rule for a pseudo-element
-     * styles no element and is passed by, and a selector with a functional
-     * pseudo-class is refused rather than weighed.
+     * styles no element and is passed by, and a functional
+     * pseudo-class is weighed by its list (`specificityOf`).
      */
     function valueUnderPointer(node: Element, prop: string): string {
       let best: { value: string; weight: readonly number[] } | null = null;
@@ -2812,6 +2827,7 @@ describe('FileDropzoneComponent, through its own template', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
+          settleAnimations(document);
           const stops = getComputedStyle(bubble).backgroundImage.match(/(?:rgba?|color)\([^()]*\)/g) ?? [];
           expect(stops.length)
             .withContext(`${theme} the bubble's two ends, each laid on the glyph's container in turn at full strength: the bubble is a sibling's gradient under the glyph, which a walk up its parents never reads`)

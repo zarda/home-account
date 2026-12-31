@@ -18,8 +18,10 @@ import { ProviderKeyService } from '../../../core/services/provider-key.service'
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   accessibleName,
   afterTwoFrames,
@@ -49,6 +51,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { OpenRouterConnectService } from '../../../core/services/openrouter-connect.service';
 import { PageArrivalService } from '../../../core/services/page-arrival.service';
 import { saveFailed } from '../../../core/services/testing/save-failed';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 @Component({
   standalone: true,
@@ -1169,6 +1172,22 @@ describe('AiSettingsPageComponent', () => {
       }
     }, 3 * BUSY_CONTROL_TIMEOUT_MS);
 
+    it("draws each test button's arc on the disabled fill at the contrast recorded for it", () => {
+      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.provider-card:not(.openrouter-card)');
+      for (const [index, flag] of (['isTestingGemini', 'isTestingOpenai', 'isTestingClaude'] as const).entries()) {
+        component[flag].set(true);
+        fixture.detectChanges();
+
+        expectBusyArcRecorded(
+          TestBed.inject(ThemeService),
+          cards[index].querySelector('mat-card-actions button') as HTMLButtonElement,
+          () => fixture.detectChanges(),
+          flag,
+          { light: 4.82, dark: 8.17 }
+        );
+      }
+    });
+
     describe('each card names its provider (real template)', () => {
       const PROVIDERS = ['Gemini', 'OpenAI', 'Claude'];
       /** The providers whose card holds one model select. */
@@ -1382,6 +1401,27 @@ describe('AiSettingsPageComponent', () => {
         expect(notifications.error).toHaveBeenCalledWith('aiPage.openrouterConnectFailed');
         expect(component.isConnectingOpenrouter()).toBeFalse();
         expect(seams().leaveFor).not.toHaveBeenCalled();
+      });
+
+      it('says to reload when a shut-down client is why the request cannot be started (#675)', async () => {
+        spyOn(console, 'error');
+        connect.begin.and.rejectWith(new ClientShutDownError());
+
+        await component.connectOpenrouter();
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('says to reload when a shut-down client refuses to store the key a finished sign-in brought (#675)', async () => {
+        spyOn(console, 'error');
+        connect.complete.and.resolveTo('made-up-key');
+        strategyServiceMock.applyProviderKey.and.rejectWith(new ClientShutDownError());
+
+        await component.finishOpenrouterConnect('made-up-code');
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+        expect(notifications.success).not.toHaveBeenCalled();
       });
 
       it('opens OpenRouter beside a native shell and asks for the code it shows', async () => {
@@ -2735,6 +2775,36 @@ describe('AiSettingsPageComponent', () => {
         .withContext('the flag after a rejected clear, which left raised would freeze the button for the session')
         .toBeFalse();
     });
+  });
+
+  describe('on a client that shut down', () => {
+    const refuse = (write: jasmine.Spy) => write.and.rejectWith(new ClientShutDownError());
+    const SAVES: readonly [string, () => unknown, () => Promise<unknown>][] = [
+      ['clearing the remembered categories', () => refuse(categoryMemoryMock.clear), () => component.clearCategoryMemory()],
+      ['clearing the remembered tags', () => refuse(tagMemoryMock.clear), () => component.clearTagMemory()],
+      [
+        'a typed key',
+        () => { component.keysLoaded.set(true); component.geminiApiKey.set('typed-key'); refuse(strategyServiceMock.applyProviderKey); },
+        () => component.onGeminiApiKeyChange(),
+      ],
+      ['disconnecting OpenRouter', () => refuse(strategyServiceMock.applyProviderKey), () => component.disconnectOpenrouter()],
+      [
+        "a feature's provider",
+        () => refuse(authServiceMock.updatePreferenceFields),
+        () => component.onProviderPreferenceChange('translation', { value: 'claude', source: {} } as MatSelectChange),
+      ],
+    ];
+    for (const [what, arrange, save] of SAVES) {
+      it(`says to reload when the client refuses ${what}`, async () => {
+        spyOn(console, 'error');
+        arrange();
+
+        await save();
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+    }
   });
 
   describe('a memory clear that fails, in words that name what was not cleared', () => {

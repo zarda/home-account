@@ -259,6 +259,9 @@ that case counted two records.
 - **A row the finish found already gone tells the page nothing.**
   `finishOne` clears such a record without a delete of its own, so an Undo
   over it still says the row was restored.
+  *Closed by
+  [0332](0332-a-notice-already-up-comes-over-the-dialog-that-opens-and-the-dialog-makes-room-for-it-every-page-has-room-under-a-notice-with-an-action-and-undo-over-a-row-already-gone-says-it-came-too-late.md):
+  the page is told of it as of a delete made, and Undo says it came too late.*
 - **The finish in another tab tells this page nothing.** `finishingKept`
   is a call within one app. Another tab's finish leaves a row this page
   holds alone by its lock; a row it deleted a moment before the lock was
@@ -270,6 +273,11 @@ that case counted two records.
 - **The walkthrough opens no `/lock`.** The pass over it lives in
   `app-lock.smoke.spec.ts`, in the PIN state the guard opens; the Face ID,
   wrong-PIN and waiting states are read in the component spec only.
+  *Narrowed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  a wrong PIN, the wait after the third and a Face ID prompt that failed or
+  was locked out are read there too, on the routed screen. The walkthrough
+  still opens none.*
 - **A session ended under any page but the dashboard** is held over fakes,
   as is every listener code other than `aborted` and `permission-denied`.
 - **No slot sweep is read on the second client's finish.** Unit cases hold

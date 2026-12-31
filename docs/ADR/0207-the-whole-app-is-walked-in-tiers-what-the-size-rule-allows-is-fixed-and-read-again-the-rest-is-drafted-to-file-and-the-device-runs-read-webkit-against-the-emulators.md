@@ -847,6 +847,11 @@ drafted (*Known gaps*).
   [0241](0241-a-glyph-beside-words-is-sized-by-the-type-scale-and-a-gate-holds-every-font-size-in-px.md):
   `font-size:check` fails a font size set in px anywhere under `src`, bar
   seven it records by name. Nothing stops the other three.*
+  *Narrowed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  `icon-labels:check` fails a `routerLink` on anything but a link or a button.
+  A hint only hover shows and a state shown by colour alone are still held by
+  nothing.*
 
 ### What the fixes left
 

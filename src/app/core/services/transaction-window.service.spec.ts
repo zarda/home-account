@@ -3,6 +3,8 @@ import { Timestamp } from '@angular/fire/firestore';
 import {
   BATCH_SIZE,
   INITIAL_BATCH,
+  MAX_AUTO_PAGES,
+  MAX_HELD,
   MAX_WINDOW,
   TransactionWindowService,
   WindowLoadError
@@ -1015,6 +1017,220 @@ describe('TransactionWindowService', () => {
       expect(service.window().length).withContext('the rows held').toBe(held + 1);
       expect(service.visibleWindow().map(row => row.id)).toContain('txn-added');
       expect(service.reachedEnd()).toBeTrue();
+    });
+  });
+
+  describe('how far a search reads by itself, and how much it holds', () => {
+    const NOTHING = { searchQuery: 'No such words' };
+    const FIRST_STOP = INITIAL_BATCH + MAX_AUTO_PAGES * BATCH_SIZE;
+
+    /** Reads down while the search may, as the list does with nothing on screen, and says how many pages that was. */
+    async function readDown(): Promise<number> {
+      let pages = 0;
+      while (!service.reachedEnd() && service.mayRead('next')) {
+        await service.fetchNext();
+        pages++;
+      }
+      return pages;
+    }
+
+    it('stops after ten pages and says how far it read: the newest row and the row 300 down', async () => {
+      const seeded = seedTransactions(400);
+      await service.reset(NOTHING);
+      expect(service.searchReach()).withContext('before the tenth page').toBeNull();
+
+      expect(await readDown()).withContext('pages after the first').toBe(MAX_AUTO_PAGES);
+
+      expect(service.window().length).withContext('rows held').toBe(FIRST_STOP);
+      expect(service.searchReach()).toEqual({
+        first: seeded[0].date,
+        last: seeded[FIRST_STOP - 1].date,
+        fromStart: true,
+        full: false
+      });
+    });
+
+    it('reads ten more once it is told to read on, and keeps saying how far it has got while it does', async () => {
+      const seeded = seedTransactions(700);
+      await service.reset(NOTHING);
+      await readDown();
+
+      service.readOn();
+      await service.fetchNext();
+      expect(service.searchReach()?.last).withContext('the reach, one page on').toEqual(seeded[FIRST_STOP + BATCH_SIZE - 1].date);
+      expect(await readDown()).withContext('pages left of the ten').toBe(MAX_AUTO_PAGES - 1);
+      expect(service.window().length).toBe(FIRST_STOP + MAX_AUTO_PAGES * BATCH_SIZE);
+    });
+
+    it('holds 1,050 rows at the most, three times told to read on, and drops none of them', async () => {
+      const seeded = seedTransactions(1200);
+      await service.reset(NOTHING);
+      await readDown();
+      for (let press = 0; press < 3; press++) {
+        expect(service.searchReach()?.full).withContext(`before press ${press + 1}`).toBeFalse();
+        service.readOn();
+        await readDown();
+      }
+
+      expect(MAX_HELD).toBe(1050);
+      expect(service.window().map(row => row.id)).toEqual(seeded.slice(0, MAX_HELD).map(row => row.id));
+      expect(service.searchReach()?.full).withContext('at the ceiling').toBeTrue();
+
+      service.readOn();
+      expect(service.mayRead('next')).withContext('told to read on once more').toBeFalse();
+      expect(await service.fetchNext()).withContext('rows a page asked for anyway adds').toBe(0);
+      expect(service.window().length).toBe(MAX_HELD);
+    });
+
+    it('says nothing of its reach once the last row is read, the end found on the page after a full one', async () => {
+      seedTransactions(FIRST_STOP);
+      await service.reset(NOTHING);
+      await readDown();
+      expect(service.searchReach()).withContext('300 rows read, the end not seen').not.toBeNull();
+
+      service.readOn();
+      await readDown();
+
+      expect(service.reachedEnd()).toBeTrue();
+      expect(service.searchReach()).toBeNull();
+    });
+
+    it('starts its ten again for a changed search, and keeps them spent through a refresh of the same one', async () => {
+      seedTransactions(400);
+      await service.reset(NOTHING);
+      await readDown();
+
+      await service.refresh();
+      expect(service.mayRead('next')).withContext('after a refresh').toBeFalse();
+      expect(service.searchReach()).withContext('after a refresh').not.toBeNull();
+
+      const changed = service.reset({ searchQuery: 'Other words' });
+      expect(service.searchReach()).withContext('as the changed search starts').toBeNull();
+      await changed;
+      expect(service.mayRead('next')).withContext('after a changed search').toBeTrue();
+      expect(await readDown()).toBe(MAX_AUTO_PAGES);
+    });
+
+    it('holds a list with no filter, or with one the server answers, to no number of pages', async () => {
+      seedTransactions(1200);
+      for (const filters of [{}, { type: 'expense' as const, startDate: new Date(2020, 0, 1) }]) {
+        await service.reset(filters);
+        const pages = await readDown();
+        expect(service.reachedEnd()).withContext(JSON.stringify(filters)).toBeTrue();
+        expect(pages).withContext('pages after the first').toBeGreaterThan(40);
+        expect(service.searchReach()).toBeNull();
+      }
+    });
+
+    for (const [name, filters] of [
+      ['an amount range', { maxAmount: 0 }],
+      ['a tag', { tags: ['none'] }]
+    ] as const) {
+      it(`stops under ${name} as it does under a search`, async () => {
+        seedTransactions(400);
+        await service.reset(filters as unknown as TransactionFilters);
+        expect(await readDown()).toBe(MAX_AUTO_PAGES);
+      });
+    }
+
+    it('reads back the rows the window trimmed without spending a page on them, and its reach does not go back', async () => {
+      const seeded = seedTransactions(700);
+      await service.reset({ minAmount: 1 });
+      await readDown();
+      const reach = service.searchReach();
+      expect(reach).toEqual({ first: seeded[0].date, last: seeded[FIRST_STOP - 1].date, fromStart: true, full: false });
+      expect(service.reachedStart()).withContext('the head was trimmed').toBeFalse();
+
+      while (!service.reachedStart()) {
+        expect(service.mayRead('prev')).withContext('a page of trimmed rows above').toBeTrue();
+        await service.fetchPrev();
+      }
+      expect(service.window()[0].id).toBe(seeded[0].id);
+      expect(service.searchReach()).withContext('back at the newest row').toEqual(reach);
+
+      await readDown();
+      expect(service.window().at(-1)!.id).withContext('down again, no further than before').toBe(seeded[FIRST_STOP - 1].id);
+      expect(service.searchReach()).toEqual(reach);
+    });
+
+    it('says a search read round a jump did not start at the newest row', async () => {
+      const seeded = seedTransactions(900);
+      await service.reset(NOTHING);
+      await service.jumpTo(seeded[400].date);
+      expect(service.searchReach()).withContext('as the jump lands').toBeNull();
+      await readDown();
+
+      expect(service.searchReach()).toEqual({
+        first: seeded[375].date,
+        last: seeded[400 + FIRST_STOP - 1].date,
+        fromStart: false,
+        full: false
+      });
+      expect(service.mayRead('prev')).withContext('the ten are spent for the edge above too').toBeFalse();
+    });
+
+    it('keeps its cap over rows a refresh finds past what was the last one, a page free to look for the end again', async () => {
+      const seeded = seedTransactions(147);
+      await service.reset(NOTHING);
+      expect(await readDown()).withContext('pages to the end').toBe(4);
+      expect(service.reachedEnd()).toBeTrue();
+
+      seedTransactions(147 + 1500);
+      await service.refresh();
+      expect(service.window().length).withContext('rows held by the refresh').toBe(seeded.length);
+
+      expect(await readDown()).withContext('the free page and what was left of the ten').toBe(1 + MAX_AUTO_PAGES - 4);
+      expect(service.reachedEnd()).toBeFalse();
+      expect(service.searchReach()?.full).withContext('the reach is told').toBeFalse();
+
+      for (let press = 0; press < 5; press++) {
+        service.readOn();
+        await readDown();
+      }
+      expect(service.window().length).toBeLessThanOrEqual(MAX_HELD);
+      expect(service.searchReach()?.full).withContext('at the ceiling').toBeTrue();
+    });
+
+    it('finds the end again with its ten spent when one row was added past it, and tells no reach meanwhile', async () => {
+      seedTransactions(FIRST_STOP - 1);
+      await service.reset(NOTHING);
+      expect(await readDown()).toBe(MAX_AUTO_PAGES);
+      expect(service.reachedEnd()).toBeTrue();
+
+      seedTransactions(FIRST_STOP);
+      await service.refresh();
+      expect(service.reachedEnd()).withContext('after the refresh').toBeFalse();
+      expect(service.searchReach()).withContext('before the end is looked for again').toBeNull();
+
+      expect(await readDown()).toBe(1);
+      expect(service.reachedEnd()).toBeTrue();
+      expect(service.window().length).toBe(FIRST_STOP);
+      expect(service.searchReach()).toBeNull();
+    });
+
+    it('keeps its cap over newer rows that came in above a head it had trimmed', async () => {
+      const seeded = seedTransactions(700);
+      await service.reset({ minAmount: 1 });
+      await readDown();
+      expect(service.reachedStart()).withContext('the head was trimmed').toBeFalse();
+      const newest = seeded[0].date.toMillis();
+      const added = Array.from({ length: 1500 }, (_, i) => ({
+        ...seeded[0],
+        id: `txn-new-${i}`,
+        date: Timestamp.fromMillis(newest + (1500 - i) * 60_000)
+      }));
+      mockFirestore.setMockCollection('users/test-user-123/transactions', [...added, ...seeded]);
+      await service.refresh();
+
+      let pages = 0;
+      while (!service.reachedStart() && service.mayRead('prev') && pages < 40) {
+        await service.fetchPrev();
+        pages++;
+      }
+
+      expect(pages).withContext('the trimmed rows, then a page to look for the start').toBeLessThanOrEqual(10);
+      expect(service.reachedStart()).toBeFalse();
+      expect(service.searchReach()?.fromStart).withContext('newer rows are unread').toBeFalse();
     });
   });
 });

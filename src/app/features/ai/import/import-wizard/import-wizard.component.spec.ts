@@ -34,6 +34,7 @@ import { ShareStashStore } from '../../../../core/services/share-stash.store';
 import { TransactionFormComponent } from '../../../transactions/transaction-form/transaction-form.component';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   AUDIT_SCHEMES,
   MockAuthService,
@@ -78,6 +79,7 @@ import { ThemeService } from '../../../../core/services/theme.service';
 import { blankImportRow, closeSentence, joinSentences, splitImportRow } from '../../../../core/utils/import-review.utils';
 import { LOST_SHARE_STORAGE_KEY, noteLostShare } from '../../../../core/utils/lost-share.utils';
 import { AIErrorInfo, AI_QUEUE_WRITE_FAILED, AI_QUEUE_WRITE_PARTIAL } from '../../../../core/utils/ai-error.utils';
+import { ClientShutDownError } from '../../../../core/utils/firebase-error.utils';
 
 function attemptStub() {
   const handle = jasmine.createSpyObj<ReceiptAttempt>('ReceiptAttempt', ['succeeded', 'failed', 'queued']);
@@ -2185,6 +2187,16 @@ describe('ImportWizardComponent', () => {
           mockImportService.confirmImport.and.rejectWith(
             new Error(IMPORT_NOT_STARTED, { cause: rulesRefusal() })
           );
+        });
+
+        it('says to reload, not to check the connection, when a shut-down client refused it (#675)', async () => {
+          mockImportService.confirmImport.and.rejectWith(
+            new Error(IMPORT_NOT_STARTED, { cause: new ClientShutDownError() })
+          );
+
+          await component.confirmImport();
+
+          expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle', { durationMs: 5000 }]]);
         });
 
         it('says nothing was saved, in a sentence with no slot for the thrown text', async () => {
@@ -4904,6 +4916,22 @@ describe('ImportWizardComponent', () => {
 
       await expectBusyControl(importButton(), 'import.confirmImport', 'the Import button');
     }, BUSY_CONTROL_TIMEOUT_MS);
+
+    it("draws Import's arc on the disabled fill at the contrast recorded for it", () => {
+      const stepper = realFixture.componentInstance.stepper;
+      stepper.linear = false;
+      stepper.selectedIndex = 3;
+      realFixture.componentInstance.isImporting.set(true);
+      realFixture.detectChanges();
+
+      expectBusyArcRecorded(
+        TestBed.inject(ThemeService),
+        (realFixture.nativeElement as HTMLElement).querySelector('.import-button') as HTMLButtonElement,
+        () => realFixture.detectChanges(),
+        'the Import button',
+        { light: 4.68, dark: 8.31 }
+      );
+    });
 
     it("leaves the shell's scroller where it is when a reader changes step", () => {
       const scroller = document.createElement('div');

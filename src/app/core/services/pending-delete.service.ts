@@ -3,13 +3,15 @@ import { MatDialog } from '@angular/material/dialog';
 import { DEFAULT_UNDO_WINDOW_SECONDS, Transaction, undoWindowLabel } from '../../models';
 import { AnnouncerService } from './announcer.service';
 import { AuthService } from './auth.service';
-import { ActionNotice, NotificationService } from './notification.service';
+import { ClientGoneService } from './client-gone.service';
+import { ActionNotice, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
 import {
   LOCK_MANAGER,
   forgetKeptDelete,
   keepDelete,
   markKeptDeleteLanded,
-  pendingDeleteLockName
+  pendingDeleteLockName,
+  readKeptDeletes
 } from './pending-delete-store';
 import { DeleteLandedError, TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
@@ -40,9 +42,19 @@ export const SIGN_OUT_WAIT_MS = 5_000;
  * ended or flushed: this page sent no delete of its own, so no mutation of
  * its own follows the outcome, and nothing is said. Either of the two ends
  * 'signed-out' instead, its record kept, when the kept deletes' finish made
- * the delete with the account that asked no longer signed in.
+ * the delete with the account that asked no longer signed in. 'kept' is a
+ * delete a client that has shut down refused: the device keeps it for the
+ * start after the reload (pending-delete-store.ts), so the row is to stay out
+ * of sight and the reader is told when the delete finishes.
  */
-export type PendingDeleteOutcome = 'undone' | 'deleted' | 'deleted-before' | 'too-late' | 'failed' | 'signed-out';
+export type PendingDeleteOutcome =
+  | 'undone'
+  | 'deleted'
+  | 'deleted-before'
+  | 'too-late'
+  | 'failed'
+  | 'kept'
+  | 'signed-out';
 
 /** What a kept delete's finish made of its row: deleted, deleted with its budget recalculation owed, or not deleted. */
 type KeptFinish = 'made' | 'owed' | 'failed';
@@ -94,7 +106,9 @@ interface Pending {
  *
  * The window is this service's own timer, not the notice's duration: it
  * stands still while the notice is hovered or focused, and while any dialog
- * is open (MatDialog), since a dialog covers the notice, and runs out what
+ * is open (MatDialog), since neither Tab nor Ctrl/Cmd+Z reaches Undo from
+ * one, though a pointer does where the notice is lifted over the dialog
+ * (NotificationService.standClearOfActions), and runs out what
  * was left once neither holds it. The notice has no duration of its own: it
  * stays up under a dialog, and is neither shown nor announced again once
  * the dialog has gone. Its length is the one the account chose
@@ -118,12 +132,15 @@ interface Pending {
  * whose commit landed and whose budget recalculation then failed
  * (DeleteLandedError) keeps it too, marked landed, for the next start or
  * reconnect to recalculate; its row stays gone and the reader is told
- * nothing.
+ * nothing. A delete refused because the Firestore client has shut down keeps
+ * it as well (#675): the reader is told, in place of a failure, that the
+ * delete finishes once the page is reloaded, or the app opened again.
  */
 @Injectable({ providedIn: 'root' })
 export class PendingDeleteService {
   private transactions = inject(TransactionService);
   private notifications = inject(NotificationService);
+  private client = inject(ClientGoneService);
   private auth = inject(AuthService);
   private undoWindow = inject(UndoWindowService);
   private announcer = inject(AnnouncerService);
@@ -137,8 +154,8 @@ export class PendingDeleteService {
   private readonly unsettled = new Map<string, Promise<PendingDeleteOutcome>>();
   /** Deletes running now; a flush resolves once they have all settled. */
   private readonly running = new Set<Promise<void>>();
-  /** Deletes that failed and are not yet told (reportFailures), oldest first. */
-  private readonly failed: (Pick<Pending, 'owner' | 'name'> & { sentence: string })[] = [];
+  /** Deletes that failed, or were kept, and are not yet told (reportFailures), oldest first. */
+  private readonly failed: (Pick<Pending, 'owner' | 'name'> & { sentence: string; kept?: boolean })[] = [];
   /** What the kept deletes' finish made of each row it is deleting, or deleted under a delete this page waits on (finishingKept). */
   private readonly keptFinishes = new Map<string, Promise<KeptFinish>>();
   /** What lets go of each row lock this page holds or has asked for (holdLock). */
@@ -222,7 +239,7 @@ export class PendingDeleteService {
         this.unsettled.delete(transaction.id);
         this.keptFinishes.delete(transaction.id);
         if (owner && budgetOwed) markKeptDeleteLanded(owner, transaction.id);
-        else if (owner && result !== 'signed-out') forgetKeptDelete(owner, transaction.id);
+        else if (owner && result !== 'signed-out' && result !== 'kept') forgetKeptDelete(owner, transaction.id);
         release();
         settle(result);
       },
@@ -496,7 +513,13 @@ export class PendingDeleteService {
     return signedIn !== null && signedIn === record.owner && this.auth.stillSignedInAs(signedIn);
   }
 
-  /** The delete itself, settled whichever way it goes; never rejects. */
+  /**
+   * The delete itself, settled whichever way it goes; never rejects. One that
+   * failed on a client known gone is kept, whatever the error: the row may
+   * still stand, no try on this page can succeed, and the start after the
+   * reload reads the row again before it deletes it. It is a failure like any
+   * other where the device holds no record for that start to read.
+   */
   private remove(record: Pending): Promise<void> {
     return this.transactions.deleteTransaction(record.id).then(
       () => record.settle('deleted'),
@@ -504,6 +527,18 @@ export class PendingDeleteService {
         if (error instanceof DeleteLandedError) {
           console.warn('[PendingDelete] Deleted, with its budget recalculation left for the next start:', error);
           record.settle('deleted', true);
+          return;
+        }
+        if (this.client.gone() && this.keptOnDevice(record)) {
+          console.warn('[PendingDelete] Refused by a client that has shut down; kept for the next start:', error);
+          record.settle('kept');
+          this.failed.push({
+            owner: record.owner,
+            name: record.name,
+            sentence: this.client.canReload ? 'transactions.deleteKeptReload' : 'transactions.deleteKeptReopen',
+            kept: true
+          });
+          this.reportFailures();
           return;
         }
         console.error('[PendingDelete] Delete failed:', error);
@@ -514,9 +549,14 @@ export class PendingDeleteService {
     );
   }
 
+  private keptOnDevice(record: Pending): boolean {
+    return record.owner !== null && readKeptDeletes(record.owner).some(kept => kept.id === record.id);
+  }
+
   /**
    * Names each row whose delete failed, or whose Undo came too late
-   * (takeBack), in the error notice, but only once no
+   * (takeBack), in the error notice, and each whose delete was kept for the
+   * next start in a neutral one that stays up as long, but only once no
    * Undo notice is up. A failure arrives late, up to a window after its
    * confirm, and by then the next row's notice may be the one on screen: an
    * error notice opened over it would take it down, and a notice that leaves
@@ -534,9 +574,11 @@ export class PendingDeleteService {
     void Promise.resolve().then(() => {
       if (this.pending) return;
       const signedIn = this.auth.userId();
-      for (const { owner, name, sentence } of this.failed.splice(0)) {
+      for (const { owner, name, sentence, kept } of this.failed.splice(0)) {
         if (signedIn === null || signedIn !== owner) continue;
-        this.notifications.error(this.translation.t(sentence, { description: name }));
+        const words = this.translation.t(sentence, { description: name });
+        if (kept) this.notifications.info(words, { durationMs: NOTIFICATION_DURATION_MS.error });
+        else this.notifications.error(words);
       }
     });
   }

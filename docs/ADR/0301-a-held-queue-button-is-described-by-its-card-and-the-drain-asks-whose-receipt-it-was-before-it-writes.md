@@ -273,6 +273,13 @@ its id and skipped (0015), so nothing is written twice.
   (`storage.service.smoke.spec.ts`). No unit case stages the change
   inside the call: it could only hold the two reads apart, which is what
   stays open, and what follows from them is already held.
+  *Narrowed by
+  [0334](0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md):*
+  for `addTransaction` the paragraph above no longer holds. The row, its id,
+  its path and its goal's are all of the account taken first, and five unit
+  cases change the account inside the call. The other writes still take their
+  paths from the session, and the drain still asks before the call, not inside
+  it.
 - **The owner is compared by id with the session's signal.** A sign-out
   and sign-in of the same account between two checks reads as the owner
   never having left.

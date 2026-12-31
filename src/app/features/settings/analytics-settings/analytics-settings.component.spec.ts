@@ -20,6 +20,7 @@ import {
   tokenValue,
 } from '../../../core/services/testing';
 import { saveFailed } from '../../../core/services/testing/save-failed';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 
 describe('AnalyticsSettingsComponent', () => {
@@ -179,6 +180,15 @@ describe('AnalyticsSettingsComponent', () => {
       await press();
 
       expect(notifications.error).toHaveBeenCalledWith(saveFailed('Share anonymous usage statistics'));
+      expect(switchEl().getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('says to reload when a shut-down client refuses the save, and keeps showing the stored value', async () => {
+      mockAuthService.updateUserPreferences.and.callFake(() => Promise.reject(new ClientShutDownError()));
+
+      await press();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
       expect(switchEl().getAttribute('aria-checked')).toBe('false');
     });
 

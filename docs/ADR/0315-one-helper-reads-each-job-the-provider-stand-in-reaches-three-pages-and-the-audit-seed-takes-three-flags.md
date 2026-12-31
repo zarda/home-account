@@ -312,10 +312,26 @@ coordinates without `--maps-link`.
   service-level files.
 - **`specificityOf` refuses a functional pseudo-class.** A rule written
   with `:not()` or `:is()` cannot be weighed by it.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  it weighs both by their list, `:has()` too, and `:where()` as nothing.*
 - **DejaVu Sans is not installed on the Mac that ran the cases**, so its
   width cases were pending there and run on CI alone.
 - **`failed-reads.smoke.spec.ts` prints two console errors** of the
   services whose reads it fails, `[TransactionWindow]` and
   `[InsightSnapshot]`, which no case holds back.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  the cases hold both lines and read them, and one left unread fails its
+  case.*
 - **Reads made before any settle**, the rest of 0205's bullet, are as
   they were.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  the six settle first.*
+
+*2026-12-31:* the audit seed takes a fourth flag of this record's kind,
+`--two-countries`, and the two seeders under it take `--rules-ahead`, which
+dates the recurring rules after today. The provider stand-in now stands behind
+Reports' narrative too
+([0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md)).

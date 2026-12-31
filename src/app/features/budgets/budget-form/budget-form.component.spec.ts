@@ -61,6 +61,7 @@ import {
   inPhoneWindow,
   actionRow,
 } from '../../../core/services/testing';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 /**
  * Karma serves no fonts (docs/testing.md), so the width cases pin the face the
@@ -463,6 +464,17 @@ describe('BudgetFormComponent', () => {
         period: 'monthly',
         alertThreshold: 80
       });
+    });
+
+    it('says to reload when a shut-down client refuses the save (#675)', async () => {
+      mockBudgetService.createBudget.and.rejectWith(new ClientShutDownError());
+      spyOn(console, 'error');
+      component.form.patchValue({ name: 'Test Budget', categoryId: 'cat1', amount: 100 });
+
+      await component.onSubmit();
+
+      const notifications = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
     });
 
     it('reports a failed save instead of swallowing it', async () => {

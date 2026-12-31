@@ -32,6 +32,7 @@ import {
   closeEveryDialog,
   createTranslationStub,
   expectPainted,
+  expectToken,
   headingOutline,
   hoverValue,
   paintedBackground,
@@ -49,6 +50,7 @@ import en from '../../../../assets/i18n/en.json';
 import ja from '../../../../assets/i18n/ja.json';
 import tc from '../../../../assets/i18n/tc.json';
 import { dialogSize } from '../../../core/config/dialog.config';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 describe('RecurringTransactionsComponent', () => {
   let component: RecurringTransactionsComponent;
@@ -328,6 +330,16 @@ describe('RecurringTransactionsComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('Failed to resume recurring transaction');
       expect(notifications.success).not.toHaveBeenCalled();
     }));
+
+    it('says to reload when a shut-down client refuses the resume (#675)', fakeAsync(() => {
+      mockRecurringService.resumeRecurring.and.rejectWith(new ClientShutDownError());
+
+      component.toggleActive({ ...mockRecurring[0], isActive: false });
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+    }));
   });
 
   describe('deleteRecurring', () => {
@@ -358,6 +370,17 @@ describe('RecurringTransactionsComponent', () => {
       tick();
 
       expect(notifications.error).toHaveBeenCalled();
+      expect(notifications.success).not.toHaveBeenCalled();
+    }));
+
+    it('says to reload when a shut-down client refuses the delete (#675)', fakeAsync(() => {
+      mockDialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+      mockRecurringService.deleteRecurring.and.rejectWith(new ClientShutDownError());
+
+      component.deleteRecurring(mockRecurring[0]);
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
       expect(notifications.success).not.toHaveBeenCalled();
     }));
 
@@ -422,6 +445,13 @@ describe('RecurringTransactionsComponent', () => {
       tick();
 
       expect(notifications.error).toHaveBeenCalledWith('settings.recurringCreateFailed');
+
+      mockRecurringService.createRecurring.and.returnValue(Promise.reject(new ClientShutDownError()));
+      component.openAddDialog();
+      tick();
+
+      expect(notifications.error.calls.mostRecent().args[0])
+        .withContext('refused by a shut-down client').toBe('insights.clientGoneTitle');
     }));
   });
 
@@ -479,6 +509,17 @@ describe('RecurringTransactionsComponent', () => {
       tick();
 
       expect(notifications.error).toHaveBeenCalledWith('Failed to update recurring transaction');
+    }));
+
+    it('says to reload when a shut-down client refuses the update (#675)', fakeAsync(() => {
+      mockDialog.open.and.returnValue({ afterClosed: () => of(editResult) } as never);
+      mockRecurringService.updateRecurring.and.rejectWith(new ClientShutDownError());
+
+      component.openEditDialog(mockRecurring[0]);
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
     }));
   });
 
@@ -582,9 +623,9 @@ describe('RecurringTransactionsComponent', () => {
     it("keeps the name's look as a heading: the base size at weight 500, with no margin of its own", () => {
       const name = renderRules(mockRecurring).querySelector('.recurring-name') as HTMLElement;
       expect(name).withContext("the rule's name").toBeTruthy();
+      expectToken(name, '--text-base', 'size', 'font-size');
       const style = getComputedStyle(name);
 
-      expect(style.fontSize).withContext('size').toBe(tokenValue('--text-base', 'font-size'));
       expect(style.fontWeight).withContext('weight').toBe('500');
       expect([style.marginTop, style.marginBottom]).withContext('margins').toEqual(['0px', '0px']);
     });

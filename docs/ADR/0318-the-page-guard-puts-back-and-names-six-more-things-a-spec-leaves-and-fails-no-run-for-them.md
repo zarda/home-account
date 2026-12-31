@@ -180,6 +180,10 @@ left a node was not named.
 
 - **A timer, storage and a class on `<body>`** are still not read, the
   notice's `action-notice-shown` among them.
+  *Narrowed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  a class and a stored key are taken out and named; a timer is still not
+  read.*
 - **A node moved, or changed inside**, is not read: only a node added to
   `<body>` or to an overlay container.
 - **An overlay the CDK lays beside its trigger**, outside any container, is
@@ -193,3 +197,10 @@ left a node was not named.
 - **A notice is read by a person.** No lane fails on the line, so a spec
   that starts to leave a title is seen only by whoever reads the run's
   end.
+
+*2026-12-31:* the guard names eight things and not six
+([0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md)):
+the two more are a class left on `<body>` and a key left in localStorage or
+sessionStorage. The storages are read as a spec ends and not with the other
+readings, so what a `beforeAll` stores for its cases stays. Neither fails a
+run, and `cdk-global-scrollblock` is still not read, as decided here.

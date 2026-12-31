@@ -484,6 +484,10 @@ a reading of it, not a finding.
 - **`.household-lost` can stand with the stale line.**
 - **A page's *Retry* and the shell's *Refresh* still reach different
   reads** (0252). #675's one control for both is not taken.
+  *Closed by
+  [0329](0329-a-retry-and-the-shells-refresh-open-the-same-reads-the-failed-and-the-stale-alike-and-focus-follows-the-one-that-was-pressed.md):
+  the one control for both is taken. A press of either opens the failed reads
+  and the marked ones; the two buttons keep their names.*
 - **What a held read costs in metadata callbacks was not measured.** Each
   pending write and each move between the cache and the server is one more
   callback that maps no rows.
@@ -502,3 +506,7 @@ a reading of it, not a finding.
 - **The summary's wait is not bounded by time.**
 - **No device, screen reader or browser run was made.** The journeys are
   written and read by a later task of the same branch.
+
+*2026-12-31:* The gap that says a page's *Retry* can stand beside the shell's
+*Refresh* still holds of what is drawn. It no longer costs a second press
+([0329](0329-a-retry-and-the-shells-refresh-open-the-same-reads-the-failed-and-the-stale-alike-and-focus-follows-the-one-that-was-pressed.md)).

@@ -11,7 +11,8 @@ import {
   initializeFirestore,
   serverTimestamp,
   sum,
-  terminate
+  terminate,
+  waitForPendingWrites
 } from '@angular/fire/firestore';
 import { Observable } from 'rxjs';
 import {
@@ -21,6 +22,7 @@ import {
   assertAggregateAsks
 } from './firestore.service';
 import { ClientGoneService } from './client-gone.service';
+import { isClientShutDown } from '../utils/firebase-error.utils';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 
 silenceFirebaseWarnings();
@@ -701,6 +703,84 @@ describe('FirestoreService', () => {
         expect(known().gone()).withContext('the service that keeps the flag').toBeFalse();
       });
     }
+
+    const ROW = 'users/u1/transactions/t1';
+    const EVERY_ONE_SHOT: [string, (over: FirestoreService) => Promise<unknown>][] = [
+      ...ONE_SHOT,
+      ['getDocument', over => over.getDocument(ROW)],
+      ['getDocumentFromServer', over => over.getDocumentFromServer(ROW)],
+      ['getCollection', over => over.getCollection('users/u1/transactions')],
+      ['getCollectionFromServer', over => over.getCollectionFromServer('users/u1/transactions')],
+      ['aggregateFromServer', over => over.aggregateFromServer('users/u1/transactions', undefined, { count: true })],
+      ['addDocument', over => over.addDocument('users/u1/transactions', { amount: 1 })],
+      ['setDocument', over => over.setDocument(ROW, { amount: 1 })],
+      ['updateDocument', over => over.updateDocument(ROW, { amount: 1 })],
+      ['deleteDocument', over => over.deleteDocument(ROW)],
+      ['commitBatch', over => over.commitBatch([{ op: 'delete', path: ROW }])],
+      ['commitOnline', over => over.commitOnline([{ op: 'delete', path: ROW }])],
+      ['runTransaction', over => over.runTransaction(async () => undefined)],
+      ['waitForPendingWrites', over => over.waitForPendingWrites()]
+    ];
+
+    /** The service over a client marked gone that the SDK still takes calls for, as one whose storage was cleared does. */
+    function serviceOverSilentClient(): FirestoreService {
+      const over = serviceOverOwnClient();
+      known().mark();
+      return over;
+    }
+
+    for (const [name, call] of EVERY_ONE_SHOT) {
+      it(`rejects ${name} at once, and never throws, on a client known gone that the SDK would leave unanswered`, async () => {
+        const over = serviceOverSilentClient();
+        let answer: Promise<unknown> | undefined;
+
+        expect(() => (answer = call(over))).not.toThrow();
+        const error = await Promise.race([
+          rejection(answer!),
+          new Promise(resolve => setTimeout(() => resolve('unanswered'), 500))
+        ]);
+
+        expect(isClientShutDown(error)).withContext(`the shutdown's refusal, and it was ${String(error)}`).toBeTrue();
+        expect(codeOf(error)).toBe('failed-precondition');
+      });
+    }
+
+    it('queues nothing a write was refused for on a client known gone', async () => {
+      const over = serviceOverSilentClient();
+
+      await Promise.allSettled([
+        over.addDocument('users/u1/transactions', { amount: 1 }),
+        over.setDocument(ROW, { amount: 1 }),
+        over.updateDocument(ROW, { amount: 1 }),
+        over.deleteDocument(ROW),
+        over.commitBatch([{ op: 'delete', path: ROW }])
+      ]);
+      const queued = await Promise.race([
+        waitForPendingWrites(client).then(() => 'none queued'),
+        new Promise(resolve => setTimeout(() => resolve('a write is queued'), 500))
+      ]);
+
+      expect(queued).toBe('none queued');
+    });
+
+    it('runs no update function of a transaction asked of a client known gone', async () => {
+      const over = serviceOverSilentClient();
+      const update = jasmine.createSpy('update').and.resolveTo(undefined);
+
+      await rejection(over.runTransaction(update));
+
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it("tells its own refusal from the SDK's failed-precondition, which carries the same code", async () => {
+      const over = serviceOverOwnClient();
+      await terminate(client);
+
+      const error = await rejection(over.getPage('users/u1/transactions', { limit: 1 }));
+
+      expect(codeOf(error)).toBe('failed-precondition');
+      expect(isClientShutDown(error)).toBeFalse();
+    });
 
     for (const [name, open] of MALFORMED) {
       it(`stays false when ${name} ends with another code`, async () => {

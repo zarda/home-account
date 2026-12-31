@@ -32,6 +32,7 @@ import {
   underRule,
   withTheme,
 } from '../../../core/services/testing';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 const mockCategoryList: Category[] = [
   {
@@ -222,6 +223,27 @@ describe('CategoryManagerComponent', () => {
       expect(freshFixture.componentInstance.isLoading()).withContext('the spinner').toBeFalse();
       expect(freshFixture.componentInstance.categories()).withContext('the list').toEqual([]);
     });
+  });
+
+  describe('on a client that shut down', () => {
+    const SAVES: readonly [string, () => jasmine.Spy, unknown, () => void][] = [
+      ['adding a category', () => mockCategoryService.addCategory, { name: 'New' }, () => component.openAddDialog()],
+      ['editing one', () => mockCategoryService.updateCategory, { name: 'New' }, () => component.openEditDialog(mockCategories[0])],
+      ['deleting one', () => mockCategoryService.deleteCategory, true, () => component.deleteCategory(mockCategories[0])],
+      ['a new order', () => mockCategoryService.reorderCategories, null, () => component.onDrop({ previousIndex: 0, currentIndex: 1 } as never)],
+    ];
+    for (const [what, write, answer, save] of SAVES) {
+      it(`says to reload when the client refuses ${what}`, fakeAsync(() => {
+        write().and.rejectWith(new ClientShutDownError());
+        mockDialog.open.and.returnValue({ afterClosed: () => of(answer) } as never);
+
+        save();
+        tick();
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+        expect(notifications.success).not.toHaveBeenCalled();
+      }));
+    }
   });
 
   describe('filteredCategories', () => {

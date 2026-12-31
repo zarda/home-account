@@ -248,8 +248,18 @@ light, 6.48 to 1, and `rgb(8, 33, 138)` on `rgb(186, 195, 255)` in dark,
   the thirteenth rule reads it.*
 - **A spinner in an `<ng-template>` written outside the control** that
   stamps it is not read either; the tags are read where they are written.
+  *Closed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  it is read in the control whose outlet names the template.*
 - **A role that is bound, or set by a host, is not read as a control** by
   this rule. The tenth rule fails a bound one.
 - **Only two busy states are audited whole.** The others are held to one
   rule, a name and `aria-busy`.
 - **What a screen reader says of `aria-busy` was not heard.**
+
+**Note, 2026-12-31.** *A button that stays enabled draws its spinner in its
+label's colour* names a shape *Export*'s spinner already had. That shape is
+gone: *Export* is disabled while it waits, and `currentColor` dimmed its arc
+to the disabled label's ink, 2.24:1 in light and 2.87:1 in dark. It draws
+Material's arc now, 4.83:1 and 8.18:1, like the other buttons that are
+disabled while they wait. The three that stay enabled keep `currentColor`.

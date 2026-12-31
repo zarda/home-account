@@ -342,6 +342,10 @@ household, whose wait is the same view.
   [0308](0308-a-landing-moves-only-the-focus-its-hold-put-there-and-leaves-the-page-with-the-reader.md):
   Reports keeps the landing for the read that answers, and four cases
   stage it. Forecast and the dashboard do not.*
+  *Closed by
+  [0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md):
+  Forecast and the dashboard keep it too, the comparison's taken over by the
+  period's.*
 - **A household retry that ends on *not loaded on this device* has no
   landing.** That view announces itself and is no landing of a swap, so
   focus stays on the page's heading and the swap goes on waiting for the

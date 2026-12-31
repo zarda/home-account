@@ -333,7 +333,10 @@ mutation follows to start the count read that lets the hidden row go; with
 its budget owed, the same, its record marked `landed`. Made by the time the
 account that asked is no longer signed in, under an Undo or a window's end
 alike, the delete ends `signed-out` with nothing said and its record kept
-for that account's next start. The page's request for a row's lock carries an abort signal, so a
+for that account's next start. The resume tells the page the same of a row it
+finds already gone, deleted before the resume began, so an Undo over that
+row is too late as well; a record that came marked `landed` tells the page
+nothing, since its row is not read. The page's request for a row's lock carries an abort signal, so a
 request still queued behind another holder when the delete settles leaves
 the queue, and another tab's start no longer skips the row for it
 ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)).

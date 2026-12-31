@@ -90,6 +90,7 @@ import {
   MAX_RECEIPTS_PER_TRANSACTION,
 } from '../../../core/services/storage.service';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { PwaService } from '../../../core/services/pwa.service';
@@ -171,6 +172,7 @@ const OTHER_CURRENCY = 'other-currency';
 })
 export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestroy {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private fb = inject(FormBuilder);
   private dialogRef = inject(MatDialogRef<TransactionFormComponent>);
   data: DialogData = inject(MAT_DIALOG_DATA);
@@ -1070,10 +1072,10 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
         this.notifications.error(this.translationService.t('transactions.splitFailed'));
       } else if (splitting) {
         console.error('[TransactionForm] Split failed after the edit was saved:', error);
-        this.notifications.error(this.translationService.t('transactions.splitFailed'));
+        this.failedSave.sayCutOff(error, this.translationService.t('transactions.splitFailed'));
       } else {
         console.error('[TransactionForm] Save failed:', error);
-        this.notifications.error(this.translationService.t('transactions.saveFailed'));
+        this.notifications.error(this.failedSave.words(error, this.translationService.t('transactions.saveFailed')));
       }
     } finally {
       this.isSubmitting.set(false);
@@ -1847,8 +1849,8 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       await this.transactionService.removeReceiptAt(transaction.id, stored.slot);
       this.storedReceipts.update(list => list.filter(entry => entry.slot !== stored.slot));
       this.notifications.success(this.translationService.t('receiptImages.removed'));
-    } catch {
-      this.notifications.error(this.translationService.t('receiptImages.removeFailed'));
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('receiptImages.removeFailed')));
     } finally {
       this.busyStoredSlot.set(null);
     }
@@ -1884,7 +1886,7 @@ export class TransactionFormComponent implements OnInit, AfterViewInit, OnDestro
       } else if (message === RECEIPT_TO_NOTE_DOWNLOAD_FAILED) {
         this.notifications.error(this.translationService.t('receiptImages.convertFailedDownload'));
       } else {
-        this.notifications.error(this.translationService.t('receiptImages.convertFailed'));
+        this.notifications.error(this.failedSave.words(error, this.translationService.t('receiptImages.convertFailed')));
       }
     } finally {
       this.busyStoredSlot.set(null);

@@ -3,6 +3,7 @@ import { EMPTY, Observable, catchError, distinctUntilChanged, map, of, startWith
 import type { LedgerShareResult, LedgerShareService } from './ledger-share.service';
 import { AuthService } from './auth.service';
 import { FirestoreService } from './firestore.service';
+import { FailedSaveWordsService } from './failed-save-words.service';
 import { NotificationService } from './notification.service';
 import { PwaService } from './pwa.service';
 import { TranslationService } from './translation.service';
@@ -46,6 +47,7 @@ export class RowSharingService {
   private readonly firestore = inject(FirestoreService);
   private readonly auth = inject(AuthService);
   private readonly notifications = inject(NotificationService);
+  private readonly failedSave = inject(FailedSaveWordsService);
   private readonly translation = inject(TranslationService);
   private readonly pwa = inject(PwaService);
   private readonly injector = inject(Injector);
@@ -137,7 +139,8 @@ export class RowSharingService {
    * unshare resolves once it is queued. A change that does not go through is
    * reported here: as a row no copy may hold when it is one, by the
    * household's name when its membership has ended (`targets` names it), and
-   * the rest still apply. Never rejects.
+   * the rest still apply. On a client that shut down it says to reload, the
+   * one thing that helps every household alike (#675). Never rejects.
    */
   async apply(txId: string, change: ShareChange, targets: readonly ShareTarget[]): Promise<ShareOutcome> {
     if (change.share.length === 0 && change.unshare.length === 0) return { landed: NO_CHANGE, failed: false };
@@ -155,6 +158,7 @@ export class RowSharingService {
     const landed: ShareChange = { share: [], unshare: [] };
     let refusedFor: string | null = null;
     let unshareable = false;
+    let unnamed: unknown;
     let failed = false;
     for (const [i, result] of settled.entries()) {
       const { id, kind } = steps[i];
@@ -169,6 +173,7 @@ export class RowSharingService {
       } else if (refusal instanceof sharing.LedgerShareRefusal && refusal.reason === 'unshareable') {
         unshareable = true;
       } else {
+        unnamed ??= refusal;
         console.warn(`[RowSharing] A ${kind} into a household did not go through`, refusal);
       }
     }
@@ -180,7 +185,7 @@ export class RowSharingService {
         ? this.translation.t('transactions.share.unshareable')
         : name !== undefined
           ? this.translation.t('transactions.share.notMember', { name })
-          : this.translation.t('transactions.share.failed'));
+          : this.failedSave.words(unnamed, this.translation.t('transactions.share.failed')));
     }
     return { landed, failed };
   }
@@ -216,6 +221,7 @@ export class RowSharingService {
     const landed: string[] = [];
     const failed: string[] = [];
     let onlyRefused = true;
+    let unnamed: unknown;
     let tooMany = false;
     const skipped = new Set<string>();
     progress?.(0);
@@ -239,6 +245,7 @@ export class RowSharingService {
         failed.push(householdId);
         if (!(error instanceof sharing.LedgerShareRefusal && error.reason === 'notMember')) {
           onlyRefused = false;
+          unnamed ??= error;
           console.warn(`[RowSharing] A ${kind} of many rows into a household did not go through`, error);
         }
       }
@@ -252,7 +259,7 @@ export class RowSharingService {
       return { landed, failed: true };
     }
     if (failed.length > 0) {
-      this.notifications.error(this.failureMessage(kind, count, targets, landed, failed, onlyRefused));
+      this.notifications.error(this.failureMessage(kind, count, targets, landed, failed, onlyRefused, unnamed));
       return { landed, failed: true };
     }
     if (skipped.size > 0) {
@@ -278,7 +285,9 @@ export class RowSharingService {
    * What a run of many rows that did not wholly go through says. Beside
    * households that took the rows, it names them and those that did not; it
    * says why only when every one that did not was refused for its
-   * membership, the one reason the account can act on.
+   * membership, the one reason the account can act on. `unnamed` is the first
+   * other failure, which says to reload when no household took the rows and
+   * the client has shut down.
    */
   private failureMessage(
     kind: BulkShareKind,
@@ -286,14 +295,15 @@ export class RowSharingService {
     targets: readonly ShareTarget[],
     landed: readonly string[],
     failed: readonly string[],
-    onlyRefused: boolean
+    onlyRefused: boolean,
+    unnamed: unknown
   ): string {
     const names = this.householdNames(landed, targets);
     const failedNames = this.householdNames(failed, targets);
     if (landed.length === 0) {
       return onlyRefused
         ? this.translation.t('transactions.select.notMember', { name: failedNames })
-        : this.translation.t('transactions.select.failed');
+        : this.failedSave.words(unnamed, this.translation.t('transactions.select.failed'));
     }
     if (onlyRefused) return this.translation.t('transactions.select.partialNotMember', { count, names, failed: failedNames });
     return kind === 'share'

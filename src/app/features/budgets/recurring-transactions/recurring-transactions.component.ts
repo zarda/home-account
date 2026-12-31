@@ -22,6 +22,7 @@ import { MatDialog } from '@angular/material/dialog';
 
 import { RecurringService, INVALID_FREQUENCY_ERROR, RULE_ENDED_ERROR } from '../../../core/services/recurring.service';
 import { CategoryService } from '../../../core/services/category.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CATEGORY_FALLBACK_COLOR, RecurringTransaction, Category, CreateRecurringDTO } from '../../../models';
 import { toDate } from '../../../core/utils/transaction-date.utils';
@@ -35,6 +36,7 @@ import { AmountDisplayComponent } from '../../../shared/components/amount-displa
 import { CategoryChipComponent } from '../../../shared/components/category-chip/category-chip.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import {
   FocusContext,
@@ -68,6 +70,8 @@ import { dialogSize } from '../../../core/config/dialog.config';
 })
 export class RecurringTransactionsComponent implements OnInit {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
+  private staleReads = inject(StaleReadsService);
   private recurringService = inject(RecurringService);
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
@@ -154,11 +158,22 @@ export class RecurringTransactionsComponent implements OnInit {
       });
   }
 
-  /** Runs the tab's reads again, on new listeners, as a first load runs. */
+  /**
+   * The rules read as the shell's *Refresh* and *Retry* reach it while it stands
+   * failed: run again, on a new listener, as a first load runs.
+   */
+  private readonly failedRules = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => {
+      this.loadFailed.set(false);
+      this.loadData(retried);
+    },
+  });
+
+  /** Opens the rules read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnPageHeading();
-    this.loadFailed.set(false);
-    this.loadData(true);
+    this.staleReads.reopenStopped(this.failedRules);
   }
 
   /**
@@ -249,7 +264,7 @@ export class RecurringTransactionsComponent implements OnInit {
           : error instanceof Error && error.message === RULE_ENDED_ERROR
           ? 'settings.recurringResumeEnded'
           : 'settings.recurringResumeFailed';
-        this.notifications.error(this.t(key));
+        this.notifications.error(this.failedSave.words(error, this.t(key)));
       }
     }
   }
@@ -271,8 +286,8 @@ export class RecurringTransactionsComponent implements OnInit {
         this.recurringService.deleteRecurring(recurring.id).then(() => {
           const message = this.t('settings.recurringDeleted');
           this.notifications.success(message);
-        }).catch(() => {
-          this.notifications.error(this.t('settings.recurringDeleteFailed'));
+        }).catch((error: unknown) => {
+          this.notifications.error(this.failedSave.words(error, this.t('settings.recurringDeleteFailed')));
         });
       }
     });
@@ -305,8 +320,8 @@ export class RecurringTransactionsComponent implements OnInit {
         this.recurringService.createRecurring(result).then(() => {
           const message = this.t('settings.recurringCreated');
           this.notifications.success(message);
-        }).catch(() => {
-          const message = this.t('settings.recurringCreateFailed');
+        }).catch((error: unknown) => {
+          const message = this.failedSave.words(error, this.t('settings.recurringCreateFailed'));
           this.notifications.error(message);
         });
       }
@@ -324,8 +339,8 @@ export class RecurringTransactionsComponent implements OnInit {
         this.recurringService.updateRecurring(recurring.id, result).then(() => {
           const message = this.t('settings.recurringUpdated');
           this.notifications.success(message);
-        }).catch(() => {
-          const message = this.t('settings.recurringUpdateFailed');
+        }).catch((error: unknown) => {
+          const message = this.failedSave.words(error, this.t('settings.recurringUpdateFailed'));
           this.notifications.error(message);
         });
       }

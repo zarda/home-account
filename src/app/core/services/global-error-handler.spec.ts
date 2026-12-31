@@ -1,13 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { GlobalErrorHandler, ERROR_NOTIFY_THROTTLE_MS } from './global-error-handler';
 import { NotificationService } from './notification.service';
+import { PAGE_RELOAD } from './page-reload';
 import { TranslationService } from './translation.service';
+import { ClientShutDownError } from '../utils/firebase-error.utils';
 
 describe('GlobalErrorHandler', () => {
   let handler: GlobalErrorHandler;
+  /** What reloads the page, null on a device; read when the first notice is worded. */
+  let pageReload: (() => void) | null;
   let notifications: jasmine.SpyObj<NotificationService>;
 
   beforeEach(() => {
+    pageReload = () => undefined;
     notifications = jasmine.createSpyObj('NotificationService', ['success', 'error', 'info']);
     const translation = jasmine.createSpyObj('TranslationService', ['t']);
     translation.t.and.callFake((k: string) => k);
@@ -17,6 +22,7 @@ describe('GlobalErrorHandler', () => {
         GlobalErrorHandler,
         { provide: NotificationService, useValue: notifications },
         { provide: TranslationService, useValue: translation },
+        { provide: PAGE_RELOAD, useFactory: () => pageReload },
       ],
     });
     handler = TestBed.inject(GlobalErrorHandler);
@@ -37,6 +43,20 @@ describe('GlobalErrorHandler', () => {
     expect(console.error).toHaveBeenCalled();
     expect(notifications.error).toHaveBeenCalledWith('common.error');
   });
+
+  for (const [where, reload, sentence] of [
+    ['on the web', () => undefined, 'insights.clientGoneTitle'],
+    ['on a device', null, 'insights.clientGoneReopen'],
+  ] as const) {
+    it(`says what a shut-down client needs when its refusal is caught by nobody, ${where}`, () => {
+      spyOn(console, 'error');
+      pageReload = reload;
+
+      handler.handleError({ rejection: new ClientShutDownError(), message: 'Uncaught (in promise)' });
+
+      expect(notifications.error.calls.allArgs()).toEqual([[sentence]]);
+    });
+  }
 
   it('unwraps zone-wrapped promise rejections for the log', () => {
     const logSpy = spyOn(console, 'error');

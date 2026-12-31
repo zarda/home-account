@@ -4,9 +4,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 import { ThemeService } from '../theme.service';
-import { BUSY_BUTTONS, busyArcRatios, expectBusyArcSeen } from './busy-control';
+import { BUSY_BUTTONS, busyArcRatios, expectBusyArcRecorded, expectBusyArcSeen } from './busy-control';
 import { provideNoMotion } from './no-motion';
-import { keepTheThemeWhereFound } from './painted-contrast';
+import { keepTheThemeWhereFound, paintedBackground, paintedColor, ratio } from './painted-contrast';
 
 @Component({
   imports: [MatButtonModule, MatProgressSpinnerModule],
@@ -21,6 +21,18 @@ import { keepTheThemeWhereFound } from './painted-contrast';
       @if (busy()) {
         <mat-spinner diameter="20" [attr.tabindex]="null" aria-hidden="true" />
       }
+      Save
+    </button>
+    <button mat-flat-button class="off" disabled>
+      <mat-spinner diameter="20" class="in-label-colour" [attr.tabindex]="null" aria-hidden="true" />
+      Save
+    </button>
+    <button mat-flat-button class="determinate" disabled>
+      <mat-progress-spinner mode="determinate" value="60" diameter="20" class="in-label-colour" [attr.tabindex]="null" aria-hidden="true" />
+      Save
+    </button>
+    <button mat-flat-button class="off-focusable" disabled disabledInteractive>
+      <mat-spinner diameter="20" class="in-label-colour" [attr.tabindex]="null" aria-hidden="true" />
       Save
     </button>
   `,
@@ -67,6 +79,32 @@ describe('the busy buttons', () => {
     const ratios = busyArcRatios(button('unseen'));
     expect(ratios.length).toBeGreaterThan(0);
     for (const found of ratios) expect(found).toBeLessThan(3);
+  });
+
+  it('reads a translucent arc as it is painted over the fill, not as its colour alone', () => {
+    const label = button('off').querySelector('.mdc-button__label') as HTMLElement;
+    expect(getComputedStyle(label).color).withContext('a disabled label is translucent').toMatch(/0\.38\)$/);
+
+    const painted = ratio(paintedColor(label), paintedBackground(label));
+    expect(painted).withContext('the disabled label').toBeLessThan(3);
+    const ratios = busyArcRatios(button('off'));
+    expect(ratios.length).toBeGreaterThan(0);
+    for (const found of ratios) expect(found).toBeCloseTo(painted, 5);
+  });
+
+  it('reads the arc of a <mat-progress-spinner> as it reads a <mat-spinner>, the one it draws and not the ones it hides', () => {
+    const [spinner] = busyArcRatios(button('off'));
+    const ratios = busyArcRatios(button('determinate'));
+
+    expect(ratios.length).withContext('the determinate arc alone').toBe(1);
+    expect(ratios[0]).toBeCloseTo(spinner, 5);
+  });
+
+  it('holds an arc on a disabled fill to what is recorded for it, below 3:1 or not, the button disabled by either attribute', () => {
+    const theme = TestBed.inject(ThemeService);
+    for (const name of ['off', 'off-focusable']) {
+      expectBusyArcRecorded(theme, button(name), () => fixture.detectChanges(), name, { light: 2.24, dark: 2.87 });
+    }
   });
 
   describe('the registry', () => {

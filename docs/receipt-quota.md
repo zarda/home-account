@@ -58,7 +58,7 @@ transaction referenced was invisible to it and still occupied storage.
 real.** A delete from the transactions list waits out its Undo window before
 `deleteTransaction` sweeps the row's receipt objects: ten seconds unless the
 account chose 30 seconds, 2 minutes or until the page is left, longer while
-its notice is hovered or holds focus or a dialog covers it
+its notice is hovered or holds focus or a dialog is open
 ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md),
 [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
 Until then the objects stand and the recount holds them, and
@@ -280,6 +280,17 @@ upload a paying account makes.
 
 The repeated `firestore.get()` of one path costs **one** billed read; rules
 serve the rest from a per-evaluation cache.
+
+### What the dialog says
+
+The app asks before it uploads: images that would pass the limit open
+`ReceiptLimitDialogComponent` instead. Its title and its first sentence
+follow what is left:
+
+| Images left | Title | First sentence |
+|---|---|---|
+| none, or the count is not known | *Receipt image limit reached* (`receiptImages.limitTitle`) | every one is used (`limitMessage`) |
+| some, fewer than were offered | *Not enough room for these receipt images* (`receiptImages.limitTitleSomeLeft`) | how many more fit (`limitMessageSomeLeft`) |
 
 ### The emulator disagrees about overwrites
 

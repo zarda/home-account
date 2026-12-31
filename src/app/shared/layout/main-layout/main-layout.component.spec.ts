@@ -653,6 +653,9 @@ describe('MainLayoutComponent, through its own template, its header, sidebar, bo
         expect(container.getBoundingClientRect().top)
           .withContext(`on ${lines}, the notice's top edge, above the bottom edge of the last row at the page's end`)
           .toBeLessThan(last.getBoundingClientRect().bottom);
+        expect(getComputedStyle(page()).paddingBottom)
+          .withContext(`on ${lines}, the page's end: the notice's height and 8px`)
+          .toBe(`${container.offsetHeight + 8}px`);
 
         last.focus();
 
@@ -1140,6 +1143,49 @@ describe('MainLayoutComponent, its real bottom nav under a notice on a phone', (
     } finally {
       frame.remove();
     }
+  }
+
+  for (const { width, height, query, name } of [
+    { width: 768, height: 1024, query: TABLET, name: 'tablet' },
+    { width: 1440, height: 900, query: DESKTOP, name: 'desktop' },
+  ]) {
+    it(`leaves the last row of a full ${name} page clear of a notice with an action, read in a window ${width}px wide, and settles back once the notice has gone`, async () => {
+      fixture.detectChanges();
+      breakpoint$.next(state([query]));
+      handsetPortrait = false;
+      const filler = document.createElement('div');
+      filler.style.height = '2000px';
+      const last = document.createElement('div');
+      last.className = 'last-row';
+      last.style.height = '40px';
+      el().querySelector('.content-wrapper')!.append(filler, last);
+      const notice = TestBed.inject(NotificationService).withAction('Deleted Coffee', 'Undo');
+      await settled();
+      try {
+        const live = document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container')!;
+        inOwnWindow(live, ({ view, container, sizeTo }) => {
+          view.document.body.prepend(view.document.importNode(el(), true));
+          expect(sizeTo(width, height)).withContext("the width the frame's window shows").toBe(width);
+          const page = view.document.querySelector<HTMLElement>('.main-container')!;
+          const row = view.document.querySelector<HTMLElement>('.last-row')!;
+          const gap = (): number => {
+            page.scrollTop = page.scrollHeight;
+            return Math.round(container.getBoundingClientRect().top - row.getBoundingClientRect().bottom);
+          };
+          expect(row.getBoundingClientRect().right).withContext("the row, under the notice's columns").toBeGreaterThan(container.getBoundingClientRect().left);
+
+          expect(gap()).withContext("without the notice's room, from the last row's foot to the notice's top, px").toBe(-32);
+
+          view.document.body.className = document.body.className;
+          view.document.body.style.setProperty('--action-notice-height', document.body.style.getPropertyValue('--action-notice-height'));
+          expect(gap()).withContext("with the notice's room, from the last row's foot to the notice's top, px").toBeGreaterThanOrEqual(8);
+        });
+      } finally {
+        notice.dismiss();
+        await settled();
+      }
+      expect(getComputedStyle(el().querySelector('.main-container')!).paddingBottom).withContext('the room, once the notice has gone').toBe('0px');
+    });
   }
 
   /** The left and right edges of `node` in its own window, to the px. */

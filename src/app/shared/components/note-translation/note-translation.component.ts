@@ -16,15 +16,13 @@ import { MatIconModule } from '@angular/material/icon';
 
 import { NoteTranslation } from '../../../core/services/llm-provider.interface';
 import { NoteTranslationService } from '../../../core/services/note-translation.service';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 import { LoadingSpinnerComponent } from '../loading-spinner/loading-spinner.component';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { FocusContext, FocusOptions, focusWhenRendered } from '../../utils/focus-when-rendered';
 
 /** Marks the reset effect's first pass, before any note has been observed. */
 const NOTE_UNSEEN = Symbol('note not yet observed');
-
-/** One hint id per lens: the list, a dialog and the form can each hold one at once. */
-let hintSeq = 0;
 
 /**
  * The translation lens for one note: a button that reads the note back in the
@@ -91,8 +89,8 @@ export class NoteTranslationComponent {
 
   readonly available = this.noteTranslation.available;
 
-  /** What a held Translate or Retry points its description at. */
-  readonly hintId = `note-translation-hint-${++hintSeq}`;
+  /** What a held Translate or Retry points its description at: the list, a dialog and the form can each hold a lens at once. */
+  readonly hintId = uniqueElementId('note-translation-hint');
 
   /** A note with no text in it has nothing to translate, so the lens stays away. */
   readonly hasNote = computed(() => this.note().trim().length > 0);

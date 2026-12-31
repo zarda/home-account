@@ -41,7 +41,7 @@
         </ng-template>
         <div class="tab-content">
           @if (periodReadFailed()) {
-            <app-load-failed [message]="'reports.loadFailed' | translate" (retry)="retry()" />
+            <app-load-failed class="period-load-failed" [message]="'reports.loadFailed' | translate" (retry)="retry()" />
           } @else {
             <app-spending-analysis
               [transactions]="transactions()"
@@ -61,7 +61,7 @@
         </ng-template>
         <div class="tab-content">
           @if (periodReadFailed()) {
-            <app-load-failed [message]="'reports.loadFailed' | translate" (retry)="retry()" />
+            <app-load-failed class="period-load-failed" [message]="'reports.loadFailed' | translate" (retry)="retry()" />
           } @else {
             <app-category-breakdown
               [transactions]="transactions()"
@@ -83,7 +83,7 @@
         </ng-template>
         <div class="tab-content">
           @if (periodReadFailed()) {
-            <app-load-failed [message]="'reports.loadFailed' | translate" (retry)="retry()" />
+            <app-load-failed class="period-load-failed" [message]="'reports.loadFailed' | translate" (retry)="retry()" />
           } @else {
             <app-monthly-comparison
               [transactions]="transactions()"
@@ -122,7 +122,7 @@
         <ng-template matTabContent>
           <div class="tab-content">
             @if (periodReadFailed()) {
-              <app-load-failed [message]="'reports.loadFailed' | translate" (retry)="retry()" />
+              <app-load-failed class="period-load-failed" [message]="'reports.loadFailed' | translate" (retry)="retry()" />
             } @else {
               <app-forecast
                 [transactions]="transactions()"

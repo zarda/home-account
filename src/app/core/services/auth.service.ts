@@ -33,8 +33,10 @@ import { TranslationService, SupportedLocale, mapLocaleTag } from './translation
 import { ThemeService, ThemePreference } from './theme.service';
 import { AccessibilityService } from './accessibility.service';
 import { SecurityLogService } from './security-log.service';
+import { FailedSaveWordsService } from './failed-save-words.service';
 import { NotificationService } from './notification.service';
 import { PwaService } from './pwa.service';
+import { ClientGoneService } from './client-gone.service';
 import { PAGE_RELOAD } from './page-reload';
 
 /**
@@ -137,8 +139,10 @@ export class AuthService {
   private accessibilityService = inject(AccessibilityService);
   private securityLog = inject(SecurityLogService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private pwa = inject(PwaService);
   private reloadPage = inject(PAGE_RELOAD);
+  private client = inject(ClientGoneService);
 
   /**
    * The profile the app runs on, the stored document or an in-memory
@@ -287,7 +291,10 @@ export class AuthService {
                 ...buildNewUserProfile(firebaseUser, this.translationService.requestedLocale())
               });
               this.profileDegraded.set(true);
-              this.notifications.error(this.translationService.t('auth.profileLoadDegraded'));
+              this.notifications.error(this.failedSave.words(
+                error,
+                this.translationService.t('auth.profileLoadDegraded')
+              ));
             }
           }
         } else {
@@ -390,8 +397,12 @@ export class AuthService {
    * The `lastLoginAt` bump on a profile that already exists is not awaited:
    * offline it settles only on reconnect, and awaiting it hung session restore
    * at launch even when the profile itself was served from the local cache.
+   *
+   * A client known gone refuses the read, and the write of a new profile, as
+   * `FirestoreService` refuses its own (ClientGoneService.assertRunning).
    */
   private async getOrCreateUser(firebaseUser: FirebaseUser): Promise<User> {
+    this.client.assertRunning();
     const userRef = doc(this.firestore, 'users', firebaseUser.uid);
     const userSnap = await getDoc(userRef);
 
@@ -411,6 +422,7 @@ export class AuthService {
       return { id: firebaseUser.uid, ...newUser };
     }
 
+    this.client.assertRunning();
     await setDoc(userRef, newUser);
     this.createdProfileFor = firebaseUser.uid;
     return { id: firebaseUser.uid, ...newUser };
@@ -688,10 +700,13 @@ export class AuthService {
 
   /**
    * Every profile write, apart so the unit spec can hold it open: the
-   * module-level @angular/fire calls cannot be spied on.
+   * module-level @angular/fire calls cannot be spied on. On a client known
+   * gone it refuses, so nothing is folded into the profile and the control
+   * that asked is told, where the write would be answered by nobody.
    */
-  private writeUserFields(uid: string, fieldUpdates: Record<string, unknown>): Promise<void> {
-    return updateDoc(doc(this.firestore, 'users', uid), fieldUpdates);
+  private async writeUserFields(uid: string, fieldUpdates: Record<string, unknown>): Promise<void> {
+    this.client.assertRunning();
+    await updateDoc(doc(this.firestore, 'users', uid), fieldUpdates);
   }
 
   /**

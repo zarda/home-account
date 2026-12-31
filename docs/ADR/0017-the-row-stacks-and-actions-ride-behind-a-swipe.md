@@ -115,3 +115,10 @@ scroller, its sticky `+N` and its scrollbar-click guard are untouched.
 - The drawer opens by pointer only. Keyboard users reach the same actions
   through the menu; there is deliberately no keyboard chord for the drawer
   itself.
+
+*2026-12-31:* the 44px the second line keeps clear of the menu is still a
+margin, now of the line that holds the strip and the `+N` chip together. The
+chip is not sticky any more, so the reason given for a margin over padding,
+and *`position: sticky` survives a transformed ancestor* with the directive's
+case for it, no longer have a subject
+([0331](0331-the-more-tags-chip-stands-beside-its-strip-a-search-box-is-a-24px-target-a-fitted-figure-counts-the-icon-beside-it-and-the-recurring-forms-pair-tightens-at-large-text.md)).

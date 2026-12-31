@@ -12,6 +12,10 @@ import { getAuth, connectAuthEmulator, signInAnonymously } from '@angular/fire/a
 import {
   getFirestore,
   connectFirestoreEmulator,
+  collection,
+  disableNetwork,
+  enableNetwork,
+  onSnapshot,
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
@@ -37,9 +41,12 @@ import {
 import { MAX_HOUSEHOLDS_PER_ACCOUNT, User, ledgerCopyPath, shareKey } from '../../models';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { unexpectedConsoleErrors } from './testing/firestore-transport-noise';
+import { keepTheStorageWhereFound } from './testing/page-storage';
 silenceFirebaseWarnings();
 
 describe('HouseholdService (emulator smoke test)', () => {
+  keepTheStorageWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const AUTH_URL = 'http://127.0.0.1:9099';
@@ -344,6 +351,58 @@ describe('HouseholdService (emulator smoke test)', () => {
     await waitFor(() => peerService.memberships().length === 0, 'the peer to list no membership');
     expectQuiet();
   }, 30000);
+
+  it('hears no ending on its listeners while the token refresh fails and the session stands, and what changed meanwhile once it succeeds', async () => {
+    const householdId = await ownerService.create('Home');
+    ownerService.connect();
+    await waitFor(() => ownerService.household()?.id === householdId, "the owner's live membership");
+    const heard: { fromCache: boolean; ids: string[] }[] = [];
+    const endings: unknown[] = [];
+    const stop = onSnapshot(
+      collection(owner.firestore, `users/${owner.uid}/households`),
+      { includeMetadataChanges: true },
+      snapshot => heard.push({ fromCache: snapshot.metadata.fromCache, ids: snapshot.docs.map(entry => entry.id) }),
+      error => endings.push(error)
+    );
+    try {
+      await waitFor(() => heard.at(-1)?.fromCache === false, "the server's answer to the plain listener");
+      const signedIn = getAuth(owner.app).currentUser as unknown as { stsTokenManager: { expirationTime: number } };
+      const request = window.fetch;
+      let refused = 0;
+      const fetches = spyOn(window, 'fetch').and.callFake((input, init) => {
+        if (!String(input instanceof Request ? input.url : input).includes('securetoken.googleapis.com')) return request.call(window, input, init);
+        refused++;
+        return Promise.reject(new TypeError('Failed to fetch'));
+      });
+      signedIn.stsTokenManager.expirationTime = Date.now() - 1;
+      await disableNetwork(owner.firestore);
+      await enableNetwork(owner.firestore);
+
+      await waitFor(() => refused >= 3, 'the reopened stream to have asked for a token three times', 20000);
+      await setDocumentAsOwner(`households/${householdId}/members/${peer.uid}`, {
+        uid: stringField(peer.uid),
+        displayName: stringField('peer'),
+        role: stringField('member'),
+        since: await generationOf(householdId),
+        joinedAt: timestampField()
+      });
+
+      expect(endings).withContext('what the plain listener was ended with').toEqual([]);
+      expect(heard.at(-1)).withContext('the last answer, from the cache').toEqual({ fromCache: true, ids: [householdId] });
+      expect(ownerService.status()).withContext('the household, standing').toBe('member');
+      expect(ownerService.household()?.id).toBe(householdId);
+      expect(ownerService.members().length).withContext('the members, as last answered').toBe(1);
+      expect(getAuth(owner.app).currentUser?.uid).withContext('the session, standing').toBe(owner.uid);
+
+      fetches.and.callFake((input, init) => request.call(window, input, init));
+      await waitFor(() => ownerService.members().length === 2, 'the member added while no token could be had', 20000);
+      await waitFor(() => heard.at(-1)?.fromCache === false, "the server's answer to the plain listener again");
+      expect(endings).withContext('what the plain listener was ended with, once a token came').toEqual([]);
+      expectQuiet();
+    } finally {
+      stop();
+    }
+  }, 60000);
 
   it('lets the peer leave, and does not call its own leaving lost access', async () => {
     const householdId = await formWithPeer();

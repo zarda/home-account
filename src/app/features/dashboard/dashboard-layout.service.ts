@@ -1,6 +1,7 @@
 import { Injectable, Signal, computed, inject, linkedSignal, signal } from '@angular/core';
 
 import { AuthService } from '../../core/services/auth.service';
+import { FailedSaveWordsService } from '../../core/services/failed-save-words.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { DashboardCardId, DashboardLayout, effectiveDashboardLayout } from '../../models';
@@ -43,6 +44,7 @@ import {
 export class DashboardLayoutService {
   private auth = inject(AuthService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private translation = inject(TranslationService);
 
   /** Compared by structure: a preference write anywhere replaces the user object. */
@@ -159,7 +161,7 @@ export class DashboardLayoutService {
       if (current()) {
         this.resetQueued = false;
         this.queuedFields.clear();
-        this.notifications.error(this.translation.t('settings.dashboardLayoutSaveFailed'));
+        this.notifications.error(this.failedSave.words(error, this.translation.t('settings.dashboardLayoutSaveFailed')));
       }
       throw error;
     } finally {

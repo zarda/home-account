@@ -18,6 +18,7 @@ import { BudgetService } from '../../core/services/budget.service';
 import { CategoryService } from '../../core/services/category.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { ClientShutDownError } from '../../core/utils/firebase-error.utils';
 import { CurrencyService } from '../../core/services/currency.service';
 import { AuthService } from '../../core/services/auth.service';
 import { provideAppDialogs } from '../../core/config/dialog.config';
@@ -239,6 +240,18 @@ describe('BudgetsComponent', () => {
       tick();
 
       expect(notifications().error).toHaveBeenCalledOnceWith('budget.deleteFailed');
+      expect(notifications().success).not.toHaveBeenCalled();
+    }));
+
+    it('a delete a shut-down client refuses says to reload (#675)', fakeAsync(() => {
+      dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+      budgetService.deleteBudget.and.rejectWith(new ClientShutDownError());
+      spyOn(console, 'error');
+
+      build().componentInstance.confirmDelete(createBudget());
+      tick();
+
+      expect(notifications().error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
       expect(notifications().success).not.toHaveBeenCalled();
     }));
 

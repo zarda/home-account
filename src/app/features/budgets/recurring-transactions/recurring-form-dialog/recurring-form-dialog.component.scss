@@ -1,3 +1,5 @@
+@use 'toggle-row' as tr;
+
 .form-content {
   display: flex;
   flex-direction: column;
@@ -13,18 +15,19 @@
   display: flex;
   justify-content: center;
   margin-bottom: 8px;
+  container: recurring-type / inline-size;
 }
 
 .type-toggle {
   width: 100%;
 
+  mat-button-toggle {
+    flex: 1;
+  }
+
   ::ng-deep {
     .mat-button-toggle-group {
       width: 100%;
-    }
-
-    .mat-button-toggle {
-      flex: 1;
     }
 
     .mat-button-toggle-appearance-standard {
@@ -49,6 +52,12 @@
     font-size: var(--text-lg);
     width: 1em;
     height: 1em;
+  }
+}
+
+@container recurring-type (max-width: calc(10rem + 88px)) {
+  .type-toggle {
+    @include tr.narrow;
   }
 }
 

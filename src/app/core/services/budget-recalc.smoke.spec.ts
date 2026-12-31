@@ -8,6 +8,8 @@ import {
   getDoc,
   setDoc,
   deleteDoc,
+  getDocs,
+  collection,
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
@@ -16,9 +18,10 @@ import { AuthService } from './auth.service';
 import { CurrencyService } from './currency.service';
 import { StorageService } from './storage.service';
 import { ReceiptQuotaService } from './receipt-quota.service';
-import { TransactionService } from './transaction.service';
+import { SaveLandedError, TransactionService } from './transaction.service';
 import { BudgetService } from './budget.service';
-import { Budget, Transaction } from '../../models';
+import { Budget, CreateTransactionDTO, Transaction } from '../../models';
+import { patchFieldsAsOwner, stringField } from './testing';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 silenceFirebaseWarnings();
 
@@ -115,7 +118,8 @@ describe('BudgetService.recalculateBudgetsForCategory (emulator smoke test)', ()
           useValue: {
             ensureRatesLoaded: async () => undefined,
             amountInBase: (t: Transaction) => t.amountInBaseCurrency ?? t.amount,
-            convert: (amount: number) => amount
+            convert: (amount: number) => amount,
+            getExchangeRate: () => 1
           }
         },
         { provide: StorageService, useValue: {} },
@@ -165,4 +169,85 @@ describe('BudgetService.recalculateBudgetsForCategory (emulator smoke test)', ()
 
     expect((await storedBudget('smoke-recalc-food-1')).spent).toBe(40);
   }, 30000);
+
+  describe('a save whose budget step the rules refuse', () => {
+    /**
+     * The save every case here sends or stands beside. It lands, and a budget
+     * step after it is refused by the emulator's rules (ADR 0307): the row is
+     * on the server, once, and the call says so with SaveLandedError, the
+     * refusal its cause. The rules never refuse an account its own budgets,
+     * so a read that fails is sent to another account's, and the write that
+     * fails is on a budget given, past the rules, a `createdAt` that is no
+     * timestamp, which every later update of it is held to. Each refusal is
+     * the server's own.
+     */
+    const purchase: CreateTransactionDTO = {
+      type: 'expense',
+      amount: 12,
+      currency: 'USD',
+      categoryId: 'cat-food',
+      description: 'smoke-landed-purchase',
+      date: now
+    };
+
+    const landedRows = async (): Promise<{ id: string; amount: unknown }[]> =>
+      (await getDocs(collection(firestore, `users/${uid}/transactions`))).docs
+        .filter(row => row.data()['description'] === purchase.description)
+        .map(row => ({ id: row.id, amount: row.data()['amount'] }));
+
+    const landed = async (save: Promise<unknown>): Promise<SaveLandedError> => {
+      const outcome = await save.then(
+        () => 'the save answered as if nothing had failed',
+        (error: unknown) => error
+      );
+      expect(outcome).toBeInstanceOf(SaveLandedError);
+      return outcome as SaveLandedError;
+    };
+
+    afterEach(async () => {
+      for (const { id } of await landedRows()) await deleteDoc(doc(firestore, `users/${uid}/transactions/${id}`));
+      await deleteDoc(doc(firestore, `users/${uid}/budgets/smoke-recalc-food-1`));
+    });
+
+    it('stores an added row once and names it, the read of its category\'s budgets refused', async () => {
+      const documents = TestBed.inject(FirestoreService);
+      const read = documents.getCollection.bind(documents);
+      spyOn(documents, 'getCollection').and.callFake(((path: string, options?: never) =>
+        read(path === `users/${uid}/budgets` ? 'users/another-account/budgets' : path, options)) as never);
+      const transactions = TestBed.inject(TransactionService);
+
+      const error = await landed(transactions.addTransaction(purchase));
+
+      expect((error.cause as { code?: string }).code).withContext("the budget read's own refusal").toBe('permission-denied');
+      expect(await landedRows()).withContext('the row on the server').toEqual([{ id: error.id, amount: 12 }]);
+      expect(transactions.lastMutation()).withContext('the write, told all the same').not.toBeNull();
+      expect((await storedBudget('smoke-recalc-food-1')).spent).withContext('the figure left behind').toBe(0);
+    }, 30000);
+
+    it('stores an edited row and names it, the write of its budget refused', async () => {
+      await patchFieldsAsOwner(`users/${uid}/budgets/smoke-recalc-food-1`, { createdAt: stringField('no date') });
+      const transactions = TestBed.inject(TransactionService);
+
+      const error = await landed(transactions.updateTransaction('smoke-recalc-t1', { amount: 45 }));
+
+      expect(error.id).toBe('smoke-recalc-t1');
+      expect((error.cause as { code?: string }).code).withContext("the budget write's own refusal").toBe('permission-denied');
+      expect((await getDoc(doc(firestore, `users/${uid}/transactions/smoke-recalc-t1`))).data()?.['amount'])
+        .withContext('the edit on the server')
+        .toBe(45);
+    }, 30000);
+
+    it('names a budget whose fields landed while the read of its rows was refused', async () => {
+      const documents = TestBed.inject(FirestoreService);
+      const read = documents.getCollection.bind(documents);
+      spyOn(documents, 'getCollection').and.callFake(((path: string, options?: never) =>
+        read(path === `users/${uid}/transactions` ? 'users/another-account/transactions' : path, options)) as never);
+
+      const error = await landed(service.updateBudget('smoke-recalc-food-1', { categoryId: 'cat-transport' }));
+
+      expect(error.id).toBe('smoke-recalc-food-1');
+      expect((error.cause as { code?: string }).code).withContext("the rows read's own refusal").toBe('permission-denied');
+      expect((await storedBudget('smoke-recalc-food-1')).categoryId).withContext('the edit on the server').toBe('cat-transport');
+    }, 30000);
+  });
 });

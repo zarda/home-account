@@ -12,8 +12,10 @@ import { DateFormatService } from '../../../core/services/date-format.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
+import { ThemeService } from '../../../core/services/theme.service';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   accessibleDescription,
   accessibleName,
@@ -22,9 +24,9 @@ import {
   catalogTranslator,
   expectGlyphInIconSlot,
   expectPainted,
+  expectToken,
   hoverValue,
   provideNoMotion,
-  settleAnimations,
   withTheme,
   type ActionRowLook,
   actionRowLook,
@@ -362,25 +364,18 @@ describe('ExportDialogComponent', () => {
       }
     });
 
-    it('strokes the exporting spinner in the colour of the label beside it, in both themes', () => {
+    it("strokes the exporting spinner in the theme's primary colour, not the disabled label's ink, in both themes", () => {
       component.isExporting.set(true);
       fixture.detectChanges();
 
-      const label = fixture.nativeElement.querySelector('mat-dialog-actions .btn-spinner')
-        ?.closest('.mdc-button__label') as HTMLElement | null;
       const circles = Array.from(
         fixture.nativeElement.querySelectorAll('.btn-spinner circle')
       ) as SVGCircleElement[];
-      expect(label).withContext('the export button label').toBeTruthy();
       expect(circles.length).withContext('spinner circles').toBeGreaterThan(0);
 
-      for (const theme of ['light', 'dark'] as const) {
+      for (const theme of THEMES) {
         withTheme(theme, () => {
-          settleAnimations(document);
-          const ink = getComputedStyle(label as HTMLElement).color;
-          for (const circle of circles) {
-            expect(getComputedStyle(circle).stroke).withContext(`${theme} spinner stroke`).toBe(ink);
-          }
+          circles.forEach(circle => expectToken(circle, '--mat-sys-primary', `${theme} spinner stroke`, 'stroke'));
         });
       }
     });
@@ -422,6 +417,20 @@ describe('ExportDialogComponent', () => {
 
       await expectBusyControl(exportButton(), 'reports.exporting', 'the Export button');
     }, BUSY_CONTROL_TIMEOUT_MS);
+
+    it('draws its arc on the disabled fill at the contrast recorded for it', () => {
+      (fixture.nativeElement as HTMLElement).style.backgroundColor = 'var(--mat-sys-surface)';
+      component.isExporting.set(true);
+      fixture.detectChanges();
+
+      expectBusyArcRecorded(
+        TestBed.inject(ThemeService),
+        exportButton() as HTMLButtonElement,
+        () => fixture.detectChanges(),
+        'the Export button',
+        { light: 4.82, dark: 8.17 }
+      );
+    });
   });
 
   describe('cancel', () => {

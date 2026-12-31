@@ -394,10 +394,10 @@
  *     holds into it and hands it its `aria-label` and `aria-labelledby`
  *     inputs (TOGGLE_NAMES), clearing its host's own. `mat-chip-option` and
  *     `mat-chip-row`, and their `mat-basic-chip-option` and
- *     `mat-basic-chip-row` spellings (CHIP_TAGS), render the control a user
- *     acts on and project what they hold into it too, but take the
- *     `aria-label` input alone (CHIP_NAMES):
- *     a chip has no `aria-labelledby` input, and its host binding clears the
+ *     `mat-basic-chip-row` spellings (CHIP_TAGS), each written as a tag or as
+ *     an attribute (controlTag), render the control a user acts on and
+ *     project what they hold into it too, but take the `aria-label` input
+ *     alone (CHIP_NAMES): a chip has no `aria-labelledby` input, and its host binding clears the
  *     host's `aria-label`, so neither `[attr.aria-label]` nor any
  *     `aria-labelledby` names one. A static `mat-chip` is no action and is
  *     not read.
@@ -1113,6 +1113,12 @@
  * button inside an `@if` and a spinner inside a button's `@if` are both read,
  * and inline templates are read as `.html` files are.
  *
+ *   - **A template is read where it is stamped** (controlsAround). A spinner
+ *     in an `<ng-template #x>` stands in every control that holds an outlet
+ *     naming `x`, `[ngTemplateOutlet]` or `*ngTemplateOutlet`, through any
+ *     number of templates between, and is one hit at its own line however
+ *     many controls stamp it. A name declared by two templates is taken for
+ *     both. An outlet on the control itself stamps beside it, not in it.
  *   - **Only that binding passes.** A literal `tabindex`, whatever its
  *     value, still leaves the attribute on, and `[tabindex]` sets the DOM
  *     property, which writes the attribute back.
@@ -1131,10 +1137,11 @@
  *   - **A spinner another component stamps** inside a control is not read:
  *     its template and the control's are walked apart. Bind the attribute in
  *     that component, as the shared spinner does, with a case in its spec.
- *   - **A template stamped elsewhere** is read where it is written: a spinner
- *     in an `<ng-template>` outside a control is not read, though an
- *     `ngTemplateOutlet` inside the control stamps it there. Bind the
- *     attribute in that template all the same.
+ *   - **A template handed on some other way** is read where it is written:
+ *     one an `*ngIf`'s `else` names, one a component takes through an input or
+ *     a query, and one an outlet reaches by a name that is not the template's
+ *     own reference, an `@let` or a member of the class. Bind the attribute
+ *     in that template all the same.
  *   - **A role that is bound or set by a host** is not read as a control. The
  *     tenth rule fails a bound role, in a template or on a host; a literal
  *     `role: 'button'` in host metadata is left to the component's spec.
@@ -1220,6 +1227,9 @@
  *   - **Only that binding passes.** `false`, another expression, the literal
  *     `inControl` and `bind-inControl` are hits: the gate cannot say the arc
  *     is hidden.
+ *   - **A template is read where it is stamped**, as the thirteenth rule
+ *     reads one. A spinner stamped in two controls is let through only where
+ *     each names itself.
  *   - **A message is needed.** With the arc hidden, the drawn `message` is
  *     all the spinner gives the control's name. A blank literal `message` is
  *     none, and neither is a `[message]` bound to an empty literal: `''`,
@@ -1247,12 +1257,29 @@
  *     the same.
  *   - **A label nested deeper than one ternary** is not read for an empty
  *     branch, as absentWhen does not read one.
- *   - **A shared spinner another component stamps** inside a control, or one
- *     in an `<ng-template>` outside the control that stamps it, is not read,
- *     as the thirteenth rule does not read one. Give it the binding where it
- *     is written, with a case in that component's spec.
+ *   - **A shared spinner another component stamps** inside a control is not
+ *     read, as the thirteenth rule does not read one, and neither is a
+ *     template handed on some other way than by an outlet. Give it the binding
+ *     where it is written, with a case in that component's spec.
  *   - **A control of another kind, or a role bound or set by a host**, is not
  *     read, as the thirteenth rule does not read one.
+ *
+ * A sixteenth rule keeps a router link on something that is a link. RouterLink
+ * takes any element: it listens for a click and writes `tabindex="0"`, and
+ * gives no role, no answer to Enter and no address. A `<div routerLink>` is
+ * then a stop the keyboard reaches and cannot press, which a screen reader
+ * calls nothing. The rule: a `routerLink`, `[routerLink]` or
+ * `bind-routerLink` stands on an `<a>`, an `<area>`, an `<svg:a>` or a
+ * `<button>` (readRouterLinks, scanLinksOffAnchors). A control's literal role on another element does not
+ * clear it, since the role answers no key either.
+ *
+ * What it cannot see, each limit with what to do about it:
+ *
+ *   - **A router link a host sets**, through `hostDirectives` or a component
+ *     that binds one on its own host, and a click handler that calls
+ *     `router.navigate`. Render an `<a>` in the template instead.
+ *   - **What the link is for.** A `<button routerLink>` that reads as a link
+ *     passes.
  *
  * Reference documentation lives in docs/accessibility.md.
  */
@@ -1412,8 +1439,9 @@ export function scanProgress(source) {
 /**
  * Any opening or closing tag. The attribute part steps over quoted values
  * whole, so a binding such as `[class.wide]="a > b"` does not end the tag.
+ * A name keeps the prefix of its namespace, so `<svg:a>` is no `<svg>`.
  */
-const ANY_TAG = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+const ANY_TAG = /<(\/?)([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
 
 /** Elements that never close, so they never hold an icon. */
 const VOID_ELEMENTS = new Set([
@@ -2125,7 +2153,7 @@ const CHIP_ROW_TAGS = new Set(['mat-chip-row', 'mat-basic-chip-row']);
 
 /**
  * True when an element written directly inside a chip (CHIP_TAGS), `parent`
- * being the chip's tag, is one the chip projects into a cell of its own,
+ * being the tag it is read as (controlTag), is one the chip projects into a cell of its own,
  * outside the action its name lands on, as Material's chips select them
  * (chips.mjs): a `<mat-chip-trailing-icon>`, a `matChipRemove` or a
  * `matChipTrailingIcon` into its trailing cell, and a `matChipEdit` into a
@@ -2217,8 +2245,8 @@ function ownTextKey(runs) {
  * `aria-labelledby` that points there names its control with
  * (pointerStates). What the sixth and ninth rules read is the same either
  * way. The pass keeps its open elements
- * innermost last, each `{ name, hidden, unseen, cell, control }`, `unseen`
- * when a class hides it from sight, `cell` when a chip projects it into a
+ * innermost last, each `{ name, kind, hidden, unseen, cell, control }`,
+ * `kind` the tag it is read as (controlTag), `unseen` when a class hides it from sight, `cell` when a chip projects it into a
  * cell of its own, and `control` being what a control, a `<mat-label>` or an
  * element with such an id has gathered (`{ at, runs, seen, textNamed, kept,
  * exposed, id, stamped }`, `kept` when `shown` keeps it, `exposed` when no
@@ -2271,16 +2299,18 @@ function readOwnTexts(source, shown = null, targets = null) {
       if (id !== undefined) declare(id, stamped ? null : []);
       continue;
     }
-    const shows = TEXT_NAMED_TAGS.has(name) || CONTROL_ROLE.test(attrs);
+    const kind = controlTag(name, attrs);
+    const shows = TEXT_NAMED_TAGS.has(kind) || CONTROL_ROLE.test(attrs);
     const textNamed = name === 'mat-label' || (shows && !thumbNamed(attrs));
     const kept = shows || name === 'mat-label';
     const hidden = name === 'mat-icon' || literallyHidden(attrs);
     const exposed = !hidden && !open.some((frame) => frame.hidden);
     open.push({
       name,
+      kind,
       hidden,
       unseen: hiddenFromSight(attrs),
-      cell: open.length > 0 && inChipCell(open.at(-1).name, name, attrs),
+      cell: open.length > 0 && inChipCell(open.at(-1).kind, name, attrs),
       control:
         textNamed || shows || id !== undefined
           ? { at: match.index, runs: [], seen: [], textNamed, kept, exposed, id, stamped }
@@ -2389,8 +2419,9 @@ function readHeldApart(source, selectors = null) {
   const locals = localNames(source);
   walkTemplate(
     source,
-    ({ name, attrs, line, at, repeated, cases, arms, inMenu, repeatedInMenu }) => {
-      if (selectors?.has(name)) stamps.push({ name, at, repeated, cases, arms, outputs: outputsOf(attrs, locals) });
+    ({ name: written, attrs, line, at, repeated, cases, arms, inMenu, repeatedInMenu }) => {
+      if (selectors?.has(written)) stamps.push({ name: written, at, repeated, cases, arms, outputs: outputsOf(attrs, locals) });
+      const name = controlTag(written, attrs);
       if (!CONTROL_TAGS.has(name) && !CONTROL_ROLE.test(attrs)) return;
       const action = actionOf(name, attrs, locals);
       const label = bareKeyLabel(attrs);
@@ -3159,10 +3190,18 @@ const TOGGLE_TAGS = new Set(['mat-checkbox', 'mat-slide-toggle', 'mat-radio-butt
  * inside itself and projecting what it holds into it, in both tag spellings
  * Material's selectors give each: `mat-chip-option` or
  * `mat-basic-chip-option`, `mat-chip-row` or `mat-basic-chip-row`. A static
- * `mat-chip` is no action and is not read, and neither is a chip written as
- * an attribute (`<span mat-chip-option>`).
+ * `mat-chip` is no action and is not read. Material takes each of the four as
+ * an attribute too, `<span mat-chip-option>`, which controlTag reads.
  */
 const CHIP_TAGS = new Set(['mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row']);
+
+/**
+ * The tag an element is read as: the chip an attribute makes it, spelled as
+ * one of CHIP_TAGS whole, `<div mat-basic-chip-row>` being a
+ * `mat-basic-chip-row`, or else its own.
+ */
+const controlTag = (name, attrs) =>
+  attributesOf(attrs).find(({ name: attr }) => CHIP_TAGS.has(attr))?.name ?? name;
 
 /**
  * The attributes of a tag as ATTRIBUTE reads them, `{ name, value }`, the
@@ -3569,7 +3608,8 @@ function readControls(source) {
         continue;
       }
       if (node.type !== 'element') continue;
-      const { name, attrs, line } = node;
+      const { attrs, line } = node;
+      const name = controlTag(node.name, attrs);
       if (name === 'mat-slider') {
         const named = thumbsIn(node.children).every(thumbNamed);
         found.push({ line, tag: name, kind: 'slider', named, ever: named, always: named, blocks: false });
@@ -4252,7 +4292,8 @@ function readLabelInName(source, catalogs) {
   const { declared } = readIds(source);
   const locales = Object.keys(catalogs).filter((locale) => Object.hasOwn(INTL_LOCALES, locale));
   const reads = [];
-  walkTemplate(source, ({ name, attrs, line, at }) => {
+  walkTemplate(source, ({ name: written, attrs, line, at }) => {
+    const name = controlTag(written, attrs);
     const field = labelOf.get(at);
     const seen = field !== undefined ? kept.get(field) : name === 'mat-label' ? undefined : kept.get(at);
     if (seen === undefined) return;
@@ -4419,10 +4460,7 @@ function readFileInputs(source) {
     const attributes = attributesOf(attrs);
     const isFile = attributes.some(({ name: attr, value }) => attr.toLowerCase() === 'type' && value?.toLowerCase() === 'file');
     if (name === 'input' && isFile) {
-      const refs = attributes
-        .filter(({ value }) => value === undefined || value === '')
-        .map(({ name: attr }) => (attr.startsWith('#') ? attr.slice(1) : attr.startsWith('ref-') ? attr.slice(4) : ''))
-        .filter(Boolean);
+      const refs = referencesOf(attributes.filter(({ value }) => value === undefined || value === ''));
       const inside = [];
       for (const element of open) {
         for (const handler of element.clicks) {
@@ -4488,16 +4526,64 @@ const namesItself = (attributes) =>
     return OWN_NAME_BOUND.has(name) && !isEmptyLiteral(value) && absentWhen(value) === null;
   });
 
+/** The names a tag gives an element it can be read by, `#x` or `ref-x`, each without its prefix. */
+const referencesOf = (attributes) =>
+  attributes
+    .map(({ name }) => (name.startsWith('#') ? name.slice(1) : name.startsWith('ref-') ? name.slice(4) : ''))
+    .filter(Boolean);
+
+/** The two spellings that bind an outlet's template as an input. */
+const OUTLET_BOUND = new Set(['[ngTemplateOutlet]', 'bind-ngTemplateOutlet']);
+
 /**
- * The elements of one template that have a control open around them
- * (holdsNoFocus), as `{ name, attributes, line, control, at, labelled }`,
- * `name` and `line` the element's, `control` and `at` the innermost control's
- * tag and line, and `labelled` whether that control names itself
- * (namesItself). The tags are walked as readFileInputs walks them.
+ * The names an element's template outlet reads for the template it stamps
+ * (namesRead): the whole expression of a bound outlet (OUTLET_BOUND), and of
+ * a starred one what stands before its context.
+ */
+const stampedBy = (attributes) =>
+  attributes.flatMap(({ name, value }) => {
+    if (value === undefined) return [];
+    if (OUTLET_BOUND.has(name)) return namesRead(value);
+    return name === '*ngTemplateOutlet' ? namesRead(value.split(/[;,]|\s+context\s*:/)[0]) : [];
+  });
+
+/**
+ * The controls an element stands in, `open` being the elements open around
+ * it, innermost last: the innermost control written around it, and, while no
+ * control has been met on the way out, those around each outlet that stamps
+ * an `<ng-template>` it is written in. An outlet inside another template is
+ * followed the same way, and `passed` holds the templates already followed,
+ * so two that stamp each other end.
+ */
+function controlsAround(open, outlets, passed = new Set()) {
+  const stamping = [];
+  for (const element of open.toReversed()) {
+    if (element.control) return [element, ...stamping];
+    if (element.name !== 'ng-template' || passed.has(element)) continue;
+    const within = new Set(passed).add(element);
+    for (const outlet of outlets) {
+      if (outlet.stamps.some((name) => element.references.includes(name))) {
+        stamping.push(...controlsAround(outlet.open, outlets, within));
+      }
+    }
+  }
+  return stamping;
+}
+
+/**
+ * The elements of one template that stand in a control (holdsNoFocus), as
+ * `{ name, attributes, line, control, at, labelled }`, `name` and `line` the
+ * element's, `control` and `at` the control's tag and line, and `labelled`
+ * whether that control names itself (namesItself). The tags are walked as
+ * readFileInputs walks them, and an element in an `<ng-template>` stands
+ * where the template's outlets do (controlsAround). An element in more than
+ * one control is given once, in the first that does not name itself, or in
+ * the first where each does.
  */
 function readInsideControls(source) {
   const masked = maskComments(source);
-  const inside = [];
+  const elements = [];
+  const outlets = [];
   const open = [];
   ANY_TAG.lastIndex = 0;
   let match;
@@ -4510,22 +4596,35 @@ function readInsideControls(source) {
       continue;
     }
     const attributes = attributesOf(attrs);
-    const control = open.findLast((element) => element.control);
-    if (control !== undefined) {
-      inside.push({
+    const around = [...open];
+    elements.push({ name, attributes, index: match.index, open: around });
+    const stamps = stampedBy(attributes);
+    if (stamps.length > 0) outlets.push({ stamps, open: around });
+    if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
+    const isControl = holdsNoFocus(name, attributes);
+    open.push({
+      name,
+      index: match.index,
+      control: isControl,
+      labelled: isControl && namesItself(attributes),
+      references: referencesOf(attributes),
+    });
+  }
+  return elements.flatMap(({ name, attributes, index, open: around }) => {
+    const controls = controlsAround(around, outlets);
+    if (controls.length === 0) return [];
+    const control = controls.find(({ labelled }) => !labelled) ?? controls[0];
+    return [
+      {
         name,
         attributes,
-        line: lineOf(masked, match.index),
+        line: lineOf(masked, index),
         control: control.name,
         at: lineOf(masked, control.index),
         labelled: control.labelled,
-      });
-    }
-    if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
-    const isControl = holdsNoFocus(name, attributes);
-    open.push({ name, index: match.index, control: isControl, labelled: isControl && namesItself(attributes) });
-  }
-  return inside;
+      },
+    ];
+  });
 }
 
 /**
@@ -4623,9 +4722,9 @@ const OPENS_FLAG = 'appOpenFlagTooltip';
  * CONTROL_ROLE), as `{ index, line, flag, controls }`, `index` and `line` its
  * opening tag's, `flag` whether it is a hidden flag, a `mat-icon` with a
  * literal `aria-hidden="true"` (FLAG_HIDDEN), and `controls` the controls
- * around it, outermost first, each `{ name, index, line, opens }`, `opens`
- * whether it carries OPENS_FLAG. The tags are walked as readControlSpinners
- * walks them.
+ * around it, outermost first, each `{ name, index, line, opens }`, `name` the
+ * tag it is read as (controlTag) and `opens` whether it carries OPENS_FLAG.
+ * The tags are walked as readFileInputs walks them.
  */
 function readControlTooltips(source) {
   const masked = maskComments(source);
@@ -4647,14 +4746,16 @@ function readControlTooltips(source) {
         index: match.index,
         line: lineOf(masked, match.index),
         flag: name === 'mat-icon' && FLAG_HIDDEN.test(attrs),
-        controls: controls.map(({ name: tag, index, opens }) => ({ name: tag, index, line: lineOf(masked, index), opens })),
+        controls: controls.map(({ kind: tag, index, opens }) => ({ name: tag, index, line: lineOf(masked, index), opens })),
       });
     }
     if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
+    const kind = controlTag(name, attrs);
     open.push({
       name,
+      kind,
       index: match.index,
-      control: CONTROL_TAGS.has(name) || CONTROL_ROLE.test(attrs),
+      control: CONTROL_TAGS.has(kind) || CONTROL_ROLE.test(attrs),
       opens: attributesOf(attrs).some(({ name: attr }) => attr === OPENS_FLAG),
     });
   }
@@ -4712,6 +4813,39 @@ export function scanSecondTooltips(source) {
       );
       return second === undefined ? [] : [{ line, control: control.name, at: control.line, second: second.line }];
     });
+}
+
+/** The spellings that give an element a router link: literal, interpolated or not, and bound. */
+const ROUTER_LINK = new Set(['routerLink', '[routerLink]', 'bind-routerLink']);
+
+/**
+ * The elements a router link may stand on: a link, an image map's `<area>` and an SVG's `<svg:a>` included, and a
+ * button, which a menu item and a page's call to act are.
+ */
+const LINK_TAGS = new Set(['a', 'area', 'svg:a', 'button']);
+
+/**
+ * The router links of one template (ROUTER_LINK), as `{ line, tag, attr,
+ * reached }`, `line` the attribute's own and `reached` whether its element is
+ * one the keyboard reaches and a screen reader names a control (LINK_TAGS).
+ */
+function readRouterLinks(source) {
+  const links = [];
+  walkTemplate(source, ({ name, attrs, line }) => {
+    for (const attribute of attrs.matchAll(ATTRIBUTE)) {
+      if (!ROUTER_LINK.has(attribute[1])) continue;
+      const at = line + attrs.slice(0, attribute.index).split('\n').length - 1;
+      links.push({ line: at, tag: name, attr: attribute[1], reached: LINK_TAGS.has(name) });
+    }
+  });
+  return links;
+}
+
+/** Every router link on an element that is no link and no button (LINK_TAGS, readRouterLinks), as `{ line, tag, attr }`. */
+export function scanLinksOffAnchors(source) {
+  return readRouterLinks(source)
+    .filter(({ reached }) => !reached)
+    .map(({ line, tag, attr }) => ({ line, tag, attr }));
 }
 
 /**
@@ -5278,6 +5412,16 @@ function run() {
     }
   }
 
+  let routerLinks = 0;
+  let linksOffAnchors = 0;
+  for (const template of sources) {
+    routerLinks += readRouterLinks(template.source).length;
+    for (const hit of scanLinksOffAnchors(template.source)) {
+      linksOffAnchors++;
+      findings.push({ rule: 'router-link', site: `${template.key}:${hit.line + template.offset}`, tag: hit.tag, attr: hit.attr });
+    }
+  }
+
   const templates = files.filter((file) => file.endsWith('.html')).length;
   console.log(
     `Checked ${icons} mat-icon tag(s) across ${templates} template(s) and ` +
@@ -5363,6 +5507,10 @@ function run() {
     `Checked the same ${controlFlags} hidden tooltip icon(s) for a second tooltip in their control: ` +
       `${secondTooltips} of them stand beside one.`
   );
+  console.log(
+    `Checked ${routerLinks} router link(s) across ${sources.length} template(s): ` +
+      `${linksOffAnchors} of them stand on an element that is no link and no button.`
+  );
 
   if (findings.length > 0) {
     findings.sort((a, b) => a.site.localeCompare(b.site));
@@ -5386,6 +5534,7 @@ function run() {
     const flagFindings = findings.filter((f) => f.rule === 'flag');
     const secondTooltipFindings = findings.filter((f) => f.rule === 'second-tooltip');
     const sharedSpinnerFindings = findings.filter((f) => f.rule === 'shared-spinner');
+    const routerLinkFindings = findings.filter((f) => f.rule === 'router-link');
 
     if (iconFindings.length > 0) {
       console.error(`\n${iconFindings.length} icon(s) carry a name nothing can read:\n`);
@@ -5834,6 +5983,22 @@ function run() {
       );
     }
 
+    if (routerLinkFindings.length > 0) {
+      console.error(`\n${routerLinkFindings.length} router link(s) stand on an element that is no link and no button:\n`);
+      for (const finding of routerLinkFindings) {
+        console.error(`  ${finding.site}  <${finding.tag}> ${finding.attr}`);
+        console.error(`    → put it on an <a>, inside or around the <${finding.tag}>\n`);
+      }
+      console.error(
+        `RouterLink gives any element a click and a tabindex, and nothing else: on a\n` +
+          `<div> the keyboard lands on something Enter does not open, a screen reader\n` +
+          `says no link and no button, and there is no address to copy or to open in\n` +
+          `a new tab. Put it on an <a>, as each row of data-hub.component.html does,\n` +
+          `or on a <button> where the control is a menu's item or a page's action.\n` +
+          `Reference: ${DOC}.\n`
+      );
+    }
+
     process.exit(1);
   }
 
@@ -5855,7 +6020,8 @@ function run() {
       `shows, in en, ja and tc, or is frozen by name, and every file input stands outside the elements ` +
       `whose click reads its reference, no spinner or progress bar inside a button, a link or a role="button" takes focus, ` +
       `every shared spinner inside one hides its arc and draws the words that name it, or stands in a control that names itself, ` +
-      `and every hidden tooltip icon inside a control stands in one that opens it and holds no other tooltip.`
+      `and every hidden tooltip icon inside a control stands in one that opens it and holds no other tooltip, ` +
+      `and every router link stands on a link or a button.`
   );
 }
 
@@ -6996,6 +7162,55 @@ function selfTest() {
       ),
     ],
     [[], [], [], [], []]
+  );
+  check(
+    'a chip written as an attribute is read as the chip it is, in each of Material\'s four spellings: unnamed by [attr.aria-label] or aria-labelledby alone, named by its aria-label input or by its text',
+    ['mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row'].map((chip) => [
+      unnamedTags(`<span ${chip} [attr.aria-label]="'x.star' | translate">\n  <mat-icon>star</mat-icon>\n</span>`),
+      unnamedTags(`<span id="t">Star</span><div ${chip} aria-labelledby="t"><mat-icon>star</mat-icon></div>`),
+      unnamedTags(`<span ${chip} [aria-label]="'x.star' | translate"><mat-icon>star</mat-icon></span>`),
+      unnamedTags(`<div ${chip}>{{ name() }}</div>`),
+    ]),
+    ['mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row'].map((chip) => [[`1 ${chip}`], [`1 ${chip}`], [], []])
+  );
+  check(
+    'a chip attribute is the whole attribute: a longer name, one inside another attribute\'s value, a class and a static chip\'s make no control',
+    [
+      '<span mat-chip-options><mat-icon>star</mat-icon></span>',
+      '<span title="mat-chip-option"><mat-icon>star</mat-icon></span>',
+      '<span class="mat-chip-option"><mat-icon>star</mat-icon></span>',
+      '<span mat-chip><mat-icon>star</mat-icon></span>',
+    ].map(unnamedTags),
+    [[], [], [], []]
+  );
+  check(
+    'an @for of chips written as attributes, each showing one bare key or named by one, is reported at each, and two such chips side by side are a pair',
+    [
+      itemlessLines("@for (t of tags(); track t) {\n  <span mat-chip-option>{{ 'common.tag' | translate }}</span>\n}"),
+      itemlessLines("@for (t of tags(); track t) {\n  <div mat-chip-row [aria-label]=\"'common.tag' | translate\">{{ t }}</div>\n}"),
+      scanSiblingLabels("<span mat-chip-option (click)=\"a()\">{{ 'x.go' | translate }}</span>\n<span mat-chip-option (click)=\"a()\">{{ 'x.go' | translate }}</span>").map(
+        ({ line, tag, beside }) => `${line} ${tag} beside ${beside}`
+      ),
+    ],
+    [[2], [2], ['1 mat-chip-option beside 2', '2 mat-chip-option beside 1']]
+  );
+  check(
+    'a chip written as an attribute is held to its shown words by its aria-label and not by [attr.aria-label], its remove button\'s cell left out, and a hidden flag in it is a hit until it opens it',
+    [
+      scanLabelInName(
+        [
+          `<span mat-chip-row aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<button matChipRemove>{{ 'b.s' | translate }}</button></span>`,
+          `<span mat-chip-row [attr.aria-label]="'b.y' | translate">{{ 'b.x' | translate }}</span>`,
+        ].join('\n'),
+        { en: { b: { x: 'Food', y: 'Remove', s: 'Clear' } } }
+      ).map(({ line, tag, shown }) => `${line} ${tag} ${shown}`),
+      ['', ' appOpenFlagTooltip'].map((opens) =>
+        scanUnopenedFlags(`<span mat-chip-option${opens}><mat-icon matTooltip="Doubted" aria-hidden="true">error</mat-icon></span>`).map(
+          ({ line, control }) => `${line} ${control}`
+        )
+      ),
+    ],
+    [['1 mat-chip-row b.x'], [['1 mat-chip-option'], []]]
   );
   check(
     'a chip named by its text, the form\'s share targets and tags, or by its aria-label input in each spelling',
@@ -11321,11 +11536,64 @@ function selfTest() {
     ['3 <mat-spinner> in <button>:1']
   );
   check(
-    'a spinner in an <ng-template> written outside the button that stamps it is not read, a limit',
-    spinnerHits(
-      `<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`
-    ),
-    []
+    'a spinner in an <ng-template> written outside the button whose outlet stamps it is a hit at its own line, the template before the button or after it',
+    [
+      spinnerHits(`<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`),
+      spinnerHits(`<button>\n  <span><ng-container [ngTemplateOutlet]="wait" /></span>\n</button>\n<ng-template ref-wait>\n  <mat-spinner />\n</ng-template>`),
+      spinnerHits(
+        `<ng-template #wait><mat-spinner [attr.tabindex]="null" /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`
+      ),
+    ],
+    [['1 <mat-spinner> in <button>:2'], ['5 <mat-spinner> in <button>:1'], []]
+  );
+  check(
+    'an outlet names its template in each spelling: bound, bind-, starred with a context or with none, and a ternary that may give it',
+    [
+      '[ngTemplateOutlet]="wait"',
+      'bind-ngTemplateOutlet="wait"',
+      '*ngTemplateOutlet="wait"',
+      '*ngTemplateOutlet="wait; context: { $implicit: other }"',
+      '*ngTemplateOutlet="wait context: ctx"',
+      '[ngTemplateOutlet]="busy() ? wait : null"',
+    ].map((outlet) => spinnerHits(`<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container ${outlet} /></button>`)),
+    Array(6).fill(['1 <mat-spinner> in <button>:2'])
+  );
+  check(
+    'an outlet stamps only the template it names, and where it stands: another template, a name inside a string or a context, a member of that name, an outlet outside any control or on the control itself',
+    [
+      `<button><ng-container [ngTemplateOutlet]="other" /></button>`,
+      `<button><ng-container [ngTemplateOutlet]="pick('wait')" /></button>`,
+      `<button><ng-container *ngTemplateOutlet="other; context: { $implicit: wait }" /></button>`,
+      `<button><ng-container [ngTemplateOutlet]="other" [ngTemplateOutletContext]="{ $implicit: wait }" /></button>`,
+      `<button><ng-container [ngTemplateOutlet]="row.wait" /></button>`,
+      `<ng-container [ngTemplateOutlet]="wait" /><button>Go</button>`,
+      `<button [ngTemplateOutlet]="wait">Go</button>`,
+    ].map((outlet) => spinnerHits(`<ng-template #wait><mat-spinner /></ng-template>\n${outlet}`)),
+    Array(7).fill([])
+  );
+  check(
+    'a template stamped through another is followed to the control, and two that stamp each other end the search',
+    [
+      spinnerHits(
+        `<ng-template #inner><mat-spinner /></ng-template>\n<ng-template #outer><ng-container [ngTemplateOutlet]="inner" /></ng-template>\n<button><ng-container [ngTemplateOutlet]="outer" /></button>`
+      ),
+      spinnerHits(
+        `<ng-template #a><mat-spinner /><ng-container [ngTemplateOutlet]="b" /></ng-template>\n<ng-template #b><ng-container [ngTemplateOutlet]="a" /></ng-template>`
+      ),
+    ],
+    [['1 <mat-spinner> in <button>:3'], []]
+  );
+  check(
+    'a spinner is one hit however many controls stamp its template, and the control written around it inside the template is its own',
+    [
+      spinnerHits(
+        `<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>\n<a><ng-container [ngTemplateOutlet]="wait" /></a>`
+      ),
+      spinnerHits(
+        `<ng-template #wait>\n  <button><mat-spinner /></button>\n</ng-template>\n<div role="button"><ng-container [ngTemplateOutlet]="wait" /></div>`
+      ),
+    ],
+    [['1 <mat-spinner> in <button>:2'], ['2 <mat-spinner> in <button>:2']]
   );
   check(
     'an inline template is read at its lines in the .ts file',
@@ -11442,6 +11710,22 @@ function selfTest() {
     'a shared spinner inside an @if arm in a control is read',
     sharedHits(`<button>\n  @if (busy()) {\n    <app-loading-spinner ${BUSY} />\n  } @else {\n    Go\n  }\n</button>`),
     ['3 in <button>:1']
+  );
+  check(
+    'a shared spinner in a template a control stamps is read as in that control, let through only where every control that stamps it names itself',
+    [
+      sharedHits(`<ng-template #wait><app-loading-spinner ${BUSY} /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`),
+      sharedHits(
+        `<ng-template #wait><app-loading-spinner [inControl]="true" ${BUSY} /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`
+      ),
+      sharedHits(
+        `<ng-template #wait><app-loading-spinner ${BUSY} /></ng-template>\n<button aria-label="Open"><ng-container [ngTemplateOutlet]="wait" /></button>`
+      ),
+      sharedHits(
+        `<ng-template #wait><app-loading-spinner ${BUSY} /></ng-template>\n<button aria-label="Open"><ng-container [ngTemplateOutlet]="wait" /></button>\n<a><ng-container [ngTemplateOutlet]="wait" /></a>`
+      ),
+    ],
+    [['1 in <button>:2'], [], [], ['1 in <a>:3']]
   );
   check(
     'a commented-out shared spinner in a control is not read',
@@ -11765,6 +12049,57 @@ function selfTest() {
       { line: 2, control: 'button', opened: true },
       { line: 3, control: 'mat-button-toggle', opened: false },
     ]
+  );
+
+  /** The sixteenth rule's hits over `source`, each `line <tag> attr`. */
+  const linkHits = (source) => scanLinksOffAnchors(source).map(({ line, tag, attr }) => `${line} <${tag}> ${attr}`);
+
+  check(
+    'a routerLink on an element that is no <a> and no <button> is a hit in each spelling, at the attribute\'s own line',
+    [
+      linkHits('<div routerLink="/data">Data</div>'),
+      linkHits('<li\n  class="kind"\n  [routerLink]="kind.route"\n>Data</li>'),
+      linkHits('<span bind-routerLink="route()">Data</span>'),
+      linkHits('<mat-card routerLink="/{{ page }}" role="link" tabindex="0">Data</mat-card>'),
+      linkHits('<app-tile routerLink />'),
+    ],
+    [['1 <div> routerLink'], ['3 <li> [routerLink]'], ['1 <span> bind-routerLink'], ['1 <mat-card> routerLink'], ['1 <app-tile> routerLink']]
+  );
+  check(
+    'a routerLink on an <a> or a <button> is no hit, with Material\'s attribute on it or not',
+    linkHits('<a routerLink="/data">Data</a>\n<a mat-button [routerLink]="r">Data</a>\n<button mat-menu-item routerLink="/settings">Settings</button>'),
+    []
+  );
+  check(
+    'a routerLink on an <area> or an <svg:a> is no hit, a link each, and on another tag of either kind it is',
+    [
+      linkHits('<map name="m"><area routerLink="/data" alt="Data" /></map>'),
+      linkHits('<svg><svg:a [routerLink]="r"><svg:text>Data</svg:text></svg:a></svg>'),
+      linkHits('<svg><svg:g routerLink="/data"></svg:g></svg>\n<map routerLink="/data"></map>'),
+    ],
+    [[], [], ['1 <svg:g> routerLink', '2 <map> routerLink']]
+  );
+  check(
+    'only the whole attribute is a routerLink: routerLinkActive and its options, a reference to one, a word inside another attribute\'s value and a commented-out tag are no hit',
+    linkHits(
+      [
+        '<li routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" #rla="routerLinkActive"><a routerLink="/a">A</a></li>',
+        '<div title="routerLink" [class.on]="routerLink">A</div>',
+        '<!-- <div routerLink="/data">Data</div> -->',
+      ].join('\n')
+    ),
+    []
+  );
+  check(
+    'a routerLink inside a block, inside an <ng-template> and in an inline template is read, the last at its line in the .ts file',
+    [
+      linkHits('@if (open()) {\n  <ng-template #row>\n    <tr routerLink="/a"></tr>\n  </ng-template>\n}'),
+      (() => {
+        const inline = inlineTemplateOf(['@Component({', '  template: `', '    <p routerLink="/a">A</p>', '  `,', '})'].join('\n'));
+        return inline === null ? null : scanLinksOffAnchors(inline.source).map(({ line }) => line + inline.offset);
+      })(),
+    ],
+    [['3 <tr> routerLink'], [3]]
   );
 
   const failed = cases.filter((c) => !c.ok);

@@ -407,7 +407,10 @@ the stale mark*
 ([page-states.md](page-states.md#failed)) with the tab's own words: the
 sentence `insights.errorTitle`, *Could not load your insights*, in an
 alert, and a button reading `insights.retry`, *Try again*, which calls
-`refresh()`. The template holds one `app-load-failed` for this state and
+`retry()`: the tab's own read is opened again, and with it every other read
+of the app that stopped
+([page-states.md](page-states.md#retry-and-refresh-open-the-same-reads)).
+The template holds one `app-load-failed` for this state and
 the two a shutdown gives it, below, so the button is the same one through
 the change. It has no heading of its own; the offline, young-account and
 empty-archive states beside it are still empty states with one.

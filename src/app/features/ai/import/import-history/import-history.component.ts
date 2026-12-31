@@ -25,6 +25,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { ImportHistoryService } from '../../../../core/services/import-history.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
 import { DateFormatService } from '../../../../core/services/date-format.service';
+import { StaleReadsService } from '../../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { ConfirmDialogComponent } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { CurrencyService } from '../../../../core/services/currency.service';
@@ -46,6 +47,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { LoadFailedComponent } from '../../../../shared/components/load-failed/load-failed.component';
 import { readFailed } from '../../../../core/utils/firebase-error.utils';
 import { LoadingSpinnerComponent } from '../../../../shared/components/loading-spinner/loading-spinner.component';
+import { FailedSaveWordsService } from '../../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { LLM_PROVIDER_NAMES } from '../../../../core/config/llm-providers';
 import {
@@ -200,6 +202,8 @@ const PAGE_HEADING = 'h1.page-title';
 })
 export class ImportHistoryComponent implements OnInit, OnDestroy {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
+  private staleReads = inject(StaleReadsService);
   private importHistoryService = inject(ImportHistoryService);
   private translationService = inject(TranslationService);
   private localeFormat = inject(LocaleFormatService);
@@ -293,12 +297,23 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Runs the history read again, on a new listener, as a first load runs. */
+  /**
+   * The history read as the shell's *Refresh* and *Retry* reach it while it stands
+   * failed: run again, on a new listener, as a first load runs.
+   */
+  private readonly failedHistory = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => {
+      this.loadFailed.set(false);
+      this.subscription?.unsubscribe();
+      this.loadHistory(retried);
+    },
+  });
+
+  /** Opens the history read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnHeading();
-    this.loadFailed.set(false);
-    this.subscription?.unsubscribe();
-    this.loadHistory(true);
+    this.staleReads.reopenStopped(this.failedHistory);
   }
 
   /**
@@ -554,8 +569,8 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
           await this.importHistoryService.deleteImportHistory(item.id);
           const message = this.t('import.historyDeleted');
           this.notifications.success(message);
-        } catch {
-          const message = this.t('import.deleteHistoryFailed');
+        } catch (error) {
+          const message = this.failedSave.words(error, this.t('import.deleteHistoryFailed'));
           this.notifications.error(message);
         }
       }
@@ -594,8 +609,8 @@ export class ImportHistoryComponent implements OnInit, OnDestroy {
           await this.importHistoryService.clearImportHistory();
           this.notifications.success(this.t('import.historyCleared'));
           this.cleared.set(true);
-        } catch {
-          this.notifications.error(this.t('import.clearHistoryFailed'));
+        } catch (error) {
+          this.notifications.error(this.failedSave.words(error, this.t('import.clearHistoryFailed')));
         }
       }
     });

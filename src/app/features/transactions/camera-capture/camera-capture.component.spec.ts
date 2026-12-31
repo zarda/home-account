@@ -10,6 +10,7 @@ import { PwaService } from '../../../core/services/pwa.service';
 import { OfflineQueueService } from '../../../core/services/offline-queue.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import {
   AI_CLOUD_UNAVAILABLE,
   AI_NO_PROVIDER,
@@ -23,6 +24,7 @@ import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/ser
 import { DuplicateDetectionService } from '../../../core/services/duplicate-detection.service';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   accessibleName,
   catalogTranslator,
@@ -769,6 +771,20 @@ describe('CameraCaptureComponent processing overlay', () => {
 
     await expectBusyControl(processButton(), 'import.processWithAI', 'the process button');
   }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it("draws the process button's arc on the disabled fill at the contrast recorded for it", () => {
+    (fixture.nativeElement as HTMLElement).style.backgroundColor = 'var(--mat-sys-surface)';
+    component.isProcessing.set(true);
+    fixture.detectChanges();
+
+    expectBusyArcRecorded(
+      TestBed.inject(ThemeService),
+      processButton() as HTMLButtonElement,
+      () => fixture.detectChanges(),
+      'the process button',
+      { light: 4.82, dark: 8.17 }
+    );
+  });
 
   function installHintOnIPhone(standalone: boolean): HTMLElement | null {
     const pwaService = TestBed.inject(PwaService) as jasmine.SpyObj<PwaService>;

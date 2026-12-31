@@ -20,11 +20,15 @@
 
   @if (delta() !== null) {
     <div class="stat-delta">
-      <span class="delta-chip" [class.positive]="deltaIsPositive()" [class.negative]="!deltaIsPositive()">
-        <mat-icon>{{ delta()! >= 0 ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
-        <span class="delta-figure" aria-hidden="true">{{ deltaMagnitude() | localeNumber:'1.1-1' }}%</span>
-        <span class="delta-sr">{{ delta()! | localeNumber:'1.1-1' }}%</span>
-      </span>
+      @if (unchanged()) {
+        <span class="delta-chip unchanged">{{ 'common.noChange' | translate }}</span>
+      } @else {
+        <span class="delta-chip" [class.positive]="deltaIsPositive()" [class.negative]="!deltaIsPositive()">
+          <mat-icon>{{ delta()! >= 0 ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+          <span class="delta-figure" aria-hidden="true">{{ deltaMagnitude() | localeNumber:'1.1-1' }}%</span>
+          <span class="delta-sr">{{ delta()! | localeNumber:'1.1-1' }}%</span>
+        </span>
+      }
       @if (deltaCaption()) {
         <span class="delta-caption">{{ deltaCaption() }}</span>
       }

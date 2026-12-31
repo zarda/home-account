@@ -17,13 +17,15 @@ import {
 describe('ReceiptLimitDialogComponent', () => {
   let remaining: number | null;
 
-  function firstSentence(): string {
+  function read(selector: string): string {
     TestBed.overrideProvider(MatDialogRef, { useValue: { close: () => undefined } });
     const fixture = TestBed.createComponent(ReceiptLimitDialogComponent);
     fixture.detectChanges();
-    const paragraph = (fixture.nativeElement as HTMLElement).querySelector('.limit-content p');
-    return paragraph?.textContent?.trim() ?? '';
+    const found = (fixture.nativeElement as HTMLElement).querySelector(selector);
+    return found?.textContent?.trim() ?? '';
   }
+
+  const firstSentence = (): string => read('.limit-content p');
 
   beforeEach(async () => {
     remaining = 0;
@@ -61,4 +63,16 @@ describe('ReceiptLimitDialogComponent', () => {
 
     expect(firstSentence()).toBe('receiptImages.limitMessageSomeLeft:{"limit":200,"remaining":2}');
   });
+
+  for (const { when, free, title } of [
+    { when: 'none is left', free: 0, title: 'receiptImages.limitTitle' },
+    { when: 'the count is not known', free: null, title: 'receiptImages.limitTitle' },
+    { when: 'some are left but fewer than were offered', free: 2, title: 'receiptImages.limitTitleSomeLeft' },
+  ]) {
+    it(`its title says ${free ? 'there is not enough room' : 'the limit is reached'} when ${when}`, () => {
+      remaining = free;
+
+      expect(read('h2')).toBe(`photo_library ${title}`);
+    });
+  }
 });

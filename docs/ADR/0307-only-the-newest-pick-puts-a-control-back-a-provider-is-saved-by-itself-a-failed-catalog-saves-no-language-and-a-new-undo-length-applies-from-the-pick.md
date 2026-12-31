@@ -398,6 +398,9 @@ value read at the refusal is already the newer pick, and they pin that.
   opposite of its own pick, which is the stored value only when no other
   flip landed meanwhile. The usage, reminder and weekly recap switches are
   bound to the profile and follow it.
+  *Closed by
+  [0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md):
+  it takes one, and goes back to what the account holds.*
 - **The app lock's delay still applies once the profile write is
   acknowledged**, as 0203 noted beside the window. `AppLockService` reads
   the profile.
@@ -411,10 +414,17 @@ value read at the refusal is already the newer pick, and they pin that.
   recalculated when it is read; until then the notice is the only sign.
 - **`SaveLandedError` is raised and handled in unit specs only.** No
   emulator case fails a budget read after a row's commit.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  an added row, an edited row and a budget's edit each land on the emulators
+  and have the budget step after them refused.*
 - **Recurring entries and a household plan's budget write their own rows**
   and were not changed.
 - **The tickets are held in unit specs only.** No emulator case sends two
   saves of one control and refuses the first.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  two Date Format picks are out at once and the older one is refused first.*
 - **The emulator's refusal is of the whole profile, not of the value.** The
   rules hold no preference's value, so the case makes the profile one they
   accept no update to. A rule that refused one preference would be read by

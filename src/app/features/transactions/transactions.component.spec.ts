@@ -65,6 +65,9 @@ import { CategoryHelperService } from '../../core/services/category-helper.servi
 import { ClientGoneService } from '../../core/services/client-gone.service';
 import { FirestoreService } from '../../core/services/firestore.service';
 import { PAGE_RELOAD } from '../../core/services/page-reload';
+import { HeldAnswer, StaleReadsService } from '../../core/services/stale-reads.service';
+import { ClientShutDownError } from '../../core/utils/firebase-error.utils';
+import { keptDeletesKey } from '../../core/services/pending-delete-store';
 import { provideAppDialogs } from '../../core/config/dialog.config';
 
 function createMockWindowSource() {
@@ -78,6 +81,7 @@ function createMockWindowSource() {
     countBasis: signal<CountBasis | null>(null),
     countReadsStarted: jasmine.createSpy('countReadsStarted').and.returnValue(0),
     loadError: signal<WindowLoadError | null>(null),
+    retry: jasmine.createSpy('retry').and.resolveTo(undefined),
     resetSeq: signal(0),
     reset: jasmine.createSpy('reset').and.resolveTo(undefined),
     refresh: jasmine.createSpy('refresh').and.resolveTo(undefined),
@@ -2314,6 +2318,24 @@ describe('TransactionsComponent', () => {
       expect(list.deleteFailed).not.toHaveBeenCalled();
     }));
 
+    it('stays hidden, and moves no focus, when a client known gone keeps its delete for after the reload', fakeAsync(() => {
+      spyOn(console, 'warn');
+      TestBed.inject(ClientGoneService).mark();
+      transactionService.deleteTransaction.and.rejectWith(new ClientShutDownError());
+      void component.onDeleteTransaction(rent, list);
+
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).toBe('2');
+      expect(list.deleteFailed).not.toHaveBeenCalled();
+      expect(list.deleteUndone).not.toHaveBeenCalled();
+      expect(list.deleteTooLate).not.toHaveBeenCalled();
+      expect(windowSource.refresh).withContext('no read of a client that is gone').not.toHaveBeenCalled();
+      localStorage.removeItem(keptDeletesKey('user-1'));
+    }));
+
     it('leaves the count while its delete waits, even once the window has let it go', fakeAsync(() => {
       void component.onDeleteTransaction(rent, list);
 
@@ -3211,6 +3233,49 @@ describe('TransactionsComponent, through its own template', () => {
         expect(retry).toHaveBeenCalled();
       });
 
+      it("opens the list's failed page and the reads held stale again on a press, and the totals once", () => {
+        renderUnavailable();
+        settleReadyOnRetry();
+        windowMock.loadError.set('initial');
+        const refreshed = spyOn(TestBed.inject(StaleReadsService), 'refresh').and.callThrough();
+
+        retryButton()!.click();
+
+        expect(totals.retry).withContext('recounts').toHaveBeenCalledTimes(1);
+        expect(windowMock.retry).withContext("the list's page").toHaveBeenCalledTimes(1);
+        expect(refreshed).withContext('the marked reads').toHaveBeenCalledTimes(1);
+      });
+
+      it("is recounted by the shell's Refresh with the list's failed page, and neither while they stand", () => {
+        render();
+        mobile(placement === 'phone');
+        const stale = TestBed.inject(StaleReadsService);
+        stale.reopenStopped();
+        expect(totals.retry).withContext('recounts, over figures').not.toHaveBeenCalled();
+        expect(windowMock.retry).withContext('pages, over rows').not.toHaveBeenCalled();
+        totals.status.set({ kind: 'unavailable' });
+        windowMock.loadError.set('initial');
+
+        stale.reopenStopped();
+
+        expect(totals.retry).withContext('recounts').toHaveBeenCalledTimes(1);
+        expect(windowMock.retry).withContext("the list's page").toHaveBeenCalledTimes(1);
+      });
+
+      for (const edge of ['next', 'prev'] as const) {
+        it(`leaves the list's failed ${edge} page, whose rows would move the list under the reader, to its own Retry`, () => {
+          renderUnavailable();
+          settleReadyOnRetry();
+          windowMock.loadError.set(edge);
+
+          retryButton()!.click();
+          TestBed.inject(StaleReadsService).reopenStopped();
+
+          expect(totals.retry).withContext('recounts').toHaveBeenCalledTimes(1);
+          expect(windowMock.retry).withContext("the list's page").not.toHaveBeenCalled();
+        });
+      }
+
       describe('once the client has shut down', () => {
         let reload: jasmine.Spy;
 
@@ -3244,6 +3309,23 @@ describe('TransactionsComponent, through its own template', () => {
           expect(reload).toHaveBeenCalledTimes(1);
           expect(retry).not.toHaveBeenCalled();
           expect(totals.retry).not.toHaveBeenCalled();
+        });
+
+        it("tells the shell the way out is offered here while the totals or the list say they failed", () => {
+          renderUnavailableOver(false);
+          const client = TestBed.inject(ClientGoneService);
+          TestBed.tick();
+          expect(client.wayOutOffered()).withContext('the totals unavailable').toBeTrue();
+
+          totals.status.set({ kind: 'computing' });
+          fixture.detectChanges();
+          TestBed.tick();
+          expect(client.wayOutOffered()).withContext('neither failed').toBeFalse();
+
+          windowMock.loadError.set('next');
+          fixture.detectChanges();
+          TestBed.tick();
+          expect(client.wayOutOffered()).withContext("the list's edge failed").toBeTrue();
         });
 
         it('draws no button on a device, and says to open the app again', () => {
@@ -3378,6 +3460,26 @@ describe('TransactionsComponent, through its own template', () => {
           expect(document.activeElement).toBe(elsewhere);
         } finally {
           elsewhere.remove();
+        }
+      });
+
+      it("says nothing and leaves focus on the shell's Refresh when that asked for the recount", async () => {
+        renderUnavailable();
+        settleReadyOnRetry();
+        const refresh = document.body.appendChild(document.createElement('button'));
+        try {
+          refresh.focus();
+
+          TestBed.inject(StaleReadsService).reopenStopped();
+          await new Promise(resolve => setTimeout(resolve));
+          tickInZone();
+
+          expect(totals.retry).withContext('recounts').toHaveBeenCalledTimes(1);
+          expect(retryButton()).withContext('Retry, gone with the settled line').toBeNull();
+          expect(announcer().announce).not.toHaveBeenCalled();
+          expect(document.activeElement).withContext('focus').toBe(refresh);
+        } finally {
+          refresh.remove();
         }
       });
 
@@ -3550,6 +3652,40 @@ describe('TransactionsComponent, through its own template', () => {
             }
             expect(announced()).withContext('both settled lines, still announced').toHaveBeenCalledTimes(2);
           });
+
+          if (ask === 'Retry') {
+            it("lands as it does alone with a read held stale and the list's failed page opened again by the same press", async () => {
+              const lined: Subject<HeldAnswer<string>>[] = [];
+              TestBed.inject(StaleReadsService)
+                .hold('Goals', 'rows kept elsewhere', () => {
+                  const listener = new Subject<HeldAnswer<string>>();
+                  lined.push(listener);
+                  return listener;
+                })
+                .subscribe();
+              lined[0].next({ value: 'kept', fromServer: true });
+              spyOn(console, 'warn');
+              lined[0].error(Object.assign(new Error('stopped'), { code: 'unavailable' }));
+              windowMock.loadError.set('initial');
+              windowMock.retry.and.callFake(async () => windowMock.loadError.set(null));
+
+              press(true);
+              expect(lined.length).withContext('listeners on the stale read').toBe(2);
+              expect(windowMock.retry).withContext("the list's page").toHaveBeenCalledTimes(1);
+              lined[1].next({ value: 'newer', fromServer: true });
+              tickInZone();
+              expect(document.activeElement).withContext('focus, while the recount is out').toBe(group());
+
+              await settle('unavailable');
+              tickInZone();
+              expect(document.activeElement).withContext('focus, once the recount failed again').toBe(retryButton());
+
+              press(true);
+              await settle('ready');
+              tickInZone();
+              expect(document.activeElement).withContext('focus, once the recount landed').toBe(group());
+            });
+          }
 
           it('stays on the group and says nothing when something newer superseded the sweep', async () => {
             press(true);
@@ -4385,9 +4521,13 @@ describe('TransactionsComponent, focus once a form it opened, or one adding a ro
       scrollTarget,
       fetchingEdge: signal<'next' | 'prev' | null>(null),
       isFetching: signal(false),
+      isReading: signal(false),
       fetchNext: jasmine.createSpy('fetchNext').and.resolveTo(0),
       fetchPrev: jasmine.createSpy('fetchPrev').and.resolveTo(0),
       retry: jasmine.createSpy('retry').and.resolveTo(undefined),
+      searchReach: signal(null),
+      mayRead: jasmine.createSpy('mayRead').and.returnValue(true),
+      readOn: jasmine.createSpy('readOn'),
       clearScrollTarget: jasmine.createSpy('clearScrollTarget'),
     } as typeof windowSource;
     const userId = signal<string | null>('user-1');

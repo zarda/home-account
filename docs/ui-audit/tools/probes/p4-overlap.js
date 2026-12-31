@@ -3,7 +3,8 @@
  * (box, Material's touch-target span and an `::after` that reaches past it,
  * each cut to the ancestors whose overflow clips it, and a form field's
  * wrapper for its text field, text area or select, and a transaction row
- * for its `.row-activate` button), cut as P3 cuts it to every ancestor
+ * for its `.row-activate` button, and a header cell for the sort button
+ * inside it), cut as P3 cuts it to every ancestor
  * whose overflow clips the control, so a control in a strip that scrolls is
  * read by the part the strip shows and one scrolled wholly out is left out
  * and counted; a control a clip that does not scroll cuts, in part or
@@ -133,6 +134,7 @@
     ? el.closest('.mat-mdc-form-field')?.querySelector('.mat-mdc-text-field-wrapper') ?? null
     : null);
   const rowOf = (el) => (el.matches('.row-activate') ? el.closest('.transaction-row') : null);
+  const cellOf = (el) => (el.matches('.mat-sort-header-container') ? el.closest('.mat-sort-header') : null);
   const bar = (n) => {
     const root = document.documentElement;
     for (let a = n; a && a.nodeType === 1 && a !== document.body; a = a.parentElement) {
@@ -175,7 +177,7 @@
     const r = el.getBoundingClientRect();
     if (r.width <= 1 || r.height <= 1) continue;
     const row = fieldWrapper(el) ? null : rowOf(el);
-    const wrapper = fieldWrapper(el) ?? row;
+    const wrapper = fieldWrapper(el) ?? row ?? cellOf(el);
     const area = join(join(join(box(r), touchSpans(el)), afterBox(el, r)), wrapper ? box(wrapper.getBoundingClientRect()) : null);
     const cut = {};
     const shown = clipped(area, (wrapper ?? el).parentElement, getComputedStyle(wrapper ?? el).position, cut);

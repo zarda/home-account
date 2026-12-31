@@ -3,7 +3,9 @@
  * against the emulators, with only the native bridge faked: the unit specs spy
  * both services, so only here does the real graph decide when the biometric
  * button appears, and show that the device-only opt-in never reaches the
- * account's document.
+ * account's document. It is also where the screen's three other states are
+ * read as a routed page under axe: a wrong PIN, the wait after the third, and
+ * a Face ID prompt that failed or was locked out.
  *
  * No module is torn down after a case, since a Firestore timer firing into a
  * destroyed injector fails the run with NG0205. The last case deletes the
@@ -49,6 +51,7 @@ import {
   MockAuthService,
   createMockUser,
   expectPageHeadingsInOrder,
+  keepTheThemeWhereFound,
   provideNoMotion,
   runAxe,
   unexpectedViolations,
@@ -62,6 +65,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('App lock biometric door (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 30000;
   const PIN = '123456';
@@ -175,6 +180,54 @@ describe('App lock biometric door (emulator smoke test)', () => {
     await waitFor(
       'the PIN path to leave /lock',
       () => TestBed.inject(Router).url !== '/lock',
+      () => harness.detectChanges()
+    );
+  }
+
+  /** The routed lock screen, for an axe pass or a read of its parts. */
+  function lockScreen(harness: RouterTestingHarness): HTMLElement {
+    const screen = harness.routeNativeElement;
+    if (!screen?.querySelector('.app-lock')) throw new Error('The routed page is not the lock screen');
+    return screen;
+  }
+
+  /**
+   * Expects axe to pass over the lock screen as it stands, in both schemes;
+   * `state` names it in a failure. `drawn` picks the element that marks the
+   * state, read again after each pass: a wait that ran out under axe leaves
+   * another screen, and a pass over that one says nothing of the wait.
+   */
+  async function expectLockScreenPassesAxe(harness: RouterTestingHarness, state: string, drawn: string): Promise<void> {
+    for (const scheme of AUDIT_SCHEMES) {
+      await withScheme(TestBed.inject(ThemeService), scheme, async () => {
+        await new Promise(resolve => setTimeout(resolve));
+        harness.detectChanges();
+        expect(unexpectedViolations(await runAxe(lockScreen(harness)), '/lock'))
+          .withContext(`axe-core (wcag2a, wcag2aa) violations on /lock ${state}, in the ${scheme} scheme`)
+          .toEqual([]);
+        harness.detectChanges();
+        expect(lockScreen(harness).querySelector(drawn))
+          .withContext(`${drawn}, still drawn after the axe pass ${state} in the ${scheme} scheme`)
+          .not.toBeNull();
+      });
+    }
+  }
+
+  /** Types `pin` on the lock screen, presses unlock and waits for the refusal to clear the field. */
+  async function refusePin(harness: RouterTestingHarness, pin: string): Promise<void> {
+    const failedBefore = TestBed.inject(AppLockService).failedAttempts();
+    const field = lockScreen(harness).querySelector<HTMLInputElement>('input[name="pin"]')!;
+    field.value = pin;
+    field.dispatchEvent(new Event('input'));
+    await waitFor(
+      'the unlock button to enable once six digits are in',
+      () => !isDisabled('button.unlock-button'),
+      () => harness.detectChanges()
+    );
+    document.querySelector<HTMLButtonElement>('button.unlock-button')!.click();
+    await waitFor(
+      'the PIN to be refused and the field cleared',
+      () => TestBed.inject(AppLockService).failedAttempts() === failedBefore + 1 && field.value === '',
       () => harness.detectChanges()
     );
   }
@@ -370,6 +423,100 @@ describe('App lock biometric door (emulator smoke test)', () => {
     },
     SPEC_TIMEOUT
   );
+
+  it(
+    'refuses a wrong PIN with an alert and the field cleared, waits after the third, and takes the right PIN once the wait has ended',
+    async () => {
+      authenticateSpy.and.rejectWith(Object.assign(new Error('cancelled'), { code: 'cancelled' }));
+      const harness = await openLockedScreen();
+      await waitFor(
+        'the cancelled prompt to settle',
+        () => !isDisabled('button.biometric-button'),
+        () => harness.detectChanges()
+      );
+      const screen = lockScreen(harness);
+      const field = (): HTMLInputElement => screen.querySelector<HTMLInputElement>('input[name="pin"]')!;
+
+      await refusePin(harness, '000000');
+      const alert = screen.querySelector('.lock-error');
+      expect(alert?.getAttribute('role')).withContext('how the refusal is said').toBe('alert');
+      expect(alert?.textContent?.trim()).withContext('raw key, since the i18n catalog is not served here').toBe('appLock.wrongPin');
+      expect(TestBed.inject(Router).url).withContext('after one wrong PIN').toBe('/lock');
+      expect(screen.querySelector('.lock-blocked')).withContext('a wait after one wrong PIN').toBeNull();
+      expect(field().disabled).withContext('the field after one wrong PIN').toBeFalse();
+      await expectLockScreenPassesAxe(harness, 'after a wrong PIN', '.lock-error');
+
+      await refusePin(harness, '000001');
+      expect(screen.querySelector('.lock-blocked')).withContext('a wait after two wrong PINs').toBeNull();
+      await refusePin(harness, '000002');
+      await waitFor(
+        'the wait after the third wrong PIN, the field held',
+        () => screen.querySelector('.lock-blocked') !== null && field().disabled,
+        () => harness.detectChanges()
+      );
+      expect(screen.querySelector('.lock-blocked')?.textContent?.trim()).toBe('appLock.tryAgainIn');
+      field().value = PIN;
+      field().dispatchEvent(new Event('input'));
+      harness.detectChanges();
+      expect(isDisabled('button.unlock-button')).withContext('Unlock during the wait, over six digits').toBeTrue();
+      expect(isDisabled('button.signout-button')).withContext('Sign out during the wait').toBeFalse();
+      expect(await TestBed.inject(AppLockService).unlockWithPin(PIN)).withContext('the right PIN during the wait').toBeFalse();
+      await expectLockScreenPassesAxe(harness, 'during a wait', '.lock-blocked');
+
+      await waitFor(
+        'the wait to end and the field to open',
+        () => screen.querySelector('.lock-blocked') === null && !field().disabled,
+        () => harness.detectChanges()
+      );
+      await unlockWithPinFromLockScreen(harness);
+      expect(TestBed.inject(Router).url).withContext('the right PIN after the wait').toBe('/dashboard');
+      expect(TestBed.inject(AppLockService).failedAttempts()).withContext('wrong PINs still counted').toBe(0);
+
+      await settleDashboard(harness);
+    },
+    60000
+  );
+
+  for (const { code, sentence } of [
+    { code: 'failed', sentence: 'appLock.biometricFailed' },
+    { code: 'lockedOut', sentence: 'appLock.biometricLockedOut' },
+  ]) {
+    it(
+      `says a Face ID prompt that answers "${code}" in an alert, counts no wrong PIN, and unlocks when the button is pressed and the next prompt succeeds`,
+      async () => {
+        authenticateSpy.and.rejectWith(Object.assign(new Error(code), { code }));
+        const harness = await openLockedScreen();
+        const screen = lockScreen(harness);
+        await waitFor(
+          'the refused prompt to be said',
+          () => screen.querySelector('.lock-error') !== null && !isDisabled('button.biometric-button'),
+          () => harness.detectChanges()
+        );
+
+        const button = screen.querySelector<HTMLButtonElement>('button.biometric-button')!;
+        expect(screen.querySelector('.lock-error')?.getAttribute('role')).withContext('how the refusal is said').toBe('alert');
+        expect(screen.querySelector('.lock-error')?.textContent?.trim()).toBe(sentence);
+        expect(button.querySelector('mat-icon')?.textContent?.trim()).withContext("Face ID's glyph").toBe('face');
+        expect(TestBed.inject(AppLockService).failedAttempts()).withContext('wrong PINs counted').toBe(0);
+        expect(screen.querySelector<HTMLInputElement>('input[name="pin"]')!.disabled).withContext('the PIN field, held').toBeFalse();
+        await expectLockScreenPassesAxe(harness, `after a Face ID prompt that answered "${code}"`, '.lock-error');
+        expect(authenticateSpy).withContext('prompts raised before the press').toHaveBeenCalledTimes(1);
+
+        authenticateSpy.and.resolveTo({ success: true });
+        button.click();
+        await waitFor(
+          'the router to leave /lock once the second prompt succeeds',
+          () => TestBed.inject(Router).url !== '/lock',
+          () => harness.detectChanges()
+        );
+        expect(TestBed.inject(Router).url).toBe('/dashboard');
+        expect(authenticateSpy).withContext('prompts raised').toHaveBeenCalledTimes(2);
+
+        await settleDashboard(harness);
+      },
+      SPEC_TIMEOUT
+    );
+  }
 
   it(
     'opens the dashboard once unlocked when the widget is tapped on the lock screen, not the page the relock left',

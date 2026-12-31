@@ -134,7 +134,7 @@ const BASELINE = {
   'src/app/features/transactions/transaction-list/transaction-list.component.scss': 3,
   'src/app/shared/components/ai-search-dialog/ai-search-dialog.component.scss': 1,
   'src/app/shared/components/stat-card/stat-card.component.scss': 1,
-  'src/app/shared/components/transaction-row/transaction-row.component.scss': 7,
+  'src/app/shared/components/transaction-row/transaction-row.component.scss': 6,
   'src/app/shared/layout/header/header.component.scss': 2,
 };
 

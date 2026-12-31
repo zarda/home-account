@@ -343,6 +343,16 @@ button.mdc-button {
   border-radius: inherit;
 }
 
+@media (forced-colors: active) {
+  :root .mat-mdc-card:not(.mat-mdc-card-outlined)::after {
+    --high-contrast-card-edge: inherit;
+    forced-color-adjust: none;
+    color: CanvasText;
+    border-color: var(--high-contrast-card-edge, currentColor);
+    border-radius: inherit;
+  }
+}
+
 .mat-mdc-button-base,
 .mat-mdc-chip,
 .mat-mdc-menu-item,
@@ -589,7 +599,8 @@ body.bottom-nav-shown .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
   pointer-events: none;
 }
 
-body.action-notice-shown .main-container.with-bottom-nav {
+body.action-notice-shown .main-container.with-bottom-nav,
+body.action-notice-shown .main-container:not(.with-bottom-nav) {
   padding-bottom: calc(var(--action-notice-height, 48px) + 8px);
 }
 

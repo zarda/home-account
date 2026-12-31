@@ -910,6 +910,10 @@ lays nothing out inline, and reads the off-screen host's `display` as
   nodes in body, an open overlay, focus, `dir`, the title and the
   theme-color meta are read, put back and named, failing no run; a timer,
   storage and a class on body are still unread.*
+  *Narrowed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  a class on body and a key left in a storage are read, taken out and named; a
+  timer is still unread.*
 - **A scroll left behind is put back, never failed**, and the files that
   leave one are not fixed.
 - **The spec named is the one a change landed in.** A class or a scale that
@@ -1000,6 +1004,9 @@ lays nothing out inline, and reads the off-screen host's `display` as
   [0315](0315-one-helper-reads-each-job-the-provider-stand-in-reaches-three-pages-and-the-audit-seed-takes-three-flags.md):
   the thirteen are folded onto `expectPainted` and `expectToken`; the
   reads made before any settle remain.*
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  those reads end the page's transitions first.*
 - **Three reads stay inline by choice**: `theme-aliases.spec.ts`'s probe
   inside the menu panel, and the transaction form's scan button and the
   recurring list's glyph hovered under the state layer, which
@@ -1007,6 +1014,10 @@ lays nothing out inline, and reads the off-screen host's `display` as
 - **Nothing refuses a hand-written `.toBe(tokenValue(`.**
 - **The setup choice's light active state reads 4.677:1**: AA, with no
   margin.
+  *Closed by
+  [0334](0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md):
+  in `--mat-sys-on-primary-container` it reads 6.356:1 there, and 6:1 or
+  better at rest and active in the four palettes.*
 - **axe still scores no punctuation and leaves `⌘` undecided.** Painted reads
   hold the palette's marks; nothing holds a mark elsewhere.
 - **A busy button fails `nested-interactive`.** Fourteen buttons show a
@@ -1040,3 +1051,14 @@ lays nothing out inline, and reads the off-screen host's `display` as
   absence of `.\!container`. Journey 86 read the palette's marks in dark at
   1024 only, and no run has scrolled its Shortcuts section at a phone's
   height.
+
+*2026-12-31:* The household switcher's setup choice moved again, from
+`--color-primary-text` to `--mat-sys-on-primary-container`
+([0334](0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md)).
+What this record says of it is of the earlier token in four places: the case
+in its table, now *paints the setup choice in --mat-sys-on-primary-container
+at 6:1 or better on the open panel …*; the paragraph that gives it
+`--color-primary-text`, whose 7.39:1 active and 10.14:1 at rest in dark are
+now 9.21:1 and 12.64:1; the consequence that names the token; and the known
+gap on its light active state. Light changed this time too: 4.68:1 active and
+5.93:1 at rest are now 6.36:1 and 8.06:1.

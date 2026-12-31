@@ -15,7 +15,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideAppDatepicker } from '../../core/config/datepicker.config';
 import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { initializeApp, deleteApp, FirebaseApp } from '@angular/fire/app';
 import { getAuth, connectAuthEmulator, signInAnonymously, Auth } from '@angular/fire/auth';
 import {
@@ -156,7 +156,7 @@ describe('TransactionFormComponent tags and location (emulator smoke test)', () 
         },
         { provide: AIImportService, useValue: {} },
         { provide: ReceiptToNoteService, useValue: {} },
-        { provide: MatDialog, useValue: { openDialogs: [], open: () => ({ afterClosed: () => of(false) }) } },
+        { provide: MatDialog, useValue: { openDialogs: [], afterOpened: EMPTY, open: () => ({ afterClosed: () => of(false) }) } },
         {
           provide: MatDialogRef,
           useValue: { close: () => undefined, afterClosed: () => of(undefined) }

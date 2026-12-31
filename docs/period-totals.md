@@ -109,6 +109,15 @@ runs:
   unavailable again, and false when a newer reset, refresh or calculate has
   superseded it.
 
+The press goes through `StaleReadsService.reopenStopped`, so it opens every
+other read of the app that stopped as well, save a page of the list that
+failed at an edge, which its own *Retry* opens. A press of *Refresh* or of
+another *Retry* recounts totals that stand unavailable; that recount is not
+announced by itself and moves no focus. Where the same press opened the
+list's failed first load, the result's one announcement waits for the
+recount and speaks its totals with the count of rows
+([page-states.md](page-states.md#retry-and-refresh-open-the-same-reads)).
+
 `calculate()` answers the same way: true once its sweep settles, ready or
 unavailable, and false when something newer has superseded it. A caller
 reads `status` for which.

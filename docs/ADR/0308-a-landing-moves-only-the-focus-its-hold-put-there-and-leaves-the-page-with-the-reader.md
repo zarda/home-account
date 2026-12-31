@@ -296,6 +296,10 @@ scroll container, takes focus there with the page not taken down to it.
 - **Forecast and the dashboard owe no landing.** A horizon change on
   Forecast, and a period change on the dashboard, that replace a retried
   read leave focus on the heading, as 0299 listed. Only Reports keeps one.
+  *Closed by
+  [0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md):
+  each keeps the landing for the read that answers in the retried one's place,
+  or fails there.*
 - **A screen reader's cursor on the heading cannot be seen.** A reader who
   takes a screen reader's own cursor to the heading the hold focused moves
   no focus and presses no pointer, so nothing tells the hold they chose it,

@@ -8,6 +8,7 @@ import {
   LedgerShareRefusal,
   LedgerShareService
 } from './ledger-share.service';
+import { ClientShutDownError } from '../utils/firebase-error.utils';
 import {
   ledgerJournalKey,
   ledgerSweepKey,
@@ -1339,6 +1340,16 @@ describe('LedgerShareService', () => {
       spyOn(firestore, 'aggregateFromServer').and.rejectWith(Object.assign(new Error('unreachable'), { code: 'unavailable' }));
 
       expect((await service.reconcile('h1', 'check')).pass).toBe('full');
+    });
+
+    it('names the shutdown, and no missing index, when a client known gone refused the count', async () => {
+      const warn = spyOn(console, 'warn');
+      spyOn(firestore, 'aggregateFromServer').and.rejectWith(new ClientShutDownError());
+
+      await service.reconcile('h1', 'check');
+
+      expect(warn).toHaveBeenCalledWith(jasmine.stringMatching(/^\[LedgerShareService\] .*shut down/), jasmine.anything());
+      expect(warn).not.toHaveBeenCalledWith(jasmine.stringMatching(/index/), jasmine.anything());
     });
 
     it('names a missing index when the server refuses the check for want of one', async () => {

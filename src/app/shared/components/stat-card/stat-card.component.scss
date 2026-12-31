@@ -149,6 +149,10 @@
     background: var(--color-expense-light);
     color: var(--color-expense-text);
   }
+
+  &.unchanged {
+    color: var(--text-secondary);
+  }
 }
 
 .delta-caption {

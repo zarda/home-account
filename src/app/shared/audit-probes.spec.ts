@@ -1,8 +1,10 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSort, MatSortModule } from '@angular/material/sort';
 
 import p1Source from '../../../docs/ui-audit/tools/probes/p1-overflow.js' with { loader: 'text' };
 import p2Source from '../../../docs/ui-audit/tools/probes/p2-clipped.js' with { loader: 'text' };
@@ -216,6 +218,35 @@ class ChipHost {
   `,
 })
 class RowHost {}
+
+/** A table's header row: a column that sorts, and one whose header is turned off. */
+@Component({
+  imports: [MatSortModule],
+  template: `
+    <div class="probe-stage">
+      <table matSort>
+        <thead>
+          <tr>
+            <th mat-sort-header="date" [sortActionDescription]="hint" id="probe-sort">Date</th>
+            <th mat-sort-header="description" [sortActionDescription]="hint" id="probe-sort-off" disabled>Description</th>
+          </tr>
+        </thead>
+      </table>
+    </div>
+  `,
+  styles: `${FIXTURE_STYLES}
+    th {
+      box-sizing: border-box;
+      width: 120px;
+      height: 40px;
+      padding: 0 16px;
+      font: 14px / 20px sans-serif;
+    }
+  `,
+})
+class SortHeaderHost {
+  readonly hint = 'Sorts the table';
+}
 
 /**
  * A strip that scrolls sideways, 100px of it shown round three buttons 60px
@@ -1028,6 +1059,76 @@ describe('the audit probes P3 and P4 over an ::after', () => {
       const row = rowFor(run(p4Source), '#probe-row-button | #probe-row-over');
       expect(row).withContext("the pair a control over the row's foot makes with the row").toBeDefined();
       expect(readingOf(row)['first']).toBe(readingOf(rowFor(run(p3Source), '#probe-row-button'))['area']);
+    });
+  });
+
+  describe("on a table's sort header, whose cell takes the press its inner button's 20px line does not", () => {
+    let fixture: ComponentFixture<SortHeaderHost>;
+    let cell: HTMLElement;
+    const headerRow = (source: string) =>
+      run(source).find(row => row.selector.includes('#probe-sort >') && !row.selector.includes(' | '));
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(SortHeaderHost);
+      fixture.detectChanges();
+      cell = document.getElementById('probe-sort')!;
+    });
+
+    it('sorts from a press anywhere on the cell, its corners outside the inner button among them', () => {
+      const sort = fixture.debugElement.query(By.directive(MatSort)).injector.get(MatSort);
+      const box = cell.getBoundingClientRect();
+      const button = cell.querySelector<HTMLElement>('[role="button"]')!;
+      let sorts = 0;
+      sort.sortChange.subscribe(() => sorts++);
+
+      for (const [x, y] of [
+        [box.left + 2, box.top + 2],
+        [box.right - 2, box.top + 2],
+        [box.left + 2, box.bottom - 2],
+        [box.right - 2, box.bottom - 2],
+      ]) {
+        const hit = document.elementFromPoint(x, y) as HTMLElement;
+        expect(cell.contains(hit) && !button.contains(hit)).withContext(`${x},${y}: on the cell, outside the button`).toBeTrue();
+        const before = sorts;
+        hit.click();
+        expect(sorts).withContext(`${x},${y}: the press sorted`).toBe(before + 1);
+      }
+    });
+
+    it("P3 reads the header's button by its cell, and so under no floor, with a note that says so", () => {
+      const row = headerRow(p3Source);
+      const reading = readingOf(row);
+      expect(sides(reading['box']).height).withContext("the button's own height").toBe(20);
+      expect(reading['area']).withContext('the area a press can land in is the cell').toBe('120×40');
+      expect(reading['cell']).toBe('120×40');
+      expect(reading['under']).withContext('no floor is missed').toBeNull();
+      expect(reading['note']).toBe('box under the floor; its header cell takes the press');
+      expect(reading['hits']).toBe('5/5');
+      expect(row?.verdict).toBe('info');
+      const summary = readingOf(rowFor(run(p3Source), '(summary)'));
+      expect(summary['heldByCell']).withContext('headers held by their cells').toBe(1);
+    });
+
+    it('P3 still fails a header whose cell is under the floor itself', () => {
+      cell.closest('tr')!.querySelectorAll('th').forEach(th => (th.style.height = '22px'));
+      const row = headerRow(p3Source);
+      expect(readingOf(row)['under']).toBe(24);
+      expect(row?.verdict).toBe('fail');
+    });
+
+    it('P4 joins the area P3 read for the header, and so lists a control standing over its cell', () => {
+      const box = cell.getBoundingClientRect();
+      const over = document.createElement('button');
+      over.id = 'probe-sort-over';
+      over.type = 'button';
+      over.setAttribute('aria-label', 'Over');
+      over.style.cssText = `position: fixed; left: ${box.left + 20}px; top: ${box.bottom - 6}px; `
+        + 'width: 40px; height: 40px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0;';
+      document.querySelector('.probe-stage')?.append(over);
+
+      const pair = run(p4Source).find(row => row.selector.includes('#probe-sort >') && row.selector.includes('#probe-sort-over'));
+      expect(pair).withContext("the pair a control over the cell's foot makes with the header").toBeDefined();
+      expect(readingOf(pair)['first']).toBe('120×40');
     });
   });
 

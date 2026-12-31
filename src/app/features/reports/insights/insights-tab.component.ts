@@ -6,9 +6,11 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { InsightsService } from '../../../core/services/insights.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { RecurringService } from '../../../core/services/recurring.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { InsightCard, InsightSnapshot, SnapshotStaleness } from '../../../models';
 import { sortInsightCards } from '../../../core/utils/insight-card.utils';
@@ -72,10 +74,12 @@ export class InsightsTabComponent implements OnInit {
   private snapshots = inject(InsightSnapshotService);
   private translation = inject(TranslationService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private recurringService = inject(RecurringService);
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
   private client = inject(ClientGoneService);
+  private staleReads = inject(StaleReadsService);
   private readonly focus: FocusContext = {
     host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
     injector: inject(Injector),
@@ -93,7 +97,8 @@ export class InsightsTabComponent implements OnInit {
    * it would offer *Try again*. One failed state is drawn through the change,
    * so its button, and focus on it, stay. On a device its message already
    * says to open the app again, so it is given no action, which would add
-   * those words a second time.
+   * those words a second time; the tab therefore tells `ClientGoneService`
+   * itself that its failed state holds the way out.
    */
   readonly needsReload = this.insights.needsReload;
   /** False on a device: the app has no page to reload there, so the failed state says to open the app again. */
@@ -155,6 +160,8 @@ export class InsightsTabComponent implements OnInit {
       const period = this.period();
       untracked(() => this.insights.load(period));
     });
+
+    this.client.offersWayOut(() => !this.isLoading() && this.hasFailed());
 
     effect(() => {
       if (this.clientGone()) untracked(() => this.focusInPlaceOfRefresh());
@@ -224,8 +231,8 @@ export class InsightsTabComponent implements OnInit {
         await this.snapshots.regenerate(monthKey);
         this.staleness.set(await this.snapshots.staleness(monthKey));
         this.notifications.success(this.translation.t('insights.snapshotRegenerated'));
-      } catch {
-        this.notifications.error(this.translation.t('insights.regenerateFailed'));
+      } catch (error) {
+        this.notifications.error(this.failedSave.words(error, this.translation.t('insights.regenerateFailed')));
       } finally {
         this.isRegenerating.set(false);
       }
@@ -295,6 +302,21 @@ export class InsightsTabComponent implements OnInit {
 
   refresh(): void {
     this.insights.refresh(this.period());
+  }
+
+  /**
+   * The window's read as the shell's *Refresh* and *Try again* reach it while
+   * it stands failed. The banner's own refresh, over patterns that loaded, is
+   * `refresh` alone: nothing stopped there.
+   */
+  private readonly failedWindow = this.staleReads.registerFailed({
+    stands: () => this.hasFailed(),
+    reopen: () => this.refresh(),
+  });
+
+  /** Opens the window's read again, and with it every other read of the app that stopped. */
+  retry(): void {
+    this.staleReads.reopenStopped(this.failedWindow);
   }
 
   /**

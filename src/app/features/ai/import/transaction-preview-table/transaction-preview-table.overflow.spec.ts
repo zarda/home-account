@@ -446,6 +446,36 @@ describe('overflow guard: the import review card', () => {
     expect(amount.textContent?.trim()).withContext('the amount is still shown in full').toBe('-\u2060¥1,234,567');
   });
 
+  for (const amount of [123456789, 1234567890, 12345678901, 123456789012, 1234567890123]) {
+    it(`ends a flagged amount of ${String(amount).length} digits inside its cell, the flag beside it counted`, () => {
+      const flagged = TestBed.createComponent(PreviewOverflowProbeComponent);
+      const root = flagged.nativeElement as HTMLElement;
+      root.style.fontFamily = "Verdana, 'DejaVu Sans', sans-serif";
+      flagged.componentInstance.rows[0].amount = amount;
+      document.body.appendChild(root);
+      try {
+        flagged.detectChanges();
+        TestBed.inject(FitTextRegistry).flush();
+
+        const section = root.querySelector<HTMLElement>('[data-row-id="r1"] .amount-section')!;
+        const text = section.querySelector<HTMLElement>('.amount-text')!;
+        const flag = section.querySelector<HTMLElement>('.verify-flag')!;
+        expect(flag).withContext('the flag beside the amount').not.toBeNull();
+        expect(text.getBoundingClientRect().right)
+          .withContext("the amount's right edge against its cell's, px")
+          .toBeLessThanOrEqual(section.getBoundingClientRect().right + 1);
+        expect(text.getBoundingClientRect().left - flag.getBoundingClientRect().right)
+          .withContext('the room between the flag and the amount, px')
+          .toBeGreaterThanOrEqual(4);
+        expect(parseFloat(getComputedStyle(text).fontSize)).withContext("the amount's size, px").toBeGreaterThanOrEqual(12);
+        expect(text.textContent).withContext('every digit').toContain(amount.toLocaleString('en'));
+      } finally {
+        root.remove();
+        flagged.destroy();
+      }
+    });
+  }
+
   it('keeps the currency chip and its fallen-back marker on the card', () => {
     const chip = el('.currency-chip');
     expect(chip.querySelector('.verify-flag'))

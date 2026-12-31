@@ -8,8 +8,10 @@ import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { GoalService } from '../../../core/services/goal.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PendingFiltersService } from '../../../core/services/pending-filters.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CreateGoalDTO, Goal } from '../../../models';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
@@ -56,6 +58,8 @@ import {
 export class GoalsComponent implements OnInit {
   private goalService = inject(GoalService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
+  private staleReads = inject(StaleReadsService);
   private translationService = inject(TranslationService);
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
@@ -117,12 +121,23 @@ export class GoalsComponent implements OnInit {
     this.loadGoals();
   }
 
-  /** Runs the goals read again, on a new listener, as a first load runs. */
+  /**
+   * The goals read as the shell's *Refresh* and *Retry* reach it while it stands
+   * failed: run again, on a new listener, as a first load runs.
+   */
+  private readonly failedGoals = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => {
+      this.loadFailed.set(false);
+      this.goalsSub?.unsubscribe();
+      this.loadGoals(retried);
+    },
+  });
+
+  /** Opens the goals read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnPageHeading();
-    this.loadFailed.set(false);
-    this.goalsSub?.unsubscribe();
-    this.loadGoals(true);
+    this.staleReads.reopenStopped(this.failedGoals);
   }
 
   /**
@@ -178,7 +193,7 @@ export class GoalsComponent implements OnInit {
         if (!result) return;
         this.goalService.createGoal(result)
           .then(() => this.notifications.success(this.t('goal.created')))
-          .catch(() => this.notifications.error(this.t('goal.createFailed')));
+          .catch((error: unknown) => this.notifications.error(this.failedSave.words(error, this.t('goal.createFailed'))));
       });
   }
 
@@ -190,7 +205,7 @@ export class GoalsComponent implements OnInit {
         if (!result) return;
         this.goalService.updateGoal(goal.id, result)
           .then(() => this.notifications.success(this.t('goal.updated')))
-          .catch(() => this.notifications.error(this.t('goal.updateFailed')));
+          .catch((error: unknown) => this.notifications.error(this.failedSave.words(error, this.t('goal.updateFailed'))));
       });
   }
 
@@ -202,7 +217,7 @@ export class GoalsComponent implements OnInit {
         if (!amount) return;
         this.goalService.contribute(goal.id, amount)
           .then(() => this.notifications.success(this.t('goal.contributionRecorded')))
-          .catch(() => this.notifications.error(this.t('goal.contributionFailed')));
+          .catch((error: unknown) => this.notifications.error(this.failedSave.words(error, this.t('goal.contributionFailed'))));
       });
   }
 
@@ -220,7 +235,7 @@ export class GoalsComponent implements OnInit {
         if (!confirmed) return;
         this.goalService.deleteGoal(goal.id)
           .then(() => this.notifications.success(this.t('goal.deleted')))
-          .catch(() => this.notifications.error(this.t('goal.deleteFailed')));
+          .catch((error: unknown) => this.notifications.error(this.failedSave.words(error, this.t('goal.deleteFailed'))));
       });
   }
 
@@ -241,6 +256,6 @@ export class GoalsComponent implements OnInit {
 
   onToggleItem(goal: Goal, event: { index: number; done: boolean }): void {
     this.goalService.toggleItem(goal.id, event.index, event.done)
-      .catch(() => this.notifications.error(this.t('goal.updateFailed')));
+      .catch((error: unknown) => this.notifications.error(this.failedSave.words(error, this.t('goal.updateFailed'))));
   }
 }

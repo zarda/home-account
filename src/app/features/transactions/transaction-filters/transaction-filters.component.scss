@@ -146,6 +146,7 @@
 
 .search-input {
   flex: 1;
+  min-block-size: 24px;
   border: none;
   background: transparent;
   font-size: var(--text-sm);

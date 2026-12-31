@@ -359,6 +359,9 @@ what the paragraph above lists.
   the press. Older than this change, and not in the plan.
   Read in view on 2026-12-23: the same three at both widths, 26px tall at
   1.3, and a real click on the cell outside its button sorted the column.
+  *Closed by
+  [0331](0331-the-more-tags-chip-stands-beside-its-strip-a-search-box-is-a-24px-target-a-fitted-figure-counts-the-icon-beside-it-and-the-recurring-forms-pair-tightens-at-large-text.md):
+  P3 and P4 read a sort header by its cell, which takes the press.*
 - **P4 lists each phone row's first line with its menu button** on
   `/transactions`, the button standing over the line's corner. Older
   than this change; not read before.
@@ -375,9 +378,15 @@ what the paragraph above lists.
 - **`ring-mix` reads one declaration's own words.** It does not see:
   - a ring carried through a custom property (`--ring: 0 0 0 1px
     color-mix(…)` and then `box-shadow: var(--ring)`), the `--shadow-*`
-    tokens among them;
+    tokens among them
+    (*closed by
+    [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+    it fails where it is declared*);
   - a ring whose colour is a `var()` or a Sass variable that holds the
-    mix;
+    mix
+    (*closed by
+    [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+    both are followed*);
   - a layer whose offset or blur is a `var()`, a `calc()`, a `min()` or
     Sass arithmetic;
   - a ring handed to a mixin or to a Material override;
@@ -398,7 +407,10 @@ what the paragraph above lists.
     under `src/theme`, which the gate does not scan
     (*narrowed by
     [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
-    the partials under `src/theme` are scanned*);
+    the partials under `src/theme` are scanned*)
+    (*narrowed by
+    [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+    `@use` and `@forward` are followed, `@import` is not*);
   - one step of indirection, `$b: $a`, a `map.get` of the file's own map
     given to a second variable among them;
   - a mix returned by a `@function`, a mixin's argument or its default, a
@@ -406,7 +418,10 @@ what the paragraph above lists.
   - a border written as a nested property (`border: { color: $edge; }`);
   - a variable under a Material override's edge key;
   - a file's variable used as a ring's colour: the two rules are not
-    joined.
+    joined
+    (*closed by
+    [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+    a ring reads a variable as an edge does*).
 - **The variable rule ignores scope and order**, an over-reach: a name
   declared with a mix anywhere in the file fails in every border of the
   file, a block that redeclares it with a token among them.

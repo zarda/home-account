@@ -20,6 +20,7 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { SaveLandedError } from '../../../core/services/transaction.service';
 import { joinSentences } from '../../../core/utils/import-review.utils';
@@ -81,6 +82,7 @@ export class BudgetFormComponent implements OnInit {
   private translationService = inject(TranslationService);
   private analytics = inject(AnalyticsService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
 
   form!: FormGroup;
   isSubmitting = signal(false);
@@ -217,7 +219,7 @@ export class BudgetFormComponent implements OnInit {
       }
     } catch (error) {
       console.error('[BudgetForm] Save failed:', error);
-      this.notifications.error(this.translationService.t('budget.saveFailed', { name }));
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('budget.saveFailed', { name })));
     } finally {
       this.isSubmitting.set(false);
     }

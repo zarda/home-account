@@ -16,6 +16,7 @@ import {
   RECEIPT_TO_NOTE_DOWNLOAD_FAILED,
 } from '../../../core/services/receipt-to-note.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { openReceiptViewer } from '../receipt-viewer/receipt-viewer-dialog.component';
@@ -90,6 +91,7 @@ export class ReceiptImageManagerComponent implements OnInit {
   private receiptToNote = inject(ReceiptToNoteService);
   private translationService = inject(TranslationService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   quota = inject(ReceiptQuotaService);
 
   isLoading = signal(true);
@@ -205,8 +207,8 @@ export class ReceiptImageManagerComponent implements OnInit {
       await this.transactionService.removeReceiptAt(id, image.slot);
       this.dropImage(id, image.slot);
       this.notifications.success(this.translationService.t('receiptImages.removed'));
-    } catch {
-      this.notifications.error(this.translationService.t('receiptImages.removeFailed'));
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('receiptImages.removeFailed')));
     } finally {
       this.setBusy(`${id}:${image.slot}`, false);
     }
@@ -234,8 +236,8 @@ export class ReceiptImageManagerComponent implements OnInit {
       this.notifications.success(
         this.translationService.t('receiptImages.removedAll', { count })
       );
-    } catch {
-      this.notifications.error(this.translationService.t('receiptImages.removeAllFailed', { count }));
+    } catch (error) {
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('receiptImages.removeAllFailed', { count })));
     } finally {
       this.setBusy(`${id}:*`, false);
     }
@@ -283,7 +285,7 @@ export class ReceiptImageManagerComponent implements OnInit {
     if (message === RECEIPT_TO_NOTE_DOWNLOAD_FAILED) {
       return this.translationService.t('receiptImages.convertFailedDownload');
     }
-    return this.translationService.t('receiptImages.convertFailed');
+    return this.failedSave.words(error, this.translationService.t('receiptImages.convertFailed'));
   }
 
   /** Drop one image from its group; a group with no images left leaves the list. */

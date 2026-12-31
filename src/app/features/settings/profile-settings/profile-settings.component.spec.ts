@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { NO_ERRORS_SCHEMA, Signal, WritableSignal, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSelect, MatSelectChange } from '@angular/material/select';
@@ -350,6 +351,19 @@ describe('ProfileSettingsComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('settings.amountsRecalculateFailed');
     });
 
+    it('says the currency was saved, that not every amount was recalculated, and to reload when the client shuts down between the two', async () => {
+      mockTransactionService.resnapshotBaseCurrency.and.rejectWith(new ClientShutDownError());
+
+      await component.onCurrencyChange(selected('TWD'));
+
+      expect(mockAuthService.updateUserPreferences).toHaveBeenCalled();
+      expect(notifications.error).toHaveBeenCalledTimes(1);
+      const [message] = notifications.error.calls.mostRecent().args;
+      expect(message).toContain('settings.amountsRecalculateCutOff');
+      expect(message).toContain('insights.clientGoneTitle');
+      expect(message).not.toContain('settings.amountsRecalculateFailed');
+    });
+
     it('should save theme preference on change', async () => {
       await component.onThemeChange('dark');
 
@@ -376,6 +390,14 @@ describe('ProfileSettingsComponent', () => {
       await component.onCurrencyChange(selected(component.baseCurrency));
 
       expect(notifications.error).toHaveBeenCalledWith(saveFailed('Currency'));
+    });
+
+    it('says to reload when a shut-down client refuses the preference (#675)', async () => {
+      mockAuthService.updateUserPreferences.and.rejectWith(new ClientShutDownError());
+
+      await component.onDateFormatChange(selected('DD/MM/YYYY'));
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
     });
 
     it('should not resnapshot amounts when the preference save fails', async () => {

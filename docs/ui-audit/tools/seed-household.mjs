@@ -118,8 +118,14 @@ function repoRoots() {
   return roots.map(realish);
 }
 
-const outArg = process.argv[2];
-if (!outArg) { console.error('usage: node seed-household.mjs <sessions.json outside the repo>'); process.exit(1); }
+/** The flag seed.mjs takes for its recurring rules, handed on to it for each account. */
+const RULES_AHEAD = '--rules-ahead';
+const args = process.argv.slice(2);
+const unknown = args.filter((arg) => arg.startsWith('--') && arg !== RULES_AHEAD);
+if (unknown.length > 0) { console.error(`unknown flag ${unknown.join(', ')}: the flag is ${RULES_AHEAD}`); process.exit(1); }
+const seedFlags = args.filter((arg) => arg === RULES_AHEAD);
+const outArg = args.find((arg) => arg !== RULES_AHEAD);
+if (!outArg) { console.error(`usage: node seed-household.mjs <sessions.json outside the repo> [${RULES_AHEAD}]`); process.exit(1); }
 const outPath = realish(outArg);
 /**
  * The records carry live refresh tokens for the emulator accounts; inside a
@@ -320,7 +326,7 @@ const uids = {};
 for (const [key, user] of Object.entries(USERS)) {
   const idp = await signIn(user);
   const uid = idp.localId;
-  execFileSync(process.execPath, [seedScript, uid], { stdio: 'inherit' });
+  execFileSync(process.execPath, [seedScript, uid, ...seedFlags], { stdio: 'inherit' });
   await patchIdentity(uid, user);
   uids[key] = uid;
   sessions[key] = sessionRecord(user, idp);

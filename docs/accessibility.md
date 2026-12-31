@@ -781,8 +781,10 @@ already says what is happening, where a name would say it twice. The shared
 its `message` under the arc, and a control takes its name from all it holds,
 so an arc named by the same words would say them twice. With `inControl` the
 arc carries a literal `aria-hidden="true"` and no `aria-label`, and the drawn
-words alone name the control; it needs a `message`, or the control is left
-with no words. A control that carries its own `aria-label` or
+words alone name the control, so it needs a `message`. While a bound
+message is empty when drawn, the arc keeps the name `common.loading` and
+is not hidden, or the control would be left with no name; a control that
+names itself by `aria-label` or `aria-labelledby` keeps the hidden arc. A control that carries its own `aria-label` or
 `aria-labelledby` takes no name from what it holds, so a shared spinner
 there says nothing twice and needs neither. Two controls use it: the transaction form's receipt preview,
 *Receipt image 2 of 2 Converting…* while it works, and `/data`'s import
@@ -830,9 +832,27 @@ of a filled primary button. A button disabled while it waits shows the
 arc on its disabled fill; one that stays enabled, so that focus does not
 leave it, would show nothing. The transaction form's submit, the budget
 form's and the feedback dialog's *Send* give their arc `currentColor` in
-their own stylesheets, as *Export*'s does, and each one's spec reads the
+their own stylesheets, and each one's spec reads the
 arc against the button's fill at 3 to 1 or more in light and in dark. No
 axe rule reads it: a spinner is a graphical object, not text.
+
+**An arc on a disabled fill is measured and recorded, not held to 3 to 1.**
+The disabled fill is translucent, so the reading is taken over the surface
+the button stands on:
+
+| Button | Its arc | Light | Dark |
+|---|---|---|---|
+| The camera's process button, *Save* in the three household dialogs, *Export*, the three key tests of the AI settings page | Material's, the primary colour | 4.83 | 8.18 |
+| *Import*, on the wizard's card | Material's, the primary colour | 4.69 | 8.31 |
+
+None is under 3 to 1. `currentColor` lifts an arc off a filled button that
+stays enabled and dims it on one that is disabled, to the disabled label's
+own translucent ink: *Export*'s arc took it and read 2.24 light and 2.87
+dark, so it keeps Material's. The two OpenRouter buttons draw no
+arc. Each spec holds its reading through `expectBusyArcRecorded`, 0.1 under
+the measure, so an arc that dims fails, and `npm run busy:check` fails a
+*filled, disabled* row whose file draws a spinner and whose spec has no
+such call.
 
 **Check:**
 
@@ -840,8 +860,8 @@ axe rule reads it: a spinner is a graphical object, not text.
 npm run icon-labels:check
 ```
 
-`scripts/check-icon-labels.mjs` holds fifteen rules over every template,
-inline templates included, and its self-test has 609 cases. Every freeze
+`scripts/check-icon-labels.mjs` holds sixteen rules over every template,
+inline templates included, and its self-test has 640 cases. Every freeze
 list it keeps is empty:
 
 - a `mat-icon` carrying `role="img"` or a label also carries a literal
@@ -1049,8 +1069,8 @@ list it keeps is empty:
   alone fails. Its freeze, `UNNAMED_FROZEN`, is empty and stays so: the
   slider and the switch it froze are named. The run reads *Checked 40
   checkbox, slide toggle, radio button and button toggle tag(s), 5 chip
-  option(s) and chip row(s), 366 button(s), link(s) and element(s) with a
-  control's role, and 1 slider(s) across 107 template(s): 265 take their
+  option(s) and chip row(s), 369 button(s), link(s) and element(s) with a
+  control's role, and 1 slider(s) across 107 template(s): 269 take their
   name from what they hold, 22 of them hold a control-flow block; 0 name
   nothing in some state of their blocks or in all, 0 frozen by name*, the
   22 being every such control that holds a block at any depth, whether or
@@ -1099,7 +1119,7 @@ list it keeps is empty:
   *Close* do; a handler that reads a name the template declares, a second
   event binding, a route, a menu or stepper trigger, a copy, a `type` other
   than `button` or a two-way binding makes two actions. It has no freeze.
-  The run reads *Checked 293 control(s) rendered once and named by an
+  The run reads *Checked 295 control(s) rendered once and named by an
   aria-label or by their own text, or as a field by its mat-label, with a
   key with no parameters across 107 template(s), each template read alone
   and with the components it stamps once: 0 share a key with a control that
@@ -1165,7 +1185,7 @@ list it keeps is empty:
   `LABEL_IN_NAME_FROZEN`, is empty. The run reads *Checked 42 name(s) of
   catalog keys set beside the catalog keys their control shows, 3 of them
   given by a literal aria-labelledby and read where it points, across 107
-  template(s), 46 pair(s) of a name's key and a shown key that can show
+  template(s), 48 pair(s) of a name's key and a shown key that can show
   together, each in en, ja, tc: 0 name(s) do not hold the words their
   control shows in some language, 0 hit(s) frozen by name*. Run over the
   tree as it stood before the rule, it reads 29 names and 32 pairs; the
@@ -1239,6 +1259,25 @@ list it keeps is empty:
   names itself: 0 of the rest lack [inControl]="true" or a message*
   ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md),
   [ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
+- a `routerLink`, `[routerLink]` or `bind-routerLink` stands on an `<a>`, an
+  `<area>`, an `<svg:a>` or a `<button>` (`scanLinksOffAnchors`). On any
+  other element Angular adds a click and a tab stop and gives no role, no
+  address and no answer to Enter: a stop the keyboard reaches and cannot
+  press, which a screen reader calls nothing. A literal role does not clear
+  it, since a role answers no key. Nothing is frozen. The run reads
+  *Checked 15 router link(s) across 107 template(s): 0 of them stand on an
+  element that is no link and no button*.
+
+**A template is read where its outlet stamps it.** A spinner in an
+`<ng-template>` is read in the control whose `ngTemplateOutlet` names that
+template's reference, through a second template that stamps the first as
+well, so the thirteenth and fifteenth rules see it wherever it is written.
+A spinner two controls stamp is one hit, in the first that does not name
+itself.
+
+**A chip written as an attribute is the chip.** `<span mat-chip-option>` is
+read as `<mat-chip-option>` by every rule that reads a chip. None stands in
+the tree today; the thirteenth and fifteenth rules keep their three controls.
 
 It reads the markup, so it cannot tell a useful label from a useless one, nor
 whether the control a hidden indicator sits in really announces the state;
@@ -1265,8 +1304,8 @@ which axe's `button-name` reads at run time in every pass over a real
 child; a label null in a state in any shape but a branch of its top-level
 ternary, or an `@if` on the label's condition spelled any way but it or its
 negation; a name an `@for`, a `@let` or an `as` inside the control declares
-again; what a chip projects into its trailing slot; a chip written as an
-attribute; or whether the name says anything. The ninth cannot see what a
+again; what a chip projects into its trailing slot; or whether the name
+says anything. The ninth cannot see what a
 router outlet, a dialog or an `NgComponentOutlet` puts on one page; a
 component whose selector is an attribute or a list; one component stamped
 twice by a page, read as one; a control in an `<ng-template>`, read once
@@ -1298,8 +1337,8 @@ guards itself in `onZoneClick`, a `<label>` that wraps the input or names
 it, a bound `type`, an element HTML closes implicitly, or a `<` in a
 block's parameters. The thirteenth cannot see a spinner another component's
 template draws, as the shared `app-loading-spinner`, whose own spec holds its
-binding; one in an `<ng-template>` written outside the control that stamps
-it through `ngTemplateOutlet`; a role bound or set by a host; or a control
+binding; one in an `<ng-template>` handed on by an `*ngIf … else`, an
+input, a query, an `@let` or a member of the class; a role bound or set by a host; or a control
 of another kind: an element with another control's literal role, `link`,
 `tab` or `menuitem` among them, a `mat-button-toggle`, a chip that acts
 and a `mat-expansion-panel-header`. The fourteenth
@@ -1315,10 +1354,11 @@ host. The fifteenth cannot see a bound message that is empty when drawn,
 from a method, a signal or a ternary; a bound label that is empty when
 drawn, or an `aria-labelledby` that points inside the control, either of
 which lets the spinner through; a shared spinner another component stamps
-inside the control, or one in an `<ng-template>` written outside it; or a
-control outside the thirteenth rule's set, a role bound or set by a host
-among them. The script's header lists each limit, and
-for the last five what to do about it.
+inside the control, or one in an `<ng-template>` that reaches it by
+anything but an outlet that names its reference; or a control outside the thirteenth rule's set, a role bound or set by a host
+among them. The sixteenth cannot see a `RouterLink` a directive's host
+carries, or a navigation made in code from a click. The script's header lists
+each limit, and for the last six what to do about it.
 
 ### A dialog is named by its title alone
 
@@ -1726,7 +1766,7 @@ runs `**/*.forced-colors.spec.ts` under `karma.forced-colors.conf.cjs`, the
 builder's Karma configuration with a ChromeHeadless launcher started with
 `--force-high-contrast`, which forces colours on macOS, and without the
 HTML reporter, as every run is; `test:ci` leaves the
-pattern out, so CI never runs it. The lane holds three files and eighteen
+pattern out, so CI never runs it. The lane holds four files and thirty-one
 cases. `focus-indicator.forced-colors.spec.ts` holds nine: *runs in forced
 colours*, red where the launcher forces nothing; *a focused Material button
 keeps an outline*, for the text, flat, stroked, raised and icon buttons,
@@ -1747,7 +1787,24 @@ colour*, the saved row once in the phone list and once in the table, each
 mark read against the surface painted under it. `shell-lines.forced-colors.spec.ts`
 holds three: its own *runs in forced colours*, and the shell's stale line
 and offline line, each a box with a solid edge on four sides where its
-fill is not painted ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+fill is not painted. `card-shape.forced-colors.spec.ts` holds thirteen: its own
+*runs in forced colours*, a card's edge and corner, elevated, filled,
+outlined, a stat card's and one inside another card ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)),
+the one edge of each of the six cards that draw a border of their own, and
+the colour of an elevated card's line.
+
+**A card draws one edge in forced colours, at its own corner.** Forced
+colours paint the transparent 1px border Material lays over an elevated or a
+filled card on `::after`, which is that card's edge there. The six cards that
+draw a border of their own drew both, two lines on one corner, and on the
+sign-in card one at 24px with the other inside it at 16px. Under
+`@media (forced-colors: active)` a rule in `src/styles.scss` takes that
+`::after` out of the forcing (`forced-color-adjust: none`) and colours it
+itself: transparent where the card sets `--high-contrast-card-edge:
+transparent`, the opt-out high contrast reads (*High contrast is not a second
+theme*), and `CanvasText`, round the card's own corner, where it does not. A
+card that draws a border of its own sets that property once and shows one
+edge in both modes.
 
 ## The category dot says where its grade came from
 
@@ -2065,7 +2122,9 @@ a household, so neither is a landing.
   focus last. Focus in a notice still up stays there: a failure lands late,
   when the notice up is the next row's, whose Undo the reader may be about
   to press. Focus the reader has put anywhere else stays there too, and a
-  later delete still waiting to hand focus on decides instead
+  later delete still waiting to hand focus on decides instead. With a dialog
+  open over the list the row comes back with no scroll and no focus: the
+  reader is in the dialog
   ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
   Ctrl or Cmd+Z brings the row back the same way: the list scrolls to it,
   and focus stays where the chord was pressed, since nothing dropped it
@@ -2183,7 +2242,9 @@ whatever takes focus clear of it (`keepClear`,
   added outside Angular, and one look at the active element as it opens,
   since the list's own hand-off lands before that.
 - **What it moves.** A focused element outside the CDK overlay container,
-  so the notice's own Undo, a dialog and a menu are left alone, whose box
+  so the notice's own Undo, a menu and the palette are left alone, or inside
+  the content of a dialog the notice is lifted over (*A notice over a
+  dialog*, below), whose box
   meets the notice's on both axes or ends less than 8px above it
   (`NOTICE_CLEARANCE_PX`). 8px is the notice's own gap above the bottom
   nav, and it keeps an indicator drawn just outside a control off the
@@ -2197,14 +2258,36 @@ whatever takes focus clear of it (`keepClear`,
   at once.
 - **The page gains room while the notice is up.** The body is marked
   `action-notice-shown` from the call until the notice goes, and the
-  notice's laid-out height is written to `--action-notice-height`; a phone
-  page then pads its end by that height and 8px, 56px for a one-line notice
+  notice's laid-out height is written to `--action-notice-height`; the page,
+  at every width, then pads its end by that height and 8px, 56px for a one-line notice
   and 116px for three, so its last row can scroll clear of it. A later
   notice with an action takes the mark over, one without lets it go, and
   every way a notice ends removes the listeners, the observer and the mark.
   The rule lives in the global sheet because the shell's own is emulated, and
-  a `body` selector there would match nothing. Desktop and tablet pages gain
-  no room (*Known gaps*).
+  a `body` selector there would match nothing. Desktop and tablet pages
+  gained no room before, and the notice covered the last 32px of the last
+  row there.
+
+**A notice over a dialog** is lifted 8px above the dialog's action row
+([layout.md](layout.md)), so it stands over the end of the dialog's content.
+While it does, the content box is given the notice's height and 16px as
+padding at its end and as `scroll-padding-bottom`, whether or not it
+scrolled before: the dialog grows toward its cap and then scrolls. A control
+in it that takes focus in the band under the notice is scrolled clear by the
+browser, and one that already held focus there as the notice came is
+scrolled clear by `keepClear`. This holds for every notice, one with *Close*
+too. Pinned in `notification.service.spec.ts`, describe *the dialog's last
+control, above the action row*.
+
+**A press on the notice's button over a dialog leaves focus in the dialog.**
+The press, on *Undo*, *View* or *Close*, takes focus to a button that leaves
+with the notice. `NotificationService` (`keepFocusIn`) gives it back, before
+the page hears of the press, to the control in the dialog that held it, else
+to the dialog's first tabbable control, else to the dialog itself. While a
+dialog is open the transactions list offers a returned row no focus and does
+not scroll to it (`topOpenDialog`, `src/app/shared/utils/open-dialog.ts`).
+Pinned there by *its button pressed over the dialog*, and in
+`transaction-list.component.spec.ts` by *with a dialog open over the list*.
 
 The clearing scroll is the page's own, so on a phone the header, which hides
 for a downward scroll past 64px, may slide out of view; focus that then
@@ -2343,10 +2426,11 @@ header slides back, and opens it below its button once the slide has ended,
 the button answering a hit test at its centre*, and beside them a host whose
 transition is off, the app's reduced-motion class, a `transitionend` that is
 not the header's own slide, a header that leaves again before its slide back
-has ended and focus a tap handed over, and five cases of a cancelled slide
+has ended and focus a tap handed over, and six cases of a cancelled slide
 (*opens the tooltip below its button when the slide back is cancelled
 without ending, its transition taken off the host half-way, and no
-transitionend comes*, *stays shut when a return interrupts the slide that
+transitionend comes*, the same with the header taken out of layout
+half-way and drawn again, *stays shut when a return interrupts the slide that
 takes the header away: the cancel of that slide is heard with the slide
 back already running, and rests nothing*, a `transitioncancel` that is not
 the header's own slide, one heard while the header leaves again, and the
@@ -2921,8 +3005,9 @@ offers *10 seconds*, the default, *30 seconds*, *2 minutes* and *Until I
 leave the page*, read as each delete is asked for
 ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md);
 *Accessibility settings*). A timed window stands still while the notice is
-hovered or holds focus, and while any dialog is open, since a dialog covers
-the notice, and runs out what was left once the last dialog closes; nothing
+hovered or holds focus, and while any dialog is open, where the reader is
+busy and neither Tab nor the chord reaches Undo, and runs out what was left
+once the last dialog closes; nothing
 is shown or announced again then. Turned off, no timer runs: the notice,
 which has no close control, stays until Undo is pressed, or until another
 notice, another delete, or the page hidden or left makes the delete real.
@@ -3072,7 +3157,7 @@ opened the picker twice on Enter and kept Space from Browse
   zone, and Enter or Space opens the picker once, as a native button does.
   Browse is named by its own words and described by the hint, *Supports
   CSV, PDF, images, and JSON backups*, through `aria-describedby` and the
-  zone's own `hintId` (`dropzone-hint-<n>`, from a module-level counter), so
+  zone's own `hintId` (`dropzone-hint-<n>`, from `uniqueElementId`), so
   it never reads another zone's hint. The title, *Drop files here or click
   to upload*, is only a heading, an `h2` one level under the page's `h1`.
 - **A pointer click on the empty zone opens the picker once.** The
@@ -3624,7 +3709,10 @@ page and adds nothing; Ctrl or Cmd+K and Ctrl or Cmd+Z never read the
 switch. The palette's Shortcuts section then lists only the chords and says
 where to turn the keys back on, and the header's `?` hint stands down. The switch
 acts on the device the moment it moves, as *High contrast* does, and a save
-that fails puts it back; a switch made on another device reaches this one
+that fails puts it back to what the account holds as the refusal arrives,
+unless the switch was flipped again since: the newer flip's own save then
+decides (`NewestPick`,
+[page-states.md](page-states.md#a-setting-that-saves-as-it-is-picked)); a switch made on another device reaches this one
 at its next profile read
 ([ADR 0206](ADR/0206-a-categorizers-answer-names-the-ai-an-edit-takes-its-doubt-with-it-a-reminder-pending-this-morning-follows-the-language-the-taxonomy-is-typed-and-the-single-key-shortcuts-can-be-turned-off.md);
 [shortcuts.md](shortcuts.md)).
@@ -3959,7 +4047,9 @@ written in a border or an outline outside the mixin, and holds the mixin's
 hue to a declared `var()` or `currentColor`. It fails two other ways to
 the same edge as well: a Sass variable that holds a `color-mix()` where
 a border or an outline reads it, found by Sass's scope, and a ring, a
-`box-shadow` layer over a `color-mix()` with no offset and no blur
+`box-shadow` layer over a `color-mix()` with no offset and no blur. Either
+fails as well when the mix comes from another module or through a custom
+property (*Colours come from tokens*)
 ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md),
 [ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 `contrast:check` cannot read a `color-mix()`, so the 3:1 is the painted
@@ -4512,7 +4602,19 @@ read as the stylesheet it is, so every rule below applies to it:
   bar's *Add* button's `0 4px 12px` for one; so does a layer whose offset
   or blur is a `var()` or a `calc()`, which the gate cannot read; and so
   does one with no spread or a spread written as zero, which paints
-  nothing. The tree holds no hit of either. The only Sass variables that
+  nothing. The mix is followed past its own file. A variable another module
+  declares is read where an `@use` leads to it (`lines.$edge`, under the
+  module's name, an `as` name or none), through an `@forward` and its
+  prefix, under `src/theme` or beside the stylesheet. A custom property
+  that carries a mix, itself or through another property, fails at the edge
+  or the ring that reads it (`border: 1px solid var(--line)`), whichever
+  stylesheet declares it; a name the reading stylesheet declares itself is
+  read by those declarations. A ring held whole in a custom property fails
+  where it is declared, the `--shadow-*` tokens of `src/styles.scss`
+  included, where a literal with an alpha in a ring fails too: every other
+  literal there is exempt. A mix that reaches an edge out of another mixin
+  or a function's result, and a variable set from another of its own file
+  (`$line: $edge`), are not followed. The tree holds no hit of any. The only Sass variables that
   hold a colour are the tinted-edge mixin's own `$colour`, which its
   interpolated `#{$border}` property keeps out of the edge rule, and the
   palettes, so the self-test's rows are the variable rule's only proof;
@@ -4537,8 +4639,8 @@ code (a host binding, `Renderer2`, a custom property bound as
 
 The live run ends *Colours are where the baseline says: 0 frozen in 0
 file(s), 146 marked in 17, 107 defined in 2 token source(s).*, after
-*Checked 106 stylesheets, 97 templates and 374 TypeScript sources*; its
-self-test has 224 cases. The script runs through a link to it as it does
+*Checked 106 stylesheets, 97 templates and 380 TypeScript sources*; its
+self-test has 238 cases. The script runs through a link to it as it does
 by its own path: it resolves both before comparing them, where it used to
 print nothing and exit 0.
 
@@ -5287,9 +5389,12 @@ did not describe
   view (the next gap). On `/login` axe scores only the sign-in button's
   words; the title, subtitle, lead line and footer stand on a gradient and
   are left `incomplete`, held by the sign-in spec's reads at each stop of
-  the gradient. The walkthrough never visits `/lock`; the pass and the
-  heading run over it are `app-lock.smoke.spec.ts`'s own, in the PIN state,
-  and its component spec's through four states
+  the gradient. The walkthrough never visits `/lock`:
+  `app-lock.smoke.spec.ts` runs the pass and the heading run over it in the
+  PIN state, and the pass alone after a wrong PIN, during the wait and past
+  a Face ID prompt that failed or was locked out; its component spec runs
+  the pass through four states and the heading run in the last of them, the
+  wait
   ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). It opens `/import/history` and `/search-history` only in their empty
   states, and `/ai` only with no provider set up.
   `/import/file` is opened with nothing picked; the import wizard's upload
@@ -5419,11 +5524,12 @@ did not describe
 
 ### Names and readers
 
-- **Nameless members are numbered on the members list alone.** There two or
-  more read *a member (1)*, *a member (2)* by their order; the overview's
-  chips, the plans' contribution rows and a shared row's chip still read *A
-  member* for each, and the number moves when the list's order does. **Two
-  invites from households of one name, sent by accounts with no name, read
+- **A shared row's chip carries no number.** Two or more nameless members
+  read *A member (1)*, *A member (2)* by the members list's order, there, on
+  the overview's member lines and on the plans' contribution rows alike
+  (`HouseholdService.memberListNumbers`); a shared row's chip on the overview
+  still reads *A member* for each, and the numbers move when the list's order
+  does. **Two invites from households of one name, sent by accounts with no name, read
   alike** on *Accept* and *Decline*, which name the inviter only where the
   invite carries a name
   ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
@@ -5504,10 +5610,13 @@ did not describe
   class="markdown-code">`, and no heading; inline code is not read, so `**`
   between single backticks is still bold
   ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
-- **The walkthrough reads Insights only in its getting-started state**, and
-  no browser has read a model's held headings or the insights titles' new
-  look: neither card draws without a configured provider, and no key is
-  typed into a run. Their unit outline and look cases hold them
+- **The walkthrough reads Insights only in its getting-started state.** A
+  case of its own in `app.smoke.spec.ts` draws an insight card and the
+  narrative on the routed page, over four months of rows and with a
+  stand-in for the provider, and holds the page's outline and axe there. No
+  browser has read a real model's held headings or the insights titles' new
+  look, since no key is typed into a run: their unit outline and look cases
+  hold them
   ([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)).
 - **What the card-part rule of `material:check` cannot see**: a class bound
   in code, a class of the global sheet's own that Tailwind does not make, or
@@ -5852,9 +5961,14 @@ did not describe
   A mouse parked where the notice opens holds it past that, until the
   mouse moves, something outside the notice is pressed, or a key is
   ([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)).
-- **Undo is last in the Tab order**, and under a modal dialog neither a
-  pointer nor Tab reaches it; the hold keeps the delete waiting there, and
-  the chord stands down too. Safari's own Cmd+Z outside a field, which
+- **Undo is last in the Tab order**, and while a dialog is open Tab never
+  reaches it, since the dialog's focus trap keeps Tab inside, and the chord
+  stands down too. A pointer does reach it over a dialog with an action row,
+  which the notice is lifted above; a dialog with none, as the palette is,
+  covers it. A screen reader's own cursor is not kept out: Material hides
+  the page behind a dialog and not the other overlays, and its dialogs say
+  `aria-modal="false"`; no screen reader was driven there. The hold keeps the
+  delete waiting until the dialog closes. Safari's own Cmd+Z outside a field, which
   reopens a closed tab, is left to Safari when no delete waits. A real
   Ctrl+Z, an IME composition on a device and the search box's own undo from a
   real key were not driven; journey 129's steps are diagnostic-grade
@@ -5871,11 +5985,9 @@ did not describe
   wide and 320px tall: the case for a window wider than tall answers
   Material's query for it in Karma's own window
   ([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md#known-gaps)).
-- **The room leaves with the notice, and desktop gains none.** A page
-  scrolled into the room settles back as the notice goes, 40px for a
-  one-line notice and 100px for three. Desktop and tablet pages gain no room,
-  so at the very end of a list the last row's 40px menu button can stay
-  about 32px under the notice, worked from geometry and not measured.
+- **The room leaves with the notice.** A page scrolled into the room settles
+  back as the notice goes, on a phone 40px for a one-line notice and 100px
+  for three.
 - **The listener is added once the notice has opened.** With motion on, a
   control that takes focus during the 150 ms enter animation stands under
   the notice until the look at the open moves it. A focused element taller

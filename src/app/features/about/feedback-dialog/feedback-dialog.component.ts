@@ -11,6 +11,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 
 import { FeedbackService, MAX_FEEDBACK_MESSAGE_LENGTH } from '../../../core/services/feedback.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { pendingSave } from '../../../core/utils/pending-save';
@@ -61,6 +62,7 @@ export class FeedbackDialogComponent {
   private dialogRef = inject(MatDialogRef<FeedbackDialogComponent>);
   private feedbackService = inject(FeedbackService);
   private notification = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private translationService = inject(TranslationService);
 
   readonly maxLength = MAX_FEEDBACK_MESSAGE_LENGTH;
@@ -105,8 +107,8 @@ export class FeedbackDialogComponent {
       await this.feedbackService.add(this.category, this.message);
       this.notification.success(this.translationService.t('about.feedback.sent'));
       this.dialogRef.close(true);
-    } catch {
-      this.notification.error(this.translationService.t('about.feedback.sendFailed'));
+    } catch (error) {
+      this.notification.error(this.failedSave.words(error, this.translationService.t('about.feedback.sendFailed')));
     } finally {
       this.isSubmitting.set(false);
     }

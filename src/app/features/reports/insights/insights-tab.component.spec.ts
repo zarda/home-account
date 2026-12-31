@@ -11,9 +11,11 @@ import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { PwaService } from '../../../core/services/pwa.service';
 import { InsightSnapshotService } from '../../../core/services/insight-snapshot.service';
 import { InsightsService } from '../../../core/services/insights.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TransactionService } from '../../../core/services/transaction.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -406,6 +408,16 @@ describe('InsightsTabComponent', () => {
 
       expect(notifications.error).toHaveBeenCalled();
     });
+
+    it('says to reload when a shut-down client refuses the regeneration (#675)', async () => {
+      snapshotService.regenerate.and.rejectWith(new ClientShutDownError());
+      await build(history());
+      component.onRegenerate('2026-03');
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -567,6 +579,28 @@ describe('InsightsTabComponent, through its own template, its five feature child
       expect(reload).not.toHaveBeenCalled();
     });
 
+    it("opens the reads held stale again on Try again, and is itself opened again by the shell's Refresh, but not while it holds its patterns", () => {
+      renderFailed();
+      const stale = TestBed.inject(StaleReadsService);
+      const refreshed = spyOn(stale, 'refresh').and.callThrough();
+      transactions.getTransactionsInRange.calls.reset();
+
+      action()!.click();
+
+      expect(refreshed).withContext('the marked reads, asked for').toHaveBeenCalledTimes(1);
+      expect(transactions.getTransactionsInRange).withContext('its own read, on Try again').toHaveBeenCalledTimes(1);
+      expect(component.hasFailed()).withContext('failed again').toBeTrue();
+      transactions.getTransactionsInRange.and.returnValue(of(historyRows()));
+
+      stale.reopenStopped();
+
+      expect(transactions.getTransactionsInRange).withContext('its own read, on Refresh').toHaveBeenCalledTimes(2);
+      expect(component.hasFailed()).withContext('failed, once answered').toBeFalse();
+
+      stale.reopenStopped();
+      expect(transactions.getTransactionsInRange).withContext('its own read, over its patterns').toHaveBeenCalledTimes(2);
+    });
+
     it('offers a reload in place of a retry once the client has shut down, since no read on this page can answer', () => {
       clientGoes();
       renderFailed();
@@ -670,6 +704,24 @@ describe('InsightsTabComponent, through its own template, its five feature child
         action()!.click();
 
         expect(refreshed).toHaveBeenCalledTimes(1);
+      });
+
+      it('tells the shell its failed state holds the way out, though the sentence that says it is given no action', () => {
+        clientGoes();
+        renderFailed();
+        TestBed.tick();
+
+        expect(alert()?.textContent?.trim()).toBe('insights.clientGoneReopen');
+        expect(TestBed.inject(ClientGoneService).wayOutOffered()).toBeTrue();
+      });
+
+      it('tells the shell nothing of the kind over cards that loaded before the shutdown', () => {
+        render(historyRows());
+        clientGoes();
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(TestBed.inject(ClientGoneService).wayOutOffered()).toBeFalse();
       });
 
       it('draws no button in the banner of a tab that had loaded before the shutdown, and keeps its cards', () => {

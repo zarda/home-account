@@ -6,6 +6,7 @@ import { NEVER, Subject } from 'rxjs';
 import { FeedbackDialogComponent } from './feedback-dialog.component';
 import { FeedbackService } from '../../../core/services/feedback.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { PwaService } from '../../../core/services/pwa.service';
@@ -93,6 +94,17 @@ describe('FeedbackDialogComponent', () => {
     expect(mockDialogRef.close).not.toHaveBeenCalled();
     expect(component.message).toBe('still here');
     expect(component.isSubmitting()).toBeFalse();
+  });
+
+  it('says to reload when a shut-down client refuses the send, and stays open with the message intact (#675)', async () => {
+    mockFeedback.add.and.rejectWith(new ClientShutDownError());
+    component.message = 'still here';
+
+    await component.submit();
+
+    expect(mockNotification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+    expect(mockDialogRef.close).not.toHaveBeenCalled();
+    expect(component.message).toBe('still here');
   });
 
   it('hides the sending spinner behind the visible label beside it', async () => {

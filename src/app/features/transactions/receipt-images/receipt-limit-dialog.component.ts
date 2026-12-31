@@ -12,7 +12,7 @@ import { dialogSize } from '../../../core/config/dialog.config';
 /**
  * Shown when storing another receipt image would exceed the free-tier
  * limit. Explains the cap, saying how many images are still free when the
- * ones offered were more than that, points at the upcoming paid upgrade, and
+ * ones offered were more than that, in its title and its first sentence, points at the upcoming paid upgrade, and
  * offers the image manager so the user can free up space by removing an
  * image or converting one into note text.
  */
@@ -23,7 +23,7 @@ import { dialogSize } from '../../../core/config/dialog.config';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-dialog-header
-      titleKey="receiptImages.limitTitle"
+      [titleKey]="left > 0 ? 'receiptImages.limitTitleSomeLeft' : 'receiptImages.limitTitle'"
       icon="photo_library"
       (closed)="close()"
     />

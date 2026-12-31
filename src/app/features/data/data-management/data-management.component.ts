@@ -53,12 +53,11 @@ import { LocaleCurrencyPipe } from '../../../shared/pipes/locale-currency.pipe';
 import { LocaleDatePipe } from '../../../shared/pipes/locale-date.pipe';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { dialogSize } from '../../../core/config/dialog.config';
 import { swallowed } from '../../../core/utils/swallowed.utils';
-
-/** Numbers each page's reasons, so their ids are the only ones in the document. */
-let reasonSeq = 0;
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 /**
  * The data page's actions: the two exports, Smart Import, the receipt images, the backup and CSV
@@ -90,6 +89,7 @@ let reasonSeq = 0;
 })
 export class DataManagementComponent implements OnInit, OnDestroy {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private exportService = inject(ExportService);
   private insightSnapshots = inject(InsightSnapshotService);
   private transactionService = inject(TransactionService);
@@ -111,7 +111,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   private storedData = inject(StoredDataService);
   receiptQuota = inject(ReceiptQuotaService);
 
-  private readonly reasonIds = `data-management-${++reasonSeq}`;
+  private readonly reasonIds = uniqueElementId('data-management');
   readonly backupReasonId = `${this.reasonIds}-backup-reason`;
   readonly csvReasonId = `${this.reasonIds}-csv-reason`;
   readonly imagesReasonId = `${this.reasonIds}-images-reason`;
@@ -528,8 +528,8 @@ export class DataManagementComponent implements OnInit, OnDestroy {
             this.t('settings.backupRestored', { count: restored })
           );
         }
-      } catch {
-        this.notifications.error(this.t('settings.backupRestoreFailed'));
+      } catch (error) {
+        this.failedSave.sayCutOff(error, this.t('settings.backupRestoreFailed'));
       } finally {
         this.cancelImport();
         this.isImporting.set(false);
@@ -585,7 +585,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
                 : this.t('settings.allTransactionsDeleted', { count: deleted });
               this.notifications.success(message);
             } catch (error) {
-              this.notifications.error(this.wipeFailure(error));
+              this.sayWipeFailure(error);
             } finally {
               this.readCounts();
             }
@@ -601,11 +601,14 @@ export class DataManagementComponent implements OnInit, OnDestroy {
    * out of the households, which another run finishes. That run finds no
    * rows, so its count of 0 is not named.
    */
-  private wipeFailure(error: unknown): string {
-    if (!(error instanceof CopiesNotPurgedError)) return this.t('settings.deleteTransactionsFailed');
-    return error.deleted > 0
+  private sayWipeFailure(error: unknown): void {
+    if (!(error instanceof CopiesNotPurgedError)) {
+      this.failedSave.sayCutOff(error, this.t('settings.deleteTransactionsFailed'));
+      return;
+    }
+    this.notifications.error(error.deleted > 0
       ? this.t('settings.transactionsDeletedCopiesKept', { count: error.deleted })
-      : this.t('settings.householdCopiesNotPurged');
+      : this.t('settings.householdCopiesNotPurged'));
   }
 
   /**

@@ -12,6 +12,7 @@ import { PwaService } from './pwa.service';
 import { TranslationService } from './translation.service';
 import { User } from '../../models';
 import { createTranslationStub, createUser } from './testing';
+import { ClientShutDownError } from '../utils/firebase-error.utils';
 
 const at = (millis: number) => Timestamp.fromMillis(millis);
 
@@ -268,6 +269,15 @@ describe('RowSharingService', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it('says to reload when a shut-down client refuses the change (#675)', async () => {
+      spyOn(console, 'warn');
+      ledger.share.and.rejectWith(new ClientShutDownError());
+
+      await service.apply('tx1', { share: ['h1', 'h2'], unshare: [] }, TARGETS);
+
+      expect(notifications.error).toHaveBeenCalledOnceWith('insights.clientGoneTitle');
+    });
+
     it('reports any other failure without a name', async () => {
       spyOn(console, 'warn');
       ledger.unshare.and.rejectWith(new Error('unavailable'));
@@ -435,6 +445,19 @@ describe('RowSharingService', () => {
         'transactions.select.partialUnshared:{"count":3,"names":"Office","failed":"Home"}'
       );
       expect(outcome).toEqual({ landed: ['h2'], failed: true });
+    });
+
+    it('says to reload when a shut-down client refuses every household, and names them when one took the rows (#675)', async () => {
+      spyOn(console, 'warn');
+      ledger.unshare.and.rejectWith(new ClientShutDownError());
+      await service.applyToRows('unshare', IDS, ['h1', 'h2'], TARGETS);
+
+      expect(notifications.error).toHaveBeenCalledOnceWith('insights.clientGoneTitle');
+
+      ledger.unshare.and.returnValues(Promise.resolve(), Promise.reject(new ClientShutDownError()));
+      await service.applyToRows('unshare', IDS, ['h1', 'h2'], TARGETS);
+
+      expect(notifications.error.calls.mostRecent().args[0]).toMatch(/^transactions\.select\.partialUnshared:/);
     });
 
     it('reports any other failure without a name', async () => {

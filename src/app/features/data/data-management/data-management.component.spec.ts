@@ -1,4 +1,5 @@
 import { provideRouter } from '@angular/router';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
@@ -709,6 +710,21 @@ describe('DataManagementComponent', () => {
         jasmine.objectContaining({ count: 3, skipped: 1 }));
     });
 
+    it('says the restore failed, and to reload, when the client shuts down under it', async () => {
+      component.pendingBackup.set({ transactions: [], categories: [], exportDate: '2026-08-01', version: '1.4' } as never);
+      component.backupContents.set(emptyContents as never);
+      mockDialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+      mockBackupRestore.restore.and.rejectWith(new ClientShutDownError());
+
+      component.confirmImport();
+      await new Promise(resolve => setTimeout(resolve, 40));
+
+      expect(notifications.error).toHaveBeenCalledTimes(1);
+      const [message] = notifications.error.calls.mostRecent().args;
+      expect(message).toContain('settings.backupRestoreFailed');
+      expect(message).toContain('insights.clientGoneTitle');
+    });
+
     it('does nothing at all when the dialog is dismissed', async () => {
       component.pendingBackup.set({
         transactions: [], categories: [], exportDate: '2026-08-01', version: '1.4',
@@ -810,6 +826,19 @@ describe('DataManagementComponent', () => {
 
       expect(mockTranslationService.t).toHaveBeenCalledWith('settings.allTransactionsDeleted', { count: 0 });
       expect(notifications.success).toHaveBeenCalledOnceWith('settings.allTransactionsDeleted');
+    }));
+
+    it('says the delete failed, and to reload, when the client shuts down partway', fakeAsync(() => {
+      mockTransactionService.wipeTransactions.and.rejectWith(new ClientShutDownError());
+      mockDialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+
+      component.deleteAllTransactions();
+      tick();
+
+      expect(notifications.error).toHaveBeenCalledTimes(1);
+      const [message] = notifications.error.calls.mostRecent().args;
+      expect(message).toContain('settings.deleteTransactionsFailed');
+      expect(message).toContain('insights.clientGoneTitle');
     }));
 
     it('keeps saying the delete failed for any other rejection', fakeAsync(() => {
@@ -1406,6 +1435,24 @@ describe('DataManagementComponent, through its own template', () => {
       expect(control.disabled).withContext(`${where}: disabled`).toBeFalse();
       expect(control.getAttribute('aria-describedby')).withContext(`${where}: a description`).toBeNull();
     }
+
+    it('describes each held action by the reason on its own page, with two pages in the document', async () => {
+      counts.set(everyKindAt(0));
+      quota.imageCount.set(0);
+      transactions.hasIndexedHouseholds.and.resolveTo(false);
+      const reasonIds = async (): Promise<(string | null)[]> => {
+        await mount();
+        return [fullBackup(), transactionsCsv(), manageImages(), deleteAll()].map(control => {
+          const id = control.getAttribute('aria-describedby');
+          expect(el().querySelector(`.action-reason[id="${id}"]`)).withContext(`the reason ${id} names, on its own page`).not.toBeNull();
+          return id;
+        });
+      };
+
+      const ids = [...(await reasonIds()), ...(await reasonIds())];
+
+      expect(new Set(ids).size).withContext(`eight ids: ${ids.join(', ')}`).toBe(8);
+    });
 
     describe('Full Backup', () => {
       it('is held, with its reason, once every countable kind counts 0', async () => {

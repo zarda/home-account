@@ -48,10 +48,11 @@ import {
 import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
+import { FailedRead, StaleReadsService } from '../../../core/services/stale-reads.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { sentenceLead } from '../../../core/utils/import-review.utils';
+import { joinSentences, sentenceLead } from '../../../core/utils/import-review.utils';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { QuickAddService } from '../../../core/services/quick-add.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
@@ -72,8 +73,11 @@ import {
   holdsFocus,
   pageHeadingOf,
 } from '../../../shared/utils/focus-when-rendered';
+import { topOpenDialog } from '../../../shared/utils/open-dialog';
+import { scrollerOf } from '../../../shared/utils/scroller-of';
 import { ShareTarget, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
 import { isUntitled, quotedTransactionName, transactionDisplayName } from '../../../core/utils/transaction-display.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 import { openReceiptViewer } from '../receipt-viewer/receipt-viewer-dialog.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LocationLabelPipe } from '../../../shared/pipes/location-label.pipe';
@@ -87,13 +91,10 @@ import { dialogSize } from '../../../core/config/dialog.config';
  */
 const PREFETCH_MARGIN_PX = 600;
 /**
- * Auto-fill cap per trigger: bounds how much history one search that matches
- * almost nothing can scan, once it lists a row. A page waits for its render
- * only where a row is there to anchor on (runAnchored), and the check each
- * page schedules lands inside the loop then. With no row listed the tenth
- * page's check lands after the loop and starts it again, so a search that
- * lists nothing reads on to the end of the account, where the empty state
- * can say so.
+ * Pages one run of the fetch loop reads at most. With no search, tag or amount
+ * it bounds a single run and nothing else: every page schedules another check,
+ * and scrolling reads on. Under one of those the window counts the pages of
+ * the whole search, whatever run read them, and says when to stop (`mayRead`).
  */
 const MAX_AUTO_FETCHES = 10;
 const HIGHLIGHT_MS = 2000;
@@ -106,8 +107,8 @@ const LANDING_HOLD_MS = 10000;
 const LANDING_ENDS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 const TABLE_COLUMNS = ['date', 'category', 'description', 'amount', 'actions'];
 
-/** Counts the lists made, so each one's failed-load sentence has an id of its own. */
-let made = 0;
+/** Where focus lands on the line that says how far a search read: its button, or the sentence that stands without one. */
+const REACH_LANDINGS = ['.search-more', '.search-reach-text[tabindex]'];
 
 /**
  * An edge row's Retry being followed: the edge whose page it loads again, and the row beside that
@@ -204,6 +205,7 @@ export class TransactionListComponent {
    * open the app again.
    */
   readonly client = inject(ClientGoneService);
+  private staleReads = inject(StaleReadsService);
   private breakpointObserver = inject(BreakpointObserver);
   private host = inject(ElementRef) as ElementRef<HTMLElement>;
   private injector = inject(Injector);
@@ -270,7 +272,10 @@ export class TransactionListComponent {
    * instance: the Retry or Reload page beside it is described by it. An edge
    * row's button says the sentence in its own words and needs no description.
    */
-  protected readonly initialErrorId = `transaction-list-error-${++made}`;
+  protected readonly initialErrorId = uniqueElementId('transaction-list-error');
+
+  /** The id of the sentence that says how far a search read, which the button beside it is described by. */
+  protected readonly reachId = uniqueElementId('transaction-list-reach');
 
   /**
    * The failed row's sentence as it stands before the one that says to open
@@ -406,6 +411,57 @@ export class TransactionListComponent {
       this.windowSource.loadError() === null
   );
 
+  /**
+   * How far a search that has stopped with rows unread has read, for the line
+   * at the list's foot; null for no line. A failed page's row takes its place.
+   * Never beside the empty state: the window has no reach to tell once every
+   * row is read, and the empty state waits for just that.
+   */
+  protected readonly searchReach = computed(() =>
+    this.windowSource.loadError() === null ? this.windowSource.searchReach() : null
+  );
+
+  /**
+   * Whether the search has read back from the newest row, so that what it has
+   * left is older. Read oldest first, or round a jump, it has not, and the
+   * line names both ends and offers more rather than older.
+   */
+  protected readonly readsBack = computed(() => {
+    const reach = this.searchReach();
+    return !!reach && reach.fromStart && reach.first.toMillis() >= reach.last.toMillis();
+  });
+
+  protected readonly reachText = computed(() => {
+    const reach = this.searchReach();
+    if (!reach) return '';
+    const t = (key: string, params?: Record<string, string | number>): string => this.translationService.t(key, params);
+    const read = this.readsBack()
+      ? t('transactions.searchedBackTo', { date: this.dateFormatService.formatDate(reach.last) })
+      : t('transactions.searchedRange', { range: this.dateFormatService.formatRange(reach.first, reach.last) });
+    return reach.full ? joinSentences(t, read, t('transactions.searchLimit')) : read;
+  });
+
+  /** The pages one press of the line's button asked for are being read. */
+  protected readonly searchingOn = signal(false);
+
+  /**
+   * Whether the line's button is held: while the pages its press asked for
+   * are read, and while any other read of the window is out: a page an edge's
+   * Retry opened, a refresh or a jump. The window reads one thing at a time,
+   * so a press then would open nothing and be answered at once with the reach
+   * as it stood.
+   */
+  protected readonly searchHeld = computed(() => this.searchingOn() || this.windowSource.isReading());
+
+  /** The rows listed as that button was last pressed, by id, so the first one it found can be told. */
+  private listedAtPress: ReadonlySet<string> | null = null;
+
+  /** The reach line's words as last announced; null while there is no line to tell. */
+  private toldReach: string | null = null;
+
+  /** Whether the list has said all it has to say with no row in it. */
+  private readonly saidWithNoRow = computed(() => this.showEmptyState() || this.searchReach() !== null);
+
   highlightedId = signal<string | null>(null);
 
   private topSentinel = viewChild<ElementRef<HTMLElement>>('topSentinel');
@@ -413,6 +469,8 @@ export class TransactionListComponent {
 
   private scrollParent: HTMLElement | null = null;
   private fetching = false;
+  /** The loop's latest run (maybeFetch), which a press of the reach line's button waits on. */
+  private run: Promise<void> = Promise.resolve();
   private fetchCheckScheduled = false;
 
   /**
@@ -504,11 +562,16 @@ export class TransactionListComponent {
     });
 
     effect(() => {
+      const reach = this.searchReach();
+      if (!reach || reach.full) untracked(() => this.focusInPlaceOfSearchMore());
+    });
+
+    effect(() => {
       const pressedAt = this.retriedAt();
       if (pressedAt === null) return;
       const failed = this.windowSource.loadError();
       if (this.windowSource.resetSeq() === pressedAt && failed === null) return;
-      if (failed === null && this.sortedTransactions().length === 0 && !this.showEmptyState()) return;
+      if (failed === null && this.sortedTransactions().length === 0 && !this.saidWithNoRow()) return;
       untracked(() => {
         this.retriedAt.set(null);
         const held = this.hold;
@@ -524,7 +587,7 @@ export class TransactionListComponent {
       const landed = this.windowSource.window() !== retried.window;
       if (failed === null) {
         const waiting = retried.beside === undefined
-          ? this.sortedTransactions().length === 0 && !this.showEmptyState()
+          ? this.sortedTransactions().length === 0 && !this.saidWithNoRow()
           : !landed && this.windowSource.fetchingEdge() !== null;
         if (waiting) return;
       }
@@ -545,7 +608,7 @@ export class TransactionListComponent {
         return;
       }
       const failed = this.windowSource.loadError();
-      if (rows.length === 0 && !this.showEmptyState() && failed === null) return;
+      if (rows.length === 0 && !this.saidWithNoRow() && failed === null) return;
       const atRetry = failed === 'initial' || (failed !== null && rows.length === 0);
       untracked(() => {
         if (!atRetry) this.deletedRow.set(null);
@@ -588,6 +651,10 @@ export class TransactionListComponent {
    * page lands or fails (edgeRetried); a press that opened no fetch has no
    * page to follow. While a delete is being followed neither is, since its
    * hand-off already waits through that load.
+   *
+   * Every other read that stopped is opened with it
+   * (StaleReadsService.reopenStopped), the page's totals among them, and
+   * none of those moves focus.
    */
   onRetry(): void {
     const failed = this.windowSource.loadError();
@@ -598,12 +665,24 @@ export class TransactionListComponent {
       this.holdFocusOnPageHeading();
       this.retriedAt.set(this.windowSource.resetSeq());
     }
-    void this.windowSource.retry();
+    this.staleReads.reopenStopped(this.failedPage);
     if ((failed !== 'prev' && failed !== 'next') || following || !held) return;
     const beside = this.sortedTransactions().at(failed === 'prev' ? 0 : -1)?.id;
     this.focusBesideEdge(beside);
     if (this.windowSource.fetchingEdge() !== null) this.edgeRetried.set({ edge: failed, beside, window });
   }
+
+  /**
+   * The page of the window that failed, as the list's Retry opens it again:
+   * the first or one at an edge. The Transactions page registers the first
+   * for every other control (StaleReadsService.registerFailed), so this one
+   * is not registered: the window drops its failure as it starts to load, and
+   * the page's registration no longer stands by its turn.
+   */
+  private readonly failedPage: FailedRead = {
+    stands: () => this.windowSource.loadError() !== null,
+    reopen: () => void this.windowSource.retry(),
+  };
 
   /**
    * The hold the list's own Retry made (holdFocusWhenRendered), for the
@@ -682,7 +761,7 @@ export class TransactionListComponent {
     const first = this.sortedTransactions()[0]?.id;
     focusWhenRendered(
       this.focus,
-      [...this.landingsOf(first), 'app-empty-state button', '.initial-error .load-failed-landing', '.edge-row .load-failed-landing'],
+      [...this.landingsOf(first), 'app-empty-state button', ...REACH_LANDINGS, '.initial-error .load-failed-landing', '.edge-row .load-failed-landing'],
       { onlyIfDropped: true, held }
     );
   }
@@ -1137,11 +1216,11 @@ export class TransactionListComponent {
    * row leaving hands it (focusAfterDelete), from the place the row was last
    * listed at. Focus the reader has put anywhere else stays there, and so
    * does all of it while another row's delete, confirmed since, waits to
-   * hand focus on.
+   * hand focus on, or while a dialog is open over the list.
    */
   deleteTooLate(id: string): void {
     const left = this.lastLeft;
-    if (this.deletedRow() || left?.id !== id) return;
+    if (this.deletedRow() || left?.id !== id || topOpenDialog(this.dialog)) return;
     const leaving = this.host.nativeElement.ownerDocument.activeElement
       ?.closest('.mat-mdc-snack-bar-container[mat-exit]');
     this.focusAfterDelete(left, this.sortedTransactions(), leaving ?? null);
@@ -1151,14 +1230,14 @@ export class TransactionListComponent {
    * The page's word that row `id` was just added and its form has closed.
    * A row is not focusable, so focus goes to its menu button, in either
    * view; with the row hidden by the filters it never renders, and focus
-   * goes to the empty state's button when that is up instead. Only focus
-   * that dropped to the document, or was given back to `heading`, the page
-   * heading an `?action=add` arrival focused before the form opened, moves:
-   * focus the form gave back to a control still on screen, such as the add
-   * button that opened it, stays there.
+   * goes to the empty state's button, or the reach line's, when that is up
+   * instead. Only focus that dropped to the document, or was given back to
+   * `heading`, the page heading an `?action=add` arrival focused before the
+   * form opened, moves: focus the form gave back to a control still on
+   * screen, such as the add button that opened it, stays there.
    */
   rowAdded(id: string, heading: Element | null): void {
-    focusWhenRendered(this.focus, [...this.menuButtonsOf(id), 'app-empty-state button'], {
+    focusWhenRendered(this.focus, [...this.menuButtonsOf(id), 'app-empty-state button', ...REACH_LANDINGS], {
       onlyIfDropped: true,
       from: heading,
     });
@@ -1190,12 +1269,16 @@ export class TransactionListComponent {
    *
    * While another row's delete, confirmed since, waits to hand focus on, that
    * hand-off, the reader's latest, decides where focus goes, and the view is
-   * left where it is.
+   * left where it is. So it is while a dialog is open over the list, whose
+   * Undo the pointer can still reach (NotificationService): the reader is in
+   * the dialog, the notice gives focus back to it, and the dialog gives it
+   * back to the page as it closes.
    */
   private rowBack(id: string): void {
     const followed = this.deletedRow();
     if (followed && followed.id !== id) return;
     this.deletedRow.set(null);
+    if (topOpenDialog(this.dialog)) return;
     this.windowSource.requestScrollTo(id);
     const leaving = this.host.nativeElement.ownerDocument.activeElement
       ?.closest('.mat-mdc-snack-bar-container[mat-exit]');
@@ -1242,7 +1325,7 @@ export class TransactionListComponent {
     const rowIds = [after, before, rows[index]?.id, rows[Math.min(index, rows.length) - 1]?.id];
     focusWhenRendered(
       this.focus,
-      [...rowIds.flatMap(id => this.menuButtonsOf(id)), 'app-empty-state button', '.edge-row .load-failed-landing'],
+      [...rowIds.flatMap(id => this.menuButtonsOf(id)), 'app-empty-state button', ...REACH_LANDINGS, '.edge-row .load-failed-landing'],
       { onlyIfDropped: true, from }
     );
   }
@@ -1283,6 +1366,33 @@ export class TransactionListComponent {
     focusWhenRendered(this.focus, landing, { onlyIfDropped: true });
   }
 
+  /**
+   * The reach line's button leaves with the line, once every row is read or a
+   * page fails, or by itself, once the search may read no further. Focus on it
+   * goes to what the reader pressed for: the failed page's Retry, the sentence
+   * left standing, the first row the press found, the last row listed, or the
+   * empty state's button. Where focus stands is read before the button goes,
+   * as focusRetryInPlaceOfRows reads it: focus on anything else stays.
+   */
+  private focusInPlaceOfSearchMore(): void {
+    const host = this.host.nativeElement;
+    const active = host.ownerDocument.activeElement;
+    if (!host.contains(active) || !active?.closest('.search-more')) return;
+    const landing = (): HTMLElement | null => {
+      const rows = this.sortedTransactions();
+      const listed = this.listedAtPress;
+      const found = listed && rows.find(row => !listed.has(row.id));
+      return [
+        '.edge-row .load-failed-landing',
+        ...REACH_LANDINGS,
+        ...this.landingsOf(found?.id),
+        ...this.landingsOf(rows.at(-1)?.id),
+        'app-empty-state button',
+      ].map(at => host.querySelector<HTMLElement>(at)).find(Boolean) ?? null;
+    };
+    focusWhenRendered(this.focus, landing, { onlyIfDropped: true });
+  }
+
   /** The menu button of the row with this id, in the desktop table and in the phone list. */
   private menuButtonsOf(id: string | undefined): string[] {
     if (id === undefined) return [];
@@ -1305,7 +1415,7 @@ export class TransactionListComponent {
    * the loop nor make it fetch too much.
    */
   private setupEdgeObserver(): void {
-    this.scrollParent = this.findScrollParent(this.host.nativeElement);
+    this.scrollParent = scrollerOf(this.host.nativeElement);
 
     const observer = new IntersectionObserver(() => void this.maybeFetch(), {
       root: this.scrollParent,
@@ -1319,16 +1429,6 @@ export class TransactionListComponent {
     this.destroyRef.onDestroy(() => observer.disconnect());
 
     void this.maybeFetch();
-  }
-
-  private findScrollParent(element: HTMLElement): HTMLElement | null {
-    let parent = element.parentElement;
-    while (parent) {
-      const overflowY = getComputedStyle(parent).overflowY;
-      if (overflowY === 'auto' || overflowY === 'scroll') return parent;
-      parent = parent.parentElement;
-    }
-    return null;
   }
 
   private get scrollEl(): HTMLElement {
@@ -1353,29 +1453,100 @@ export class TransactionListComponent {
   }
 
   /**
+   * The reach line's button: reads up to ten pages more (`readOn`), then says
+   * aloud what is listed and how far the search has got. The button is held
+   * until they are in (searchHeld) and keeps focus meanwhile.
+   */
+  protected async searchOn(): Promise<void> {
+    if (this.searchHeld()) return;
+    this.listedAtPress = new Set(this.sortedTransactions().map(row => row.id));
+    this.searchingOn.set(true);
+    const search = this.windowSource.resetSeq();
+    this.windowSource.readOn();
+    try {
+      await this.maybeFetch();
+    } finally {
+      this.searchingOn.set(false);
+    }
+    if (this.windowSource.loadError() === null) this.announceReach(search);
+  }
+
+  /**
+   * Announces how far a search has read once it stops by itself, at either
+   * edge, and once for each wording of the line: a refresh that moves the last
+   * row read and leaves the line as it was tells nothing new.
+   */
+  private tellReach(): void {
+    const reach = this.searchReach();
+    if (!reach) {
+      this.toldReach = null;
+      return;
+    }
+    if (this.searchingOn() || (this.windowSource.mayRead('next') && this.windowSource.mayRead('prev'))) return;
+    if (this.toldReach !== this.reachText()) this.announceReach();
+  }
+
+  /**
+   * The rows listed and the reach line as one message, once the rows are
+   * drawn. Queued rather than replacing: the page's own count for the search,
+   * which reads the first page alone, may still be waiting. With no row and no
+   * line the empty state stands, which is a status of its own. Nothing is said
+   * once another search than `search`, a resetSeq, has landed, which the page
+   * announces, nor with no line and rows unread, where one is on its way.
+   */
+  private announceReach(search = this.windowSource.resetSeq()): void {
+    this.toldReach = this.searchReach() && this.reachText();
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(
+      () => {
+        if (this.windowSource.resetSeq() !== search || this.showEmptyState()) return;
+        if (!this.searchReach() && !this.windowSource.readWhole()) return;
+        const t = (key: string, params?: Record<string, string | number>): string => this.translationService.t(key, params);
+        const count = t('transactions.resultCountAnnouncement', { count: this.transactions().length });
+        this.announcer.announce(joinSentences(t, count, this.reachText()));
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /**
    * Keep pulling pages while an edge is inside the prefetch margin. Covers
    * fast flings (a batch lands, the edge is still near, fetch again) and
    * batches emptied entirely by client-only filters (no height change, so the
-   * observer alone would never re-fire).
+   * observer alone would never re-fire). A search that has read its pages
+   * stops here, with or without a row listed, until the reader asks it to read
+   * on (`mayRead`). One that stopped round a jump then reads up before it
+   * reads down, so matches newer than the jump come back first.
    */
-  private async maybeFetch(): Promise<void> {
-    if (this.fetching || this.windowSource.isInitialLoading()) return;
+  private maybeFetch(): Promise<void> {
+    if (this.fetching) return this.run;
+    if (this.windowSource.isInitialLoading()) return Promise.resolve();
+    this.run = this.fetchWhileNear();
+    return this.run;
+  }
+
+  /** One run of maybeFetch's loop; a run asked for while it is out waits on this one. */
+  private async fetchWhileNear(): Promise<void> {
     this.fetching = true;
+    if (!this.searchReach()) this.toldReach = null;
     try {
       for (let i = 0; i < MAX_AUTO_FETCHES; i++) {
         const source = this.windowSource;
         if (source.loadError()) break;
 
-        if (this.isNearEdge('bottom') && !source.reachedEnd()) {
+        const down = this.isNearEdge('bottom') && !source.reachedEnd() && source.mayRead('next');
+        const up = this.isNearEdge('top') && !source.reachedStart() && source.mayRead('prev');
+        if (up && (!down || this.searchReach()?.fromStart === false)) {
+          if ((await this.runAnchored(() => source.fetchPrev())) === 0 && !source.reachedStart()) break;
+        } else if (down) {
           if ((await this.runAnchored(() => source.fetchNext())) === 0) break;
-        } else if (this.isNearEdge('top') && !source.reachedStart()) {
-          if ((await this.runAnchored(() => source.fetchPrev())) === 0) break;
         } else {
           break;
         }
       }
     } finally {
       this.fetching = false;
+      this.tellReach();
     }
   }
 

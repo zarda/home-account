@@ -103,24 +103,14 @@ const FONT_FILES = {
 };
 
 /**
- * What is watched
- *
- * Every entry is something the user needs to be able to see or press. Absence
- * is reported, never failed: `.col-actions` does not exist below 768px and
- * `.nav-label` does not exist above it, and a run that failed on that would
- * cry wolf at half its cells.
+ * What is watched is what probe P1 watches, and how it is measured is how P1
+ * measures it: `probes/p1-overflow.js` is one expression, evaluated in the
+ * page as it stands, so the sweep and the probe a walk pastes by hand cannot
+ * differ. Absence is reported, never failed: `.col-actions` does not exist
+ * below 768px and `.nav-label` does not exist above it, and a run that failed
+ * on that would cry wolf at half its cells.
  */
-const WATCH = [
-  { sel: '.row-actions button, .mobile-menu-btn', what: 'row overflow menu' },
-  { sel: '.row-amount', what: 'row amount column' },
-  { sel: '.amount', what: 'amount value' },
-  { sel: '.tag-overflow', what: '+N tag indicator' },
-  { sel: '.col-actions button', what: 'table row menu' },
-  { sel: '.col-amount', what: 'table amount cell' },
-  { sel: '.app-title', what: 'header wordmark' },
-  { sel: '.nav-label', what: 'bottom-nav label' },
-  { sel: '.stat-value', what: 'stat card value' },
-];
+const P1 = fs.readFileSync(new URL('./probes/p1-overflow.js', import.meta.url), 'utf8');
 
 /**
  * 320 is the narrowest phone still in use and the width at which the two
@@ -138,84 +128,26 @@ const ROUTES = [
 
 const SAFE_AREA_CSS = ':root{--safe-top:44px;--safe-bottom:34px;--safe-left:44px;--safe-right:44px}';
 
-/** Measure every watched element on the current page. Runs in the page. */
-async function measure(page, watch) {
-  return page.evaluate((watchList) => {
-    const scrolls = (v) => v === 'auto' || v === 'scroll';
-    const clips = (v) => v === 'hidden' || v === 'clip';
-
-    function clipper(el) {
-      for (let p = el.parentElement; p; p = p.parentElement) {
-        const cs = getComputedStyle(p);
-        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') return { el: p, cs };
-      }
-      return null;
-    }
-
-    const findings = [];
-    const seen = {};
-
-    for (const { sel, what } of watchList) {
-      const els = [...document.querySelectorAll(sel)];
-      let visible = 0;
-      for (const el of els.slice(0, 12)) {
-        const shown = typeof el.checkVisibility === 'function'
-          ? el.checkVisibility()
-          : !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-        if (!shown) continue;
-        visible++;
-
-        const r = el.getBoundingClientRect();
-        const label = `${what} "${(el.textContent ?? '').trim().slice(0, 24)}"`;
-
-        if (r.width < 1 || r.height < 1) {
-          findings.push({ what, label, kind: 'collapsed', detail: `${Math.round(r.width)}x${Math.round(r.height)}` });
-          continue;
-        }
-
-        const c = clipper(el);
-        if (c) {
-          const cr = c.el.getBoundingClientRect();
-          if (clips(c.cs.overflowX) && (r.right > cr.right + 1 || r.left < cr.left - 1)) {
-            findings.push({
-              what, label, kind: 'clipped-x',
-              detail: `${Math.round(r.left)}..${Math.round(r.right)} outside ${Math.round(cr.left)}..${Math.round(cr.right)} of ${c.el.className || c.el.tagName}`,
-            });
-          }
-          if (clips(c.cs.overflowY) && (r.bottom > cr.bottom + 1 || r.top < cr.top - 1)) {
-            findings.push({
-              what, label, kind: 'clipped-y',
-              detail: `${Math.round(r.top)}..${Math.round(r.bottom)} outside ${Math.round(cr.top)}..${Math.round(cr.bottom)} of ${c.el.className || c.el.tagName}`,
-            });
-          }
-          if (clips(c.cs.overflowX) && c.el.scrollWidth > c.el.clientWidth + 1) {
-            findings.push({
-              what, label, kind: 'unscrollable-overflow',
-              detail: `${c.el.className || c.el.tagName} scrollWidth ${c.el.scrollWidth} > clientWidth ${c.el.clientWidth}`,
-            });
-          }
-          if (scrolls(c.cs.overflowX) && (c.cs.scrollbarWidth === 'none')) {
-            findings.push({ what, label, kind: 'hidden-scrollbar', detail: c.el.className || c.el.tagName });
-          }
-        }
-
-        if (el.scrollHeight > el.clientHeight + 1 && clips(getComputedStyle(el).overflowY)) {
-          findings.push({ what, label, kind: 'clipped-wrap', detail: `scrollHeight ${el.scrollHeight} > clientHeight ${el.clientHeight}` });
-        }
-        if (r.right > window.innerWidth + 1 || r.left < -1) {
-          findings.push({ what, label, kind: 'off-viewport', detail: `${Math.round(r.left)}..${Math.round(r.right)} vs 0..${window.innerWidth}` });
-        }
-      }
-      seen[what] = visible;
-    }
-
-    const doc = document.documentElement;
-    if (doc.scrollWidth > doc.clientWidth + 1) {
-      findings.push({ what: 'document', label: 'page', kind: 'page-scrolls-x', detail: `${doc.scrollWidth} > ${doc.clientWidth}` });
-    }
-
-    return { findings, seen };
-  }, watch);
+/**
+ * Evaluates P1 in the page and gives its rows as this script prints them: a
+ * failed row is a finding, the summary says what was on the page, and the
+ * rows given as information are left to the walk. A probe that could not read
+ * the page (a dialog still opening) throws, and its cell is counted as
+ * errored rather than clean.
+ */
+async function measure(page) {
+  const rows = await page.evaluate(P1);
+  const refused = rows.find((row) => row.verdict === 'error');
+  if (refused) throw new Error(refused.reading);
+  const summary = rows.find((row) => row.selector === '(summary)');
+  const findings = rows
+    .filter((row) => row.verdict === 'fail' && row !== summary)
+    .map(({ selector, reading }) => ({
+      kind: reading.kind,
+      label: reading.label ?? (reading.text ? `${selector} "${reading.text}"` : selector),
+      detail: reading.detail,
+    }));
+  return { findings, present: summary.reading.watched };
 }
 
 const browser = await chromium.launch({
@@ -268,11 +200,10 @@ async function sweep(passName, { lang = 'en', safeArea = false } = {}) {
         if (safeArea) await page.addStyleTag({ content: SAFE_AREA_CSS });
         await page.waitForTimeout(safeArea ? 600 : 200);
 
-        const { findings, seen } = await measure(page, WATCH);
-        const present = Object.entries(seen).filter(([, n]) => n > 0).map(([k]) => k);
+        const { findings, present } = await measure(page);
         console.log(
           `${findings.length ? 'FAIL' : 'PASS'}  ${cell.padEnd(34)} ` +
-          `${findings.length} finding(s), watched ${present.length}/${WATCH.length} kinds`
+          `${findings.length} finding(s), watched ${present.length} kinds`
         );
         for (const f of findings.slice(0, 6)) {
           console.log(`        ${f.kind.padEnd(22)} ${f.label} — ${f.detail}`);

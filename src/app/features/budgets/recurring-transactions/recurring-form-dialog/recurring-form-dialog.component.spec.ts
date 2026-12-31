@@ -21,6 +21,11 @@ import {
   AUDIT_SCHEMES,
   GLYPH_PROBE_COLOURS,
   accessibleName,
+  atTextSize,
+  brokenWords,
+  expectLabelWhole,
+  pinToggleFace,
+  settleAnimations,
   catalogTranslator,
   chooseOption,
   createCategory,
@@ -1691,4 +1696,81 @@ describe('RecurringFormDialogComponent, its form in a dialog the width of a phon
       fixture.destroy();
     }
   });
+});
+
+describe("RecurringFormDialogComponent, its Expense / Income group in the row each phone's dialog leaves it, the window less a root and a half a side, and less the 8px scrollbar where the form scrolls, at every text size Settings offers", () => {
+  const ROW_WIDTHS = [
+    [1, 264, 'full', 'a 320px phone, the form scrolling'],
+    [1.15, 256.8, 'narrow', 'a 320px phone, the form scrolling'],
+    [1.15, 264.8, 'narrow', 'a 320px phone'],
+    [1.15, 296.8, 'full', 'a 360px phone, the form scrolling'],
+    [1.3, 249.6, 'narrow', 'a 320px phone, the form scrolling'],
+    [1.3, 257.6, 'narrow', 'a 320px phone'],
+    [1.3, 289.6, 'narrow', 'a 360px phone, the form scrolling'],
+    [1.3, 297.6, 'full', 'a 360px phone'],
+    [1.3, 304.6, 'full', 'a 375px phone, the form scrolling'],
+  ] as const;
+  const LOOKS = {
+    full: 'its glyphs beside its words',
+    narrow: 'its glyphs gone and the checked word at weight 600',
+  } as const;
+
+  for (const locale of ['en', 'ja', 'tc'] as const) {
+    for (const [scale, width, look, where] of ROW_WIDTHS) {
+      it(`holds the group to its row with every word whole, whichever segment is checked, ${LOOKS[look]}, in ${locale} at text size ${scale} and ${width}px: ${where}`, async () => {
+        await TestBed.configureTestingModule({
+          imports: [RecurringFormDialogComponent],
+          providers: [
+            { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+            { provide: MAT_DIALOG_DATA, useValue: {} },
+            { provide: CategoryService, useValue: { loadCategories: () => of([]) } },
+            { provide: CurrencyService, useValue: { currencies: signal([]) } },
+            provideAppDatepickerForTests({ locale: signal(locale), t: catalogTranslator(locale) }),
+            provideNoMotion(),
+          ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(RecurringFormDialogComponent);
+        const host = fixture.nativeElement as HTMLElement;
+        document.body.appendChild(host);
+        try {
+          pinToggleFace(host);
+          fixture.detectChanges();
+          if (scale !== 1) atTextSize(fixture, scale);
+          const row = host.querySelector<HTMLElement>('.type-section')!;
+          row.style.width = `${width}px`;
+          const group = row.querySelector<HTMLElement>('.type-toggle')!;
+          const segments = Array.from(group.querySelectorAll<HTMLElement>('mat-button-toggle'));
+          expect(segments.length).withContext('the segments').toBe(2);
+
+          for (const checked of segments) {
+            checked.querySelector<HTMLElement>('.mat-button-toggle-button')!.click();
+            fixture.detectChanges();
+            settleAnimations(document);
+            const name = `${checked.getAttribute('value')} checked`;
+            expect(checked.classList.contains('mat-button-toggle-checked')).withContext(name).toBeTrue();
+            expect(group.getBoundingClientRect().right)
+              .withContext(`${name}: the group's right edge against its row's, px`)
+              .toBeLessThanOrEqual(row.getBoundingClientRect().right + 0.5);
+            const narrow = look === 'narrow';
+            expect(getComputedStyle(checked.querySelector('.mat-button-toggle-label-content')!).fontWeight === '600')
+              .withContext(`${name}: its word at weight 600`)
+              .toBe(narrow);
+            for (const segment of segments) {
+              expect(getComputedStyle(segment.querySelector('.mat-button-toggle-label-content mat-icon')!).display === 'none')
+                .withContext(`${name}: the trend glyph gone`)
+                .toBe(narrow);
+              expect(segment.getBoundingClientRect().height).withContext(`${name}: a segment's height, px`).toBeGreaterThanOrEqual(40);
+              expectLabelWhole(group, segment, name);
+              const label = segment.querySelector<HTMLElement>('.mat-button-toggle-label-content')!;
+              expect(brokenWords(label)).withContext(`${name}: words split across lines`).toEqual([]);
+              expect(label.scrollWidth).withContext(`${name}: the label's words inside its box`).toBeLessThanOrEqual(label.clientWidth + 1);
+            }
+          }
+        } finally {
+          host.remove();
+          fixture.destroy();
+        }
+      });
+    }
+  }
 });

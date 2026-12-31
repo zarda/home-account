@@ -15,6 +15,8 @@ import { AccessibilityService } from './accessibility.service';
 import { NotificationService } from './notification.service';
 import { PwaService } from './pwa.service';
 import { PAGE_RELOAD } from './page-reload';
+import { ClientGoneService } from './client-gone.service';
+import { ClientShutDownError } from '../utils/firebase-error.utils';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 
 silenceFirebaseWarnings();
@@ -744,6 +746,42 @@ describe('AuthService', () => {
     });
   });
 
+  describe('on a client known gone', () => {
+    const PROFILE = {
+      id: 'user-1',
+      displayName: 'Before',
+      preferences: { ...DEFAULT_USER_PREFERENCES, theme: 'light' }
+    } as User;
+
+    beforeEach(() => {
+      service.currentUser.set(PROFILE);
+      TestBed.inject(ClientGoneService).mark();
+    });
+
+    const WRITES: [string, () => Promise<unknown>][] = [
+      ['updateUserProfile', () => service.updateUserProfile({ displayName: 'After' })],
+      ['updateUserPreferences', () => service.updateUserPreferences({ theme: 'dark' })],
+      ['clearUserPreferences', () => service.clearUserPreferences(['theme'])],
+      ['updatePreferenceFields', () => service.updatePreferenceFields('dashboardLayout', { summary: { delete: true } } as never)],
+      ['clearStoredProviderApiKeys', () => service.clearStoredProviderApiKeys()]
+    ];
+
+    for (const [name, write] of WRITES) {
+      it(`refuses ${name} and leaves the profile the page runs on as it was`, async () => {
+        await expectAsync(write()).toBeRejectedWithError(ClientShutDownError);
+
+        expect(service.currentUser()).toBe(PROFILE);
+      });
+    }
+
+    it('refuses the profile read of a session', async () => {
+      const read = (service as unknown as { getOrCreateUser: (user: FirebaseUser) => Promise<User> })
+        .getOrCreateUser({ uid: 'user-1' } as FirebaseUser);
+
+      await expectAsync(read).toBeRejectedWithError(ClientShutDownError);
+    });
+  });
+
   describe('session identity across a profile read', () => {
     const UID = 'user-1';
     const OTHER_UID = 'user-2';
@@ -900,6 +938,17 @@ describe('AuthService', () => {
       expect(service.profileDegraded()).toBeFalse();
       expect(notifications.error).not.toHaveBeenCalled();
       expect(service.isLoading()).toBeFalse();
+    });
+
+    it('says to reload beside the fallback profile when the read was refused by a shut-down client', async () => {
+      signedInAs(UID);
+
+      const pending = listenerCallback()({ uid: UID } as FirebaseUser);
+      rejectRead(new ClientShutDownError());
+      await pending;
+
+      expect(service.profileDegraded()).toBeTrue();
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
     });
 
     it('seeds the degraded fallback profile from the language on screen once its catalog has landed', async () => {

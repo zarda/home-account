@@ -101,6 +101,20 @@
   overflow-wrap: anywhere;
 }
 
+.search-reach {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.search-reach-text {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  color: var(--text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .initial-error {
   flex-direction: column;
   padding: 32px 16px;

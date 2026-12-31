@@ -12,6 +12,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { DateFormatService } from '../../core/services/date-format.service';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { ClientShutDownError } from '../../core/utils/firebase-error.utils';
 import { OnboardingService } from '../../core/services/onboarding.service';
 import { PageArrivalService } from '../../core/services/page-arrival.service';
 import { PwaService } from '../../core/services/pwa.service';
@@ -570,6 +571,15 @@ describe('AboutComponent', () => {
         await deleteFirst(entry);
 
         expect(notifications.error).toHaveBeenCalledOnceWith('about.feedback.deleteFailed');
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('a delete a shut-down client refuses says to reload (#675)', async () => {
+        mockFeedback.delete.and.rejectWith(new ClientShutDownError());
+
+        await deleteFirst(entry);
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
         expect(notifications.success).not.toHaveBeenCalled();
       });
 

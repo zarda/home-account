@@ -19,6 +19,7 @@ import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme
 import { ThemeService } from '../../../core/services/theme.service';
 import {
   AUDIT_SCHEMES,
+  PALETTES,
   accessibleDescription,
   accessibleName,
   afterTwoFrames,
@@ -34,6 +35,7 @@ import {
   expectPainted,
   faceInstalled,
   headingOutline,
+  inPalette,
   outlineClippedBy,
   pressKey,
   runRefusingSkips,
@@ -1313,6 +1315,117 @@ describe("MonthlyComparisonComponent, the sentence for last year's figures in th
       }
     });
   }
+});
+
+describe('MonthlyComparisonComponent, a month that did not change', () => {
+  const CHANGES = [
+    ['the income on the month before', '.income-cell'],
+    ['the expenses on the month before', '.expense-cell'],
+    ['the trend', '.mat-column-change'],
+    ['the expenses on the year before', '.yoy-cell'],
+  ] as const;
+
+  /** May and June with `june` over May's 10,000 of each kind, and June a year before at 10,000 of expenses. */
+  function render(locale: 'en' | 'ja' | 'tc', june: number): ComponentFixture<MonthlyComparisonComponent> {
+    TestBed.configureTestingModule({
+      imports: [MonthlyComparisonComponent],
+      providers: [
+        provideAppCharts(),
+        {
+          provide: CurrencyService,
+          useValue: {
+            currencies: signal([{ code: 'USD', name: 'US Dollar', symbol: '$' }]),
+            getCurrencyInfo: () => ({ code: 'USD', name: 'US Dollar', symbol: '$' }),
+            convert: (amount: number) => amount,
+            amountInBase: (t: { amount: number; amountInBaseCurrency?: number }) => t.amountInBaseCurrency ?? t.amount,
+            formatCurrency: (amount: number, code: string) => `${code} ${amount.toFixed(2)}`,
+          },
+        },
+        { provide: TranslationService, useValue: { ...catalogTranslationStub(locale), getIntlLocale: () => INTL_LOCALES[locale] } },
+        { provide: BreakpointObserver, useValue: { observe: () => new BehaviorSubject(breakpointState(false)).asObservable() } },
+        { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },
+        provideNoMotion(),
+      ],
+    });
+    const row = (id: string, type: Transaction['type'], amount: number, date: Date): Transaction => ({
+      ...mockTransactionSet[0], id, type, amount, amountInBaseCurrency: amount, date: Timestamp.fromDate(date),
+    });
+    const fixture = TestBed.createComponent(MonthlyComparisonComponent);
+    fixture.componentInstance.transactions = [
+      row('may-in', 'income', 10000, new Date(2024, 4, 3)),
+      row('may-out', 'expense', 10000, new Date(2024, 4, 3)),
+      row('june-in', 'income', june, new Date(2024, 5, 3)),
+      row('june-out', 'expense', june, new Date(2024, 5, 3)),
+    ];
+    fixture.componentInstance.priorYearTransactions = [row('last-june', 'expense', 10000, new Date(2023, 5, 3))];
+    fixture.componentInstance.currency = 'USD';
+    fixture.componentInstance.dateRange = { start: new Date(2024, 4, 1), end: new Date(2024, 5, 30) };
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const juneCell = (fixture: ComponentFixture<MonthlyComparisonComponent>, at: string): HTMLElement =>
+    (fixture.nativeElement as HTMLElement).querySelectorAll('tr[mat-row]')[1].querySelector<HTMLElement>(at)!;
+
+  for (const [locale, words] of [['en', 'No change'], ['ja', '変化なし'], ['tc', '沒有變化']] as const) {
+    for (const june of [10000, 10004, 9996]) {
+      it(`says so in words, with no arrow, no figure and no verdict, for ${june} after 10000, in ${locale}`, () => {
+        const fixture = render(locale, june);
+
+        for (const [name, at] of CHANGES) {
+          const cell = juneCell(fixture, at);
+          const said = cell.querySelector('.unchanged');
+          expect(said?.textContent?.trim()).withContext(`${name}, read and shown`).toBe(words);
+          expect(cell.textContent).withContext(`${name}: a percent`).not.toContain('%');
+          expect(cell.querySelector('mat-icon, [aria-hidden]')).withContext(`${name}: an arrow, or words hidden from a reader`).toBeNull();
+          expect(cell.querySelector('.positive, .negative')).withContext(`${name}: a verdict`).toBeNull();
+        }
+      });
+    }
+  }
+
+  it('keeps the words on one line in every cell', () => {
+    const fixture = render('en', 10000);
+
+    for (const [name, at] of CHANGES) {
+      expect(getComputedStyle(juneCell(fixture, at).querySelector('.unchanged')!).whiteSpace).withContext(name).toBe('nowrap');
+    }
+  });
+
+  it('still draws the smallest change it can state, a tenth of a percent, as the rise or the fall it is', () => {
+    for (const [june, arrow, trend, income, expense] of [
+      [10010, 'arrow_upward', 'trending_up', 'positive', 'negative'],
+      [9990, 'arrow_downward', 'trending_down', 'negative', 'positive'],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const fixture = render('en', june);
+      for (const [name, at] of CHANGES) {
+        const cell = juneCell(fixture, at);
+        const icon = cell.querySelector('mat-icon');
+        const verdict = cell.querySelector('.positive, .negative');
+        expect(cell.querySelector('.unchanged')).withContext(`${june}, ${name}`).toBeNull();
+        expect(icon?.textContent?.trim()).withContext(`${june}, ${name}`).toBe(at === '.mat-column-change' ? trend : arrow);
+        expect(verdict?.classList).withContext(`${june}, ${name}`).toContain(at === '.income-cell' ? income : expense);
+        if (at !== '.mat-column-change') expect(cell.textContent).withContext(`${june}, ${name}`).toContain('0.1%');
+      }
+    }
+  });
+
+  it('paints it in --text-secondary, at AA, in the four palettes', () => {
+    const fixture = render('en', 10000);
+    document.body.appendChild(fixture.nativeElement);
+    try {
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => {
+          for (const [change, at] of CHANGES) {
+            expectPainted(juneCell(fixture, at).querySelector('.unchanged'), '--text-secondary', `${change}, ${name}`);
+          }
+        });
+      }
+    } finally {
+      fixture.nativeElement.remove();
+    }
+  });
 });
 
 describe('MonthlyComparisonComponent, Monthly Details with its change rounded as the app rounds it, in a narrowed host (#671)', () => {

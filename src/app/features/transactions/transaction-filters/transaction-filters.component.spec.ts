@@ -1776,6 +1776,23 @@ describe('TransactionFiltersComponent', () => {
       const { pill } = openOnAPhone();
       expect(pill.getBoundingClientRect().height).withContext('the search pill, px').toBeGreaterThanOrEqual(40);
     });
+
+    it('stands the search box itself 24px tall or more, and its pill no taller for it', () => {
+      const { pill, input } = openOnAPhone();
+      expect(input.getBoundingClientRect().height).withContext('the search box, px').toBeGreaterThanOrEqual(24);
+      expect(pill.getBoundingClientRect().height).withContext('the search pill, px').toBeCloseTo(40, 1);
+    });
+
+    it('stands the save-search box 24px tall or more', () => {
+      component.filters.searchQuery = 'utilities';
+      openOnAPhone();
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('.save-search-button')!.click();
+      fixture.detectChanges();
+      const label = root.querySelector<HTMLInputElement>('.save-label-input');
+      expect(label).withContext('the save-search box').not.toBeNull();
+      expect(label!.getBoundingClientRect().height).withContext('the save-search box, px').toBeGreaterThanOrEqual(24);
+    });
   });
 
   describe("the two text boxes' ring (real template)", () => {
@@ -1946,6 +1963,19 @@ describe('TransactionFiltersComponent', () => {
         .withContext(`${what}: room on its start, end, top and bottom inside the pill`)
         .toEqual([true, true, true, true]);
     }
+
+    it("names each panel's box by that panel's own caption, with two on the page", fakeAsync(() => {
+      const one = openOver('utilities');
+      fixture = TestBed.createComponent(TransactionFiltersComponent);
+      component = fixture.componentInstance;
+      const other = openOver('travel');
+
+      for (const { caption, box } of [one, other]) {
+        expect(box.id).withContext("the box's id").not.toBe('');
+        expect(caption.htmlFor).withContext("the caption's for, its own box's id").toBe(box.id);
+      }
+      expect(one.box.id).not.toBe(other.box.id);
+    }));
 
     for (const l of ['en', 'ja', 'tc'] as const) {
       it(`names the box by its caption, shown above the query the box holds and after it is emptied, in ${l}`, fakeAsync(() => {
@@ -3150,6 +3180,25 @@ describe('TransactionFiltersComponent', () => {
         expect(describedBy(to)).toBe(reason());
         expect(describedBy(from)).withContext('From is not what was refused').toBe('');
         expect(to.getAttribute('aria-describedby')).not.toBe(from.getAttribute('aria-describedby'));
+      }));
+
+      it("describes each panel's From and To by that panel's own texts, with two on the page", fakeAsync(() => {
+        const errorIds = (): string[] => {
+          render();
+          const texts = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.date-error'));
+          expect(texts.length).withContext("From's text and To's").toBe(2);
+          return dateInputs().map((input, at) => {
+            expect(input.getAttribute('aria-describedby')?.split(/\s+/)).withContext('described by its own text').toContain(texts[at].id);
+            return texts[at].id;
+          });
+        };
+
+        const one = errorIds();
+        fixture = TestBed.createComponent(TransactionFiltersComponent);
+        component = fixture.componentInstance;
+        const other = errorIds();
+
+        expect(new Set([...one, ...other]).size).withContext(`four ids: ${[...one, ...other].join(', ')}`).toBe(4);
       }));
 
       it('says nothing while the reader is still typing, as the outline does not show yet', fakeAsync(() => {

@@ -13,6 +13,7 @@ import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/sl
 import { AppLockService } from '../../../core/services/app-lock.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BiometricAuthService } from '../../../core/services/biometric-auth.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import {
   NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService,
 } from '../../../core/services/notification.service';
@@ -48,6 +49,7 @@ export class SecuritySettingsComponent {
   private authService = inject(AuthService);
   private biometric = inject(BiometricAuthService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private translation = inject(TranslationService);
 
   /** Which flip of the switch, and which pick of the timeout, is its newest. */
@@ -248,8 +250,11 @@ export class SecuritySettingsComponent {
     try {
       await this.authService.updateUserPreferences(patch);
       return true;
-    } catch {
-      report(saveFailedNotice(labelKey, (key, params) => this.translation.t(key, params)));
+    } catch (error) {
+      report(this.failedSave.words(
+        error,
+        saveFailedNotice(labelKey, (key, params) => this.translation.t(key, params))
+      ));
       return false;
     }
   }

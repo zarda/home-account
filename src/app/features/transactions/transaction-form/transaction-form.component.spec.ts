@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent } from '@angular/core';
+import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent, createEnvironmentInjector } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { By } from '@angular/platform-browser';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -22,7 +22,7 @@ import { DialogHeaderComponent } from '../../../shared/components/dialog-header/
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { WritableSignal, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatDialog, MatDialogContainer, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatDialog, MatDialogContainer, MatDialogRef, MatDialogState, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, Subject } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
@@ -67,6 +67,7 @@ import {
   GLYPH_PROBE_COLOURS,
   accessibleDescription,
   accessibleName,
+  afterTwoFrames,
   atExtraLarge,
   brokenWords,
   catalogTranslationStub,
@@ -128,6 +129,7 @@ const renderExpenseCategory = createCategory({ id: 'food', type: 'expense', name
 const renderIncomeCategory = createCategory({ id: 'salary', type: 'income', name: 'salary' });
 import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/services/notification.service';
 import { quotedTransactionName } from '../../../core/utils/transaction-display.utils';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 function attemptStub() {
   const handle = jasmine.createSpyObj<ReceiptAttempt>('ReceiptAttempt', ['succeeded', 'failed', 'queued']);
@@ -594,6 +596,17 @@ describe('TransactionFormComponent', () => {
         has_location: false,
         receipt_image_count: 0,
       });
+    });
+
+    it('says to reload when a shut-down client refuses the save (#675)', async () => {
+      transactionService.addTransaction.and.rejectWith(new ClientShutDownError());
+      spyOn(console, 'error');
+      const component = build().componentInstance;
+      validForm(component);
+
+      await component.onSubmit();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
     });
 
     it('names the save when it fails for a reason the form has no words for, instead of swallowing it', async () => {
@@ -2099,6 +2112,22 @@ describe('TransactionFormComponent', () => {
         expect(dialogRef.close).toHaveBeenCalledWith(true);
       });
 
+      it('names the split, and says to reload, when the client shuts down after the edit was saved', async () => {
+        transactionService.splitTransaction.and.rejectWith(new ClientShutDownError());
+        spyOn(console, 'error');
+        const component = build({ mode: 'edit', transaction: createTransaction({ id: 'e1' }) }).componentInstance;
+        validForm(component);
+        component.splitParts.set(parts);
+
+        await component.onSubmit();
+
+        expect(transactionService.updateTransaction).toHaveBeenCalledTimes(1);
+        expect(notifications.error).toHaveBeenCalledTimes(1);
+        const [message] = notifications.error.calls.mostRecent().args;
+        expect(message).toContain('transactions.splitFailed');
+        expect(message).toContain('insights.clientGoneTitle');
+      });
+
       it('names the split when the add seam refuses it, rather than the generic error', async () => {
         transactionService.addSplitTransaction.and.rejectWith(new Error(SPLIT_REFUSED));
         const component = build().componentInstance;
@@ -2217,6 +2246,17 @@ describe('TransactionFormComponent', () => {
       expect(component.busyStoredSlot()).withContext('the slot held').toBeNull();
     });
 
+    it('says to reload when a shut-down client refuses to remove a stored image (#675)', async () => {
+      transactionService.removeReceiptAt.and.rejectWith(new ClientShutDownError());
+      const component = build({ mode: 'edit', transaction: multiImageTxn() }).componentInstance;
+
+      await component.removeStoredReceipt({ url: 'https://storage.example.com/r1.jpg', slot: 1 });
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(component.storedReceipts().length).withContext('the stored images').toBe(2);
+    });
+
     it('keeps the image when the confirmation is declined', async () => {
       dialog.open.and.returnValue({ afterClosed: () => of(false) } as never);
       const component = build({ mode: 'edit', transaction: txnWithReceipt() }).componentInstance;
@@ -2249,6 +2289,17 @@ describe('TransactionFormComponent', () => {
 
       expect(component.storedReceipts().length).toBe(1);
       expect(notifications.error).toHaveBeenCalledWith('receiptImages.convertFailedNoDetails');
+    });
+
+    it('says to reload when a shut-down client refuses the write of a conversion (#675)', async () => {
+      receiptToNote.convertReceiptToNote.and.rejectWith(new ClientShutDownError());
+      const component = build({ mode: 'edit', transaction: multiImageTxn() }).componentInstance;
+
+      await component.convertStoredReceiptToNote({ url: 'https://storage.example.com/r1.jpg', slot: 1 });
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(component.storedReceipts().length).withContext('the stored images').toBe(2);
     });
 
     it('opens the receipt viewer on the image the thumbnail belongs to', () => {
@@ -5034,6 +5085,42 @@ describe('TransactionFormComponent, through its own template, its note lens and 
     }
   });
 
+  it('gives its content the room of a notice lifted over its action row, past the padding its own stylesheet sets', async () => {
+    render();
+    const host = el();
+    host.id = 'the-open-form';
+    host.style.cssText = 'display: block; position: fixed; inset: auto 0 0 0';
+    const open = {
+      id: host.id,
+      getState: () => MatDialogState.OPEN,
+      beforeClosed: () => of(),
+    };
+    const injector = createEnvironmentInjector(
+      [
+        NotificationService,
+        MatSnackBar,
+        { provide: MatDialog, useValue: { openDialogs: [open], afterOpened: of() } },
+      ],
+      TestBed.inject(EnvironmentInjector)
+    );
+    const content = host.querySelector<HTMLElement>('.dialog-content')!;
+    const before = parseFloat(getComputedStyle(content).paddingBottom);
+    expect(before).withContext("the form's own padding, px").toBeGreaterThan(0);
+
+    injector.get(NotificationService).error('Could not save');
+    TestBed.tick();
+    await afterTwoFrames();
+
+    const notice = document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container')!;
+    expect(notice.style.marginBottom).withContext('the premise: the notice, lifted over the row').not.toBe('');
+    expect(getComputedStyle(content).paddingBottom)
+      .withContext("the form's own padding, the notice's height and 8px on either side of it")
+      .toBe(`${before + notice.offsetHeight + 16}px`);
+
+    injector.destroy();
+    expect(getComputedStyle(content).paddingBottom).withContext('once the notice has gone').toBe(`${before}px`);
+  });
+
   describe('the type toggle when the scan doubts the type', () => {
     const FACE = "Verdana, 'DejaVu Sans', sans-serif";
 
@@ -6298,6 +6385,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
         try {
           for (const theme of THEMES) {
             withTheme(theme, () => {
+              settleAnimations(document);
               const drawn = getComputedStyle(actions);
               expect(drawn.minHeight)
                 .withContext("Material's dialog stylesheet applies, from a container made off the page: a second TestBed fixture would take the form's root off it")

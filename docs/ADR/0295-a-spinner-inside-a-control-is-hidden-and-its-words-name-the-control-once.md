@@ -227,10 +227,18 @@ change; 375 wide; the arc turning; what a screen reader says.
   *Narrowed by
   [0316](0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md):
   a message bound to an empty literal fails.*
+  *Closed by
+  [0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md):
+  the arc is not hidden then and says the loading word, unless the control
+  names itself. The gate still passes the binding.*
 - **A shared spinner another component stamps inside a control is not
   read**, nor is one in an `<ng-template>` written outside the control that
   stamps it. Such a spinner needs the binding where it is written, and a
   case in that component's spec.
+  *Narrowed by
+  [0337](0337-the-gates-read-a-spinner-where-its-template-is-stamped-a-chip-written-as-an-attribute-a-router-link-off-a-link-and-a-mix-from-another-module-and-the-page-guard-names-body-classes-and-storage-keys.md):
+  one in an `<ng-template>` is read through the control's outlet; one another
+  component stamps is not.*
 - **Only a `<button>`, an `<a>` and a literal `role="button"` count as
   controls.** A role that is bound or set by a host, and a control of
   another kind, are not read by this rule.

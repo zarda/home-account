@@ -29,6 +29,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { OnboardingService } from '../../core/services/onboarding.service';
 import { RecurringService } from '../../core/services/recurring.service';
 import { InsightSnapshotService } from '../../core/services/insight-snapshot.service';
+import { StaleReadsService } from '../../core/services/stale-reads.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { PendingFiltersService } from '../../core/services/pending-filters.service';
 import { WidgetSnapshotService } from '../../core/services/widget-snapshot.service';
@@ -87,6 +88,7 @@ import {
   FocusHold,
   focusWhenRendered,
   holdFocusWhenRendered,
+  holdsFocus,
 } from '../../shared/utils/focus-when-rendered';
 
 /**
@@ -139,6 +141,7 @@ const RETRY_HEADINGS = {
 })
 export class DashboardComponent implements OnInit {
   private transactionService = inject(TransactionService);
+  private staleReads = inject(StaleReadsService);
   private budgetService = inject(BudgetService);
   private goalService = inject(GoalService);
   private categoryService = inject(CategoryService);
@@ -359,10 +362,15 @@ export class DashboardComponent implements OnInit {
       (budgetsMissing && !hiddenCards.includes('budgets'));
   });
 
+  /**
+   * Whether a period's read is out over a page already painted: over figures,
+   * or over the failed state of a period that another control opened again.
+   */
+  private refetchesOverPage = computed(() => this.hasLoadedOnce() || this.periodReadFailed());
   /** Full-page spinner on the first load, and on the load after a failed one. */
-  showInitialSpinner = computed(() => this.isLoading() && !this.hasLoadedOnce());
+  showInitialSpinner = computed(() => this.isLoading() && !this.refetchesOverPage());
   /** Subtle indicator while refetching after content is already painted. */
-  isRefetching = computed(() => this.isLoading() && this.hasLoadedOnce());
+  isRefetching = computed(() => this.isLoading() && this.refetchesOverPage());
 
   /** Current selection from the shared period selector (calendar bounds). */
   private currentPeriod = signal<PeriodSelection>(defaultPeriodSelection());
@@ -770,12 +778,34 @@ export class DashboardComponent implements OnInit {
    * to, on the first load and on a period change alike; a refusal or an
    * abort is not, and a stop after an answer leaves the page as it stood.
    * `retried` marks the read a Retry opened, whose landing hands focus on.
+   *
+   * A read that replaces a retried one before that answered, as a period
+   * change does, takes its landing over (landingOwed): the Retry's button is
+   * gone and its hold may still stand focus on the page's heading, and the
+   * read that answers in its place is the one that can hand it on. The
+   * comparison's own Retry is taken over the same way, its hold with it,
+   * since this opens the period before's read anew; what is owed then is the
+   * period's landing. The period's own Retry has made a hold of its own by
+   * then (retryPeriod), which stands in place of the comparison's.
+   *
+   * `aside` marks a failed read that another control opened again: a card's
+   * Retry, or the shell's Refresh. The failed state stays until that read
+   * lands, under the thin bar a refetch draws, since the page's spinner would
+   * take the cards off the page, and with them the heading a card's Retry
+   * stands focus on. Its landing moves no focus but the reader's own on the
+   * period's Retry, which that landing can take away (handOnFromPeriodRetry).
    */
-  private loadData(retried = false): void {
+  private loadData({ retried = false, aside = false } = {}): void {
     let answered = false;
     const previousFailed = this.previousPeriodFailed();
+    const lands = retried || this.landingOwed !== null;
+    if (this.landingOwed === 'previous' && !retried) {
+      this.holds.period = this.holds.previous;
+      this.holds.previous = null;
+    }
+    this.landingOwed = lands ? 'period' : null;
     this.isLoading.set(true);
-    this.periodReadFailed.set(false);
+    if (!aside) this.periodReadFailed.set(false);
     const { start, end } = this.getPeriodDates();
 
     this.periodSub?.unsubscribe();
@@ -785,6 +815,8 @@ export class DashboardComponent implements OnInit {
         next: () => {
           const first = !answered;
           answered = true;
+          if (aside) this.handOnFromPeriodRetry();
+          this.periodReadFailed.set(false);
           this.isLoading.set(false);
           this.hasLoadedOnce.set(true);
           this.publishedPeriodOption.set(this.currentPeriod().option);
@@ -792,18 +824,20 @@ export class DashboardComponent implements OnInit {
             this.thisMonthPaintStart = this.currentPeriod().start;
             this.thisMonthPaints.update(count => count + 1);
           }
-          if (first && retried) this.focusAfterRetry();
+          if (first && lands) this.focusAfterRetry();
         },
         error: (error: unknown) => {
           const failed = !answered && readFailed(error);
+          if (aside && !failed) this.handOnFromPeriodRetry();
+          if (failed) this.handOnFromPreviousRetry();
           this.periodReadFailed.set(failed);
           this.isLoading.set(false);
           this.hasLoadedOnce.set(!failed);
-          if (!answered && retried) this.focusAfterRetry();
+          if (!answered && lands) this.focusAfterRetry();
         }
       });
 
-    this.loadPreviousPeriodData({ reopened: retried && previousFailed });
+    this.loadPreviousPeriodData({ reopened: (retried || aside) && previousFailed });
   }
 
   /**
@@ -813,7 +847,7 @@ export class DashboardComponent implements OnInit {
    */
   retryPreviousPeriod(): void {
     this.holdFocusOn('previous');
-    this.loadPreviousPeriodData({ retried: true, reopened: true });
+    this.staleReads.reopenStopped(this.failedReads.previous);
   }
 
   /**
@@ -824,6 +858,7 @@ export class DashboardComponent implements OnInit {
    * comparison is of. Focus the reader has put anywhere else stays there.
    */
   private focusAfterPreviousRetry(): void {
+    this.landingOwed = null;
     this.handFocusOnFrom('previous', [
       '.previous-period-failed .load-failed-landing',
       'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
@@ -833,19 +868,50 @@ export class DashboardComponent implements OnInit {
   }
 
   /**
+   * The page's reads as the shell's Refresh and each Retry reach them while
+   * they stand failed (StaleReadsService.reopenStopped): one press, wherever
+   * it is made, opens every one of them on a new listener, and the reads held
+   * stale with them. Focus follows the pressed Retry's own read alone. The
+   * period before is opened by itself only while its period stands, being
+   * opened with a failed one. A new read of the page's that says it failed
+   * takes its place here.
+   */
+  private readonly failedReads = {
+    period: this.staleReads.registerFailed({
+      stands: () => this.periodReadFailed(),
+      reopen: retried => this.loadData({ retried, aside: !retried }),
+    }),
+    previous: this.staleReads.registerFailed({
+      stands: () => this.previousPeriodFailed() && !this.periodReadFailed(),
+      reopen: retried => this.loadPreviousPeriodData({ retried, reopened: true }),
+    }),
+    recent: this.staleReads.registerFailed({
+      stands: () => this.recentReadFailed(),
+      reopen: retried => this.loadRecentTransactions(retried),
+    }),
+    bills: this.staleReads.registerFailed({
+      stands: () => this.billsReadFailed(),
+      reopen: retried => this.loadUpcomingSchedule(retried),
+    }),
+    budgets: this.staleReads.registerFailed({
+      stands: () => this.budgetsReadFailed(),
+      reopen: retried => this.loadBudgets(retried),
+    }),
+    goals: this.staleReads.registerFailed({
+      stands: () => this.goalsReadFailed(),
+      reopen: () => this.loadGoals(),
+    }),
+  };
+
+  /**
    * Runs the selected period's reads again, on new listeners, as a period
-   * change runs them, and with them each of the recent rows', the bills',
-   * the budgets' and the goals' reads that stands failed: one Retry mends
-   * everything the page failed to read. Focus follows the period's read
-   * alone: it stands on the page's heading while that read is out.
+   * change runs them, and with them every other read that stopped
+   * (`failedReads`). Focus stands on the page's heading while the period's
+   * read is out.
    */
   retryPeriod(): void {
     this.holdFocusOn('period');
-    if (this.recentReadFailed()) this.loadRecentTransactions();
-    if (this.billsReadFailed()) this.loadUpcomingSchedule();
-    if (this.budgetsReadFailed()) this.loadBudgets();
-    if (this.goalsReadFailed()) this.loadGoals();
-    this.loadData(true);
+    this.staleReads.reopenStopped(this.failedReads.period);
   }
 
   /**
@@ -855,24 +921,23 @@ export class DashboardComponent implements OnInit {
   retryBills(): void {
     if (!this.upcomingWanted()) return;
     this.holdFocusOn('bills');
-    this.loadUpcomingSchedule(true);
+    this.staleReads.reopenStopped(this.failedReads.bills);
   }
 
   /** Opens the budgets read again, on a new listener, from Budget Progress's own Retry. */
   retryBudgets(): void {
     this.holdFocusOn('budgets');
-    this.loadBudgets(true);
+    this.staleReads.reopenStopped(this.failedReads.budgets);
   }
 
   /**
-   * From the Retry in AI Insights' note: opens again, each on one new
-   * listener, the goals and the budgets reads the summary leaves out that
-   * stand failed, and no other. Focus is the insights card's to place, so
-   * the budgets read is not opened as Budget Progress's own Retry opens it.
+   * From the Retry in AI Insights' note: opens again every read that stopped,
+   * the goals and the budgets the summary leaves out among them. It names
+   * none as its own. Focus is the insights card's to place, so the budgets
+   * read is not opened as Budget Progress's own Retry opens it.
    */
   retryInsights(): void {
-    if (this.goalsNotRead() && this.goalsReadFailed()) this.loadGoals();
-    if (this.budgetsNotRead() && this.budgetsReadFailed()) this.loadBudgets();
+    this.staleReads.reopenStopped();
   }
 
   /**
@@ -979,7 +1044,7 @@ export class DashboardComponent implements OnInit {
   /** Opens the recent rows' read again, on a new listener, from the card's own Retry. */
   retryRecent(): void {
     this.holdFocusOn('recent');
-    this.loadRecentTransactions(true);
+    this.staleReads.reopenStopped(this.failedReads.recent);
   }
 
   /**
@@ -1011,6 +1076,16 @@ export class DashboardComponent implements OnInit {
   private holds: Partial<Record<keyof typeof RETRY_HEADINGS, FocusHold | null>> = {};
 
   /**
+   * The landing a Retry of the period's or of the period before's is still
+   * owed: set as its read opens, kept across a read that replaces that one,
+   * and cleared as the landing is queued. Null when neither is out. The
+   * comparison's Retry can be pressed while a period's read owed a landing is
+   * still out: the comparison's is the one owed from then on, and the period's
+   * read landing first leaves it owed.
+   */
+  private landingOwed: 'period' | 'previous' | null = null;
+
+  /**
    * Hands focus to the first of `landings` once the read a Retry opened has
    * landed, from the heading it stood on meanwhile (holdFocusOn) or from the
    * document, should the heading have left the page. Focus the reader has put
@@ -1035,12 +1110,46 @@ export class DashboardComponent implements OnInit {
    * else stays there, on the page's heading itself too.
    */
   private focusAfterRetry(): void {
+    if (this.landingOwed === 'period') this.landingOwed = null;
     this.handFocusOnFrom('period', [
       'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
       '.period-load-failed .load-failed-landing',
       'app-period-selector .mat-button-toggle-checked button',
       'app-period-selector .picker-btn',
     ]);
+  }
+
+  /**
+   * Hands focus on from the period's Retry as a read another control opened
+   * lands under it: the button stays drawn, and a tab stop, while that read
+   * is out, and leaves by itself as it answers. Focus goes where it would had
+   * the reader pressed that Retry and been answered at once: the page is left
+   * where they are while that Retry is in view, and scrolls to the landing
+   * where they had scrolled away from it. Called before the render that takes
+   * the button away, and not for a read that failed again, which leaves the
+   * button and the focus on it. Focus anywhere else stays there.
+   */
+  private handOnFromPeriodRetry(): void {
+    this.handOnFromRetryIn('.period-load-failed');
+  }
+
+  /**
+   * Hands focus on from the comparison's Retry as the period's own read fails
+   * over it: the totals leave for the period's failed state and take the
+   * comparison's line with them, by itself, under a reader who stands on its
+   * Retry. Focus goes to the period's Retry, drawn in their place. Called
+   * before the render that takes the line away. Focus anywhere else stays
+   * there.
+   */
+  private handOnFromPreviousRetry(): void {
+    this.handOnFromRetryIn('.previous-period-failed');
+  }
+
+  /** Lands focus held in `state`, a failed state about to leave, where the period's Retry lands it. */
+  private handOnFromRetryIn(state: string): void {
+    if (!holdsFocus(this.focus.host.querySelector(state))) return;
+    this.holdFocusOn('period');
+    this.focusAfterRetry();
   }
 
   /**
@@ -1309,6 +1418,7 @@ export class DashboardComponent implements OnInit {
     }
 
     let answered = false;
+    if (retried) this.landingOwed = 'previous';
     this.prevPeriodSub = this.transactionService.getPeriodCategoryTotals(prevDates.start, prevDates.end)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

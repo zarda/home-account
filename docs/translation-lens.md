@@ -180,7 +180,7 @@ Held means `[disabled]="!available()" disabledInteractive`. Material renders
 tab order, and while it is held `aria-describedby` points it at the hint.
 Retry, in the error branch, is held the same way with the hint beside it,
 for a provider that goes away while a failure is showing. Each lens takes
-its hint id from a module sequence (`note-translation-hint-N`), so two
+its hint id from `uniqueElementId` (`note-translation-hint-N`), so two
 lenses in one document never share one. Material lets a `<button>`'s click
 through `disabledInteractive`, so `translateNote()` itself returns early
 while no provider can answer, and a press asks for nothing

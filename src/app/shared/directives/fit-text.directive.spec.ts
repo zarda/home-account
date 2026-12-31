@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 
 import { FitTextDirective } from './fit-text.directive';
 import { FitTextRegistry, FitTextTarget } from './fit-text.registry';
@@ -523,4 +524,132 @@ describe('appFitText, lines that name one group under one parent', () => {
       expect(line('grouped', which).style.whiteSpace).withContext(which).toBe('normal');
     }
   });
+});
+
+/**
+ * One figure in boxes of one width, each with an icon standing somewhere
+ * else: beside it on its line, over it on a line of its own, or out of the
+ * flow. Verdana is pinned, and each box is cut from the figure's own width.
+ */
+@Component({
+  standalone: true,
+  imports: [FitTextDirective, MatIconModule],
+  template: `
+    <div class="box alone"><span class="figure" appFitText>-$1,234,567.89</span></div>
+    <div class="box before"><mat-icon class="mark">flag</mat-icon><span class="figure" appFitText>-$1,234,567.89</span></div>
+    <div class="box after gapped"><span class="figure" appFitText>-$1,234,567.89</span><mat-icon class="mark plain">flag</mat-icon></div>
+    <div class="box over"><mat-icon class="mark">flag</mat-icon><span class="figure" appFitText>-$1,234,567.89</span></div>
+    <div class="box placed"><mat-icon class="mark">flag</mat-icon><span class="figure" appFitText>-$1,234,567.89</span></div>
+    <div class="box hidden"><mat-icon class="mark">flag</mat-icon><span class="figure" appFitText>-$1,234,567.89</span></div>
+  `,
+  styles: [
+    `
+      .box {
+        display: flex;
+        align-items: center;
+        font-family: Verdana, 'DejaVu Sans', sans-serif;
+      }
+      .figure {
+        white-space: nowrap;
+        font-size: 24px;
+      }
+      .mark {
+        flex-shrink: 0;
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+        overflow: hidden;
+        margin-inline-end: 4px;
+      }
+      .plain {
+        margin: 0;
+      }
+      .gapped {
+        column-gap: 6px;
+      }
+      .over {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .placed {
+        position: relative;
+      }
+      .placed .mark {
+        position: absolute;
+        inset: 0 auto auto 0;
+      }
+      .hidden .mark {
+        display: none;
+      }
+    `,
+  ],
+})
+class FitTextIconProbeComponent {}
+
+describe('appFitText, beside an icon', () => {
+  let host: HTMLElement;
+  let registry: FitTextRegistry;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [FitTextIconProbeComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(FitTextIconProbeComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    fixture.detectChanges();
+    registry = TestBed.inject(FitTextRegistry);
+  });
+
+  afterEach(() => host.remove());
+
+  const box = (name: string) => host.querySelector(`.${name}`) as HTMLElement;
+  const figure = (name: string) => box(name).querySelector('.figure') as HTMLElement;
+
+  /** Cuts every box to the figure's own width and `spare` px, which has the registry measure again. */
+  function fitWithin(spare: number): void {
+    registry.flush();
+    const natural = figure('alone').getBoundingClientRect().width;
+    for (const each of Array.from(host.querySelectorAll<HTMLElement>('.box'))) {
+      each.style.width = `${Math.ceil(natural) + spare}px`;
+    }
+  }
+
+  const settle = () => new Promise<void>(resolve => setTimeout(resolve, 150));
+
+  for (const [name, beside] of [
+    ['before', 'a margin between them'],
+    ['after', 'a gap between them'],
+  ] as const) {
+    it(`shrinks a figure that fits its box alone and not with the icon ${name} it, ${beside}`, async () => {
+      fitWithin(2);
+      await settle();
+
+      const edge = box(name).getBoundingClientRect();
+      const children = Array.from(box(name).children).map(child => child.getBoundingClientRect());
+      expect(parseFloat(getComputedStyle(figure(name)).fontSize)).withContext("the figure's size, px").toBeLessThan(24);
+      expect(Math.max(...children.map(child => child.right)))
+        .withContext('the right edge of the figure and its icon against the box, px')
+        .toBeLessThanOrEqual(edge.right + 1);
+    });
+
+    it(`leaves a figure at its stylesheet's size where the box holds it and the icon ${name} it`, async () => {
+      fitWithin(24);
+      await settle();
+
+      expect(figure(name).style.fontSize).toBe('');
+    });
+  }
+
+  for (const [name, where] of [
+    ['alone', 'with no icon beside it'],
+    ['over', 'under an icon on a line of its own'],
+    ['placed', 'beside an icon placed out of the flow'],
+    ['hidden', 'beside an icon that is not shown'],
+  ] as const) {
+    it(`gives a figure the whole box ${where}`, async () => {
+      fitWithin(2);
+      await settle();
+
+      expect(figure(name).style.fontSize).toBe('');
+    });
+  }
 });

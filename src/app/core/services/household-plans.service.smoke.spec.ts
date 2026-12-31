@@ -41,9 +41,12 @@ import { householdBudgetWindow } from '../utils/household-plans.utils';
 import { DateWindow, defaultBudgetStart, monthWindow } from '../utils/transaction-date.utils';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { unexpectedConsoleErrors } from './testing/firestore-transport-noise';
+import { keepTheStorageWhereFound } from './testing/page-storage';
 silenceFirebaseWarnings();
 
 describe('HouseholdPlansService (emulator smoke test)', () => {
+  keepTheStorageWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const AUTH_URL = 'http://127.0.0.1:9099';

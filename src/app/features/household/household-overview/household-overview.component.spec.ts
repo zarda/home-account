@@ -14,9 +14,10 @@ import {
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { HouseholdError } from '../../../core/services/household.service';
+import { HouseholdError, HouseholdService } from '../../../core/services/household.service';
 import { HouseholdGoalFigures, HouseholdPlansService } from '../../../core/services/household-plans.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { PwaService } from '../../../core/services/pwa.service';
@@ -38,6 +39,7 @@ import {
 import { TransactionRowComponent } from '../../../shared/components/transaction-row/transaction-row.component';
 import { FitTextRegistry } from '../../../shared/directives/fit-text.registry';
 import { HouseholdMemberIdentity, LEDGER_VIEW_CAP, User } from '../../../models';
+import { namelessOrdinals } from '../../../core/utils/person-name.utils';
 import { clampWindowToNow, periodWindow } from '../../../core/utils/transaction-date.utils';
 import en from '../../../../assets/i18n/en.json';
 
@@ -102,6 +104,8 @@ function row(memberUid: string, id: string, overrides: Partial<LedgerRow> = {}):
 describe('HouseholdOverviewComponent', () => {
   let fixture: ComponentFixture<HouseholdOverviewComponent>;
   let ledger: FakeLedger;
+  /** The household's members, as the members list reads them. */
+  let members: WritableSignal<HouseholdMemberIdentity[]>;
   let online: WritableSignal<boolean>;
   let viewer: WritableSignal<User | null>;
   let announce: jasmine.Spy;
@@ -151,6 +155,7 @@ describe('HouseholdOverviewComponent', () => {
       ratesPending: signal(false),
       setPeriod: jasmine.createSpy('setPeriod')
     };
+    members = signal([alex, sam]);
     online = signal(true);
     viewer = signal<User | null>(
       createUser({ id: 'alex', preferences: { baseCurrency: 'USD' } as User['preferences'] })
@@ -179,6 +184,10 @@ describe('HouseholdOverviewComponent', () => {
         provideNoMotion(),
         provideNativeDateAdapter(),
         { provide: HouseholdLedgerService, useValue: ledger },
+        {
+          provide: HouseholdService,
+          useValue: { memberListNumbers: computed(() => namelessOrdinals(members())) }
+        },
         { provide: CurrencyService, useValue: currency },
         {
           provide: AuthService,
@@ -262,6 +271,26 @@ describe('HouseholdOverviewComponent', () => {
       ]);
       expect(figures(second)[2]).toEqual({ label: 'common.balance', value: '-\u2060USD 1200.00' });
       expect(second.querySelectorAll('.member-figure dd')[2].classList).toContain('negative');
+    });
+
+    it('numbers the members who gave no name by their place in the members list, whatever order their lines take, and a lone one not at all', () => {
+      const names = () => Array.from(element().querySelectorAll('.member-line .member-name')).map(name => name.textContent?.trim());
+      const lee: HouseholdMemberIdentity = { uid: 'lee', displayName: '' };
+      const noName: HouseholdMemberIdentity = { uid: 'kai', displayName: '  ' };
+      members.set([alex, lee, noName]);
+      ledger.totalsByMember.set([noName, alex, lee].map(member => ({ member, totals: totals(0, 10) })));
+      render();
+
+      expect(names()).toEqual([
+        'household.unnamedMemberNumbered:{"n":2}',
+        'Alex',
+        'household.unnamedMemberNumbered:{"n":1}'
+      ]);
+
+      members.set([alex, noName]);
+      ledger.totalsByMember.set([alex, noName].map(member => ({ member, totals: totals(0, 10) })));
+      render();
+      expect(names()).withContext('one nameless member').toEqual(['Alex', 'household.unnamedMember']);
     });
 
     it('shows a net below the smallest unit as zero, unsigned and not in the expense tone', () => {
@@ -1188,6 +1217,15 @@ describe('HouseholdOverviewComponent', () => {
       expect(notification.error).toHaveBeenCalledOnceWith('household.errors.copyGone');
       expect(notification.success).not.toHaveBeenCalled();
       expect(analytics.trackHouseholdAction).not.toHaveBeenCalled();
+    });
+
+    it('says to reload when the failure the service worded was a shut-down client (#675)', async () => {
+      linkCopy.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+      openMenu(linkButtons()[0])[0].click();
+      await fixture.whenStable();
+
+      expect(notification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notification.success).not.toHaveBeenCalled();
     });
 
     it('says which active goal a row of the viewer counts toward', () => {

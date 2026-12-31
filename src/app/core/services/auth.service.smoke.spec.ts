@@ -26,6 +26,7 @@ import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from './auth.service';
+import { ClientGoneService } from './client-gone.service';
 import { TranslationService, SupportedLocale } from './translation.service';
 import { ThemeService } from './theme.service';
 import { AccessibilityService } from './accessibility.service';
@@ -142,6 +143,37 @@ describe('AuthService (emulator smoke test)', () => {
       expect(written['displayName']).toBe('');
       expect(written['preferences']).toEqual(DEFAULT_USER_PREFERENCES as unknown as Record<string, unknown>);
       expect('photoURL' in written).toBeFalse();
+    });
+
+    it('writes no profile when the client goes between the read that found none and the write', async () => {
+      await authedService();
+      await deleteDoc(userRef());
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          AuthService,
+          { provide: Auth, useValue: auth },
+          { provide: Firestore, useValue: firestore },
+          ...stubProviders()
+        ]
+      });
+      const client = TestBed.inject(ClientGoneService);
+      const read = spyOn(
+        AuthService.prototype as unknown as { stillSignedInAs: (uid: string) => boolean },
+        'stillSignedInAs'
+      ).and.callFake(() => {
+        client.mark();
+        return true;
+      });
+      spyOn(console, 'error');
+
+      const service = TestBed.inject(AuthService);
+      await waitFor(() => service.profileDegraded(), 'the refused profile write');
+
+      expect(read).toHaveBeenCalled();
+      const { error } = TestBed.inject(NotificationService) as jasmine.SpyObj<NotificationService>;
+      expect(error.calls.allArgs()).withContext('the notices').toEqual([['insights.clientGoneTitle']]);
+      expect((await getDoc(userRef())).exists()).withContext('a profile on the emulator').toBeFalse();
     });
 
     it('seeds preferences.language from the detected locale on first sign-in', async () => {

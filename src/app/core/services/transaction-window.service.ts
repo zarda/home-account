@@ -7,7 +7,8 @@ import { TranslationService } from './translation.service';
 import { Transaction, TransactionFilters } from '../../models';
 import {
   applyClientTransactionFilters,
-  buildTransactionWhere
+  buildTransactionWhere,
+  hasClientOnlyFilter
 } from '../utils/transaction-query.utils';
 
 export type WindowSortDirection = 'asc' | 'desc';
@@ -35,6 +36,21 @@ export const INITIAL_BATCH = 50;
 const TRIM_THRESHOLD = MAX_WINDOW + BATCH_SIZE;
 const MAX_FETCH_ATTEMPTS = 3;
 
+/**
+ * Under a client-only filter, how many pages past the first the window reads
+ * before the reader is asked (`mayRead`), whether or not a row matched.
+ */
+export const MAX_AUTO_PAGES = 10;
+
+/**
+ * The most fetched rows the window holds under a client-only filter: the
+ * first page, the ten it reads by itself and three times ten more. Reading
+ * stops there and nothing is dropped to make room, since a row dropped could
+ * be one the search found. Only rows the window itself trimmed may be read
+ * back past it, and the one page that looks again for an end already seen.
+ */
+export const MAX_HELD = INITIAL_BATCH + 4 * MAX_AUTO_PAGES * BATCH_SIZE;
+
 type PageCursor = QueryDocumentSnapshot<DocumentData>;
 
 /**
@@ -47,6 +63,18 @@ export interface CountBasis {
   readonly seq: number;
   /** The filters the read counted under, the very object `reset` was handed. */
   readonly filters: TransactionFilters;
+}
+
+/** How far the window has read under a client-only filter, in the list's own order. */
+export interface SearchReach {
+  /** The date of the first row read. */
+  readonly first: Timestamp;
+  /** The date of the last row read. */
+  readonly last: Timestamp;
+  /** Whether nothing stands before `first`: false when a jump put the window further down. */
+  readonly fromStart: boolean;
+  /** Whether the window holds all it may (MAX_HELD), so that it reads no further. */
+  readonly full: boolean;
 }
 
 /** One server count read with its basis; `total` is null when the read failed. */
@@ -86,13 +114,19 @@ export class TransactionWindowService {
    * Symbol lock: a preempting op (reset/refresh/jump) takes over the lock and
    * a superseded fetch's cleanup cannot release it out from under the new op.
    */
-  private currentOp: symbol | null = null;
+  private readonly currentOp = signal<symbol | null>(null);
 
   /**
    * The newest reset, refresh or jump while it is out, and null once it has
    * ended (track). A scroll page is not one: it replaces no rows.
    */
   private newestRead: Promise<void> | null = null;
+
+  /**
+   * How many rows read by this search the window has trimmed past each edge
+   * (dropPast). A page that reads them back is not a new page of the search.
+   */
+  private trimmed = { prev: 0, next: 0 };
 
   /** Backoff base for fetch retries; tests shrink this to keep specs fast. */
   retryBaseDelayMs = 1000;
@@ -123,6 +157,37 @@ export class TransactionWindowService {
     })
   );
 
+  private readonly clientFiltered = computed(() => hasClientOnlyFilter(this.filters()));
+  /** New pages read since the search began, or since `readOn`. */
+  private readonly pagesSpent = signal(0);
+  /** Set once the search has stopped with rows unread, and until the next reset or jump. */
+  private readonly stopped = signal(false);
+  private readonly full = computed(() => this.window().length + BATCH_SIZE > MAX_HELD);
+  private readonly read = signal<(Omit<SearchReach, 'full'> & { readonly toEnd: boolean }) | null>(null);
+
+  /**
+   * How far a search has read, from the moment it first stops with rows still
+   * unread: after MAX_AUTO_PAGES, or with MAX_HELD rows held. It stays,
+   * moving on, while more is read, and is null again once every row has been
+   * read or the search is changed. Always null with no client-only filter.
+   */
+  readonly searchReach = computed<SearchReach | null>(() => {
+    const read = this.read();
+    if (!read || !this.stopped() || !this.clientFiltered()) return null;
+    const { first, last, fromStart, toEnd } = read;
+    return fromStart && toEnd ? null : { first, last, fromStart, full: this.full() };
+  });
+
+  /**
+   * Whether both ends of the account have been read since the search began,
+   * whatever the window has trimmed since. `searchReach` is null then, as it
+   * also is while a search has only started.
+   */
+  readonly readWhole = computed(() => {
+    const read = this.read();
+    return !!read && read.fromStart && read.toEnd;
+  });
+
   /**
    * Starts true: the page renders before the filter bar emits its initial
    * filter set (which triggers the first reset), and the spinner covers that gap.
@@ -134,6 +199,12 @@ export class TransactionWindowService {
   /** Which edge a scroll prefetch is currently loading (drives the edge spinners). */
   readonly fetchingEdge = signal<'next' | 'prev' | null>(null);
   readonly isFetching = computed(() => this.fetchingEdge() !== null);
+  /**
+   * Whether any read is out: a page at an edge, a reset, a refresh or a jump.
+   * No page is read for the asking meanwhile (fetchNext, fetchPrev). A page
+   * that one of the others replaced counts until it has ended too.
+   */
+  readonly isReading = computed(() => this.currentOp() !== null || this.isFetching());
   readonly reachedStart = signal<boolean>(true);
   readonly reachedEnd = signal<boolean>(false);
   /**
@@ -173,6 +244,75 @@ export class TransactionWindowService {
     this.scrollTarget.set(null);
   }
 
+  /**
+   * Whether the list may ask for the page past `edge` without being told to.
+   * Always, with no client-only filter, and for rows the window trimmed
+   * itself; a search's new pages stop at MAX_AUTO_PAGES, until `readOn`, and
+   * at MAX_HELD rows for good.
+   */
+  mayRead(edge: 'next' | 'prev'): boolean {
+    return !this.readsNew(edge) || (this.pagesSpent() < MAX_AUTO_PAGES && !this.full());
+  }
+
+  /** Lets a search that has stopped read MAX_AUTO_PAGES more. */
+  readOn(): void {
+    this.pagesSpent.set(0);
+  }
+
+  /**
+   * Whether the page past `edge` holds rows this search has not read yet. A
+   * search that has once seen that end of the account has read them all, and
+   * the page there only finds the end again, unless rows came in past it
+   * since (`endMoved`).
+   */
+  private readsNew(edge: 'next' | 'prev'): boolean {
+    if (!this.clientFiltered() || this.trimmed[edge] > 0) return false;
+    const read = this.read();
+    return !(edge === 'prev' ? read?.fromStart : read?.toEnd);
+  }
+
+  /**
+   * Takes back that the account's end at `edge` was seen. A refresh cannot
+   * tell whether rows stand past the last one read, so the next page there is
+   * read free of the count, and a full one says they do: an import from
+   * another device, or a cache that had answered short. From then on the
+   * pages there are new ones, held to MAX_AUTO_PAGES and MAX_HELD.
+   */
+  private endMoved(edge: 'next' | 'prev'): void {
+    this.read.update(read => read && { ...read, ...(edge === 'prev' ? { fromStart: false } : { toEnd: false }) });
+  }
+
+  /** Forgets how far was read, for a window about to be read from another place or under other filters. */
+  private startReading(): void {
+    this.trimmed = { prev: 0, next: 0 };
+    this.pagesSpent.set(0);
+    this.stopped.set(false);
+    this.read.set(null);
+  }
+
+  /**
+   * Moves the reach to the window's edges. An edge the window has trimmed
+   * stands inside what was read, so the reach on that side stays, and an end
+   * of the account once seen has been read whatever is trimmed after it, until
+   * a page finds rows past it (`endMoved`).
+   */
+  private noteReach(): void {
+    const first = this.items[0];
+    const last = this.items.at(-1);
+    if (!first || !last) {
+      this.read.set(null);
+      return;
+    }
+    const was = this.read();
+    this.read.set({
+      first: was && this.trimmed.prev > 0 ? was.first : first.date,
+      last: was && this.trimmed.next > 0 ? was.last : last.date,
+      fromStart: this.reachedStart() || !!was?.fromStart,
+      toEnd: this.reachedEnd() || !!was?.toEnd
+    });
+    if (this.pagesSpent() >= MAX_AUTO_PAGES || this.full()) this.stopped.set(true);
+  }
+
   readonly sort = this.sortDirection.asReadonly();
 
   private get userTransactionsPath(): string {
@@ -201,6 +341,7 @@ export class TransactionWindowService {
     const gen = ++this.generation;
     this.filters.set(filters);
     this.sortDirection.set(sort);
+    this.startReading();
     this.loadError.set(null);
     const count = this.readTotalCount();
 
@@ -232,17 +373,19 @@ export class TransactionWindowService {
    * already at the end, or the fetch failed).
    */
   async fetchNext(): Promise<number> {
-    if (this.currentOp || this.reachedEnd() || this.snaps.length === 0) return 0;
+    if (this.currentOp() || this.reachedEnd() || this.snaps.length === 0) return 0;
     return this.fetchEdge('next');
   }
 
   /** Prepend a batch above the window (scrolling back up). */
   async fetchPrev(): Promise<number> {
-    if (this.currentOp || this.reachedStart() || this.snaps.length === 0) return 0;
+    if (this.currentOp() || this.reachedStart() || this.snaps.length === 0) return 0;
     return this.fetchEdge('prev');
   }
 
   private async fetchEdge(direction: 'next' | 'prev'): Promise<number> {
+    const readsNew = this.readsNew(direction);
+    if (readsNew && this.full()) return 0;
     const op = this.takeLock();
     const gen = this.generation;
     this.fetchingEdge.set(direction);
@@ -256,6 +399,9 @@ export class TransactionWindowService {
       const page = await this.fetchPage({ ...cursor, limit: BATCH_SIZE }, gen);
       if (gen !== this.generation) return 0;
 
+      if (readsNew) this.pagesSpent.update(pages => pages + 1);
+      else if (this.trimmed[direction] === 0 && page.items.length === BATCH_SIZE) this.endMoved(direction);
+      this.trimmed[direction] = Math.max(0, this.trimmed[direction] - page.items.length);
       if (direction === 'next') {
         this.items = [...this.items, ...page.items];
         this.snaps = [...this.snaps, ...(page.snapshots as PageCursor[])];
@@ -306,6 +452,7 @@ export class TransactionWindowService {
     const gen = ++this.generation;
     this.loadError.set(null);
     const count = this.readTotalCount();
+    const reachedDown = this.items.length + this.trimmed.next;
 
     try {
       let read: CountRead;
@@ -316,6 +463,7 @@ export class TransactionWindowService {
         if (gen !== this.generation) return;
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
+        this.trimmed.prev = 0;
         this.reachedStart.set(true);
         this.reachedEnd.set(page.items.length < requested);
       } else {
@@ -337,6 +485,7 @@ export class TransactionWindowService {
           this.reachedEnd.set(false);
         }
       }
+      this.trimmed.next = this.reachedEnd() ? 0 : Math.max(0, reachedDown - this.items.length);
       this.publishCount(read);
       this.publish();
     } catch {
@@ -378,6 +527,7 @@ export class TransactionWindowService {
         const page = await this.fetchPage({ limit: INITIAL_BATCH }, gen);
         const read = await count;
         if (gen !== this.generation) return;
+        this.startReading();
         this.items = page.items;
         this.snaps = page.snapshots as PageCursor[];
         this.reachedStart.set(true);
@@ -394,6 +544,7 @@ export class TransactionWindowService {
       const read = await count;
       if (gen !== this.generation) return;
 
+      this.startReading();
       this.items = [...above.items, ...below.items];
       this.snaps = [
         ...(above.snapshots as PageCursor[]),
@@ -447,10 +598,12 @@ export class TransactionWindowService {
 
     if (end === 'head') {
       const from = this.items.indexOf(shown[shown.length - MAX_WINDOW]);
+      this.trimmed.prev += from;
       this.items = this.items.slice(from);
       this.snaps = this.snaps.slice(from);
     } else {
       const to = this.items.indexOf(shown[MAX_WINDOW - 1]) + 1;
+      this.trimmed.next += this.items.length - to;
       this.items = this.items.slice(0, to);
       this.snaps = this.snaps.slice(0, to);
     }
@@ -476,6 +629,7 @@ export class TransactionWindowService {
    */
   private publish(): void {
     this.window.set(this.items);
+    this.noteReach();
   }
 
   /** Sets the server count and its basis together, from one read. */
@@ -552,12 +706,12 @@ export class TransactionWindowService {
 
   private takeLock(): symbol {
     const op = Symbol('window-op');
-    this.currentOp = op;
+    this.currentOp.set(op);
     return op;
   }
 
   private releaseLock(op: symbol): void {
-    if (this.currentOp === op) this.currentOp = null;
+    if (this.currentOp() === op) this.currentOp.set(null);
   }
 
   private delay(ms: number): Promise<void> {

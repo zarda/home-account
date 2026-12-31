@@ -268,9 +268,9 @@ describe('overflow guard', () => {
       const overflow = el('.narrow', '.tag-overflow');
       expect(overflow).withContext('+N chip rendered').not.toBeNull();
       expect(contains(el('.narrow', '.transaction-row'), overflow)).toBeTrue();
-      expect(contains(el('.narrow', '.row-category'), overflow))
-        .withContext('+N pinned inside the visible strip, not scrolled off it')
-        .toBeTrue();
+      expect(overflow.getBoundingClientRect().left)
+        .withContext('+N beside the strip it counts for, over none of it')
+        .toBeGreaterThanOrEqual(el('.narrow', '.row-category').getBoundingClientRect().right);
       expect(overflow.getBoundingClientRect().right)
         .withContext('+N clear of the pinned menu')
         .toBeLessThanOrEqual(el('.narrow', '.menu-probe').getBoundingClientRect().left + 1);
@@ -346,7 +346,7 @@ describe('overflow guard', () => {
       expect(getComputedStyle(el('.bare', '.row-head')).paddingRight)
         .withContext('no head reserve')
         .toBe('0px');
-      expect(getComputedStyle(el('.bare', '.row-category')).marginRight)
+      expect(getComputedStyle(el('.bare', '.row-strip')).marginRight)
         .withContext('no strip reserve')
         .toBe('0px');
       expect(Math.abs(amountGapToRightEdge('.bare')))
@@ -369,29 +369,57 @@ describe('overflow guard', () => {
       document.documentElement.style.removeProperty('--app-font-scale');
     });
 
-    it('keeps a four-digit amount beside the description instead of dropping it to a line of its own', () => {
-      currentUser.set(
-        createUser({ preferences: { baseCurrency: 'TWD' } as User['preferences'] })
-      );
-      component.ordinary.set(
-        createTransaction({
-          categoryId: 'food',
-          type: 'expense',
-          currency: 'TWD',
-          amount: 1320,
-          description: 'Whole Foods Market',
-          tags: ['groceries'],
-        } as Partial<Transaction>)
-      );
-      fixture.detectChanges();
-      TestBed.inject(FitTextRegistry).flush();
+    /** The description's floor and the gap beside it, px, as the row's stylesheet writes them. */
+    const DESCRIPTION_FLOOR_PX = 112;
+    const HEAD_GAP_PX = 8;
+    /** The phone's row the probe draws. */
+    const PHONE_ROW_PX = 343;
 
-      const description = el('.typical', '.row-description');
-      const amount = el('.typical', '.row-amount');
-      expect(Math.abs(amount.getBoundingClientRect().top - description.getBoundingClientRect().top))
-        .withContext('amount top vs description top: beside the title, not under it')
-        .toBeLessThanOrEqual(1);
-    });
+    /**
+     * The phone's row, or, in a face whose figure is too wide for it, the
+     * narrowest row whose first line has room for the description's floor,
+     * the gap and the figure. The app's own face leaves the phone's row 12px
+     * and more to spare; Verdana, which it never draws, is 0.3px too wide.
+     */
+    function rowWidthFor(amount: HTMLElement): number {
+      const head = el('.typical', '.row-head');
+      const line = head.getBoundingClientRect().width - parseFloat(getComputedStyle(head).paddingRight);
+      const range = document.createRange();
+      range.selectNodeContents(amount);
+      const needed = DESCRIPTION_FLOOR_PX + HEAD_GAP_PX + range.getBoundingClientRect().width;
+      return Math.max(PHONE_ROW_PX, Math.ceil(PHONE_ROW_PX - line + needed));
+    }
+
+    for (const face of ["the app's own face", 'Verdana', 'Arial'] as const) {
+      it(`keeps a four-digit amount beside the description instead of dropping it to a line of its own, in ${face}`, () => {
+        if (face !== "the app's own face") host.style.fontFamily = `${face}, sans-serif`;
+        currentUser.set(
+          createUser({ preferences: { baseCurrency: 'TWD' } as User['preferences'] })
+        );
+        component.ordinary.set(
+          createTransaction({
+            categoryId: 'food',
+            type: 'expense',
+            currency: 'TWD',
+            amount: 1320,
+            description: 'Whole Foods Market',
+            tags: ['groceries'],
+          } as Partial<Transaction>)
+        );
+        fixture.detectChanges();
+        const width = rowWidthFor(el('.typical', '.amount'));
+        expect(width).withContext('the row, px, within a few of the phone it stands for').toBeLessThanOrEqual(PHONE_ROW_PX + 12);
+        host.querySelector<HTMLElement>('.typical')!.style.width = `${width}px`;
+        TestBed.inject(FitTextRegistry).flush();
+
+        const description = el('.typical', '.row-description');
+        const amount = el('.typical', '.row-amount');
+        expect(Math.abs(amount.getBoundingClientRect().top - description.getBoundingClientRect().top))
+          .withContext('amount top vs description top: beside the title, not under it')
+          .toBeLessThanOrEqual(1);
+        expect(el('.typical', '.amount').style.fontSize).withContext('the amount, at its stylesheet size').toBe('');
+      });
+    }
 
     it('still pins the overflow menu to the top-right corner', () => {
       fixture.detectChanges();

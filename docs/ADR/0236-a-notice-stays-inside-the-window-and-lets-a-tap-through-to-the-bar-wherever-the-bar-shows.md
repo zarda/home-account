@@ -599,3 +599,13 @@ time, or in the landscape window; WebKit; and a device.
   neither the dialog nor the notice changing size is not followed. The
   lifted notice stands over the dialog's content, with its *Close*, for
   its length.
+
+*2026-12-31:* a notice already up when a dialog opens is no longer left under
+it. It is stacked over the dialog and lifted 8px above its action row, as one
+raised over it is, wherever the dialog has a `mat-dialog-actions` and a
+`mat-dialog-content`; and while a notice is lifted the content has room at its
+end, so what the notice stands over can be scrolled clear
+([0332](0332-a-notice-already-up-comes-over-the-dialog-that-opens-and-the-dialog-makes-room-for-it-every-page-has-room-under-a-notice-with-an-action-and-undo-over-a-row-already-gone-says-it-came-too-late.md)).
+A dialog that keeps its buttons outside a `mat-dialog-actions` is still not
+looked at, and a row that moves with neither the dialog nor the notice
+changing size is still not followed.

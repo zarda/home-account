@@ -6,7 +6,7 @@
       [message]="(!needsReload() ? 'insights.errorTitle' : canReload ? 'insights.clientGoneTitle' : 'insights.clientGoneReopen') | translate"
       [actionLabel]="'insights.retry' | translate"
       [showAction]="!needsReload() || canReload"
-      (retry)="refresh()"
+      (retry)="retry()"
     />
   } @else if (isOfflineWithoutData()) {
     <app-empty-state

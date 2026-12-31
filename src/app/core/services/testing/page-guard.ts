@@ -12,11 +12,12 @@
  * scroll and a language are put back quietly. A class or a scale left behind fails the run once, at its
  * end, naming each spec, through `fail()` in a top-level `afterAll`, never
  * through `expect`. A node left on `<body>`, an overlay left open, focus left
- * on a node, `<html dir>`, the document's title and a theme-color meta are
- * put back too, and each spec that left one is named in one line the run
- * prints at its end (`leftBehindNotice`), which fails nothing. A spec that
+ * on a node, `<html dir>`, the document's title, a theme-color meta, a class
+ * of `<body>` and a key left in localStorage or sessionStorage are put back
+ * too, and each spec that left one is named in one line the run prints at
+ * its end (`leftBehindNotice`), which fails nothing. A spec that
  * keeps its module (`teardown: { destroyAfterEach: false }`) is exempt from
- * those six: a top-level `afterEach`, which runs before TestBed's own and so
+ * those eight: a top-level `afterEach`, which runs before TestBed's own and so
  * while the module still stands, asks TestBed whether it is kept
  * (`keepsItsModule`), and what such a spec left stays where it is and
  * becomes the page the next spec starts from. It also registers `seedReporter`, which prints the run's
@@ -30,6 +31,12 @@
  * spec starts from and is put back to; ThemeService finds it as it is built
  * and puts it back as its injector goes.
  *
+ * It also refuses `fetch` to any host but this machine (`refusingFetch`),
+ * so a service a spec leaves real cannot bring an answer in after its spec
+ * ended. A run that holds a smoke file is left the network
+ * (`runsOnEmulators`). A spec that spies on `fetch` replaces the refusal for
+ * that spec.
+ *
  * Hook order: this module imports `@angular/core/testing`, whose own
  * top-level hooks therefore register first. Jasmine runs a suite's
  * `beforeEach` hooks in the order they were registered and its `afterEach`
@@ -38,6 +45,10 @@
  * what its services stamped by the time the page is read. An `afterEach` here
  * would run before TestBed's teardown, which is why the leaking spec itself
  * cannot be failed and the guard reads the page as the next spec starts.
+ *
+ * The storages alone are read by the reporter (`StorageWatch`), as the spec
+ * ends and at the next thing jasmine reports, so what a describe's
+ * `beforeAll` stores for its cases stays and is laid to no spec.
  *
  * The last spec has no next one, so the end-of-run check first calls
  * `getTestBed().resetTestingModule()`, which destroys that spec's fixtures,
@@ -65,10 +76,13 @@ import { getTestBed } from '@angular/core/testing';
 import {
   LeftBehind,
   PageSnapshot,
+  StorageWatch,
   keepsItsModule,
   leftBehindFailure,
   leftBehindNotice,
   pageSnapshot,
+  refusingFetch,
+  runsOnEmulators,
   seedReporter,
   settlePage,
   stampHostScheme,
@@ -83,8 +97,17 @@ let started: { page: PageSnapshot; by: string } | undefined;
 /** Whether the spec that ran last kept its module, asked in its `afterEach` while the module stood. */
 let kept = false;
 
+/** The keys the running spec leaves in the page's storages, read as jasmine reports its end. */
+const storage = new StorageWatch();
+
 /** Each spec that left the page changed, with what it left, in the order the run met them. */
 const left: LeftBehind[] = [];
+
+/** The files Karma serves this run, as its context page lists them. */
+function servedFiles(): string[] {
+  const karma = (window as unknown as { __karma__?: { files?: Record<string, string> } }).__karma__;
+  return Object.keys(karma?.files ?? {});
+}
 
 /**
  * Compares the page with what the spec before started from; on a change,
@@ -101,24 +124,32 @@ const left: LeftBehind[] = [];
 function settle(): PageSnapshot {
   if (!started) return pageSnapshot();
   const leak = settlePage(started.page, started.by, document, kept);
+  const stored = storage.taken();
+  if (leak || stored) left.push({ spec: started.by, changes: [...(leak?.changes ?? []), ...(stored ? [stored] : [])] });
   if (!leak && !kept) return started.page;
-  if (leak) left.push(leak);
   kept = false;
   return pageSnapshot();
 }
 
 stampHostScheme();
 
+if (!runsOnEmulators(servedFiles())) window.fetch = refusingFetch(window.fetch.bind(window));
+
 jasmine.getEnv().addReporter({
+  suiteStarted: () => storage.close(),
+  suiteDone: () => storage.close(),
   specStarted: result => {
+    storage.close();
     running = result.fullName;
   },
+  specDone: () => storage.end(kept),
 });
 
 jasmine.getEnv().addReporter(seedReporter(console.log.bind(console)));
 
 beforeEach(() => {
   started = { page: settle(), by: running };
+  storage.begin();
 });
 
 afterEach(() => {

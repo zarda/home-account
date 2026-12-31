@@ -769,6 +769,11 @@ to
   the walkthrough's own seed no insight card draws, and the narrative draws
   on no seed without a provider, so neither title meets a page run there;
   their unit outline cases hold both, and journey 128 reads the cards.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  a case of its own draws an insight card and the narrative on the routed
+  page, over a stand-in for the provider, and reads its outline and axe. The
+  walkthrough itself is as it was.*
 
 ### Looks and the gate
 
@@ -783,9 +788,16 @@ to
   `inTheAppSheetOrder` lives in `login.component.spec.ts`; the dashboard
   cards' look cases run in Karma's order and rest on every moved rule
   outweighing Material's. Journey 128 read those cards in the app.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  the dashboard cards' look cases read under `withAppCascade`.*
 - **A card's forced-colours outline keeps Material's corner.** Material's
   `.mat-mdc-card::after` takes its own corner token, not `--radius-lg`; it
   was neither measured nor changed.
+  *Closed by
+  [0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md):
+  it is read in real forced colours, and one rule rounds it as the card is
+  rounded.*
 
 ### What no browser has read
 

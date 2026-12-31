@@ -33,7 +33,7 @@ deployed rules — and it is the reason for every constraint below. Read the
 whole thing as one rule: **the run is a reader with fourteen permitted writes,
 each named in *What a run may touch*, and it puts back every one it can.**
 
-**The emulators, on port 4300: journeys 68 to 77, 79 to 240 and 244 to 259.** A journey that
+**The emulators, on port 4300: journeys 68 to 77, 79 to 240 and 244 to 273.** A journey that
 needs several accounts signed in — one sharing rows into a household, another
 reading them there as copies, members counting them toward the household's own
 budgets and goals, and memberships removed, left, dissolved and erased —
@@ -142,12 +142,18 @@ format, provider, language, Undo length, base currency and text size
 changed and put back; and, for journeys 254 to 259, stash rows written and
 drained, two rows of a CSV imported, receipts queued, drained into rows and
 refused, a PIN and the lock set and removed, and the language and the text
-size switched.
+size switched; and, for journeys 260 to 273, 1,200 rows written past the
+rules for Robin, the welcome skipped for three accounts, six rows deleted for
+good and others deleted and undone, a member's name emptied and a third
+member written past the rules and put back, the origin's Firestore database
+deleted in the browser, the single-key shortcuts, the theme, the language
+and the text size switched, and the emulator's own rules swapped for ones
+that refuse every write and restored.
 None of them
 calls a function but journey 130, whose second half starts the functions
 emulator for the two receipt triggers it drives; and only 82, 89, 101, 103,
 121, 124, 125, 127, 132, 168, 182, 185, 197, 200, 201, 202, 203, 208, 211,
-212, 217 and 219 open a household page: 82, 101 and 121 to read a
+212, 217, 219, 261 and 268 to 270 open a household page: 82, 101 and 121 to read a
 dialog they cancel, 89 to read
 the copy of a posting journey 90 shared, 103 to read how a member with no
 name is listed, where the page's own load rewrites that member's document,
@@ -161,8 +167,10 @@ that read refused, to join and leave a second household, and to sign out
 from it, 208 to read its targets at four widths, 211 to read the line
 under its title with its memberships read failed, 212 to read its
 rows, which carry no button, 217 to read a dialog's button while it is
-busy, and 219 to read a change refused offline and where its period
-selector ends.
+busy, 219 to read a change refused offline and where its period
+selector ends, 261 to read it on a client that shut down, 268 to read a
+switch whose memberships fail, 269 to read members with no name, and 270
+to read its switcher's colours.
 
 **The iPhone simulator: device journeys D1 to D8.** The same two back ends,
 driven from an iPhone 17 simulator on iOS 26.2 rather than a desktop
@@ -820,7 +828,7 @@ Import never is.
 Everything else is read-only. Every dialog is closed or **cancelled** — the
 edit dialog in journey 5 opens on a real transaction and is left by Cancel,
 never Save — and nothing else is created, edited, deleted or imported.
-Journeys 68 to 77, 79 to 240 and 244 to 259 are not in this table: they write freely, but
+Journeys 68 to 77, 79 to 240 and 244 to 273 are not in this table: they write freely, but
 only into the local emulators, and the [teardown](#teardown) takes all of it
 with them. Journeys 142 to 147 write one budget and three transactions, add
 and delete a row on Robin's account, and skip the welcome for two accounts;
@@ -945,7 +953,12 @@ once. Journeys 244 to 253 write what each names in its steps; 246 and
 the weekly recap on and off again, and 253 writes nothing in the app, its
 rows being the seed's. Journeys 254 to 259 write what each names in its
 steps, 259 what the four it repeats write; 255 writes stash rows alone, which are the browser's own, and 258
-nothing but a language.
+nothing but a language. Journey 260 writes 1,200 rows on Robin's account.
+Journeys 261, 264 and 266 delete six of Alex's rows between them and undo
+others; 267 leaves his single-key shortcuts saved as on, where the seed
+sets nothing; 269 writes the members it names and puts them back; 272 swaps
+the emulator's rules, which must be restored before anything else runs. 262,
+263, 265, 268, 270, 271 and 273 write nothing but a look.
 Journeys 58 to 67 are superseded and write nothing, because they are not run.
 
 **Clear the recap's device state at the end**, from the page console:
@@ -1821,6 +1834,27 @@ same day, on the tree at `afd09ccb`, read each fix by real presses and
 passed it; it also read journeys 221, 223, 224 and 225 again, which is
 journey 259 ([The runs on record](#the-runs-on-record)). Neither run was in
 view, and that reading is owed.
+
+Journeys 260 to 273 run in the same kind of session, on both seeds, the
+audit's with `--detected-recurring`, `--maps-link` and `--split`, and call no
+function. They read
+[ADR 0328](ADR/0328-a-client-known-gone-refuses-every-read-and-write-a-save-it-refused-says-to-reload-and-the-shells-line-offers-the-reload-where-no-failed-state-does.md)
+to [ADR 0334](ADR/0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md):
+a search's reach (260), a client that shut down (261), the reads one control
+opens (262), the row at a phone's width (263), a notice and a dialog (264),
+the receipt limit (265), a late Undo (266), a refused switch (267),
+memberships that fail (268), nameless members (269) and the setup choice
+(270). 271 is owed, 272 reads what older lists owed, and 273 reads a figure
+that did not change
+([ADR 0338](ADR/0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md)).
+Alex signs in for all but 260, which is Robin's, and 268 to 270, which are
+Sam's. 260 to 270 and 272 were driven on 2026-12-31, on the tree at `3793d8f4e`, in a
+hidden pane ([In a hidden pane](#in-a-hidden-pane)). Journeys 264 and 270
+each failed in part and were fixed. A second run the same day, on the tree at
+`fbb1dff9e`, in a hidden pane too, read both again and passed what had
+failed, read a new step of 260 and of 262 and the whole of 273, and found the
+fault that journey 264's step 7 reads. A third, on the tree at `53685269c`,
+read that step again after its fix, and passed it.
 
 Journey 203 rests on the seed's invite to *Trip fund* for its step 8 and
 spends it, so a second run of that step follows a second run of the
@@ -3076,7 +3110,7 @@ each record what the second run read of their parts, under *Run 2*.
 
 ### Pre-flight
 
-Journeys 79 to 129, 131 to 240 and 244 to 259 call no function, and neither do 72 and 73;
+Journeys 79 to 129, 131 to 240 and 244 to 273 call no function, and neither do 72 and 73;
 130 starts the functions emulator for its second half. A run of only those
 skips checks 2 and 3 and starts the emulators without the functions
 emulator, `--only auth,firestore,storage` in check 4, which is also how they
@@ -3208,7 +3242,7 @@ trigger on an empty mail host (check 2).
    emulator tokens. [The harness README](ui-audit/tools/README.md) lists
    what it seeds.
 
-   For journeys 125 to 132, 158 to 186, 197 to 240 and 244 to 259, and for D3, the audit's seed
+   For journeys 125 to 132, 158 to 186, 197 to 240 and 244 to 273, and for D3, the audit's seed
    follows, with the same file:
 
    ```bash
@@ -3224,7 +3258,7 @@ trigger on an empty mail host (check 2).
    `robin`. Its two feedback entries are what the feedback trigger runs on
    wherever the functions emulator runs (check 2).
 
-   For journeys 166 to 186, 197 to 220, 227 to 240 and 244 to 259 the audit's seed takes
+   For journeys 166 to 186, 197 to 220, 227 to 240 and 244 to 273 the audit's seed takes
    one flag after the file:
 
    ```bash
@@ -4105,6 +4139,20 @@ here. Both are gitignored.
 | 257 | One notice for a drain (emulators; the provider, the queueing, the `online` event and the quota diagnostic-grade) | One notice counting what landed, what wants a second look and what stays queued; *View* on the first doubted row; the box at 320px and text size 1.3 in three languages | in-pane only |
 | 258 | The parser's reason on the card and in the form (emulators; the recogniser and the model diagnostic-grade) | Five reasons for a doubted total, each in its own words on the review card and in the form, the cards in three languages; the flag gone once the amount is another | in-pane only |
 | 259 | Four earlier journeys, read again (emulators; the stand-ins each names diagnostic-grade) | Journeys 221, 223, 224 and 225 on a later tree, with real keys: the steps whose reading has changed, and an open sentence that stays where it was while its page scrolls | in-pane only |
+| 260 | A search that says how far it read (emulators; the 1,200 rows and the narrow widths' presses diagnostic-grade) | The line after ten pages with its date and *Search older*, or *Search more* where the reading does not start at the newest row; focus and the announcement on each press; the button held while any other read of the list is out; the ceiling; the empty state never beside the line; both themes and three languages at three widths | in-pane only |
+| 261 | A client that shut down says to reload (emulators; the shutdown diagnostic-grade) | The shell's *Reload page* on pages with no failed state and on no other; a setting, a form and a kept delete each saying to reload | in-pane only |
+| 262 | One control for the reads that stopped (emulators; the refused, held and stopped reads diagnostic-grade) | *Retry* and *Refresh* each opening every stopped read, and where focus lands on the dashboard, Reports, Forecast and the transaction list, a *Retry* that leaves with focus on it included | in-pane only |
+| 263 | The transaction row, an amount and a toggle at phone width (emulators; the review and the measuring diagnostic-grade) | The *+N* chip beside its strip and the maps link reached; 24px search boxes; flagged amounts inside their cells; the recurring type whole at *Extra large* | in-pane only |
+| 264 | A notice and a dialog share the foot of the screen (emulators; the raised notices diagnostic-grade) | The notice 8px above a dialog's buttons whichever came first; *Undo* over a dialog by pointer and by key; the last field and a page's last row clear of it; the same with motion reduced and after the window changes height | in-pane only |
+| 265 | The receipt-limit dialog says whether any are left (emulators; the photos and the full count diagnostic-grade) | Two titles, some left and none, each the dialog's name, in three languages and at four widths | in-pane only |
+| 266 | An Undo pressed too late (emulators; the held finish diagnostic-grade) | *Undo* over a row already deleted saying so, the count right, focus on the next row | in-pane only |
+| 267 | A refused switch goes back to what the account holds (emulators; the refusals diagnostic-grade) | *Single-key shortcuts* after one refusal, after two older refusals under a newer flip, and after another | in-pane only |
+| 268 | Memberships that fail while a household loads (emulators; the held and refused reads diagnostic-grade) | Focus on *Retry* when the switcher leaves, then on the `h1` and the household; a stop that keeps the household instead | in-pane only |
+| 269 | Members without a name keep one number (emulators; the members' records diagnostic-grade) | One number for one person in the members list, *By member* and *Contributions*, moving together when the order does | in-pane only |
+| 270 | The setup choice's own colour (emulators) | Its colour and contrast at rest and active, in both themes, with and without the side navigation | in-pane only |
+| 271 | Six cards in forced colours (emulators; owed) | One edge around each of six cards, on a browser with forced colours on | in-pane only |
+| 272 | Owed readings, read on the emulators (emulators; the swapped rules and the held reads diagnostic-grade) | Settings the server refuses; the dashboard's sentences at 375 in three languages; the stale line leaving with focus elsewhere; *Custom*'s calendar in a short window; delete all's typed word | in-pane only |
+| 273 | A figure that did not change (emulators) | *No change* with no arrow and in neither the good colour nor the bad one, on the dashboard's cards and in *Monthly Details*, in three languages and both themes; the table scrolling inside its own region at 320 and 375 at two text sizes | in-pane only |
 
 Screenshot names are the journey number and what is on screen; a re-run
 overwrites rather than accumulating. A partial re-check after a fix adds
@@ -11636,7 +11684,7 @@ through its `MatDatepickerInput`, whose field is private, as above.
    2026-11-28. No `mat-error` shows; since *fix: the filter dates tell a
    screen reader why a date is refused* (`3cc7fde1`) the field is described
    by its `.date-error` sentence, *正しい日付を入力してください。*, under
-   `filters-from-error-0`. Clear the field.
+   `filters-from-error-<n>`. Clear the field.
 6. **Quick add, switched live.** On `/transactions`, first read the insight
    chips above the list:
 
@@ -29420,6 +29468,533 @@ Not read: the four in view, which is owed; and what each lists as not read.
 
 **What stays in the specs, and why.** What each of the four names.
 
+### 260. A search that says how far it read
+
+**Emulators**, as Robin on `/transactions`, at 1440 by 900 in dark and
+English by keyboard, then at 320, 375 and 768 in light and dark, in English,
+Japanese and Traditional Chinese; the 1,200 rows are written past the rules
+and the presses at the narrow widths are scripted, both **diagnostic-grade**
+([ADR 0330](ADR/0330-a-search-stops-after-ten-pages-and-says-how-far-it-read-reads-on-when-asked-and-holds-1050-rows-at-the-most.md)).
+Before it, write 1,200 rows for Robin with the emulator's owner token, eight
+hours apart back from the last evening of 2026, a few of them named *Zebra
+lamp* at growing distances, the first within ten pages and the others past
+them.
+
+1. **A search past its ten pages.** Type the lamp's name in the search box.
+   **Pass:** after 300 rows the line under the list reads *Searched back to*
+   and the date of the oldest row read, with *Search older*; the count keeps
+   its `+`; the empty state is never drawn while the line stands.
+2. **Search older, by Enter.** **Pass:** the button is held with
+   `aria-disabled` and keeps focus while the read is out; the rows found are
+   added, the date moves back, and the line is announced once with the count.
+3. **The ceiling.** Press on until 1,050 rows are held. **Pass:** the button
+   goes, the line says the dates are what reaches further, and focus is on
+   the line and not on `body`.
+4. **Nothing matches.** Search a word no row has. **Pass:** the line and `0+`;
+   with a range of dates typed that is read to its end, the empty state and no
+   line.
+5. **Oldest first.** Sort by date ascending. **Pass:** the line names the two
+   ends, *Searched … – …*, and the button reads *Search more*, as it does
+   newest first once a jump has left rows unread above the list.
+6. **The line at a phone's width.** **Pass:** at 320, 375 and 768, both
+   themes and three languages, the line and the button are whole, the page has
+   no sideways scroll, and the button is 40px high.
+7. **Held while another read is out.** Fail a press's page until the list's
+   edge offers *Retry*, press it and hold its page; with focus on *Search
+   older*, press Return twice. Then the same under a held refresh, and under
+   a held jump to a month. The held reads, and the refresh and the jump, are
+   **diagnostic-grade**. **Pass:** each time the button carries
+   `aria-disabled` and keeps focus, the presses open no page and nothing is
+   announced; once the read is in, the button is free.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the first six. At 1440 in
+dark the line read *Searched back to 9/21/2026.*, then 6/30 with 3 rows, 4/8
+with 4, and stopped at 1/14/2026 with no button; oldest first it read
+*Searched 11/25/2025 – 3/5/2026.* Sampled every 50 ms for six seconds, the
+empty state never stood with the line. The words are 6.93:1 in light and
+7.94:1 in dark, the button's 5.95:1 and 11.01:1. The pane was hidden for this
+journey and all that follow ([The runs on record](#the-runs-on-record)).
+
+A second run that day, on the tree at `fbb1dff9e`, passed step 7 at 1440 in
+dark, and under a held refresh at 375 in light and Japanese, the button 40px
+high. The edge's page let go read on to 6/30 with 3 rows, said once; the
+refresh, which moved no date, said nothing; the jump to 5/15 read *Searched
+2/4/2026 – 5/23/2026.*, said once, with focus on the first row's menu. The
+button's words were read in both orders: *Search older* (さらに前を検索,
+搜尋更早的交易) newest first, *Search more* oldest first and after the jump.
+
+Not read: 1440 in light; step 7 at 320 and 768; a finger's tap; what a
+screen reader says.
+
+**What stays in the specs, and why.** `transaction-window.service.spec.ts`
+holds the ten pages, the ceiling and the trimming;
+`transaction-search-reach.smoke.spec.ts` the reads against the emulator;
+`transaction-list.component.spec.ts` the line's wording and focus. The line
+under a real list at a phone's width is the journey's.
+
+### 261. A client that shut down says to reload
+
+**Emulators**, as Alex, at 1440 by 900 by keyboard, at 320 and 375 in light
+and dark and three languages; the shutdown is **diagnostic-grade**: the
+origin's Firestore database deleted under the open page, as
+[journey 143](#143-a-client-that-shut-down) deletes it
+([ADR 0328](ADR/0328-a-client-known-gone-refuses-every-read-and-write-a-save-it-refused-says-to-reload-and-the-shells-line-offers-the-reload-where-no-failed-state-does.md)).
+Each step begins on a fresh load.
+
+1. **The shell's line.** Delete the database under `/dashboard`. **Pass:** the
+   cards stay, and the line says the page lost its connection with *Reload
+   page*, in a `role="status"`.
+2. **One offer, not two.** Go on by the router to `/budgets`, `/settings`,
+   `/ai`, then `/dashboard`, `/reports`, `/household`, `/transactions`,
+   `/import/history` and the search history. **Pass:** a page whose failed
+   state offers *Reload page* does not draw the line too, and every other page
+   does.
+3. **A setting.** On `/settings` change *Date Format* by keyboard. **Pass:**
+   *This page lost its connection to your data. Reload to carry on.*, and the
+   select goes back.
+4. **A form.** With *Edit Transaction* open and a word changed, delete the
+   database, then Enter on *Save Changes*. **Pass:** the same sentence; the
+   form stays open with the text.
+5. **A delete kept waiting.** Delete a row and shut the client down before its
+   window ends. **Pass:** *Reload the page to finish deleting* and the row's
+   name; after a reload the row is gone from the server.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the five. The
+dashboard, Reports, the household, the list with its totals and the two
+histories offered it in their failed state, and drew no line; Budgets,
+Settings and the AI page drew the line alone. The line's words are 4.68:1 in light and 4.75:1 in dark;
+nothing is cut at 320 in the six looks. The form's notice stood 8px above the
+buttons at 375 in the three languages. *Bookshop* was the row deleted.
+
+Not read: a second tab taking the client; the line in the system's forced
+colours.
+
+**What stays in the specs, and why.** `client-gone.service.spec.ts` and
+`firestore.service.spec.ts` hold which calls are refused;
+`dashboard-shutdown.smoke.spec.ts` a real client terminated;
+`stale-line.component.spec.ts` which of the shell's lines stands. A database
+taken from under the whole app, and the pages walked after it, are the
+journey's.
+
+### 262. One control for the reads that stopped
+
+**Emulators**, as Alex in English at 1440 by 900 in light, the dashboard also
+at 1440 and 375 in dark; the refused, held and stopped reads are the tap of
+[journey 247](#247-the-stale-line-and-the-cards-that-wait-for-a-first-read)
+and **diagnostic-grade**, every press a real key
+([ADR 0329](ADR/0329-a-retry-and-the-shells-refresh-open-the-same-reads-the-failed-and-the-stale-alike-and-focus-follows-the-one-that-was-pressed.md),
+[page-states.md](page-states.md)).
+
+1. **A Retry on the dashboard.** Refuse its six reads, let them pass, then
+   Enter on the bills card's *Retry*. **Pass:** all six open again; focus
+   waits on the card's heading, whatever else lands, then goes to its first
+   row.
+2. **Refresh, with failed and stale reads together.** **Pass:** *Refresh*
+   opens both kinds, keeps focus with `aria-disabled` while they are out, and
+   when they land focus is on the page's `h1`.
+3. **The period's Retry while the comparison's is out.** Choose *Last Month*,
+   press the comparison's *Retry*, hold it, fail the period's read, and press
+   its *Retry*. **Pass:** focus is on the `h1` while the period is out and on
+   the *Last Month* toggle when it lands; the comparison landing later moves
+   nothing.
+4. **Reports and Forecast.** The same on `/reports`, by its *Retry* and by
+   *Refresh*, and on the *Forecast* tab. **Pass:** focus on *Show as table*
+   and on *30 days*, the page still at its top.
+5. **The transaction list.** Refuse the page and the counts with the
+   categories stale, and press the list's *Retry*. **Pass:** the list, the
+   totals and the categories open again; focus is on the `h1`, then the first
+   row's menu.
+6. **The comparison's Retry leaves with focus on it.** Choose *Last Month*
+   with the comparison refused and the period held, go to the comparison's
+   *Retry* by **Tab**, and fail the period. **Pass:** the comparison's line
+   goes and focus is on the period's *Retry*, never on `body`; Return there
+   opens the period again.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the first five. A
+second run that day, on the tree at `fbb1dff9e`, passed step 6 at 1440 in
+light and at 375 in dark: focus went by the `h1` to the period's *Retry* in
+the same turn, and after Return to the *Last Month* toggle.
+
+Not read: Reports and the list in dark or at a phone's width; a failed page at
+an edge of the list.
+
+**What stays in the specs, and why.** `stale-reads.service.spec.ts` holds
+which reads are reopened and `failed-reads.spec.ts` where each page puts
+focus; `failed-reads.smoke.spec.ts` drives them on the emulator. The whole
+page's reads under one real key are the journey's.
+
+### 263. The transaction row, an amount and a toggle at phone width
+
+**Emulators**, as Alex at 320 and 375 wide, text size 1 and 1.3, in English
+light and dark, Japanese dark and Traditional Chinese light; the review is
+handed to the wizard by script and the measuring is scripted, both
+**diagnostic-grade**
+([ADR 0331](ADR/0331-the-more-tags-chip-stands-beside-its-strip-a-search-box-is-a-24px-target-a-fitted-figure-counts-the-icon-beside-it-and-the-recurring-forms-pair-tightens-at-large-text.md)).
+The audit's seed holds the row with many tags and a location.
+
+1. **The chip beside its strip.** **Pass:** the *+N* chip starts after the
+   strip ends, a press at its middle reaches it, and the maps link is 24px
+   high and reached wherever it is in view.
+2. **The search boxes.** **Pass:** the page's search input and the one that
+   names a saved search are each 24px high or more.
+3. **A flagged amount in the import's preview.** Hand over rows of
+   ¥123,456,789, $1,234.56, NT$98,765,432 and $8.50, each flagged. **Pass:**
+   figure and flag stay inside the cell at 320, 375, 768 and 1440.
+4. **The recurring form's type.** Open it at text size 1, 1.15 and 1.3 in the
+   three languages. **Pass:** *Expense* and *Income* are whole, on one line.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the four. The chip
+stands 6px from the strip; the search input is 24px, 27.3px at 1.3. At 320 and
+1.3 the NT$ figure shrinks to 19.24px and the others keep their size.
+
+Not read: a finger's tap; the strip scrolled by a finger.
+
+**What stays in the specs, and why.** `transaction-row.component.spec.ts`,
+`fit-text.directive.spec.ts`, `transaction-preview-table.overflow.spec.ts` and
+`recurring-form-dialog.component.spec.ts` hold the arithmetic in Karma's
+faces. The app's own face at a phone's width is the journey's.
+
+### 264. A notice and a dialog share the foot of the screen
+
+**Emulators**, as Alex in light and English on `/transactions`, at 1440 by 900
+by keyboard and pointer and at 320, 375 and 768, steps 1 and 5 also in dark,
+at 320 in Japanese and Traditional Chinese, and with the app's *Reduce
+motion* off and on; the notices raised over an
+open form are **diagnostic-grade**, and so is focus put on *Undo* from the
+console
+([ADR 0332](ADR/0332-a-notice-already-up-comes-over-the-dialog-that-opens-and-the-dialog-makes-room-for-it-every-page-has-room-under-a-notice-with-an-action-and-undo-over-a-row-already-gone-says-it-came-too-late.md),
+[page-states.md](page-states.md)). Measure once the dialog's opening is over:
+Material draws it at 0.8 first.
+
+1. **A dialog over a standing notice.** Delete a row, and with its *Undo*
+   still up press Return on *Add Transaction*. **Pass:** the notice ends 8px
+   above the form's buttons, covering none of them.
+2. **Undo by pointer.** Click *Undo* over the dialog. **Pass:** the row is
+   back, the dialog stays, focus stays in its field.
+3. **The keyboard stays in the dialog.** Press **Tab** thirty times, then the
+   platform's undo in the field. **Pass:** focus never leaves the dialog and
+   no row comes back.
+4. **Undo by Return.** With focus on *Undo*, Return. **Pass:** the row is
+   back and focus returns to the field it left.
+5. **A notice raised over an open form.** Raise one over the recurring form,
+   then over the transaction form, each scrolled to its end. **Pass:** it ends
+   8px above the buttons, and the last field reads clear of it.
+6. **A page's own end.** Scroll the full list to its end under the notice.
+   **Pass:** the last row ends above it, at 320, 375, 768 and 1440.
+7. **The window changes height under it.** With a notice over the recurring
+   form, make the window 40px lower or more, then as it was, with the app's
+   *Reduce motion* off and then on. **Pass:** each time the notice ends 8px
+   above the buttons and the last field reads clear of it.
+
+The first run of 2026-12-31, on the tree at `3793d8f4e`, failed steps 1 and 5:
+the notice stood where the dialog's first frame put it, and the transaction
+form gave it no room. Both were fixed
+([ADR 0338](ADR/0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md)).
+
+The second run of that day, on the tree at `fbb1dff9e`, passed steps 1 to 6,
+but for one opening in step 5. Step 1 was right in all sixteen openings, four widths with motion on and
+reduced, twice each, and in dark, and at 320 in Japanese and Traditional
+Chinese: 8px above the row, over no button, the Japanese notice on two lines.
+In step 5 *Note* read 40px clear at 320, 39.8 at 375, 48.1 at 768 and 48 at
+1440, and the recurring form's last field 8px; one opening of that form with
+motion reduced left the notice over the row. In step 6 the last row ended
+16.2px clear at 320 and 375, 23.9 at 768 and 24 at 1440. Steps 2, 3 and 4
+passed at the four widths. That run also found the fault step 7 now reads:
+with motion reduced, a lifted notice fell back over the buttons as the window
+changed height. Both had one cause, fixed the same day
+([layout.md](layout.md)).
+
+The third run of that day, on the tree at `53685269c`, passed step 7. Over the
+recurring form and over the transaction form, with motion reduced and with it
+on, the notice ended 8px above the row at every height: at 1440 in dark 726 to
+774 over a row at 782 in a window 900 high, and 688 to 736 over 744 at 860; at
+375 in light 602.4 to 650.4 over 658.4 at 812, and 534 to 582 over 590 at 740.
+The content's padding held still from look to look, 64px in the recurring form
+and 88 at 1440 and 80 at 375 in the transaction form, and neither the notice
+nor the content kept an inline `transition`. The recurring form's last field
+read 7.8 to 8px clear, and *Note* 39.8 to 48. Eight openings of the recurring
+form in dark at 1440 with motion reduced, each by Return while a replaced
+notice was still leaving, were right eight times. Step 1 was read once more at
+320, 375, 768 and 1440 in light with motion on, 8px each time, and Return on
+*Undo* put the row back.
+
+Not read: Japanese and Traditional Chinese wider than 320; the system's own
+reduced motion, which carries the same rule; a screen reader's cursor over
+the notice; a phone's keyboard under it.
+
+**What stays in the specs, and why.** `notification.service.spec.ts` holds the
+stacking, the room and the focus, two of its cases over a dialog that opens
+with its motion, and `main-layout.component.spec.ts` the page's end. The app's
+own forms, opened over a notice a real delete raised, are the journey's.
+
+### 265. The receipt-limit dialog says whether any are left
+
+**Emulators**, as Alex in *Add Transaction*, in light and dark and three
+languages, at 320, 375, 768 and 1440 with some left and at 320 and 375 with
+none; the photos are handed to the form's own handler, since no provider is
+connected and *Scan* is not drawn, and the full count is set by script, both
+**diagnostic-grade** ([receipt-quota.md](receipt-quota.md),
+[ADR 0332](ADR/0332-a-notice-already-up-comes-over-the-dialog-that-opens-and-the-dialog-makes-room-for-it-every-page-has-room-under-a-notice-with-an-action-and-undo-over-a-row-already-gone-says-it-came-too-late.md)).
+The audit's seed leaves the account two photos under its limit.
+
+1. **Some left.** Offer three photos. **Pass:** the title is *Not enough room
+   for these receipt images* and the first sentence says there is room for 2
+   more.
+2. **None left.** With the count at the limit, offer one. **Pass:** *Receipt
+   image limit reached*, and the sentence says all are used.
+3. **The dialog.** **Pass:** its accessible name is its title; nothing is cut
+   and nothing scrolls sideways; **Escape** closes it alone, the form behind
+   it keeping its text and taking focus.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the three, with the
+seed's 198 of 200 for step 1. The title is 16.32:1 in light and 14.32:1 in
+dark.
+
+Not read: the dialog reached by a real scan, which needs a provider; a count
+the server itself holds at the limit.
+
+**What stays in the specs, and why.** `receipt-limit-dialog.component.spec.ts`
+holds the two titles and `transaction-form.component.spec.ts` when each is
+opened. The dialog over the form at a phone's width is the journey's.
+
+### 266. An Undo pressed too late
+
+**Emulators**, as Alex, at 1440 by 900 in light and English by keyboard, then
+at 320 in Japanese dark and 375 in Traditional Chinese light by script; the
+kept delete's finish is held and let go by a stand-in on
+`TransactionService.deleteTransaction`, **diagnostic-grade**
+([ADR 0332](ADR/0332-a-notice-already-up-comes-over-the-dialog-that-opens-and-the-dialog-makes-room-for-it-every-page-has-room-under-a-notice-with-an-action-and-undo-over-a-row-already-gone-says-it-came-too-late.md)).
+
+1. **The delete lands under its notice.** Delete a row, let its finish land
+   while *Undo* is still up, and press Return on *Undo*. **Pass:** *Couldn't
+   restore* and the row's name, *it was already deleted*; the row does not
+   come back, the count is one fewer, and no kept delete is left behind.
+2. **Where focus is.** **Pass:** on the next row's menu, not on `body`.
+3. **The other languages.** **Pass:** the sentence whole inside its notice,
+   with the row's name.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the three: *Couldn't
+restore Gym membership: it was already deleted*, the count at 16.
+
+Not read: a row another device had already deleted, which the spec holds.
+
+**What stays in the specs, and why.** `pending-delete.service.spec.ts` holds
+both ways a row can be gone and `delete-undo.smoke.spec.ts` the write on the
+emulator. The press under a real notice is the journey's.
+
+### 267. A refused switch goes back to what the account holds
+
+**Emulators**, as Alex on `/settings`, at 375 in light and English by
+keyboard, then at 320 in Japanese and English dark and Traditional Chinese
+light by script; the refusals are a stand-in on
+`AuthService.updateUserPreferences`, **diagnostic-grade**
+([ADR 0333](ADR/0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md)).
+
+1. **Refused.** **Space** on *Single-key shortcuts*, its save refused.
+   **Pass:** one notice names the setting; the switch goes back, the keys work
+   as it says, and focus stays on it.
+2. **Three flips, the older refused.** Flip off, on and off, each save held;
+   refuse the first and the second, then let the third land. **Pass:** the
+   switch stays on the last flip throughout, and the account holds it.
+3. **Refused again.** Flip once more, refused. **Pass:** back to the value the
+   account now holds, not the one it began with; **?** does what the switch
+   says.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the three. The
+notice is 11.56:1 in light and 10.15:1 in dark, whole in each look.
+
+Not read: a newer flip refused before an older one lands, which the record
+lists as a gap; the switch when another device writes it.
+
+**What stays in the specs, and why.**
+`accessibility-settings.component.spec.ts` holds every order of answers. The
+real switch, its real key and the keys it turns off are the journey's.
+
+### 268. Memberships that fail while a household loads
+
+**Emulators**, as Sam, who is in two households, on `/household` at 1440 and
+375 in light and English by keyboard, the failed state also at 320 and 375 in
+light and dark and three languages; the held and refused reads are stand-ins,
+**diagnostic-grade**
+([ADR 0333](ADR/0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md),
+[household.md](household.md)).
+
+1. **The switch waits.** Choose the other household and hold its membership
+   read. **Pass:** the wait is drawn and focus is on the switcher.
+2. **The memberships fail.** Refuse the memberships read with
+   `permission-denied`. **Pass:** the switcher goes, *Your households couldn't
+   be loaded.* stands, and focus is on *Retry*.
+3. **Retry.** Return. **Pass:** focus on the `h1` while the read is out, then
+   on the household's first heading.
+4. **A stop and not a refusal.** The same with `unavailable`, after the read
+   had answered. **Pass:** the household is kept: the wait stays, focus stays
+   on the switcher and the shell's line offers *Refresh*.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the four. Focus went
+to *Income and spending* in step 3. The alert is 5.30:1 in light and 5.74:1 in
+dark, and *Retry* 40px high.
+
+Not read: a refusal by the server's own rules while the page is open.
+
+**What stays in the specs, and why.** `household.component.spec.ts` holds each
+order and `household.service.spec.ts` the reads. The switcher that leaves with
+focus on it is the journey's.
+
+### 269. Members without a name keep one number
+
+**Emulators**, as Sam on `/household/trip-fund`, at 1440 and 320 in light and
+dark and three languages; one member's name emptied and a third nameless
+member, with a shared row and a contribution, written past the rules and taken
+back after, **diagnostic-grade**
+([ADR 0334](ADR/0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md)).
+
+1. **Three places.** **Pass:** the members list, *By member* on the overview
+   and *Contributions* on the plans give the same person the same number, and
+   each *Remove* control names it.
+2. **The order changes.** Write an earlier `joinedAt` for the second of them.
+   **Pass:** the numbers change in the three places together.
+3. **The looks.** **Pass:** whole at 320, with no sideways scroll.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the three: 70,000
+stood beside the same number in *By member* as 45,000 did in *Contributions*.
+
+Not read: the chip on a shared row, which carries no number and is a known
+gap; a member removed.
+
+**What stays in the specs, and why.** `household-members.component.spec.ts`,
+`household-overview.component.spec.ts` and `household-plans.component.spec.ts`
+hold the numbering. One person followed through three sections of a real page
+is the journey's.
+
+### 270. The setup choice's own colour
+
+**Emulators**, as Sam on `/household` in English with the switcher open, light
+and dark, at 375 by 812 and 1440 by 900, by keyboard; painted colours read
+from the page
+([ADR 0334](ADR/0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md)).
+
+1. **At a phone's width**, on a fresh load. **Pass:** the choice that sets up a
+   household is drawn in `--mat-sys-on-primary-container`, 4.5:1 or more both
+   at rest and active.
+2. **With the side navigation on the page.** **Pass:** the same colour.
+
+The first run of 2026-12-31, on the tree at `3793d8f4e`, passed step 1 and
+failed step 2: beside the side navigation the choice took the households'
+colour. That was fixed
+([ADR 0338](ADR/0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md)),
+and a second run that day, on the tree at `fbb1dff9e`, passed both. At 375
+and at 1440 alike the words are 8.06:1 at rest and 6.36:1 active in light,
+12.64:1 and 9.21:1 in dark.
+
+Not read: the two high-contrast palettes; Japanese and Traditional Chinese.
+
+**What stays in the specs, and why.** `household.component.spec.ts` holds the
+choice's colour and contrast, alone and beside a side navigation's list, in
+the four palettes. The choice in the real shell is the journey's.
+
+### 271. Six cards in forced colours, owed
+
+**Emulators**, as Alex, in the system's forced colours, light and dark
+([ADR 0336](ADR/0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md)).
+**Not driven.** The desktop pane has no emulation of forced colours, and
+nothing in the page stands in for it.
+
+1. **One edge.** With forced colours on, open the pages that hold the six
+   cards the record names. **Pass:** each draws one edge around it, not two
+   and not none.
+
+Not read: the step, which is owed, on a browser with the setting on.
+
+**What stays in the specs, and why.** `card-shape.forced-colors.spec.ts` holds
+the edges in the forced-colours lane, on a browser started with the setting.
+The cards on their real pages are the journey's.
+
+### 272. Owed readings, read on the emulators
+
+**Emulators**, as Alex; each step names the list and the line it answers. The
+swapped rules, the stopped and held reads and the scripted looks are
+**diagnostic-grade**.
+
+1. **Settings the server itself refuses** (#716, the older lists' readings,
+   journey 228; #710, journey 237; #708, journey 228). At 1440 in English, put
+   rules in the emulator that refuse every write, then change *Theme*,
+   *Language*, *Reduce motion*, *High contrast* and *Font size* by keyboard,
+   and *Single-key shortcuts*. **Pass:** one notice for each, naming the
+   setting, focus kept; the five looks stay as picked, page and control
+   agreeing, and the switch goes back. Put the rules back and save one setting:
+   the page and every control return to what the account holds.
+2. **The limit dialog's first sentence** (#716, fixes not read again). **Pass:**
+   as [journey 265](#265-the-receipt-limit-dialog-says-whether-any-are-left),
+   step 1.
+3. **The recent transactions' sentence, and the period at a phone's width**
+   (#716, the same line; #708, journey 229). At 375 by 812, refuse the
+   dashboard's reads, in English, Japanese and Traditional Chinese dark.
+   **Pass:** 無法載入最近交易 under the heading 最近交易; each sentence and its
+   *Retry* whole. Return on the period's *Retry*, refused once and then let
+   pass: focus on the `h1`, on *Retry* again, then on the period's toggle.
+4. **Focus placed elsewhere as the stale line leaves** (#675). Return on
+   *Refresh*, hold the read, press **Tab** three times, let it land. **Pass:**
+   the line leaves and focus stays where the keys put it.
+5. **The filters' *Custom* calendar in a short window** (#671). At 1024 by
+   440, *Custom*, then *Pick a day*, by keyboard. **Pass:** the calendar is
+   whole inside the window, the arrows move the day, and **Escape** returns
+   focus to *Custom*.
+6. **Delete all's typed confirm** (#685). On `/data`, *Delete All*, go on past
+   the first question, type `delete`, then `DELETE`, then *Cancel*. **Pass:**
+   *Confirm Delete* is held until the word is exact; *Cancel* returns focus to
+   *Delete All* and nothing is deleted.
+
+The run of 2026-12-31, on the tree at `3793d8f4e`, passed the six. The alerts
+of step 3 are 7.27:1 and 7.94:1 in dark. The calendar of step 5 stood at 70 to
+424 of 440, over its own button. **Escape** closed it only once a frame was
+drawn: with the pane painting none, it stayed up after the first press, which
+is the venue's ([In a hidden pane](#in-a-hidden-pane)).
+
+Not reached, and still owed: the PIN under the server's refusal and journeys
+207 with photos, 238, 109, 111, 112, 122, 127 and 182 to 186 (#716, #710); the
+AI card (#708) and the summary's note (#675), which need a provider; the
+hand-offs to `/import/file` (#678); the wrapper's edge on a desktop (#680);
+the glyph rules and Transactions' totals line (#671); the tooltips' title line
+(#710); the not-loaded note (#683). #621's list was not walked for readings,
+and nothing here was read in view.
+
+**What stays in the specs, and why.** What each journey named above says of its
+own; `confirm-dialog.component.spec.ts` holds the typed word.
+
+### 273. A figure that did not change
+
+**Emulators**, as Alex, whose seeded rows of last month equal those of the
+month before, in light and dark and in English, Japanese and Traditional
+Chinese; the looks are scripted and so **diagnostic-grade**, the periods
+chosen by keyboard, the painted colours read from the page
+([ADR 0338](ADR/0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md)).
+
+1. **The dashboard's cards.** On `/dashboard` choose *Last Month*, at 320, 375
+   and 1440. **Pass:** income, expenses and balance each read *No change*,
+   変化なし or 沒有變化, on one line, with no arrow and in
+   `--text-secondary`, neither the good colour nor the bad one; under *This
+   Month* the arrows and colours are drawn as before.
+2. **Monthly Details.** On `/reports`, the monthly tab, choose *3 Months*, at
+   1440 and 768. **Pass:** last month's income and expense cells read the
+   same words in the same colour, and so does its *Trend* cell, with no icon.
+3. **The table on a phone.** The same at 320 and 375, at text size 1 and 1.3.
+   **Pass:** the words never wrap, the table scrolls inside its own region,
+   which takes focus, and the page has no sideways scroll. A phone's table
+   has no *Trend* column.
+
+The run of 2026-12-31, on the tree at `fbb1dff9e`, passed the three. The words
+are 9.30:1 in light and 13.86:1 in dark on the cards, 9.80:1 and 14.97:1 in
+the table. In a region 216px wide at 320 and 271 at 375, the table is 571px
+in English, 556 in Japanese and 607 in Traditional Chinese at text size 1,
+and 706, 687 and 754 at 1.3.
+
+Not read: *Spending vs last year* unchanged, which the seed does not have; at
+320 and 375, text size 1 in dark and 1.3 in light; a visible window.
+
+**What stays in the specs, and why.** `stat-card.component.spec.ts` and
+`monthly-comparison.component.spec.ts` hold what rounds to nothing. The words
+at a phone's width, in a real month that repeats, are the journey's.
+
 ## Device journeys
 
 Eight journeys driven on the iPhone simulator, an iPhone 17 on iOS 26.2, for
@@ -30357,6 +30932,81 @@ The vendor read gave `[]` on each armed page. Torn down after
 the last reading: the origin cleared from a static page, the server, the
 emulators and the static server stopped, the sessions file deleted and the
 ports free.
+
+**2026-12-31, journeys 260 to 272, in the desktop browser pane.** The tree at
+`3793d8f4e`, the auth, firestore and storage emulators and the app on port
+4300 started from this checkout, the bundle naming only `demo-home-account`,
+both seeds run, the audit's with `--detected-recurring`, `--maps-link` and
+`--split`, the accounts signed in by the session records. The pane was
+reported hidden throughout, the frame probe at 0 or 1 frame in 400 ms and at
+24 or 25 around a screenshot, which did paint. So the readings are of the DOM
+and of computed boxes and colours, with the frames a screenshot drew. Where a
+journey says a key or the pointer, it was a real press through the pane; the
+other looks were scripted.
+
+| Journey | Result |
+|---|---|
+| [260](#260-a-search-that-says-how-far-it-read) | Six steps passed |
+| [261](#261-a-client-that-shut-down-says-to-reload) | Five steps passed |
+| [262](#262-one-control-for-the-reads-that-stopped) | Five steps passed |
+| [263](#263-the-transaction-row-an-amount-and-a-toggle-at-phone-width) | Four steps passed |
+| [264](#264-a-notice-and-a-dialog-share-the-foot-of-the-screen) | Steps 2, 3, 4 and 6 passed. **Step 1 failed**: a dialog opened under a standing notice leaves it over the buttons. **Step 5 failed** for the transaction form, whose last field the notice covers |
+| [265](#265-the-receipt-limit-dialog-says-whether-any-are-left) | Three steps passed |
+| [266](#266-an-undo-pressed-too-late) | Three steps passed |
+| [267](#267-a-refused-switch-goes-back-to-what-the-account-holds) | Three steps passed |
+| [268](#268-memberships-that-fail-while-a-household-loads) | Four steps passed |
+| [269](#269-members-without-a-name-keep-one-number) | Three steps passed |
+| [270](#270-the-setup-choices-own-colour) | Step 1 passed. **Step 2 failed**: beside the side navigation the choice takes the households' colour |
+| [271](#271-six-cards-in-forced-colours-owed) | Owed: the pane has no forced colours |
+| [272](#272-owed-readings-read-on-the-emulators) | Six steps passed; what was not reached is listed there |
+
+One thing older than the branch was seen and left: with *Last Month* chosen,
+a dashboard figure that did not change draws an upward arrow and *0.0%*, in
+the good colour, and for expenses in the bad one (low). It was fixed after the
+run, and [journey 273](#273-a-figure-that-did-not-change) reads it. No
+application code changed during the run, and no defect was fixed in it. Torn
+down after the last reading: the emulator's rules restored, the origin
+cleared from a static page, the server and the emulators stopped, the sessions file and the logs
+deleted, and the ports free.
+
+**2026-12-31, a second run: journeys 264 and 270 again, a new step of 260 and
+of 262, and 273.** The tree at `fbb1dff9e`, with the fixes of the first run's
+findings, in the same venue: the same emulators, seeds, flags and session
+records, the app served from this checkout and its bundle naming only
+`demo-home-account`. The pane painted 0 or 1 frame in 400 ms and drew frames
+for each screenshot, so the readings are again of the DOM and of computed
+boxes and colours. Presses named in a step were real, but for focus put on
+*Undo* and on a held button from the console.
+
+| Journey | Result |
+|---|---|
+| [260](#260-a-search-that-says-how-far-it-read) | Step 7, new, passed; the button's words read in both orders |
+| [262](#262-one-control-for-the-reads-that-stopped) | Step 6, new, passed |
+| [264](#264-a-notice-and-a-dialog-share-the-foot-of-the-screen) | Steps 1 to 6 passed, 1 and 5 among them, but for one opening of step 5 with motion reduced. **Step 7, new, failed**: with motion reduced, a lifted notice drops back over the buttons as the window changes height |
+| [270](#270-the-setup-choices-own-colour) | Two steps passed |
+| [273](#273-a-figure-that-did-not-change) | Three steps passed |
+
+No application code changed during the run. Torn down after the last reading:
+the origin cleared from a static page, the tab closed, the server and the
+emulators stopped, the sessions file and the logs deleted, and the ports free.
+
+**2026-12-31, a third run: journey 264's steps 1, 5 and 7 again.** The tree at
+`53685269c`, with the fix of the second run's finding, in the same venue: the
+same emulators, seeds, flags and Alex's session record, the app served from
+this checkout and its bundle naming only `demo-home-account`. The pane, probed
+at the start, painted 1 frame in 400 ms and drew frames for each screenshot, one taken before every
+reading, so the readings are again of the DOM and of computed boxes. The
+notices of steps 5 and 7 were raised by script; step 1's came from a real
+delete. Presses were real, on controls focused from the console.
+
+| Journey | Result |
+|---|---|
+| [264](#264-a-notice-and-a-dialog-share-the-foot-of-the-screen) | Step 7 passed over both forms, at 1440 in dark and 375 in light, motion reduced and on. Step 5's recurring form was right in eight openings of eight with motion reduced, and step 1 at the four widths with motion on |
+
+No application code changed during the run, and nothing new was found. Torn
+down after the last reading: the origin cleared from a static page, the tab
+closed, the server and the emulators stopped, the sessions file and the logs
+deleted, and the ports free.
 
 ## Evidence
 

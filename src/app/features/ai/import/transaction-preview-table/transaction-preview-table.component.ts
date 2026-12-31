@@ -67,6 +67,7 @@ import {
 import { nextImportRowId } from '../../../../core/utils/import-row-id.utils';
 import { isImeComposition } from '../../../../core/utils/keyboard.utils';
 import { normalizeTag, normalizeTags } from '../../../../core/utils/tag.utils';
+import { uniqueElementId } from '../../../../core/utils/element-id.utils';
 import { CategorySuggestionComponent } from '../category-suggestion/category-suggestion.component';
 import { FocusContext, focusWhenRendered } from '../../../../shared/utils/focus-when-rendered';
 import { LocaleDatePipe } from '../../../../shared/pipes/locale-date.pipe';
@@ -154,9 +155,6 @@ const COUNTRY_PICKED_ON_CARD = { countryPickedOnCard: true } as const;
 function cancelCommittingEnter(event: Event): void {
   if (event.type === 'keydown') event.preventDefault();
 }
-
-/** One datalist per card instance: two on a page must not answer to one id. */
-let vocabularyListSeq = 0;
 
 /**
  * The import's review card: every row the import will write, each corrected
@@ -302,8 +300,8 @@ export class TransactionPreviewTableComponent implements AfterViewInit {
 
   readonly currencies = this.currencyService.getSupportedCurrencies();
 
-  /** What every row's tag input points its `list` at. */
-  readonly vocabularyListId = `tag-vocabulary-${++vocabularyListSeq}`;
+  /** What every row's tag input points its `list` at: this card's own datalist, whatever others are on the page. */
+  readonly vocabularyListId = uniqueElementId('tag-vocabulary');
 
   /**
    * Whether the rows have painted: from then on a chip the card moves on

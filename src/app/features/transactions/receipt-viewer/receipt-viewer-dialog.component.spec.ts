@@ -270,6 +270,19 @@ describe('ReceiptViewerDialogComponent', () => {
     expect(query('.translate-button')).not.toBeNull();
   });
 
+  it('describes the unavailable button of each viewer on the page by the hint in that viewer', () => {
+    available.set(false);
+    const [one, other] = [twoImages(), threeImages()].map(transaction => {
+      open({ transaction });
+      const id = query('.translate-button')?.getAttribute('aria-describedby');
+      expect(id).withContext('the id the button is described by').toBeTruthy();
+      expect(query('.no-provider-hint')?.id).withContext("its own viewer's hint").toBe(id!);
+      return id;
+    });
+
+    expect(one).not.toBe(other);
+  });
+
   it('keeps the unavailable button in the tab order, described by the fix, and asks for nothing on a press', () => {
     available.set(false);
     open({ transaction: twoImages() });

@@ -128,7 +128,7 @@ it at the end of the list
 ([ADR 0196](ADR/0196-sibling-controls-say-what-they-act-on-a-name-holds-its-shown-words-a-focused-button-shows-an-indicator-inside-it-focus-stays-in-the-list-after-a-delete-and-a-failed-dashboard-read-is-quiet.md)),
 and a notice offers **Undo** for the window the account chose (ten seconds
 unless Settings says 30 seconds, 2 minutes or until the page is left),
-longer while it is hovered or holds focus or a dialog covers it
+longer while it is hovered or holds focus or a dialog is open
 ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
 Only when that window ends is the part's document deleted.
 **Undo** shows the part again, badge and group field untouched, since

@@ -23,6 +23,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { Subscription, take } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { StaleReadsService } from '../../core/services/stale-reads.service';
 import { TransactionService, TransactionMutation } from '../../core/services/transaction.service';
 import { TransactionWindowService, WindowSortDirection } from '../../core/services/transaction-window.service';
 import { PeriodTotalsService } from '../../core/services/period-totals.service';
@@ -37,7 +38,7 @@ import { injectIsMobileViewport } from '../../core/layout/viewport';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
 import { countSentences } from '../../core/utils/import-review.utils';
 import { quotedTransactionName } from '../../core/utils/transaction-display.utils';
-import { applyClientTransactionFilters, matchesTransactionWhere, onlyDatesSet } from '../../core/utils/transaction-query.utils';
+import { applyClientTransactionFilters, hasClientOnlyFilter, matchesTransactionWhere, onlyDatesSet } from '../../core/utils/transaction-query.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TransactionListComponent } from './transaction-list/transaction-list.component';
@@ -119,6 +120,7 @@ interface HiddenRow {
 })
 export class TransactionsComponent implements OnInit, OnDestroy {
   private transactionService = inject(TransactionService);
+  private staleReads = inject(StaleReadsService);
   readonly windowSource = inject(TransactionWindowService);
   readonly periodTotals = inject(PeriodTotalsService);
   /**
@@ -189,14 +191,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * count is shown, and with none there is no count.
    */
   transactionCount = computed<string | null>(() => {
-    const filters = this.currentFilters();
-    const hasClientOnlyFilter =
-      typeof filters.minAmount === 'number' ||
-      typeof filters.maxAmount === 'number' ||
-      !!filters.searchQuery ||
-      !!filters.tags?.length;
-
-    if (!hasClientOnlyFilter) {
+    if (!hasClientOnlyFilter(this.currentFilters())) {
       const total = this.windowSource.totalCount();
       if (total !== null) return `${Math.max(0, total - this.hiddenCounted())}`;
     }
@@ -398,6 +393,15 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       if (gone.length > 0) untracked(() => this.unhide(...gone));
     });
 
+    this.staleReads.registerFailed({
+      stands: () => this.windowSource.loadError() === 'initial',
+      reopen: () => void this.windowSource.retry(),
+    });
+
+    this.client.offersWayOut(
+      () => this.totalsState() === 'unavailable' || this.windowSource.loadError() !== null
+    );
+
     effect(() => {
       if (this.client.gone()) untracked(() => this.focusInPlaceOfRetryTotals());
     });
@@ -592,9 +596,33 @@ export class TransactionsComponent implements OnInit, OnDestroy {
     await this.followTotals(() => this.periodTotals.calculate());
   }
 
+  /**
+   * The totals' *Retry*: a recount, followed as `followTotals` says, and with
+   * it every other read of the app that stopped, the list's failed first page
+   * among them. A failed page at an edge of the list is left to its own
+   * *Retry*, which keeps the rows in place as it fetches: opened from here,
+   * its rows would trim the other end and move the list under the reader.
+   */
   async onRetryTotals(): Promise<void> {
-    await this.followTotals(() => this.periodTotals.retry());
+    this.staleReads.reopenStopped(this.failedTotals);
+    await this.recount;
   }
+
+  /** The recount the totals' *Retry* last asked for, as it is followed. */
+  private recount: Promise<void> = Promise.resolve();
+
+  /**
+   * The totals as the shell's *Refresh* and their own *Retry* reach them
+   * while they stand unavailable. Only *Retry* has its recount followed: a
+   * *Refresh* is pressed for the page, and says and moves nothing for them.
+   */
+  private readonly failedTotals = this.staleReads.registerFailed({
+    stands: () => this.totalsState() === 'unavailable',
+    reopen: retried => {
+      if (retried) this.recount = this.followTotals(() => this.periodTotals.retry());
+      else void this.periodTotals.retry();
+    },
+  });
 
   /**
    * Runs a sweep the totals' own button asked for, and announces the line it
@@ -1005,6 +1033,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * no delete, so no mutation follows, and the window is refreshed for the
    * same count read. No notice is opened and the list is told nothing, the
    * Undo notice having left on its own.
+   *
+   * A delete a client that has shut down refused ('kept') leaves the row
+   * hidden: the device makes the delete at the start after the reload, which
+   * PendingDeleteService says, and no read on this page can answer until then.
    */
   async onDeleteTransaction(
     transaction: Transaction,
@@ -1020,6 +1052,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       if (outcome === 'too-late') list.deleteTooLate(transaction.id);
       return;
     }
+
+    if (outcome === 'kept') return;
 
     this.unhide(transaction.id);
     if (outcome === 'signed-out' || this.destroyRef.destroyed) return;

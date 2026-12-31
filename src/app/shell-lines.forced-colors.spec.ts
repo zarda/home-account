@@ -74,7 +74,7 @@ describe("the shell's lines in forced colours", () => {
         { provide: PwaService, useValue: { isOnline: signal(true) } },
         {
           provide: StaleReadsService,
-          useValue: { stale, refreshing: signal(false), refreshFailed: signal(false), refresh: jasmine.createSpy('refresh') },
+          useValue: { stale, refreshing: signal(false), refreshFailed: signal(false), reopenStopped: jasmine.createSpy('reopenStopped') },
         },
         { provide: TranslationService, useValue: catalogTranslationStub('en') },
         { provide: PAGE_RELOAD, useValue: jasmine.createSpy('reload') },

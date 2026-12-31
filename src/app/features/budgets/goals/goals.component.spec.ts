@@ -20,14 +20,15 @@ import {
   createLocaleFormatStub,
   createTranslationStub,
   expectPainted,
+  expectToken,
   headingOutline,
   inPalette,
   PALETTES,
   provideNoMotion,
   standOnThePage,
   textLines,
-  tokenValue,
 } from '../../../core/services/testing';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 describe('GoalsComponent', () => {
   let fixture: ComponentFixture<GoalsComponent>;
@@ -110,6 +111,26 @@ describe('GoalsComponent', () => {
     expect(freshFixture.componentInstance.isLoading()).withContext('the spinner').toBeFalse();
     expect(freshFixture.componentInstance.goals()).withContext('the list').toEqual([]);
   });
+
+  const SAVES: readonly [string, () => jasmine.Spy, unknown, () => void][] = [
+    ['adding a goal', () => mockGoalService.createGoal, { kind: 'saving', name: 'Fund' }, () => component.openAddDialog()],
+    ['editing one', () => mockGoalService.updateGoal, { name: 'Bigger fund' }, () => component.openEditDialog(storedGoal)],
+    ['a contribution', () => mockGoalService.contribute, 50, () => component.openContributeDialog(storedGoal)],
+    ['deleting one', () => mockGoalService.deleteGoal, true, () => component.deleteGoal(storedGoal)],
+    ['ticking an item', () => mockGoalService.toggleItem, null, () => component.onToggleItem(storedGoal, { index: 0, done: true })],
+  ];
+  for (const [what, write, answer, save] of SAVES) {
+    it(`says to reload when a shut-down client refuses ${what}`, fakeAsync(() => {
+      write().and.rejectWith(new ClientShutDownError());
+      mockDialog.open.and.returnValue({ afterClosed: () => of(answer) } as never);
+
+      save();
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+    }));
+  }
 
   it('creates a goal from the add dialog result', fakeAsync(() => {
     const dto = { kind: 'saving', name: 'Fund' } as CreateGoalDTO;
@@ -273,9 +294,7 @@ describe('GoalsComponent empty state CTA', () => {
     try {
       for (const scale of ['1', '1.3']) {
         root.style.setProperty('--app-font-scale', scale);
-        expect(hint ? getComputedStyle(hint).fontSize : null)
-          .withContext(`the hint at scale ${scale}`)
-          .toBe(tokenValue('--text-sm', 'font-size'));
+        expectToken(hint, '--text-sm', `the hint at scale ${scale}`, 'font-size');
       }
     } finally {
       if (before) root.style.setProperty('--app-font-scale', before);

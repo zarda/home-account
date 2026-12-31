@@ -279,3 +279,6 @@ targets counted.
   one.
 - **`capture-overflow.mjs` carries the same measure as P1 and was not
   changed.**
+  *Closed by
+  [0331](0331-the-more-tags-chip-stands-beside-its-strip-a-search-box-is-a-24px-target-a-fitted-figure-counts-the-icon-beside-it-and-the-recurring-forms-pair-tightens-at-large-text.md):
+  it evaluates the file of P1 and keeps no copy of the measure.*

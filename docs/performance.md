@@ -210,9 +210,9 @@ What the first proves is bounded on purpose:
   selector sets, spelled as the installed `@angular/material` spells them.
   `--self-test` asserts every string in it against the selectors the
   installed package actually declares, plus the three re-export edges it
-  leans on (List → Divider, Input → FormField, Select → Option); its 91
+  leans on (List → Divider, Input → FormField, Select → Option); its 104
   cases cover the other three rules' fixtures too, so it prints
-  `check-material-imports self-test: 91 passed`. A Material upgrade that
+  `check-material-imports self-test: 104 passed`. A Material upgrade that
   renames a selector fails the self-test, where the fix is the table — not
   the app, where the fix would look like deleting a live import.
 - Matching is lenient in every direction but one: an attribute selector
@@ -220,11 +220,11 @@ What the first proves is bounded on purpose:
   commented-out markup counts as a use. Every leniency can only miss a dead
   entry, never invent one, so a clean run is a floor rather than a proof.
 - What it skips is **counted and named in the output**: any module not in
-  the table. A live run prints `Checked 342 Mat*Module entries across 103
+  the table. A live run prints `Checked 352 Mat*Module entries across 107
   components (0 with no template).`, `Skipped 0 entries outside the
   table.`, `No unparsed files.` and the findings; for the other rules it
   prints `Checked 10 components that declare a calendar.`, `Checked 0
-  calendars created in code.` and `Checked 85 card parts (3 with a class)
+  calendars created in code.` and `Checked 89 card parts (3 with a class)
   against Material's card sheet.` It had a second skip, for
   provider-only modules, which held one, `MatNativeDateModule`; no component
   imports it now, and the skip went with it. A file whose
@@ -260,7 +260,7 @@ In any template under `src/app`, a `<mat-select>` whose body holds a
 fails, and a bound expression is trusted. The body runs to the select's own
 `</mat-select>`, matched exactly, so a `<mat-select-trigger>` ahead of the
 options does not end it, and HTML comments are masked first. A live run
-prints `Checked 42 mat-select elements across 96 templates (8 offer a null or
+prints `Checked 43 mat-select elements across 97 templates (8 offer a null or
 undefined option).` It cannot see an option whose null comes from data (the
 reminder select's, which the dialog's real-template spec covers), an option
 bound to an expression that is undefined without naming it, such as
@@ -404,11 +404,11 @@ since the slider's (2,442,000 less 2,441,568), and 250 since the header's
 it, `26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet
 31,693, in 64 initial files) on 2026-11-20.
 
-The bundle has since passed the warning, and stands over it. Five later
+The bundle has since passed the warning, and stands over it. Six later
 readings, each the `Initial total` line over a production build. For the
 first two the script still looked for the stats file under its old name, so
 the file the builder wrote was copied to that name before the script read it;
-the last three are `npm run build:analyze` as it stands:
+the last four are `npm run build:analyze` as it stands:
 
 | Read | On | Initial total | JavaScript | Stylesheet | Over the 2,442,000 |
 |---|---|---|---|---|---|
@@ -417,15 +417,19 @@ the last three are `npm run build:analyze` as it stands:
 | 2026-12-26 | `cb954145` | 2,550,392 bytes | 2,514,999 | 35,393 | 108,392 |
 | 2026-12-30 | `0acee073`, `26.12.211` | 2,571,554 bytes | 2,535,502 | 36,052 | 129,554 |
 | 2026-12-30 | `c413600e`, `26.12.211` | 2,575,593 bytes | 2,539,541 | 36,052 | 133,593 |
+| 2026-12-31 | `96b8788a`, `26.12.213` | 2,587,702 bytes | 2,551,346 | 36,356 | 145,702 |
 
-The first three are in 57 initial files, the last two in 56. The move of the
+The first three are in 57 initial files, the next two in 56 and the last in
+55. The move of the
 grades added its 100 bytes, all JavaScript; the 2,358 after it are
 JavaScript too and were not read input by input. Between the third and the
 fourth the bundle took 21,162 more, 20,503 of JavaScript and 659 of
 stylesheet, not split from the rest of the growth below. The 4,039 between the
-fourth and the last are all JavaScript and were not read input by input
-either. At the last reading the build says `Budget 2.44 MB was not met by
-133.59 kB with a total of 2.58 MB` and completes, 124,407 bytes under the
+fourth and the fifth are all JavaScript and were not read input by input
+either. The 12,109 between the fifth and the last, 11,805 of JavaScript and
+304 of stylesheet, are the work of ADRs 0328 to 0338 and were not read input
+by input. At the last reading the build says `Budget 2.44 MB was not met by
+145.70 kB with a total of 2.59 MB` and completes, 112,298 bytes under the
 error.
 
 The growth up to `0acee073` was read input by input on 2026-12-30, against
@@ -1515,10 +1519,10 @@ The real run needs a production build, so it is local only
   the work of #542 to #546 and #555, and of #557, #554 and #558, did until
   the warning moved ([the budget](#the-budget)); only the 2.7 MB error fails
   one.
-- The initial bundle stands 108,392 bytes over the warning, and of the growth
-  that put it there only 100 bytes are attributed ([the budget](#the-budget)). While it does, the
-  build's warning is on every production build, so it cannot tell a new
-  overrun from the old one: only the exact total can.
+- The initial bundle stands 145,702 bytes over the warning, and the last
+  12,109 of them were not read input by input ([the budget](#the-budget)).
+  While it does, the build's warning is on every production build, so it
+  cannot tell a new overrun from the old one: only the exact total can.
 - `stylesheet:check` holds the global stylesheet, Tailwind's layer and
   `styles.scss`'s own rules, not everything the build ships: Material's
   own stylesheets and each component's are not read. The incidental

@@ -31,6 +31,7 @@ import {
 } from '../../../core/services/testing';
 import { saveFailed } from '../../../core/services/testing/save-failed';
 import { UndoWindowService } from '../../../core/services/undo-window.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 
 
 describe('AccessibilitySettingsComponent', () => {
@@ -171,6 +172,25 @@ describe('AccessibilitySettingsComponent', () => {
 
       expect(notifications.error).toHaveBeenCalledWith(saveFailed('Font size'));
     });
+  });
+
+  describe('on a client that shut down', () => {
+    const SAVES: readonly [string, () => Promise<void>][] = [
+      ['the text size', () => component.onFontScaleChange(1.15)],
+      ['high contrast', () => component.onHighContrastChange(true)],
+      ['reduced motion', () => component.onReducedMotionChange(true)],
+      ['the single-key shortcuts', () => component.onCharacterShortcutsChange({ checked: false, source: {} } as never)],
+      ['the time to undo', () => component.onUndoWindowChange({ value: 30, source: {} } as never)],
+    ];
+    for (const [what, save] of SAVES) {
+      it(`says to reload when the client refuses ${what}`, async () => {
+        mockAuthService.updateUserPreferences.and.rejectWith(new ClientShutDownError());
+
+        await save();
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      });
+    }
   });
 
   describe('high contrast', () => {
@@ -546,6 +566,80 @@ describe('AccessibilitySettingsComponent', () => {
       expect(TestBed.inject(KeyboardShortcutService).characterShortcuts())
         .withContext('and the keys read what the account holds')
         .toBeFalse();
+    });
+
+    describe('flipped again while a save is out', () => {
+      let saves: { land: (held: boolean) => Promise<void>; refuse: () => Promise<void> }[];
+      const shown = (): string | null => shortcutsSwitch()!.getAttribute('aria-checked');
+      const keysAct = (): boolean => TestBed.inject(KeyboardShortcutService).characterShortcuts();
+
+      async function drawn(): Promise<void> {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      beforeEach(() => {
+        saves = [];
+        mockAuthService.updateUserPreferences.and.callFake(
+          () =>
+            new Promise<void>((resolve, reject) => {
+              saves.push({
+                land: async held => {
+                  currentUser.set(userWith({ characterShortcuts: held }));
+                  resolve();
+                  await drawn();
+                },
+                refuse: async () => {
+                  reject(new Error('refused'));
+                  await drawn();
+                },
+              });
+            })
+        );
+      });
+
+      function flips(count: number): void {
+        for (let flipped = 0; flipped < count; flipped++) {
+          shortcutsSwitch()!.click();
+          fixture.detectChanges();
+        }
+        expect(saves.length).withContext('saves out').toBe(count);
+      }
+
+      it('goes back to what the account holds, not to the flip before, when both saves are refused', async () => {
+        flips(2);
+        await saves[0].refuse();
+        await saves[1].refuse();
+
+        expect(shown()).withContext('the switch, on for the account').toBe('true');
+        expect(keysAct()).withContext('the keys').toBeTrue();
+      });
+
+      it('stays on the newest flip when an older save is refused under it, and keeps it once its own save lands', async () => {
+        flips(3);
+        await saves[0].refuse();
+
+        expect(shown()).withContext('the switch, turned off last').toBe('false');
+        expect(keysAct()).withContext('the keys').toBeFalse();
+        expect(notifications.error).withContext('the older refusal, still said').toHaveBeenCalledTimes(1);
+
+        await saves[1].refuse();
+        await saves[2].land(false);
+        expect(shown()).withContext('the switch, saved').toBe('false');
+        expect(keysAct()).withContext('the keys, saved').toBeFalse();
+      });
+
+      it('goes back to the flip that landed when the one after it is refused', async () => {
+        flips(1);
+        await saves[0].land(false);
+        shortcutsSwitch()!.click();
+        fixture.detectChanges();
+        expect(shown()).withContext('the switch, turned on again').toBe('true');
+        await saves[1].refuse();
+
+        expect(shown()).withContext('the switch, off on the account').toBe('false');
+        expect(keysAct()).withContext('the keys').toBeFalse();
+      });
     });
 
     it('turns n and ? off on this device as it is switched, while the account is still saving it', () => {

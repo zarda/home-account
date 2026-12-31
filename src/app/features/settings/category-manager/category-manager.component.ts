@@ -24,6 +24,7 @@ import { MatMenuModule } from '@angular/material/menu';
 
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { CategoryService } from '../../../core/services/category.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { Category } from '../../../models';
 import { CategoryFormDialogComponent } from './category-form-dialog/category-form-dialog.component';
@@ -33,6 +34,7 @@ import { CategoryChipComponent } from '../../../shared/components/category-chip/
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { LoadFailedComponent } from '../../../shared/components/load-failed/load-failed.component';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import {
   FocusContext,
@@ -66,6 +68,8 @@ import { dialogSize } from '../../../core/config/dialog.config';
 })
 export class CategoryManagerComponent implements OnInit {
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
+  private staleReads = inject(StaleReadsService);
   private announcer = inject(AnnouncerService);
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
@@ -153,12 +157,23 @@ export class CategoryManagerComponent implements OnInit {
     this.loadCategories();
   }
 
-  /** Runs the categories read again, on a new listener, as a first load runs. */
+  /**
+   * The categories read as the shell's *Refresh* and *Retry* reach it while it stands
+   * failed: run again, on a new listener, as a first load runs.
+   */
+  private readonly failedCategories = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => {
+      this.loadFailed.set(false);
+      this.categoriesSub?.unsubscribe();
+      this.loadCategories(retried);
+    },
+  });
+
+  /** Opens the categories read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnPanelHeader();
-    this.loadFailed.set(false);
-    this.categoriesSub?.unsubscribe();
-    this.loadCategories(true);
+    this.staleReads.reopenStopped(this.failedCategories);
   }
 
   /**
@@ -230,8 +245,8 @@ export class CategoryManagerComponent implements OnInit {
     return this.categoryService.reorderCategories(ids).then(() => {
       const message = this.translationService.t('settings.categoriesReordered');
       this.notifications.success(message);
-    }).catch(() => {
-      this.notifications.error(this.translationService.t('settings.categoriesReorderFailed'));
+    }).catch((error: unknown) => {
+      this.notifications.error(this.failedSave.words(error, this.translationService.t('settings.categoriesReorderFailed')));
     });
   }
 
@@ -287,8 +302,8 @@ export class CategoryManagerComponent implements OnInit {
         }).then(() => {
           const message = this.translationService.t('settings.categoryCreated');
           this.notifications.success(message);
-        }).catch(() => {
-          this.notifications.error(this.translationService.t('settings.categoryCreateFailed'));
+        }).catch((error: unknown) => {
+          this.notifications.error(this.failedSave.words(error, this.translationService.t('settings.categoryCreateFailed')));
         });
       }
     });
@@ -315,8 +330,8 @@ export class CategoryManagerComponent implements OnInit {
         }).then(() => {
           const message = this.translationService.t('settings.categoryUpdated');
           this.notifications.success(message);
-        }).catch(() => {
-          this.notifications.error(this.translationService.t('settings.categoryUpdateFailed'));
+        }).catch((error: unknown) => {
+          this.notifications.error(this.failedSave.words(error, this.translationService.t('settings.categoryUpdateFailed')));
         });
       }
     });
@@ -339,8 +354,8 @@ export class CategoryManagerComponent implements OnInit {
         this.categoryService.deleteCategory(category.id).then(() => {
           const message = this.translationService.t('settings.categoryDeleted');
           this.notifications.success(message);
-        }).catch(() => {
-          this.notifications.error(this.translationService.t('settings.categoryDeleteFailed'));
+        }).catch((error: unknown) => {
+          this.notifications.error(this.failedSave.words(error, this.translationService.t('settings.categoryDeleteFailed')));
         });
       }
     });

@@ -12,6 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 
 import { CurrencyService } from '../../../../core/services/currency.service';
 import { HouseholdGoalInput } from '../../../../core/services/household-plans.service';
+import { FailedSaveWordsService } from '../../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { HOUSEHOLD_PLAN_NAME_LENGTH, HouseholdGoal } from '../../../../models';
@@ -70,6 +71,7 @@ export class HouseholdGoalDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<HouseholdGoalDialogComponent, boolean>>(MatDialogRef);
   readonly data = inject<HouseholdGoalDialogData>(MAT_DIALOG_DATA);
   private readonly notification = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private readonly translation = inject(TranslationService);
 
   readonly editing = !!this.data.goal;
@@ -108,7 +110,7 @@ export class HouseholdGoalDialogComponent {
         currency: value.currency,
         targetDate: value.targetDate
       }),
-      error => this.notification.error(writeFailureMessage(error, key => this.translation.t(key)))
+      error => this.notification.error(this.failedSave.words(error, writeFailureMessage(error, key => this.translation.t(key))))
     );
   }
 

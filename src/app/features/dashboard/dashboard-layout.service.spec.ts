@@ -18,6 +18,7 @@ import {
   User,
   UserPreferences,
 } from '../../models';
+import { ClientShutDownError } from '../../core/utils/firebase-error.utils';
 
 describe('DashboardLayoutService', () => {
   let service: DashboardLayoutService;
@@ -407,6 +408,15 @@ describe('DashboardLayoutService', () => {
 
       expect(auth.clearUserPreferences).not.toHaveBeenCalled();
       expect(stored()).toEqual({ order: ['chart', 'recent'], hidden: ['budgets'] });
+    });
+
+    it('says to reload when a shut-down client refuses the layout (#675)', async () => {
+      auth.updatePreferenceFields.and.rejectWith(new ClientShutDownError());
+      start({});
+
+      await expectAsync(service.moveVisible('recent', 1, shown())).toBeRejectedWithError(ClientShutDownError);
+
+      expect(notifications.error).toHaveBeenCalledOnceWith('insights.clientGoneTitle');
     });
 
     it("falls back to the account's layout when a save fails", async () => {

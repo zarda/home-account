@@ -162,13 +162,63 @@ it has jumped to the row, and clears the search then
 The window of rows the list pages through is capped at 100 rows shown,
 not 100 rows fetched, so a search that lists a few rows drops none it has
 read: on an account past the cap a search with no dates once lost its
-newest matches as the list paged down for the oldest. Once it lists a
-row, the list reads at most ten pages past the first for one search, 300
-rows from the newest; while a page is still owed the header's count ends
-in `+`, and older matches are reached by setting dates. A search that
-lists no row is not held to that: it reads on to the end of the account,
-where the empty state says nothing matched
+newest matches as the list paged down for the oldest
 ([ADR 0320](ADR/0320-the-windows-cap-counts-the-rows-the-list-shows-the-date-header-never-reads-none-and-a-rows-maps-link-is-a-24px-target.md)).
+
+**A search reads ten pages by itself, then says how far it got.** A
+keyword, an amount range and a tag are matched on the device, so the list
+reads pages to find what they match. It reads the first 50 rows and at most
+ten pages of 25 after them, 300 rows, whether or not a row has matched. A
+refresh, a row that arrives and a page that lands do not start the ten
+again; a changed search does, and so does a jump to a row outside the
+window. If it has not seen the account's end by then, the list's foot reads
+*Searched back to* and the date of the oldest row read, in the reader's date
+format, with a button. An account whose last row is the last of the ten
+pages shows the line too, until one press finds nothing more:
+
+| What the search has read | The line | The button |
+|---|---|---|
+| Back from the newest row | *Searched back to {date}.* | *Search older* |
+| From the oldest row on, or round a jump, so that unread rows may be newer | *Searched {first} – {last}.* | *Search more* |
+| All that one search may hold | the line above, then *One search reads no further. Set dates to narrow it.* | none |
+
+Each press reads up to ten pages more; it reads fewer when the matches fill
+the list, and scrolling reads the rest. Round a jump a press reads the rows
+above the window first, up to the first row of the account, and then the
+rows below, so newer matches come back before older ones; the ten the jump
+starts read down first. The button is held while they are read and keeps
+focus. It is held as well while any other read of the list is out, a page a
+failed edge's *Retry* opened, a refresh after a save or a jump to a row
+outside the window, since the list does one read at a time and a press then
+would read nothing. The count of rows listed and the line are announced
+together when the search stops, and after each press. A refresh that leaves the line reading
+as it did announces nothing.
+
+**An end once seen is looked for again.** A refresh of a search that had
+read every row cannot tell whether more rows stand past the last one: one
+just added, an import from another device, or rows an offline read had not
+held. The next page there is read free of the count. A short one is the end
+again; a full one makes the rows past it unread, held to the ten pages and
+the 1,050 like any others.
+
+**One search holds 1,050 rows at the most**, which three presses reach. It
+stops there and drops nothing, since a dropped row could be one it had
+found; the reader sets dates to look further. A filter that matches enough
+rows for the window to trim does not fill it: at 125 rows shown the window
+is cut back to 100. The trimmed rows are read back as the list is scrolled
+to them, and count against neither the ten pages nor the 1,050, so a window
+that is reading them back can hold more for a while. A filter that shows 101
+to 124 rows is not trimmed, and fills it. The one page that looks again for
+an end can also take a window up to 25 rows past it.
+
+**Nothing matched is said only of a whole read.** The empty state waits for
+the last row of the account, or of the dates set, and the line goes as that
+row is read, so the two never stand together. While rows are unread the
+header's count ends in `+`. A list with no search, amount or tag is held to
+none of this: it pages for as long as it is scrolled.
+
+`TransactionWindowService` holds the count and the ceiling (`mayRead`,
+`readOn`, `searchReach`, `readWhole`); the list draws the line.
 
 ## The search history
 

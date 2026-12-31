@@ -839,6 +839,36 @@ describe('HeaderComponent, keyboard focus inside the phone header a downward scr
       expectTooltipBelow(button, 'common.toggleSidebar');
     });
 
+    it('lets the tooltips go when the slide back is cancelled by the header leaving layout half-way, so one opens for the next focus once the header is drawn again', async () => {
+      needsMotion();
+      const heard: string[] = [];
+      for (const type of ['transitionend', 'transitioncancel'] as const) {
+        host().addEventListener(type, event => {
+          if (event.target === host()) heard.push(`${type} ${event.propertyName}`);
+        });
+      }
+      const button = control('.menu-button');
+
+      focus(button);
+      await holdSlideHalfWay();
+      host().style.display = 'none';
+      expect(slides().length).withContext('slides running, the header out of layout').toBe(0);
+      await afterTwoFrames();
+      await afterTwoFrames();
+      expect(heard).withContext('what the host heard of its own slide').toEqual(['transitioncancel transform']);
+
+      host().style.removeProperty('display');
+      await afterTwoFrames();
+      expect(host().getBoundingClientRect().top).withContext("the header's top, drawn again").toBe(0);
+      expect(heldShut()).withContext('the three tooltips disabled, the header at rest').toEqual([false, false, false]);
+
+      focus(pageControl);
+      focus(button);
+      await afterTwoFrames();
+      await afterTwoFrames();
+      expectTooltipBelow(button, 'common.toggleSidebar');
+    });
+
     it('stays shut when a return interrupts the slide that takes the header away: the cancel of that slide is heard with the slide back already running, and rests nothing', async () => {
       needsMotion();
       const button = control('.menu-button');

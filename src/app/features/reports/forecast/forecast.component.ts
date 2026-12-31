@@ -22,6 +22,7 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { ChartThemeService, hexToRgba } from '../../../core/services/chart-theme.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { ForecastSeries, buildForecastSeries } from '../../../core/utils/forecast-series.utils';
 import { dateOf, parseDayKey } from '../../../core/utils/transaction-date.utils';
@@ -72,6 +73,7 @@ export type ForecastHorizon = 30 | 60 | 90;
 })
 export class ForecastComponent implements OnInit, OnDestroy {
   private recurringService = inject(RecurringService);
+  private staleReads = inject(StaleReadsService);
   private currencyService = inject(CurrencyService);
   private chartTheme = inject(ChartThemeService);
   private translationService = inject(TranslationService);
@@ -171,7 +173,8 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * whether the stop was a failure (lastStopFailed); one that came before
    * this window's first answer is owned up to, on a horizon change as on the
    * first load. `retried` marks the read a Retry opened, whose landing hands
-   * focus on. `loading` draws the loading state until the read answers or
+   * focus on; a read that replaces that one before it answered takes the
+   * landing over (landingOwed). `loading` draws the loading state until the read answers or
    * stops, a refusal included, so that no stop leaves the spinner behind.
    * A stop before the answer that is no failure, a refusal or an abort,
    * draws no failed state, so it puts the horizon chosen back on the one
@@ -199,6 +202,8 @@ export class ForecastComponent implements OnInit, OnDestroy {
    */
   private subscribeOccurrences({ retried = false, loading = false, changed = false, reopened = false } = {}): void {
     let answered = false;
+    const lands = retried || this.landingOwed;
+    this.landingOwed = lands;
     const horizon = this.horizon();
     this.occurrenceSub?.unsubscribe();
     this.loadFailed.set(false);
@@ -215,7 +220,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
           this.occurrences.set(occurrences);
           this.drawnHorizon.set(horizon);
           this.isLoading.set(false);
-          if (first && retried) this.focusAfterRetry(true);
+          if (first && lands) this.focusAfterRetry(true);
         },
         complete: () => {
           const failed = !answered && !!this.recurringService.lastStopFailed;
@@ -223,17 +228,33 @@ export class ForecastComponent implements OnInit, OnDestroy {
           this.loadFailed.set(failed);
           const refused = !answered && !failed;
           if (refused) this.horizon.set(this.drawnHorizon());
-          if (!answered && (retried || (changed && failed))) this.focusAfterRetry(retried);
+          if (!answered && (lands || (changed && failed))) this.focusAfterRetry(lands);
           if (refused && this.drawn && !reopened) this.subscribeOccurrences({ changed: true, reopened: true });
         },
       }));
   }
 
-  /** Runs the rules read again for the horizon chosen, on a new listener. */
+  /**
+   * The rules read as the shell's *Refresh* and *Retry* reach it while it
+   * stands failed: run again for the horizon chosen, on a new listener.
+   */
+  private readonly failedRules = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => this.subscribeOccurrences({ retried, loading: true }),
+  });
+
+  /** Opens the rules read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnPageHeading();
-    this.subscribeOccurrences({ retried: true, loading: true });
+    this.staleReads.reopenStopped(this.failedRules);
   }
+
+  /**
+   * Whether a Retry's landing is still owed: set as its read opens, kept
+   * across a read that replaces that one, and cleared as the landing is
+   * queued.
+   */
+  private landingOwed = false;
 
   /**
    * The hold the last Retry made (holdFocusWhenRendered), for the landing
@@ -267,7 +288,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * read failed again. A horizon change whose read failed lands on the Retry
    * the same way, its toggle gone, but from the document alone: no Retry
    * stood focus on the heading for it (`retried`), and a reader standing
-   * there stays. Focus the reader has put anywhere else stays there, and so
+   * there stays, unless it replaced a retried read that had not answered. Focus the reader has put anywhere else stays there, and so
    * does focus the reader put on the heading themselves or came back to it
    * with. The hold is let go as the landing is queued, so no later landing
    * moves focus from the heading. A retried read's landing out of view is
@@ -275,6 +296,7 @@ export class ForecastComponent implements OnInit, OnDestroy {
    * still in view.
    */
   private focusAfterRetry(retried: boolean): void {
+    this.landingOwed = false;
     const held = this.hold;
     this.hold = null;
     if (!retried) held?.release();

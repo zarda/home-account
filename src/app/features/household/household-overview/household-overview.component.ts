@@ -20,7 +20,9 @@ import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { HouseholdService } from '../../../core/services/household.service';
 import { HouseholdPlansService } from '../../../core/services/household-plans.service';
+import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PwaService } from '../../../core/services/pwa.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -206,6 +208,7 @@ export class HouseholdOverviewComponent {
   private readonly translation = inject(TranslationService);
   private readonly plans = inject(HouseholdPlansService);
   private readonly notification = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
   private readonly analytics = inject(AnalyticsService);
   private readonly isOnline = inject(PwaService).isOnline;
   private readonly focus: FocusContext = {
@@ -252,6 +255,8 @@ export class HouseholdOverviewComponent {
   private moreHasFocus = false;
 
   readonly rowCap = LEDGER_VIEW_CAP;
+  /** The numbers of the members who gave no name, as the members list gives them. */
+  readonly listNumbers = inject(HouseholdService).memberListNumbers;
   readonly combined = this.ledger.combined;
   readonly truncated = this.ledger.truncated;
   readonly incomplete = this.ledger.incomplete;
@@ -394,7 +399,7 @@ export class HouseholdOverviewComponent {
         ? this.translation.t('household.overview.linked', { name: goal.name })
         : this.translation.t('household.overview.unlinked'));
     } catch (error) {
-      this.notification.error(writeFailureMessage(error, key => this.translation.t(key)));
+      this.notification.error(this.failedSave.words(error, writeFailureMessage(error, key => this.translation.t(key))));
     }
   }
 

@@ -28,6 +28,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { addMonths, monthKey, parseMonthKey } from '../../../core/utils/transaction-date.utils';
 import { diagonalHatch } from '../../../core/utils/chart-pattern.utils';
 import { uniqueElementId } from '../../../core/utils/element-id.utils';
+import { roundsToNoChange } from '../../../core/utils/percent-change.utils';
 
 interface MonthlyComparison {
   month: string;
@@ -121,6 +122,9 @@ export class MonthlyComparisonComponent {
   get currencyCode(): string {
     return this._currency();
   }
+
+  /** Whether Monthly Details says a change in words, as one that rounds to none. */
+  protected readonly noChange = roundsToNoChange;
 
   chartType = 'bar' as const;
 

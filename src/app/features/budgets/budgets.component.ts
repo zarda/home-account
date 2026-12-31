@@ -26,7 +26,9 @@ import { Subscription } from 'rxjs';
 
 import { BudgetService } from '../../core/services/budget.service';
 import { CategoryService } from '../../core/services/category.service';
+import { StaleReadsService } from '../../core/services/stale-reads.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { FailedSaveWordsService } from '../../core/services/failed-save-words.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { Budget, Category } from '../../models';
 import { BudgetOverviewComponent } from './budget-overview/budget-overview.component';
@@ -85,6 +87,8 @@ export class BudgetsComponent implements OnInit, OnDestroy {
   private categoryService = inject(CategoryService);
   private translationService = inject(TranslationService);
   private notifications = inject(NotificationService);
+  private failedSave = inject(FailedSaveWordsService);
+  private staleReads = inject(StaleReadsService);
   private dialog = inject(MatDialog);
   private accessibility = inject(AccessibilityService);
   private route = inject(ActivatedRoute);
@@ -270,12 +274,23 @@ export class BudgetsComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Runs the budgets read again, on a new listener, as a first load runs. */
+  /**
+   * The budgets read as the shell's *Refresh* and *Retry* reach it while it stands
+   * failed: run again, on a new listener, as a first load runs.
+   */
+  private readonly failedBudgets = this.staleReads.registerFailed({
+    stands: () => this.loadFailed(),
+    reopen: retried => {
+      this.loadFailed.set(false);
+      this.budgetsSub?.unsubscribe();
+      this.loadBudgets(retried);
+    },
+  });
+
+  /** Opens the budgets read again, and with it every other read of the app that stopped. */
   retry(): void {
     this.holdFocusOnHeading();
-    this.loadFailed.set(false);
-    this.budgetsSub?.unsubscribe();
-    this.loadBudgets(true);
+    this.staleReads.reopenStopped(this.failedBudgets);
   }
 
   /**
@@ -355,7 +370,10 @@ export class BudgetsComponent implements OnInit, OnDestroy {
           this.notifications.success(this.translationService.t('budget.deleted', { name: budget.name }));
         } catch (error) {
           console.error('[Budgets] Delete failed:', error);
-          this.notifications.error(this.translationService.t('budget.deleteFailed', { name: budget.name }));
+          this.notifications.error(this.failedSave.words(
+            error,
+            this.translationService.t('budget.deleteFailed', { name: budget.name })
+          ));
         }
       }
     });

@@ -50,6 +50,7 @@ import { BudgetService } from './budget.service';
 import { FirestoreService } from './firestore.service';
 import { PendingDeleteService } from './pending-delete.service';
 import {
+  KeptDelete,
   LOCK_MANAGER,
   forgetKeptDelete,
   markKeptDeleteLanded,
@@ -122,7 +123,11 @@ export class PendingDeleteResume {
    * runs keeps the page's record, for the page to settle. The page is told
    * of the delete as it starts (PendingDeleteService.finishingKept), so an
    * Undo pressed over a row this delete took says it came too late, not
-   * that the row was restored. The record goes
+   * that the row was restored. It is told the same of a row found already
+   * gone, whose delete was made before this one began (#716): made, or, when
+   * the clearing up fails, made with its budget owed. A record that came
+   * marked tells the page nothing, since its row is not read and one may
+   * stand again under its id. The record goes
    * only while its account is still the one signed in, so steps a sign-out
    * cut short run again at its next start.
    *
@@ -152,11 +157,22 @@ export class PendingDeleteResume {
         throw error;
       }
     } else {
-      if (!kept.landed) await this.storage.deleteReceiptSlots(uid, id, [...kept.slots]);
-      if (!kept.landed && !this.pendingDeletes.holds(id)) markKeptDeleteLanded(uid, id);
-      this.quota.invalidateCount();
-      if (kept.type === 'expense') await this.budgets.recalculateBudgetsForCategory(kept.categoryId);
+      const clearing = this.clearUp(uid, kept);
+      if (!kept.landed) {
+        this.pendingDeletes.finishingKept(id, clearing.catch(cause => {
+          throw new DeleteLandedError(id, { cause });
+        }));
+      }
+      await clearing;
     }
     if (this.auth.userId() === uid && !this.pendingDeletes.holds(id)) forgetKeptDelete(uid, id);
+  }
+
+  /** What a delete whose row is gone still owes: its slots swept and its record marked, unless it came marked, and its count and budgets. */
+  private async clearUp(uid: string, kept: KeptDelete): Promise<void> {
+    if (!kept.landed) await this.storage.deleteReceiptSlots(uid, kept.id, [...kept.slots]);
+    if (!kept.landed && !this.pendingDeletes.holds(kept.id)) markKeptDeleteLanded(uid, kept.id);
+    this.quota.invalidateCount();
+    if (kept.type === 'expense') await this.budgets.recalculateBudgetsForCategory(kept.categoryId);
   }
 }

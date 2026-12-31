@@ -34,6 +34,7 @@ import {
   tokenValue,
   underRule,
   withScheme,
+  withAppCascade,
   withTheme,
   provideNoMotion,
   expectPainted,
@@ -284,23 +285,25 @@ describe('BudgetProgressComponent', () => {
     });
 
     it('paints Manage in the accent at rest, and a different AA colour hovered, in both themes', () => {
-      const link = fixture.nativeElement.querySelector('.view-all-link') as HTMLElement;
-      for (const theme of ['light', 'dark'] as const) {
-        withTheme(theme, () => {
-          try {
-            expectPainted(link, '--color-accent', `${theme} Manage at rest on the card`);
-            const rest = getComputedStyle(link).color;
+      withAppCascade(() => {
+        const link = fixture.nativeElement.querySelector('.view-all-link') as HTMLElement;
+        for (const theme of ['light', 'dark'] as const) {
+          withTheme(theme, () => {
+            try {
+              expectPainted(link, '--color-accent', `${theme} Manage at rest on the card`);
+              const rest = getComputedStyle(link).color;
 
-            link.style.color = hoverValue(link, '.view-all-link', 'color');
-            expect(ratio(paintedColor(link), paintedBackground(link)))
-              .withContext(`${theme} Manage hovered on the card, toward the text colour`)
-              .toBeGreaterThanOrEqual(4.5);
-            expect(getComputedStyle(link).color).withContext(`${theme} hover differs from rest`).not.toBe(rest);
-          } finally {
-            link.style.removeProperty('color');
-          }
-        });
-      }
+              link.style.color = hoverValue(link, '.view-all-link', 'color');
+              expect(ratio(paintedColor(link), paintedBackground(link)))
+                .withContext(`${theme} Manage hovered on the card, toward the text colour`)
+                .toBeGreaterThanOrEqual(4.5);
+              expect(getComputedStyle(link).color).withContext(`${theme} hover differs from rest`).not.toBe(rest);
+            } finally {
+              link.style.removeProperty('color');
+            }
+          });
+        }
+      });
     });
 
     it('paints the name and the amounts in the theme text tokens, at AA or better, in both themes', () => {
@@ -559,15 +562,17 @@ describe('BudgetProgressComponent', () => {
     });
 
     it("sets its title in the look of every other card's title", () => {
-      const title = fixture.nativeElement.querySelector('h2') as HTMLElement;
-      const style = getComputedStyle(title);
-      const size = tokenValue('--text-lg', 'font-size');
-      expect(style.fontSize).withContext('size').toBe(size);
-      expect(style.fontWeight).withContext('weight').toBe('600');
-      expect(style.lineHeight).withContext('line height').toBe(`${parseFloat(size) * 1.5}px`);
-      expect(style.letterSpacing).withContext('tracking').toBe('normal');
-      expect(style.color).withContext('colour').toBe(tokenValue('--text-primary'));
-      expect(style.margin).withContext('margin').toBe('0px');
+      withAppCascade(() => {
+        const title = fixture.nativeElement.querySelector('h2') as HTMLElement;
+        const style = getComputedStyle(title);
+        const size = tokenValue('--text-lg', 'font-size');
+        expect(style.fontSize).withContext('size').toBe(size);
+        expect(style.fontWeight).withContext('weight').toBe('600');
+        expect(style.lineHeight).withContext('line height').toBe(`${parseFloat(size) * 1.5}px`);
+        expect(style.letterSpacing).withContext('tracking').toBe('normal');
+        expect(style.color).withContext('colour').toBe(tokenValue('--text-primary'));
+        expect(style.margin).withContext('margin').toBe('0px');
+      });
     });
 
     it('pads its header and content and rounds its corners as the other dashboard cards do', async () => {
@@ -611,80 +616,84 @@ describe('BudgetProgressComponent', () => {
     });
 
     it("gives Manage the look of the other cards' View All", () => {
-      const manage = fixture.nativeElement.querySelector('.header-actions > a') as HTMLElement;
-      const glyph = manage.querySelector('mat-icon') as HTMLElement;
-      const style = getComputedStyle(manage);
-      expect(manage.classList.contains('view-all-link')).withContext("View All's class").toBeTrue();
-      expect({
-        display: style.display,
-        alignItems: style.alignItems,
-        gap: style.columnGap,
-        minHeight: style.minHeight,
-        padding: style.padding,
-        fontSize: style.fontSize,
-        fontWeight: style.fontWeight,
-        letterSpacing: style.letterSpacing,
-        textDecoration: style.textDecorationLine,
-      })
-        .withContext("its row and type: View All's 40px target and --text-sm at 500, its glyph 2px after the words")
-        .toEqual({
-          display: 'flex',
-          alignItems: 'center',
-          gap: '2px',
-          minHeight: '40px',
-          padding: '0px',
-          fontSize: tokenValue('--text-sm', 'font-size'),
-          fontWeight: '500',
-          letterSpacing: 'normal',
-          textDecoration: 'none',
-        });
-      for (const theme of ['light', 'dark'] as const) {
-        withTheme(theme, () => {
-          settleAnimations(document);
-          expect(getComputedStyle(manage).color).withContext(`${theme} colour`).toBe(tokenValue('--color-accent'));
-        });
-      }
-      expect(glyph.textContent?.trim()).withContext('its glyph').toBe('chevron_right');
-      expect(getComputedStyle(manage.parentElement!).columnGap)
-        .withContext("the space before the card's menu, so the menu's touch span starts after Manage, as after View All")
-        .toBe('4px');
-      expect(accessibleName(manage)).withContext('its name, the words it shows').toBe('budget.manage');
-
-      TestBed.inject(FocusMonitor).focusVia(manage, 'keyboard');
-      fixture.detectChanges();
-      try {
-        expect(manage.matches(':focus-visible')).withContext('Manage, focused as a key press does').toBeTrue();
-        for (const palette of PALETTES) {
-          inPalette(palette.classes, () => {
+      withAppCascade(() => {
+        const manage = fixture.nativeElement.querySelector('.header-actions > a') as HTMLElement;
+        const glyph = manage.querySelector('mat-icon') as HTMLElement;
+        const style = getComputedStyle(manage);
+        expect(manage.classList.contains('view-all-link')).withContext("View All's class").toBeTrue();
+        expect({
+          display: style.display,
+          alignItems: style.alignItems,
+          gap: style.columnGap,
+          minHeight: style.minHeight,
+          padding: style.padding,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          letterSpacing: style.letterSpacing,
+          textDecoration: style.textDecorationLine,
+        })
+          .withContext("its row and type: View All's 40px target and --text-sm at 500, its glyph 2px after the words")
+          .toEqual({
+            display: 'flex',
+            alignItems: 'center',
+            gap: '2px',
+            minHeight: '40px',
+            padding: '0px',
+            fontSize: tokenValue('--text-sm', 'font-size'),
+            fontWeight: '500',
+            letterSpacing: 'normal',
+            textDecoration: 'none',
+          });
+        for (const theme of ['light', 'dark'] as const) {
+          withTheme(theme, () => {
             settleAnimations(document);
-            const focused = getComputedStyle(manage);
-            expect({
-              style: focused.outlineStyle,
-              width: focused.outlineWidth,
-              offset: focused.outlineOffset,
-              colour: focused.outlineColor,
-            })
-              .withContext(`${palette.name}: the app's own focus outline, in --color-primary 2px outside the link, 3px wide under high contrast`)
-              .toEqual({
-                style: 'solid',
-                width: palette.classes.includes('high-contrast') ? '3px' : '2px',
-                offset: '2px',
-                colour: tokenValue('--color-primary'),
-              });
-            expect(ratio(channels(focused.outlineColor).rgb, paintedBackground(manage)))
-              .withContext(`${palette.name}: the outline on the card it is drawn over`)
-              .toBeGreaterThanOrEqual(3);
+            expect(getComputedStyle(manage).color).withContext(`${theme} colour`).toBe(tokenValue('--color-accent'));
           });
         }
-      } finally {
-        manage.blur();
-      }
+        expect(glyph.textContent?.trim()).withContext('its glyph').toBe('chevron_right');
+        expect(getComputedStyle(manage.parentElement!).columnGap)
+          .withContext("the space before the card's menu, so the menu's touch span starts after Manage, as after View All")
+          .toBe('4px');
+        expect(accessibleName(manage)).withContext('its name, the words it shows').toBe('budget.manage');
+
+        TestBed.inject(FocusMonitor).focusVia(manage, 'keyboard');
+        fixture.detectChanges();
+        try {
+          expect(manage.matches(':focus-visible')).withContext('Manage, focused as a key press does').toBeTrue();
+          for (const palette of PALETTES) {
+            inPalette(palette.classes, () => {
+              settleAnimations(document);
+              const focused = getComputedStyle(manage);
+              expect({
+                style: focused.outlineStyle,
+                width: focused.outlineWidth,
+                offset: focused.outlineOffset,
+                colour: focused.outlineColor,
+              })
+                .withContext(`${palette.name}: the app's own focus outline, in --color-primary 2px outside the link, 3px wide under high contrast`)
+                .toEqual({
+                  style: 'solid',
+                  width: palette.classes.includes('high-contrast') ? '3px' : '2px',
+                  offset: '2px',
+                  colour: tokenValue('--color-primary'),
+                });
+              expect(ratio(channels(focused.outlineColor).rgb, paintedBackground(manage)))
+                .withContext(`${palette.name}: the outline on the card it is drawn over`)
+                .toBeGreaterThanOrEqual(3);
+            });
+          }
+        } finally {
+          manage.blur();
+        }
+      });
     });
 
     it("sizes Manage's chevron at --text-lg, its box and line box the same", () => {
-      const chevron = fixture.nativeElement.querySelector('.view-all-link mat-icon') as HTMLElement;
-      expect(chevron?.textContent?.trim()).toBe('chevron_right');
-      expect(iconBox(chevron)).toEqual(iconSquare('--text-lg'));
+      withAppCascade(() => {
+        const chevron = fixture.nativeElement.querySelector('.view-all-link mat-icon') as HTMLElement;
+        expect(chevron?.textContent?.trim()).toBe('chevron_right');
+        expect(iconBox(chevron)).toEqual(iconSquare('--text-lg'));
+      });
     });
 
     it('should display budget name', () => {

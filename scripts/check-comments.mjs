@@ -29,11 +29,12 @@
  * written. populationOf() keeps `src/**` (scripts, templates, stylesheets), `functions/src/**`,
  * `scripts/**`, the `.mjs` and `.js` tool scripts under `docs/` and nothing else there, the scripts
  * at the root (the configs), `public/share-target-sw.js`, the introduction's template, stylesheet
- * and script under `landing/`, the shell scripts and the Swift sources but Capacitor's generated
- * package. Data and configuration formats, generated files and the
- * security rules stay out, each for the reason the reference doc gives. The default mode also
+ * and script under `landing/`, the shell scripts, the security rules (`firestore.rules` and
+ * `storage.rules`, whose reasons are in docs/rules-reasons.md) and the Swift sources but Capacitor's
+ * generated package. Data and configuration formats and generated files stay out, each for the
+ * reason the reference doc gives. The default mode also
  * reads the whole listing for a file of a kind a reader takes (a script, a template, a stylesheet,
- * a Swift or shell file) that populationOf() does not reach and no LEFT_OUT entry leaves out with
+ * a Swift, shell or rules file) that populationOf() does not reach and no LEFT_OUT entry leaves out with
  * its reason, and fails naming the top-level folder it stands in: a new folder of scripts is read
  * or refused, never passed over.
  *
@@ -48,7 +49,8 @@
  * blocks, raw strings, interpolation and nested block comments; a `#` reader for shell that knows
  * quotes, `$'…'` and its escapes, `${…}`, where a `#` is text, backquotes, where a comment ends at
  * the closing one, heredocs and the quoting of their delimiters, a `$'…'` one decoded as bash
- * decodes it, here-strings, and the shifts of arithmetic.
+ * decodes it, here-strings, and the shifts of arithmetic; a lexer that knows the two quotes of the
+ * rules language and their escapes for the security rules, where a `/**` block is a comment as well.
  *
  * Modes:
  *   - With none, every refused comment as `path:line kind`, and exit 1 when there is one.
@@ -85,7 +87,7 @@
  * removed and parses with no syntax error, its inline templates and styles masked for that and
  * compared on their own, as a template and as a stylesheet; a template parses to the same tree, its
  * spans and each expression's source text left out, the parsed expression compared instead; a
- * stylesheet compiles to the same compressed CSS; a Swift or shell file keeps the same code, line
+ * stylesheet compiles to the same compressed CSS; a Swift, shell or rules file keeps the same code, line
  * for line, outside its comments and blank lines, and a shell file that `bash -n` parsed still
  * parses. A strip is also read again, and refused when the gate still finds a comment in it but a
  * directive kept for its reason; a second strip deletes only what that reading finds, so it has
@@ -94,7 +96,7 @@
  * What it deliberately cannot see:
  *   - What a comment said. A reason that matters is moved out by reading it before a strip; the gate
  *     knows only where comments stand.
- *   - The files outside the scope: YAML, JSON, plists, `.strings`, the rules files, generated sources.
+ *   - The files outside the scope: YAML, JSON, plists, `.strings`, generated sources.
  *   - A `<!--` in a string that is not a component's template or styles: it is text.
  *   - A `//` in a `host:` binding whose value is not a plain string in the decorator itself: one
  *     built with a substitution, kept in a constant, or under a decorator imported by another name.
@@ -105,7 +107,7 @@
  *     listing check knows to ask about.
  *   - A JSDoc block TypeScript leaves unattached, after a decorator or inside a one-line object
  *     literal: it is reported as a comment, which is what TypeScript makes of it as well.
- *   - A Swift or shell literal its own lexer misreads. The line-for-line proof reads both versions
+ *   - A Swift, shell or rules literal its own lexer misreads. The line-for-line proof reads both versions
  *     with that same lexer, so text it took for a comment is blanked in one and gone from the
  *     other, and the two compare equal. The self-test's literal cases hold the lexers. The shell
  *     lexer still reads a `#` after a blank inside `$((…))` or `((…))` as a comment; `bash -n`,
@@ -160,16 +162,17 @@ const SHARE_TARGET_WORKER = 'public/share-target-sw.js';
 const DOCS_TOOL_EXTENSIONS = new Set(['.mjs', '.js']);
 
 /**
- * The reader a repository path is read with, 'ts', 'html', 'scss', 'swift' or 'shell', or null when
- * the rule does not reach it. In: `src/**` (scripts, templates, stylesheets), `functions/src/**`,
+ * The reader a repository path is read with, 'ts', 'html', 'scss', 'swift', 'shell' or 'rules', or
+ * null when the rule does not reach it. In: `src/**` (scripts, templates, stylesheets), `functions/src/**`,
  * `scripts/**`, the `.mjs` and `.js` tool scripts under `docs/` and nothing else there, the scripts
  * at the root, `public/share-target-sw.js`, the template, stylesheet and script under `landing/`,
- * every shell script and every Swift source but the generated package.
+ * every shell script, every security rules file and every Swift source but the generated package.
  */
 export function populationOf(path) {
   const extension = extname(path);
   if (extension === '.swift') return path.startsWith(GENERATED_SWIFT) ? null : 'swift';
   if (extension === '.sh') return 'shell';
+  if (extension === '.rules') return 'rules';
   const script = SCRIPT_EXTENSIONS.has(extension);
   if (path === SHARE_TARGET_WORKER) return 'ts';
   if (path.startsWith('src/')) {
@@ -191,7 +194,7 @@ export function populationOf(path) {
 }
 
 /** Every extension one of the readers takes, wherever populationOf() takes it. */
-const READ_EXTENSIONS = new Set([...SCRIPT_EXTENSIONS, '.html', '.scss', '.swift', '.sh']);
+const READ_EXTENSIONS = new Set([...SCRIPT_EXTENSIONS, '.html', '.scss', '.swift', '.sh', '.rules']);
 
 /**
  * The files of a kind the readers take that the rule leaves unread on purpose: each entry a path
@@ -1257,6 +1260,49 @@ function shellComments(text) {
 }
 
 /**
+ * A security rules file's comments and its literal spans. A string in either quote is text, its
+ * escapes followed, and ends at its line's end where nothing closes it, since the language has no
+ * string over two lines; `//` runs to the line's end and a block to its first `*` and `/`. A path
+ * is code: one holds no `//` and no `/*`.
+ */
+function lexRules(source) {
+  const comments = [];
+  const literals = [];
+  let at = 0;
+  while (at < source.length) {
+    const c = source[at];
+    if (c === "'" || c === '"') {
+      let end = at + 1;
+      while (end < source.length && source[end] !== c && source[end] !== '\n') end += source[end] === '\\' && source[end + 1] !== '\n' ? 2 : 1;
+      const stop = source[end] === c ? end + 1 : Math.min(end, source.length);
+      literals.push([at, stop]);
+      at = stop;
+    } else if (source.startsWith('//', at)) {
+      const newline = source.indexOf('\n', at);
+      const stop = newline === -1 ? source.length : newline;
+      comments.push({ start: at, end: source[stop - 1] === '\r' ? stop - 1 : stop, style: 'line' });
+      at = stop;
+    } else if (source.startsWith('/*', at)) {
+      const close = source.indexOf('*/', at + 2);
+      const stop = close === -1 ? source.length : close + 2;
+      comments.push({ start: at, end: stop, style: 'block' });
+      at = stop;
+    } else {
+      at += 1;
+    }
+  }
+  return { comments, literals };
+}
+
+/** A security rules file's comments, every one refused: the language has no JSDoc and no tool reads a directive there. */
+function rulesComments(text) {
+  const starts = lineStarts(text);
+  return lexRules(text).comments.map(range =>
+    record(text, starts, range, { lang: 'rules', allowed: false, kind: placedKind(text, range, range.style) }),
+  );
+}
+
+/**
  * Every comment of a file, each with `allowed` ('jsdoc', 'overview', 'directive', 'doc') or false,
  * and for a refused one its `kind`.
  */
@@ -1266,6 +1312,7 @@ export function readComments(population, path, text) {
   if (population === 'scss') return classifyStylesheet(text, lineStarts(text), lexScss(text).comments);
   if (population === 'swift') return swiftComments(text);
   if (population === 'shell') return shellComments(text);
+  if (population === 'rules') return rulesComments(text);
   return [];
 }
 
@@ -1518,7 +1565,7 @@ function proveScript(path, before, after, loadPaths) {
 }
 
 /**
- * A Swift or shell file's code, line for line: comments blanked, whitespace outside literals
+ * A Swift, shell or rules file's code, line for line: comments blanked, whitespace outside literals
  * collapsed, each line trimmed, blank lines dropped. A shell comment `cut` at a closing backquote
  * goes with the blanks before it instead, as a strip takes it, so that no blank is left standing
  * before the backquote in one version and not the other.
@@ -1543,7 +1590,7 @@ function codeLines(text, lex) {
   return out.split('\n').map(line => line.trim()).filter(line => line !== '');
 }
 
-/** Whether two Swift or shell files hold the same code outside their comments. */
+/** Whether two Swift, shell or rules files hold the same code outside their comments. */
 function proveLines(before, after, lex) {
   if (before === after) return { ok: true };
   const a = codeLines(before, lex);
@@ -1584,6 +1631,7 @@ export function prove(population, path, before, after, context = {}) {
   if (population === 'scss') return proveStylesheet(before, after, loadPaths);
   if (population === 'swift') return proveLines(before, after, lexSwift);
   if (population === 'shell') return proveShell(before, after);
+  if (population === 'rules') return proveLines(before, after, lexRules);
   return differs(`is not a file the rule reads`);
 }
 
@@ -2562,6 +2610,20 @@ const MIXED = {
   ),
   'ios/App/App/A.swift': src('import Foundation', '', '// a note', 'let a = "// not" // why', '', '/// The b.', 'let b = 1'),
   'scripts/a.sh': src('#!/bin/bash', '# a note', 'echo "a # not" $# ${#x} # why'),
+  'a.rules': src(
+    "rules_version = '2';",
+    '',
+    '// a note',
+    'service cloud.firestore {',
+    '  // first',
+    '',
+    '  match /a/{id=**} { // why',
+    "    allow read: if resource.data.url.matches('https?://.*'); /* a block */",
+    '',
+    '    // last',
+    '  }',
+    '}',
+  ),
 };
 
 function selfTest() {
@@ -2610,10 +2672,11 @@ function selfTest() {
     ['scripts/check-x.mjs', 'functions/src/a.ts', 'docs/ui-audit/tools/a.mjs', 'docs/ui-audit/tools/probes/p1.js', 'eslint.config.js', 'capacitor.config.ts', 'public/share-target-sw.js', 'scripts/a.sh', 'ios/App/App/AppDelegate.swift'].map(populationOf),
     ['ts', 'ts', 'ts', 'ts', 'ts', 'ts', 'ts', 'shell', 'swift'],
   );
+  check('reads the security rules, both files at the root and one in a folder', ['firestore.rules', 'storage.rules', 'functions/a.rules'].map(populationOf), ['rules', 'rules', 'rules']);
   check(
-    'leaves out data, configuration, generated files, the rules, and every file under docs/ but a .mjs or .js tool script',
-    ['src/assets/i18n/en.json', '.github/workflows/ci.yml', 'firestore.rules', 'storage.rules', 'ios/App/App/Info.plist', 'ios/App/HomeAccountWidget/en.lproj/Localizable.strings', 'ios/App/CapApp-SPM/Package.swift', 'ios/App/App.xcodeproj/project.pbxproj', 'package-lock.json', 'tsconfig.json', 'docs/e2e.md', 'docs/model-probe/receipts.html', 'docs/a.cjs', 'docs/a.ts', 'public/manifest.json'].map(populationOf),
-    [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    'leaves out data, configuration, generated files, and every file under docs/ but a .mjs or .js tool script',
+    ['src/assets/i18n/en.json', '.github/workflows/ci.yml', 'ios/App/App/Info.plist', 'ios/App/HomeAccountWidget/en.lproj/Localizable.strings', 'ios/App/CapApp-SPM/Package.swift', 'ios/App/App.xcodeproj/project.pbxproj', 'package-lock.json', 'tsconfig.json', 'docs/e2e.md', 'docs/model-probe/receipts.html', 'docs/a.cjs', 'docs/a.ts', 'public/manifest.json'].map(populationOf),
+    [null, null, null, null, null, null, null, null, null, null, null, null, null],
   );
 
   check("a `//` and a `<!--` inside strings are text", kindsOf('src/app/a.ts', src("const a = 'x // y';", 'const b = "<!-- not a comment -->";', "const c = 'a /* b */ c';")), []);
@@ -2802,6 +2865,21 @@ function selfTest() {
     'a shell `#` after a space inside quotes, in `$#` or `${#x}`, or inside a word is not a comment',
     kindsOf('scripts/a.sh', src('#!/bin/bash', 'echo "a # not" \'b #neither\' $# ${#x} a#b', 'cat <<EOF', '# heredoc text', 'EOF')),
     [],
+  );
+  const rulesLiterals = [
+    "allow read: if url.matches('https?://.*');",
+    'allow read: if url == "http://a.test/*" || a == \'it\\\'s // not\' || b == "\\"// nor";',
+    'match /a/$(b)/{c=**} { allow read: if get(/databases/(default)/documents/a/$(b)).data.x > 4 / 2; }',
+  ];
+  check(
+    'a `//` or a `/*` in a rules string is text, in either quote and past an escaped one, and a path or a division is code',
+    kindsOf('firestore.rules', src(...rulesLiterals, '// a note')),
+    ['4 line'],
+  );
+  check(
+    'a rules string left open ends with its line, so the comments under it are still found',
+    kindsOf('firestore.rules', src("allow read: if a == 'b;", '// a note')),
+    ['2 line'],
   );
   const shellQuoting = ["echo $'it\\'s # not a comment'", 'echo $((1 << shift))', '(( n = (n << 1) << shift ))'];
   check(
@@ -3002,6 +3080,11 @@ function selfTest() {
     kindsOf('ios/App/App/A.swift', src('import Foundation', '', '// MARK: Reading', '// a note', 'let a = 1 // why', '/// Not above a declaration.', '', 'func f() {}')),
     ['3 mark', '4 line', '5 trailing', '6 doc'],
   );
+  check(
+    'a rules `//` is a hit alone or trailing, and so is a `/* */`, inline and over lines, and a `/** */`, since the rules language has no JSDoc',
+    kindsOf('firestore.rules', src('// a note', 'service cloud.firestore { // why', '  allow read: if /* now */ true;', '  /* one', '     two */', '  /** A. */', '  function a() { return true; }', '}')),
+    ['1 line', '2 trailing', '3 inline', '4 block', '6 block'],
+  );
   check('a shell `#` is a hit, alone or trailing', kindsOf('scripts/a.sh', src('#!/bin/bash', '# a note', 'echo hi # why')), ['2 line', '3 trailing']);
 
   const strip = (path, text) => stripComments(populationOf(path), path, text).text;
@@ -3023,6 +3106,23 @@ function selfTest() {
   check('--write: a stylesheet keeps its url and loses its comments', strip('src/app/a.scss', MIXED['src/app/a.component.scss']), src('.a {', '  color: red;', '  background: url(//x.test/a.png);', '}'));
   check('--write: a Swift file keeps its doc line and string', strip('ios/App/App/A.swift', MIXED['ios/App/App/A.swift']), src('import Foundation', '', 'let a = "// not"', '', '/// The b.', 'let b = 1'));
   check('--write: a nested Swift block goes whole, and the literals above it keep every character', strip('ios/App/App/A.swift', swiftNested), src(...swiftLiterals, 'let d = 1'));
+  check(
+    '--write: a rules file keeps its strings and paths, and its proof takes the strip and no other change',
+    [
+      strip('a.rules', MIXED['a.rules']),
+      strip('firestore.rules', src(...rulesLiterals.map(line => `${line} // why`))),
+      prove('rules', 'a.rules', 'allow read: if a; // c\n', 'allow read: if a;\n', {}).ok,
+      prove('rules', 'a.rules', 'allow read: if a; // c\n', 'allow read: if b;\n', {}).ok,
+      prove('rules', 'a.rules', "a == 'b  c'; // c\n", "a == 'b c';\n", {}).ok,
+    ],
+    [
+      src("rules_version = '2';", '', 'service cloud.firestore {', '  match /a/{id=**} {', "    allow read: if resource.data.url.matches('https?://.*');", '  }', '}'),
+      src(...rulesLiterals),
+      true,
+      false,
+      false,
+    ],
+  );
   check('--write: a shell script keeps its shebang and quoted `#`', strip('scripts/a.sh', MIXED['scripts/a.sh']), src('#!/bin/bash', 'echo "a # not" $# ${#x}'));
   check("--write: a shell `$'…'` and an arithmetic shift keep every character", strip('scripts/a.sh', src('#!/bin/bash', ...shellQuoting, '# a note')), src('#!/bin/bash', ...shellQuoting));
   check(

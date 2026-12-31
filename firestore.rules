@@ -3,27 +3,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Helper function to check if user owns the document
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Fields the write actually changes. Updates are validated per changed
-    // field because the services issue partial updates ({ isActive: false },
-    // { order: index }, { spent }, { lastLoginAt }), and because rows written
-    // before these rules existed may be missing — or may hold values that
-    // predate — constraints the update never touches.
     function touched(field) {
       return request.resource.data.diff(resource.data).affectedKeys().hasAny([field]);
     }
 
-    // The owner stamp can never be repointed at another account. Absence is
-    // tolerated because older rows predate the field.
     function ownerKept(userId) {
       return !('userId' in request.resource.data)
         || request.resource.data.userId == userId;
@@ -33,16 +24,6 @@ service cloud.firestore {
       return value is number && value > 0;
     }
 
-    // ---- transactions ----
-
-    // The receiptUrl scheme allows plain http because the storage emulator
-    // issues http://127.0.0.1:9199 download URLs and this same file runs
-    // against it; the length cap and scheme check exist so the field can
-    // only ever hold a fetchable URL, not a script: payload or a blob of
-    // data. receiptUrl must stay a string (never an array): the image quota
-    // filters on `receiptUrl > ''`, and Firestore range filters only match
-    // values of the operand's type, so an array here would silently drop
-    // the row out of the quota count.
     function receiptUrlValid(url) {
       return url is string
         && url.size() < 2048
@@ -54,31 +35,14 @@ service cloud.firestore {
         && (!('note' in d) || d.note is string)
         && (!('tags' in d) || d.tags is list)
         && (!('receiptUrl' in d) || receiptUrlValid(d.receiptUrl))
-        // Entries are not individually type-checked (rules cannot iterate a
-        // list); the cap mirrors MAX_RECEIPTS_PER_TRANSACTION client-side
-        // and bounds document growth.
         && (!('receiptUrls' in d) || (d.receiptUrls is list && d.receiptUrls.size() <= 5))
         && (!('receiptCount' in d) || (d.receiptCount is int && d.receiptCount >= 0))
         && (!('recurringId' in d) || d.recurringId is string)
         && (!('goalId' in d) || d.goalId is string)
-        // The id of the group's first row's own document. Nothing ever
-        // queries it, so nothing stricter than "a string" is worth pinning.
         && (!('splitGroupId' in d) || d.splitGroupId is string)
-        // The converted-figure snapshot travels with its link: an orphan
-        // goalAmount has nothing to be backed out of, so it is unwritable.
         && (!('goalAmount' in d)
             || (d.goalAmount is number && d.goalAmount >= 0 && 'goalId' in d))
-        // Same enum budgetCreateValid pins. Transactions were the one place it
-        // was accepted unvalidated, because the field never reached a write.
         && (!('period' in d) || d.period in ['weekly', 'monthly', 'yearly'])
-        // A location map has to say something. 0064 cited "the rules accept a
-        // nameless location map" as a reason not to store one; now that a
-        // nameless map is legal (0068), {} and a bare coordinate pair are the
-        // shapes to refuse, and this is the only place that can. The blank
-        // name is the hole toCreateTransactionDTO's comment named for years.
-        // lat/lng were never individually checked, and a nameless location is
-        // exactly the shape where a bad coordinate would be the only other
-        // content, so they are pinned here too.
         && (!('location' in d) || (d.location is map
              && ('name' in d.location || 'country' in d.location)
              && (!('name' in d.location)
@@ -89,12 +53,6 @@ service cloud.firestore {
                  || (d.location.country is string && d.location.country.size() == 2))))
         && (!('createdAt' in d) || d.createdAt is timestamp)
         && (!('updatedAt' in d) || d.updatedAt is timestamp)
-        // The households the row is shared into, one key each. The cap is
-        // MAX_HOUSEHOLDS_PER_ACCOUNT (src/app/models/household.model.ts):
-        // a row names at most every household its account can belong to,
-        // and the ledger contract check fails when the two differ. Keys are
-        // not individually checked (rules cannot iterate a list); a copy is
-        // admitted only for a household the row names (copyFaithful).
         && (!('sharedWith' in d) || (d.sharedWith is list && d.sharedWith.size() <= 10));
     }
 
@@ -134,8 +92,6 @@ service cloud.firestore {
         && (!touched('isRecurring') || ('isRecurring' in d && d.isRecurring is bool))
         && txOptionalsValid(d);
     }
-
-    // ---- budgets ----
 
     function budgetOptionalsValid(d) {
       return (!('endDate' in d) || d.endDate is timestamp)
@@ -182,12 +138,7 @@ service cloud.firestore {
         && budgetOptionalsValid(d);
     }
 
-    // ---- goals ----
-
     function goalOptionalsValid(d) {
-      // Item elements are validated client-side; rules bound only the shape
-      // and size of the list, since per-element map validation is not
-      // generically expressible here.
       return (!('items' in d) || (d.items is list && d.items.size() <= 50))
         && (!('linkedAmount' in d)
             || (d.linkedAmount is number && d.linkedAmount >= 0))
@@ -230,10 +181,6 @@ service cloud.firestore {
         && goalOptionalsValid(d);
     }
 
-    // ---- categories ----
-
-    // `id` is tolerated because initializeDefaultCategories copies the
-    // document id into the body, and those seeded rows carry no createdAt.
     function categoryOptionalsValid(d) {
       return (!('parentId' in d) || d.parentId is string)
         && (!('id' in d) || d.id is string)
@@ -272,31 +219,10 @@ service cloud.firestore {
         && categoryOptionalsValid(d);
     }
 
-    // ---- recurring ----
-
     function boundedOrAbsent(f, k, lo, hi) {
       return !(k in f) || (f[k] is number && f[k] >= lo && f[k] <= hi);
     }
 
-    // The interval floor is enforced here because an interval below one is
-    // not a preference, it is a rule that can never advance — the occurrence
-    // walks that read it loop until the tab dies. `is number` is kept rather
-    // than tightened to `is int`: nothing guarantees an older document's
-    // interval is stored as an integer, and `is int` would deny every write
-    // that carries one where it isn't — a restore of an old backup, or an
-    // edit that changes the schedule. (A rename or an amount change is
-    // untouched either way: the update path only evaluates this when
-    // `frequency` is affected.) NaN fails `>= 1` as well, which closes the
-    // same hole for a write that does not come from the app at all.
-    //
-    // The day, weekday and month are optional keys, and once present each is
-    // a number inside the range the model documents: a day of 1 to 31, a month
-    // of 1 to 12, a weekday of 0 to 6. A day or a month below one builds a
-    // date on or before the one it started from, the interval's hole by
-    // another road; above its range one still advances, but on a date the
-    // rule was not given. A `null`, a string and NaN are out of range too. A
-    // rule already stored outside the bounds keeps taking every update that
-    // leaves `frequency` alone, for the same reason as above.
     function frequencyValid(f) {
       return f is map
         && f.keys().hasAll(['type', 'interval'])
@@ -308,9 +234,6 @@ service cloud.firestore {
         && boundedOrAbsent(f, 'dayOfWeek', 0, 6);
     }
 
-    // No upper bound on the reminder lead: the ceiling is a product choice
-    // the picker and the service make, and one written here would deny the
-    // restore of any rule an earlier build let through.
     function recurringOptionalsValid(d) {
       return (!('endDate' in d) || d.endDate is timestamp)
         && (!('lastProcessed' in d) || d.lastProcessed is timestamp)
@@ -320,11 +243,6 @@ service cloud.firestore {
         && (!('updatedAt' in d) || d.updatedAt is timestamp);
     }
 
-    // A rule's salt keys the ids its postings are written under, so it is the
-    // one shape the client draws: 32 lower-case hex characters. The key is
-    // optional (a rule written before the field has none until its next
-    // posting), and a removed key passes: the update clause only checks a
-    // salt the write touches.
     function saltValid(d) {
       return !('salt' in d)
         || (d.salt is string && d.salt.matches('^[0-9a-f]{32}$'));
@@ -372,8 +290,6 @@ service cloud.firestore {
         && recurringOptionalsValid(d);
     }
 
-    // ---- saved & recent searches ----
-
     function searchOptionalsValid(d) {
       return (!('label' in d) || d.label is string)
         && (!('createdAt' in d) || d.createdAt is timestamp)
@@ -400,30 +316,11 @@ service cloud.firestore {
         && searchOptionalsValid(d);
     }
 
-    // ---- persisted smart-search answers ----
-
     function isDayKey(value) {
       return value is string
         && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
     }
 
-    // The stored scope is the resolved range the figures were computed over.
-    // Dates are day keys, not timestamps: the client revives them at local
-    // midnight, and a timestamp here would smuggle a timezone into a record
-    // that is defined by calendar days.
-    //
-    // Bounds are required only when the caller says so. An aggregate's
-    // figures are meaningless without the window they were computed over,
-    // but a filter record stores exactly what the question named — which may
-    // be one date or none at all (#250). A bound that is present must still
-    // be a day key either way.
-    //
-    // The category id is optional and may be empty, which names no category
-    // and filters nothing. One that is present is held to 64 characters, the
-    // length planCategoryAt holds a plan's category ids to
-    // (SEARCH_SCOPE_CATEGORY_ID_MAX_LENGTH, src/app/models/search-answer.model.ts;
-    // the client stores no record whose id is longer). The scope is frozen on
-    // update, so a record stored before the bound stays refreshable.
     function answerScopeValid(s, requireBounds) {
       return s is map
         && s.keys().hasOnly(['type', 'categoryId', 'startDate', 'endDate',
@@ -439,34 +336,18 @@ service cloud.firestore {
         && (!('maxAmount' in s) || s.maxAmount is number)
         && (!('currency' in s) || s.currency is string)
         && (!('searchQuery' in s) || s.searchQuery is string)
-        // A goal-scoped question ("how much toward the Japan trip") stores
-        // the goal it resolved to; a budget-scoped one does not, because a
-        // budget resolves to a category and a window before it gets here.
         && (!('goalId' in s) || s.goalId is string);
     }
 
-    // `!('x' in d)` style rather than touched(): a refresh clears a vanished
-    // currency, extreme-row id or category breakdown via deleteField, and
-    // touched() is true for a deleted key that is absent from the incoming
-    // data — the searchUpdateValid pattern would reject exactly the deletions
-    // the service must issue.
     function answerOptionalsValid(d) {
       return (!('currency' in d) || d.currency is string)
         && (!('extremeTransactionId' in d) || d.extremeTransactionId is string)
         && (!('groups' in d) || d.groups is list)
-        // Optional because records written before pinning existed do not
-        // carry it. Typed here rather than frozen in answerUpdateValid, which
-        // is what lets the pin be toggled: it is a decision about the record,
-        // not part of the identity a refresh must not disturb.
         && (!('pinned' in d) || d.pinned is bool)
         && (!('createdAt' in d) || d.createdAt is timestamp)
         && (!('updatedAt' in d) || d.updatedAt is timestamp);
     }
 
-    // The figure-carrying half of an aggregate record. A filter record has
-    // none of these and must not be allowed to smuggle one in: a stored
-    // record that claims to be a scope but carries a value would render as an
-    // answer nobody computed.
     function answerFiguresValid(d) {
       return d.keys().hasAll(['operation', 'limit', 'baseCurrency', 'value',
                               'transactionCount'])
@@ -499,8 +380,6 @@ service cloud.firestore {
         && answerScopeValid(d.scope, d.kind == 'aggregate')
         && d.computedAt is timestamp
         && d.lastUsedAt is timestamp
-        // The required set is the kind's: an aggregate must carry its figures,
-        // a filter must carry none of them.
         && (d.kind == 'aggregate' ? answerFiguresValid(d) : filterFiguresAbsent(d))
         && answerOptionalsValid(d);
     }
@@ -508,8 +387,6 @@ service cloud.firestore {
     function answerUpdateValid(userId) {
       let d = request.resource.data;
       return ownerKept(userId)
-        // The question, its resolved scope and what kind of record it is are
-        // the identity; a refresh replaces the figures, never what was asked.
         && !touched('query') && !touched('operation') && !touched('limit')
         && !touched('scope') && !touched('schemaVersion') && !touched('kind')
         && (!touched('baseCurrency')
@@ -522,24 +399,11 @@ service cloud.firestore {
             || ('computedAt' in d && d.computedAt is timestamp))
         && (!touched('lastUsedAt')
             || ('lastUsedAt' in d && d.lastUsedAt is timestamp))
-        // The create rule's pairing, re-checked over the merged result: an
-        // update must not be able to grow figures onto a filter record and
-        // render an answer nobody computed (#275). Records that predate the
-        // kind field are exempt — kind is frozen above, so they can never
-        // gain one, and they must stay touchable and pinnable. No hasOnly
-        // here, by the same decision as before: the closed set is the create
-        // door's.
         && (!('kind' in d)
             || (d.kind == 'aggregate' ? answerFiguresValid(d) : filterFiguresAbsent(d)))
         && answerOptionalsValid(d);
     }
 
-    // ---- category memory ----
-
-    // The document id is the normalized merchant key, and the entry repeats it
-    // so a row cannot claim to be about a merchant it is not filed under.
-    // A closed field set is safe here: the collection cannot predate its own
-    // rule, so there are no legacy shapes to accommodate.
     function categoryMemoryValid(merchantKey) {
       let d = request.resource.data;
       return d.keys().hasOnly(['merchantKey', 'categoryId', 'sampleDescription', 'count', 'updatedAt'])
@@ -553,11 +417,6 @@ service cloud.firestore {
         && (!('updatedAt' in d) || d.updatedAt is timestamp);
     }
 
-    // ---- tag memory ----
-
-    // Same contract as category memory: the document id is the merchant key
-    // and the entry repeats it. Two lists, both required and both possibly
-    // empty — what the user keeps for a merchant and what they have refused.
     function tagMemoryValid(merchantKey) {
       let d = request.resource.data;
       return d.keys().hasOnly(['merchantKey', 'tags', 'suppressed', 'sampleDescription', 'count', 'updatedAt'])
@@ -571,8 +430,6 @@ service cloud.firestore {
         && (!('updatedAt' in d) || d.updatedAt is timestamp);
     }
 
-    // ---- import history ----
-
     function importStatuses() {
       return ['pending', 'processing', 'completed', 'partial', 'failed'];
     }
@@ -582,8 +439,6 @@ service cloud.firestore {
         && (!('fileSize' in d) || d.fileSize is number)
         && (!('createdAt' in d) || d.createdAt is timestamp)
         && (!('updatedAt' in d) || d.updatedAt is timestamp)
-        // The receipt-attempt slots (#151). Closed enumerations, so a
-        // provider's error prose can never land here.
         && (!('door' in d) || d.door in ['camera', 'wizard', 'form', 'queue'])
         && (!('engine' in d) || d.engine in ['cloud', 'native'])
         && (!('fellBackFrom' in d) || d.fellBackFrom in ['cloud', 'native'])
@@ -594,28 +449,12 @@ service cloud.firestore {
              'unknown'
            ])
         && (!('durationMs' in d) || (d.durationMs is number && d.durationMs >= 0))
-        // Rows saved without their photos: the quota refused them, or the
-        // upload failed (#334). Counts, never a reason — the reason is prose
-        // and belongs in `errors`.
         && (!('receiptsSkipped' in d) || (d.receiptsSkipped is int && d.receiptsSkipped >= 0))
         && (!('receiptsFailed' in d) || (d.receiptsFailed is int && d.receiptsFailed >= 0))
-        // Rows whose type the reader flagged, and of those the ones that now
-        // stand on the other side. Whole counts. One pass over the written
-        // rows derives both, so no rule holds the flipped count under the
-        // flagged one.
         && (!('typesFlagged' in d) || (d.typesFlagged is int && d.typesFlagged >= 0))
         && (!('typesFlipped' in d) || (d.typesFlipped is int && d.typesFlipped >= 0))
-        // How many images a record of several was made from, so its heading
-        // can word the count in the reader's language. A whole count of two
-        // or more; one image is named by its file alone and keeps none.
         && (!('imageCount' in d) || (d.imageCount is int && d.imageCount >= 2))
-        // Ids of the transactions a completed import created — a list;
-        // ids by contract, elements unvalidated (rules cannot iterate
-        // a list).
         && (!('transactionIds' in d) || d.transactionIds is list)
-        // A batch's money per currency, since a sum across currencies is a
-        // figure nobody spent — a list; entries by contract, elements
-        // unvalidated (rules cannot iterate a list).
         && (!('totalsByCurrency' in d) || d.totalsByCurrency is list);
     }
 
@@ -644,10 +483,6 @@ service cloud.firestore {
         && importOptionalsValid(d);
     }
 
-    // ---- insight snapshots ----
-
-    // `yyyy-MM`. The first regex validator in this file; the month key is both
-    // the document id and a stored field, and they have to agree.
     function isMonthKey(value) {
       return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
     }
@@ -661,12 +496,6 @@ service cloud.firestore {
         && f.baseCurrency is string;
     }
 
-    // Create and update share one validator: a regeneration rewrites the whole
-    // document rather than patching it, so there is no partial-update shape to
-    // tolerate here.
-    //
-    // `is int` holds only because the SDK writes integral JS numbers as
-    // integerValue, so anything computed must be rounded before assignment.
     function snapshotValid(userId, monthId) {
       let d = request.resource.data;
       return d.userId == userId
@@ -680,7 +509,6 @@ service cloud.firestore {
              'fingerprint', 'totals', 'byCategory', 'facts', 'cards',
              'generatedAt', 'createdAt', 'revision'
            ])
-        // The month key can never be repointed at a different month.
         && d.monthKey == monthId
         && isMonthKey(d.monthKey)
         && d.detectorVersion is int && d.detectorVersion > 0
@@ -697,11 +525,6 @@ service cloud.firestore {
         && d.revision is int && d.revision > 0;
     }
 
-    // ---- households ----
-
-    // The account's index document for one membership. Only the account
-    // reads or writes its own index, so it proves nothing to anyone else:
-    // what grants is the member document it is tied to.
     function indexPath(uid, householdId) {
       return /databases/$(database)/documents/users/$(uid)/households/$(householdId);
     }
@@ -718,11 +541,6 @@ service cloud.firestore {
       return /databases/$(database)/documents/householdInvites/$(inviteId);
     }
 
-    // The generation stamp. A household id can be formed again after a
-    // dissolve, and nothing guarantees every member document of the old one
-    // was swept (an offline device, a chunk that failed). A member document
-    // counts only while its `since` equals the live household's `createdAt`,
-    // so an orphan from an earlier generation grants nothing.
     function memberAt(householdId, uid, createdAt) {
       return exists(memberPath(householdId, uid))
         && get(memberPath(householdId, uid)).data.since == createdAt;
@@ -732,10 +550,6 @@ service cloud.firestore {
       return memberAt(householdId, uid, get(householdPath(householdId)).data.createdAt);
     }
 
-    // A live member reads only the member documents of its own generation:
-    // an orphan left under a re-formed id names people the reader may never
-    // have shared a household with. A list must filter on `since` for the
-    // rules to prove this of every document it returns.
     function liveGenerationRead(householdId, since) {
       let createdAt = get(householdPath(householdId)).data.createdAt;
       return memberAt(householdId, request.auth.uid, createdAt) && since == createdAt;
@@ -745,16 +559,6 @@ service cloud.firestore {
       return name is string && name.size() >= 1 && name.size() <= 60;
     }
 
-    // createdAt is the request time, never a client value: it is the
-    // generation every member document is stamped against, and a chosen value
-    // could be made to match an orphan's. The owner's member document and its
-    // index document land in the same commit, both stamped with the same
-    // request time, so a household never exists without the membership that
-    // owns it, nor that membership without the entry that lists it. How many
-    // households an account holds is the client's limit, not this file's.
-    //
-    // Lookups: the owner's member document and index document as the commit
-    // leaves them, two.
     function householdCreateValid(householdId) {
       let d = request.resource.data;
       return d.keys().hasOnly(['name', 'ownerId', 'createdAt', 'updatedAt'])
@@ -776,10 +580,6 @@ service cloud.firestore {
         && (!('updatedAt' in d) || d.updatedAt is timestamp);
     }
 
-    // Google's account-picture hosts only: every member's browser loads each
-    // member's picture, so any other host would learn each viewer's address
-    // and when they open the household page. isMemberPhotoUrl in
-    // src/app/models/household.model.ts holds the same pattern.
     function memberPhotoValid(url) {
       return url is string
         && url.size() <= 2048
@@ -802,18 +602,11 @@ service cloud.firestore {
         && (!('inviteId' in d) || d.inviteId is string);
     }
 
-    // The owner's document is written only in the commit that forms the
-    // household: the household must not have existed before it.
     function foundingOwner(householdId) {
       return getAfter(householdPath(householdId)).data.ownerId == request.auth.uid
         && !exists(householdPath(householdId));
     }
 
-    // A joiner cannot read the household before it belongs to it, so the
-    // generation it is admitted to comes from the invite. Matching both the
-    // invite's stamp and the live createdAt means an invite issued before a
-    // dissolve admits nobody to what was formed after it. The invite is
-    // consumed in the same commit, so it admits once.
     function invitedMember(householdId, uid) {
       let inviteId = householdId + '_' + uid;
       let invite = get(invitePath(inviteId)).data;
@@ -827,15 +620,6 @@ service cloud.firestore {
         && !existsAfter(invitePath(inviteId));
     }
 
-    // Every membership is created together with the index document that
-    // lists it, carrying the same generation and role: the account's index
-    // is how its own client finds every membership it holds, for the
-    // switcher, a leave and erasure alike, and a member document it did not
-    // list would be one erasure could miss. The owner joined through no
-    // invite, so its document names none.
-    //
-    // Lookups: the household (before and after), the index document, and for
-    // a joiner the invite (before and after), five at most.
     function memberCreateValid(householdId, uid) {
       let d = request.resource.data;
       return uid == request.auth.uid
@@ -849,14 +633,6 @@ service cloud.firestore {
             : invitedMember(householdId, uid));
     }
 
-    // An index document as a join or a create writes it, or as a rejoin
-    // writes it again: tied to a member document of the same generation and
-    // role that exists once the commit lands. The name is a copy for the
-    // account's own listing, refreshed by the account; nothing reads it as
-    // the household's. endedAt is never written at creation: it marks a
-    // membership whose ending is under way.
-    //
-    // Lookups: the member document as the commit leaves it, one.
     function indexShapeValid(uid, householdId) {
       let d = request.resource.data;
       return d.keys().hasOnly(['since', 'role', 'name', 'joinedAt', 'endedAt'])
@@ -869,21 +645,11 @@ service cloud.firestore {
         && getAfter(memberPath(householdId, uid)).data.role == d.role;
     }
 
-    // Whether the membership an entry of generation `since` lists is over
-    // once the write lands: no member document, or one of another
-    // generation. Lookups: the member document as the commit leaves it, one.
     function membershipOver(uid, householdId, since) {
       return !existsAfter(memberPath(householdId, uid))
         || getAfter(memberPath(householdId, uid)).data.since != since;
     }
 
-    // The account's own touch-ups of an entry it holds: the cached name, and
-    // the mark that its membership is ending. The mark goes on only beside a
-    // membership that is over as the commit leaves it, so an ending decided
-    // before a rejoin cannot mark the live membership that rejoin made. It
-    // stays once set: only a full rewrite tied to a live member document (a
-    // rejoin) is written without it. Lookups: none, or one when the mark
-    // goes on (membershipOver).
     function indexTouchUpValid(uid, householdId) {
       let d = request.resource.data;
       return d.diff(resource.data).affectedKeys().hasOnly(['name', 'endedAt'])
@@ -894,14 +660,9 @@ service cloud.firestore {
           || membershipOver(uid, householdId, resource.data.since));
     }
 
-    // An entry goes only once the membership it lists is over. A missing
-    // entry has nothing to shed, so a retried delete passes. Lookups: one
-    // (membershipOver).
     function indexDeleteValid(uid, householdId) {
       return resource == null || membershipOver(uid, householdId, resource.data.since);
     }
-
-    // ---- the household ledger ----
 
     function sourcePath(uid, rowId) {
       return /databases/$(database)/documents/users/$(uid)/transactions/$(rowId);
@@ -911,23 +672,6 @@ service cloud.firestore {
       return /databases/$(database)/documents/households/$(householdId)/goals/$(goalId);
     }
 
-    // A copy reveals exactly what its row holds, and only while the row
-    // names the household. The row is the caller's own and is read as the
-    // commit leaves it, so a copy written beside the write that unshares,
-    // edits or deletes its row is judged against what that write makes of
-    // it: a copy can fall behind its row, never run ahead of it, and never
-    // outlive its row's share. A row that is gone has no data to read, and
-    // its copy is refused. Lookups: the row, one.
-    //
-    // Every field of LEDGER_COPY_FIELDS (src/app/models/household-ledger.model.ts)
-    // that the row decides has its term here, and the ledger contract check
-    // fails when one has none or a term names a field the row does not
-    // decide.
-    //
-    // The key the row names is shareKey(householdId) (SHARE_KEY_PREFIX,
-    // src/app/models/household-ledger.model.ts), and the two change
-    // together. The ledger contract check does not compare them; the rules
-    // smoke builds every row's keys with shareKey, so a drift fails there.
     function copyFaithful(householdId) {
       let d = request.resource.data;
       let row = getAfter(sourcePath(request.auth.uid, d.sourceId)).data;
@@ -940,23 +684,6 @@ service cloud.firestore {
         && d.categoryId == row.categoryId;
     }
 
-    // A copy's closed shape, in the household `h` it is written into. The
-    // two key lists are LEDGER_COPY_FIELDS and LEDGER_REQUIRED_FIELDS
-    // (src/app/models/household-ledger.model.ts), and the ledger contract
-    // check fails when either pair differs. The generation is the
-    // household's live one, and the stamp is the server's, never a client
-    // value: a create whose answer was lost, sent again, then differs from
-    // the stored copy in its stamp alone.
-    //
-    // copyFaithful holds the revealed fields equal to the row's, so they are
-    // bounded here only as the row's own rules bound them, the description
-    // not at all: a tighter bound would leave a row its owner may keep
-    // unshareable. The category snapshot and the buckets are the author's
-    // claims, as a member's own rows are. The snapshot's strings are bounded
-    // at LEDGER_SNAPSHOT_MAX_LENGTH (the same model file), and the ledger
-    // contract check fails when the two differ. Nothing bounds a category's
-    // own strings, a restored backup's included, so the projection cuts each
-    // one to its bound (projectRow) rather than this rule refusing the row.
     function copyShapeValid(h) {
       let d = request.resource.data;
       return d.keys().hasOnly([
@@ -992,10 +719,6 @@ service cloud.firestore {
         && (!('goalId' in d) || d.goalId is string);
     }
 
-    // The author's link of its copy to one of the household's goals, or the
-    // link's removal, and nothing else. The goal must be of the copy's own
-    // generation; a goal that is not there has no data to read, and the
-    // link is refused. Lookups: the goal, one, when a link is set.
     function goalLinkOnly(householdId) {
       let d = request.resource.data;
       return d.diff(resource.data).affectedKeys().hasOnly(['goalId', 'updatedAt'])
@@ -1003,51 +726,15 @@ service cloud.firestore {
             || get(goalPath(householdId, d.goalId)).data.gen == resource.data.gen);
     }
 
-    // ---- the household's own budgets and goals ----
-
-    // Every member's browser shows every plan, so its name is bounded, as a
-    // personal budget's or goal's is not. HOUSEHOLD_PLAN_NAME_LENGTH
-    // (src/app/models/household-plans.model.ts) holds the same bounds, the
-    // ledger contract check fails when the two differ, and the rules smoke
-    // builds its cases from it.
     function householdPlanNameValid(name) {
       return name is string && name.size() >= 1 && name.size() <= 100;
     }
 
-    // The budget category at place `i` of `ids`, when the list reaches that
-    // far: a string of HOUSEHOLD_PLAN_CATEGORY_ID_LENGTH characters (the
-    // same model file, checked against this by the ledger contract check),
-    // which every built-in id fits. Every member's browser shows every
-    // budget's categories, so no entry may be another type or run long.
     function planCategoryAt(ids, i) {
       return ids.size() <= i
         || (ids[i] is string && ids[i].size() >= 1 && ids[i].size() <= 64);
     }
 
-    // A plan's shape in the household `h` it is written into, whether made or
-    // edited. The two key lists of each kind are HOUSEHOLD_BUDGET_FIELDS /
-    // _REQUIRED and HOUSEHOLD_GOAL_FIELDS / _REQUIRED (the same model file),
-    // and the ledger contract check fails when a pair differs. The
-    // generation is the household's live one, so a plan left under an id
-    // formed again is neither made nor edited into the new household. The
-    // stamp is the server's. A budget stores nothing it spends: the page
-    // folds that from the shared copies as it reads the budget.
-    //
-    // The categories are built-in ids the budget counts a copy under (its
-    // bucket or bucketGroup), at most HOUSEHOLD_PLAN_CATEGORY_MAX (the same
-    // model file). Rules cannot loop, so each place up to that cap is
-    // checked by its own planCategoryAt call, and the ledger contract check
-    // fails when the calls and the cap disagree. An id no copy is bucketed
-    // under counts nothing.
-    //
-    // Every member's page formats and converts each plan's figures with its
-    // currency, and householdPlanUpdateValid fixes it once the plan is made,
-    // so a create is the only write that sets it and a malformed code could
-    // only be deleted. It is held to three capital letters, the pattern
-    // HouseholdPlansService.currencyCode holds it to (the ledger contract
-    // check fails when the two differ); a code the rate table lacks is well
-    // formed and passes. The alert threshold is held as a personal budget
-    // holds it.
     function householdBudgetShapeValid(h) {
       let d = request.resource.data;
       return d.keys().hasOnly([
@@ -1087,9 +774,6 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
-    // A household goal's shape, as householdBudgetShapeValid holds a
-    // budget's. Its progress (the copies linked to it and the members'
-    // contributions) is read from those, never stored here.
     function householdGoalShapeValid(h) {
       let d = request.resource.data;
       return d.keys().hasOnly([
@@ -1111,9 +795,6 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
-    // A plan is made by a live member, who is named its maker, at the
-    // request time. Lookups: the household and the maker's member document,
-    // two (the shape reads the same household).
     function householdPlanCreateValid(householdId) {
       let d = request.resource.data;
       return memberOf(householdId, request.auth.uid)
@@ -1121,24 +802,12 @@ service cloud.firestore {
         && d.createdAt == request.time;
     }
 
-    // Any live member edits any plan: the plans are the household's, not the
-    // maker's. Who made it, when and in which generation stay as they were,
-    // and so does its currency, which its amount and every contribution to a
-    // goal were entered in. A create sent again after its answer was lost is
-    // judged as an edit and refused over its creation time; the writer
-    // reads the plan back to tell that from a refusal. Lookups: two, as a
-    // create.
     function householdPlanUpdateValid(householdId) {
       return memberOf(householdId, request.auth.uid)
         && !request.resource.data.diff(resource.data).affectedKeys()
              .hasAny(['gen', 'createdBy', 'createdAt', 'currency']);
     }
 
-    // The owner deletes any plan, as a dissolve does before the household
-    // goes; the maker deletes its own while a member. A plan that is not
-    // there has nothing to delete, so a live member's delete sent again
-    // passes. Lookups: the owner's, one (the household); anyone else's,
-    // two (the household and its own member document).
     function householdPlanDeleteValid(householdId) {
       return get(householdPath(householdId)).data.ownerId == request.auth.uid
         || (resource == null && memberOf(householdId, request.auth.uid))
@@ -1147,23 +816,11 @@ service cloud.firestore {
             && memberOf(householdId, request.auth.uid));
     }
 
-    // A live member reads a plan or a contribution of the live generation.
-    // One asking for a document that is not there hears not-found rather
-    // than a refusal, as for a member document; anyone else is refused
-    // either way, so a stranger cannot tell which ids exist. Lookups: the
-    // household and the reader's own member document, two.
     function householdPlanReadable(householdId) {
       return (resource == null && memberOf(householdId, request.auth.uid))
         || (resource != null && liveGenerationRead(householdId, resource.data.gen));
     }
 
-    // A contribution's shape: its member's own, in the live generation, to
-    // a goal of that same generation, stamped with the request time. The key
-    // list is HOUSEHOLD_CONTRIBUTION_FIELDS, every one required
-    // (HOUSEHOLD_CONTRIBUTION_REQUIRED, the same model file), and the ledger
-    // contract check fails when either differs. The amount is in the goal's
-    // currency; a goal that is not there has no data to read, and the
-    // contribution is refused. Lookups: the goal, one.
     function householdContributionShapeValid(h, householdId, goalId) {
       let d = request.resource.data;
       return d.keys().hasOnly(['gen', 'memberUid', 'amount', 'date', 'createdAt'])
@@ -1176,24 +833,11 @@ service cloud.firestore {
         && get(goalPath(householdId, goalId)).data.gen == d.gen;
     }
 
-    // ---- user profile ----
-
-    // subscription is not among these. It is the operator's field, refused
-    // to a client in the two functions below, and its shape goes unchecked
-    // here: checked on every client write, a slip made by hand in the
-    // console would lock that account out of its own profile.
     function userOptionalsValid(d) {
       return (!('photoURL' in d) || d.photoURL is string)
         && (!('updatedAt' in d) || d.updatedAt is timestamp);
     }
 
-    // photoURL is omitted, not null, when the provider has no picture. A
-    // profile names no household: memberships are listed in the account's
-    // index (users/{uid}/households), and householdId is a retired field.
-    // A profile is created without a subscription. The tier it holds sets
-    // the account's receipt limit, which the storage triggers' recount reads
-    // off this document, so only the operator writes it, through the console
-    // or the Admin SDK, and a profile deleted and created again carries none.
     function userCreateValid() {
       let d = request.resource.data;
       return d.keys().hasAll([
@@ -1209,11 +853,6 @@ service cloud.firestore {
         && userOptionalsValid(d);
     }
 
-    // A householdId left on a profile from before the index may only be
-    // removed, never set. A subscription may not be touched at all: not
-    // set, changed, removed, nor dropped by a write of the whole profile.
-    // The clause asks only whether the write changes the field, so a profile
-    // that carries one, in whatever shape, stays writable for the rest.
     function userUpdateValid() {
       let d = request.resource.data;
       return (!touched('email') || ('email' in d && d.email is string))
@@ -1227,9 +866,6 @@ service cloud.firestore {
         && userOptionalsValid(d);
     }
 
-    // The closed field set is safe to require, as with securityEvents: the
-    // collection cannot predate its own rule and so has no legacy rows.
-    // createdAt/updatedAt are the service stamps addDocument adds.
     function feedbackCreateValid(userId) {
       let d = request.resource.data;
       return d.userId == userId
@@ -1251,28 +887,16 @@ service cloud.firestore {
         && (!('updatedAt' in d) || d.updatedAt is timestamp);
     }
 
-    // Retired shared exchange-rate cache. It was readable and writable by
-    // every authenticated user, so one account could rewrite the rates that
-    // convert every other account's stored amounts — and a poisoned rate is
-    // perfectly well shaped, so no validator can tell it from a real one.
-    // Rates are global data with a public source, so the cache moved to
-    // device-local storage rather than to another Firestore location.
     match /currencies/{document=**} {
       allow read, write: if false;
     }
 
-    // Users collection
     match /users/{userId} {
-      // Users can only read/write their own document
       allow read: if isOwner(userId);
       allow create: if isOwner(userId) && userCreateValid();
       allow update: if isOwner(userId) && userUpdateValid();
-      // A profile names no membership, so nothing about one holds its delete
-      // back: erasure finds every membership through the index, which is a
-      // subcollection and outlives the profile for a retry.
       allow delete: if isOwner(userId);
 
-      // Transactions subcollection
       match /transactions/{transactionId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && txCreateValid(userId);
@@ -1280,7 +904,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Budgets subcollection
       match /budgets/{budgetId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && budgetCreateValid(userId);
@@ -1288,7 +911,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Goals subcollection
       match /goals/{goalId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && goalCreateValid(userId);
@@ -1296,7 +918,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Categories subcollection
       match /categories/{categoryId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && categoryCreateValid(userId);
@@ -1304,23 +925,14 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // The account's index of its memberships, one document per household
-      // (#71). Its own client lists it to find every membership it holds;
-      // no one else reads it, and it grants nothing. Each document is tied to
-      // a member document of the same generation and role, is written with
-      // it in one commit, and goes only once that membership is gone.
-      // 'households' is carved out of the catch-all below, so this block is
-      // the whole of what may be written here.
       match /households/{householdId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && indexShapeValid(userId, householdId);
-        // A touch-up, or a rejoin writing the entry again whole.
         allow update: if isOwner(userId)
           && (indexTouchUpValid(userId, householdId) || indexShapeValid(userId, householdId));
         allow delete: if isOwner(userId) && indexDeleteValid(userId, householdId);
       }
 
-      // Recurring transactions subcollection
       match /recurring/{recurringId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && recurringCreateValid(userId);
@@ -1328,7 +940,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Saved & recent searches subcollection
       match /savedSearches/{searchId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && searchCreateValid(userId);
@@ -1336,21 +947,18 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Remembered merchant→category corrections, keyed by merchant
       match /categoryMemory/{merchantKey} {
         allow read: if isOwner(userId);
         allow create, update: if isOwner(userId) && categoryMemoryValid(merchantKey);
         allow delete: if isOwner(userId);
       }
 
-      // Remembered merchant→tags decisions, keyed by merchant
       match /tagMemory/{merchantKey} {
         allow read: if isOwner(userId);
         allow create, update: if isOwner(userId) && tagMemoryValid(merchantKey);
         allow delete: if isOwner(userId);
       }
 
-      // Import history subcollection
       match /imports/{importId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && importCreateValid(userId);
@@ -1358,16 +966,8 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Provider API keys, kept out of the broadly-subscribed user document.
-      // Closed field set for the same reason as securityEvents: the
-      // collection cannot predate its own rule, so there are no legacy
-      // documents to tolerate, and this one holds credentials.
       match /secrets/{docId} {
         allow read: if isOwner(userId);
-        // create/update carry request.resource and validate the field shape.
-        // delete carries none, so a combined `write` grant would error on the
-        // request.resource checks and silently deny every delete — account
-        // deletion purges this document, so delete gets its own grant.
         allow create, update: if isOwner(userId)
           && request.resource.data.keys().hasOnly(['gemini', 'openai', 'claude', 'openrouter', 'updatedAt'])
           && (!('gemini' in request.resource.data) || request.resource.data.gemini is string)
@@ -1377,15 +977,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Sign-in history. Unrewritable on purpose: this log is what a user
-      // checks after a suspected compromise, so a client that holds the
-      // credentials must not be able to change what an entry says. Deletion
-      // is the one exception — account deletion has to be able to empty the
-      // log, and a rule cannot tell "delete my account" apart from "delete
-      // one event"; a credential thief gains nothing new, since the whole
-      // account was already theirs to delete. The closed field set is safe
-      // to require here, unlike elsewhere in this file, because the
-      // collection cannot predate the rule and so has no legacy rows.
       match /securityEvents/{eventId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId)
@@ -1399,20 +990,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Monthly spending-insight snapshots, keyed by `yyyy-MM`.
-      //
-      // Point-in-time records. The closed field set is safe to require here,
-      // as with securityEvents, because the collection cannot predate its own
-      // rule and so has no legacy rows.
-      //
-      // Unlike securityEvents these are not an audit trail. The owner is
-      // entitled to remove them and account deletion has to, and a rule cannot
-      // tell "deleting my account" apart from "deleting one snapshot", so
-      // delete is allowed. That makes these immutable in practice rather than
-      // immutable by rule: a rewrite must revalidate the whole document, must
-      // keep the month key pinned to the document id, and must advance
-      // `revision`, so a regeneration is recorded instead of history being
-      // silently amended.
       match /insightSnapshots/{monthId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && snapshotValid(userId, monthId);
@@ -1422,13 +999,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Persisted smart-search answers: point-in-time snapshots of locally
-      // computed aggregates, keyed by recency. The closed field set is safe
-      // to require, as with securityEvents, because the collection cannot
-      // predate its own rule and so has no legacy rows. Updates may replace
-      // the figures (a local refresh) but never the question or its resolved
-      // scope — those are the record's identity. Delete is allowed: the owner
-      // prunes past the cap from the client and may discard records at will.
       match /searchAnswers/{answerId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && answerCreateValid(userId);
@@ -1436,12 +1006,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // In-app feedback to the developer. Unrewritable for the
-      // securityEvents reason plus one of its own: the operator is mailed a
-      // copy of each entry on create, so a rewrite would make the stored
-      // record diverge from the mail already sent. Owner delete stays
-      // allowed — account deletion has to empty the list, and a rule cannot
-      // tell "delete my account" apart from "delete one entry".
       match /feedback/{feedbackId} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && feedbackCreateValid(userId);
@@ -1449,25 +1013,11 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // The authoritative receipt-image quota, written only by the storage
-      // triggers through the Admin SDK — which bypasses rules, so no allow
-      // here has to admit them. The owner may read the figure enforced
-      // against them; nothing client-side may write it, or the limit would
-      // be a number the client picks and the quota would be back to failing
-      // open. storage.rules reads this document across services.
-      //
-      // 'quota' is carved out of the catch-all below. Without that entry this
-      // `write: if false` is decorative: rules are additive and the catch-all
-      // grants the owner writes to any subcollection it does not name.
       match /quota/{quotaId} {
         allow read: if isOwner(userId);
         allow write: if false;
       }
 
-      // Any other subcollections under user, including ones added later.
-      // Rules are additive — an allow here cannot be narrowed by the blocks
-      // above — so every validated collection must be carved out, or its
-      // field checks would simply be bypassable through this match.
       match /{subcollection}/{docId} {
         allow read: if isOwner(userId);
         allow write: if isOwner(userId) && !(subcollection in [
@@ -1479,14 +1029,7 @@ service cloud.firestore {
       }
     }
 
-    // A household (#71). Read only by its live members; formed, renamed and
-    // dissolved only by its owner. A dissolve deletes every other member
-    // document first, in commits small enough for the lookup budget, then
-    // the household with the owner's own document, marking the owner's
-    // index document ended; the index document goes after.
     match /households/{householdId} {
-      // memberOf, with the generation taken from the household being read
-      // rather than from a second lookup of it.
       allow get: if isAuthenticated()
         && memberAt(householdId, request.auth.uid, resource.data.createdAt);
       allow create: if isAuthenticated() && householdCreateValid(householdId);
@@ -1498,9 +1041,6 @@ service cloud.firestore {
         && !existsAfter(memberPath(householdId, request.auth.uid));
 
       match /members/{memberUid} {
-        // One's own document is always readable, so a member whose document
-        // is gone hears not-found rather than a refusal; a live member asking
-        // for a document that is gone hears the same.
         allow get: if isAuthenticated()
           && (memberUid == request.auth.uid
               || (resource == null && memberOf(householdId, request.auth.uid))
@@ -1508,16 +1048,11 @@ service cloud.firestore {
         allow list: if isAuthenticated()
           && liveGenerationRead(householdId, resource.data.since);
         allow create: if isAuthenticated() && memberCreateValid(householdId, memberUid);
-        // Who a member is and when it joined are fixed; only how it is shown
-        // may change.
         allow update: if isAuthenticated()
           && memberUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['displayName', 'photoURL'])
           && memberShapeValid(memberUid);
-        // Leaving (anyone but the owner of a household that survives the
-        // write — the owner dissolves instead), removal by the live
-        // household's owner, or tidying once the household is gone.
         allow delete: if isAuthenticated() && (
           (memberUid == request.auth.uid
             && (!existsAfter(householdPath(householdId))
@@ -1529,52 +1064,20 @@ service cloud.firestore {
         );
       }
 
-      // What the household sees of its members' shared rows: one copy per
-      // row, filed as {author}_{row}. Only its author writes a copy, as a
-      // faithful copy of a row that names the household (copyShapeValid,
-      // copyFaithful), and only while a live member. The author reads and
-      // deletes its copies at any time, a member or not, so a leave, a
-      // removal, a dissolve and erasure all find their own copies without a
-      // collection-group query; the owner may delete any copy. Live members
-      // read the live generation's copies.
-      //
-      // A copy that does not exist has no memberUid to read, so its author
-      // is taken from its id, before the first underscore: an account id
-      // holds none. A non-author asking after a missing copy is refused as
-      // it would be for another's, so it cannot learn whether one exists.
-      //
-      // Lookups: an author's read or delete, none. A member's read, two (the
-      // household and its own member document). The owner's delete, one (the
-      // household). A create, or an update that follows its row, three (the
-      // household, the author's member document, and its row as the commit
-      // leaves it). A goal link, three: the goal in place of the row, since
-      // goalLinkOnly passes before copyFaithful is asked. A link's removal,
-      // two. A write that changes only the stamp costs two on a copy with no
-      // link and three on a linked one (the goal); four when that goal is
-      // gone or of another generation, and the write falls through to its
-      // row. A commit of five copy writes stays within the twenty lookups a
-      // commit may make, at four each.
       match /ledger/{copyId} {
         allow get: if isAuthenticated() && (
           (resource == null && copyId.split('_')[0] == request.auth.uid)
           || (resource != null && resource.data.memberUid == request.auth.uid)
           || (resource != null && liveGenerationRead(householdId, resource.data.gen)));
-        // A member's list must filter on gen for the rules to prove every
-        // copy it returns is of the live generation. An author's may filter
-        // on memberUid alone, whatever became of the household.
         allow list: if isAuthenticated()
           && (resource.data.memberUid == request.auth.uid
               || liveGenerationRead(householdId, resource.data.gen));
-        // A goal link is made only by an update, on a copy that exists.
         allow create: if isAuthenticated()
           && copyId == request.auth.uid + '_' + request.resource.data.sourceId
           && !('goalId' in request.resource.data)
           && memberOf(householdId, request.auth.uid)
           && copyShapeValid(get(householdPath(householdId)).data)
           && copyFaithful(householdId);
-        // Either a goal link, or the copy following its row with the link
-        // left as it is. A create sent again changes the stamp alone and
-        // passes as a goal-link-only write that sets no goal.
         allow update: if isAuthenticated()
           && resource.data.memberUid == request.auth.uid
           && !request.resource.data.diff(resource.data).affectedKeys()
@@ -1590,15 +1093,6 @@ service cloud.firestore {
           || get(householdPath(householdId)).data.ownerId == request.auth.uid);
       }
 
-      // The household's own budgets and goals: made and edited by any live
-      // member, deleted by their maker while a member or by the owner, and
-      // read by live members in the live generation. A list must filter on
-      // gen for the rules to prove every plan it returns is of the live
-      // generation; a single read is householdPlanReadable's.
-      //
-      // Lookups: a read, two (the household and the reader's member
-      // document); a write, two, as householdPlanCreateValid says; the
-      // owner's delete, one.
       match /budgets/{budgetId} {
         allow get: if isAuthenticated() && householdPlanReadable(householdId);
         allow list: if isAuthenticated()
@@ -1624,32 +1118,6 @@ service cloud.firestore {
           && householdGoalShapeValid(get(householdPath(householdId)).data);
         allow delete: if isAuthenticated() && householdPlanDeleteValid(householdId);
 
-        // What one member puts toward the goal, in the goal's currency.
-        // Written once by that live member and never changed: a create sent
-        // again after its answer was lost is judged as a change and refused,
-        // and the writer reads it back to tell that from a refusal. Read as
-        // the plans are.
-        //
-        // Deleted by:
-        // - its author, at any time, a member or not. An ex-member can
-        //   neither read nor list its contributions, nor the goal ids they
-        //   sit under, so after a leave or a removal this serves only ids
-        //   its client already holds.
-        // - the owner, any.
-        // - a live member, once the goal is gone as the commit leaves it.
-        //   The goal's delete cannot reach its subcollection, so the commit
-        //   that deletes a goal deletes its contributions beside it, whoever
-        //   wrote them, and a later commit clears any it left. The goal's
-        //   maker is not asked for: once the goal is gone nothing names it.
-        // - a live member, one that is not there, so a delete sent again
-        //   passes.
-        //
-        // Lookups: a read, two; a create, three (the household, the member's
-        // own member document and the goal); the author's delete, none; the
-        // owner's, one; a live member's delete of one that is gone, two; a
-        // live member's delete under a goal that is gone, three (the
-        // household, the goal as the commit leaves it and its own member
-        // document).
         match /contributions/{contributionId} {
           allow get: if isAuthenticated() && householdPlanReadable(householdId);
           allow list: if isAuthenticated()
@@ -1668,14 +1136,6 @@ service cloud.firestore {
       }
     }
 
-    // Invites are written only by the invite callable through the Admin SDK,
-    // which bypasses these rules: it looks the address up, checks the member
-    // cap and the quotas, and stamps the generation the invite admits to. A
-    // client that could write one could name any generation and any account.
-    // Either party may read or delete one; a list must filter on the
-    // caller's own side. The callable's quota and mail-budget documents
-    // (inviteQuotas, mailBudget) have no block at all: the default deny below
-    // is the rule for them.
     match /householdInvites/{inviteId} {
       allow read, delete: if isAuthenticated()
         && (resource.data.inviterUid == request.auth.uid
@@ -1683,15 +1143,6 @@ service cloud.firestore {
       allow create, update: if false;
     }
 
-    // The introduction's own count of visits from browsers that send an
-    // opt-out (Global Privacy Control or Do Not Track), which are not sent to
-    // Google Analytics. The page is served to people with no account, so the
-    // writer is not signed in, and the rule is the whole of what such a
-    // client may do: raise one language's count by one, on the document named
-    // for the current UTC day (year-month-day, no leading zeros). A count
-    // starts at 1. No other field, no other day, no step but one, no delete,
-    // and no read by any client: the figures are read in the console. Rules
-    // cannot limit how often a client writes, so the count is a rough one.
     function tallyDay() {
       return string(request.time.year()) + '-' + string(request.time.month())
         + '-' + string(request.time.day());
@@ -1717,7 +1168,6 @@ service cloud.firestore {
       allow update: if day == tallyDay() && tallyRaisedByOne(resource.data);
     }
 
-    // Deny all other access by default
     match /{document=**} {
       allow read, write: if false;
     }

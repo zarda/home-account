@@ -16,7 +16,7 @@ import {
   Firestore,
   Timestamp
 } from '@angular/fire/firestore';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { SearchAnswerHistoryComponent } from './search-answer-history.component';
 import { AIStrategyService } from '../../../core/services/ai-strategy.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
@@ -69,7 +69,7 @@ function pageProviders(firestore: ReturnType<typeof getFirestore>, userId: () =>
       },
     },
     { provide: StorageService, useValue: {} },
-    { provide: MatDialog, useValue: { openDialogs: [], open: () => ({ afterClosed: () => of(true) }) } },
+    { provide: MatDialog, useValue: { openDialogs: [], afterOpened: EMPTY, open: () => ({ afterClosed: () => of(true) }) } },
     { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
   ];
 }

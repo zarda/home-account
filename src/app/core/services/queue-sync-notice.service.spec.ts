@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { QueueSyncNoticeService } from './queue-sync-notice.service';
+import { PAGE_RELOAD } from './page-reload';
 import { NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
 import { TranslationService } from './translation.service';
 import { catalogTranslator } from './testing/catalog-translator';
@@ -28,6 +29,51 @@ describe('QueueSyncNoticeService', () => {
     });
     notice = TestBed.inject(QueueSyncNoticeService);
     speak('en');
+  });
+
+  describe('on a page whose Firestore client has shut down', () => {
+    const GONE = { sent: 0, failed: 0, brokeOff: false, clientGone: true };
+
+    it('answers Sync Now with the sentence that says to reload, as an error', () => {
+      notice.afterSyncNow(GONE, TRIES);
+
+      expect(notifications.error.calls.allArgs()).toEqual([
+        ['This page lost its connection to your data. Reload to carry on.', plus('error', 1)],
+      ]);
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+
+    it('says it after what the sync had found out of tries before the shutdown', () => {
+      notice.afterSyncNow({ ...GONE, failed: 1 }, TRIES);
+
+      expect(notifications.error.calls.allArgs()).toEqual([[
+        '1 queued receipt couldn\'t be imported after 3 tries. Scan it again. This page lost its connection to your data. Reload to carry on.',
+        plus('error', 3),
+      ]]);
+    });
+
+    it('says nothing after a reconnect, which nobody asked for', () => {
+      notice.afterReconnect(GONE, TRIES);
+
+      expect(notifications.error).not.toHaveBeenCalled();
+      expect(notifications.info).not.toHaveBeenCalled();
+    });
+  });
+
+  it('answers Sync Now on a device, which has no page to reload, by saying to open the app again', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: NotificationService, useValue: notifications },
+        { provide: TranslationService, useValue: translation },
+        { provide: PAGE_RELOAD, useValue: null },
+      ],
+    });
+
+    TestBed.inject(QueueSyncNoticeService).afterSyncNow({ sent: 0, failed: 0, brokeOff: false, clientGone: true }, TRIES);
+
+    expect(notifications.error.calls.mostRecent().args[0])
+      .toBe('This page lost its connection to your data. Close the app and open it again.');
   });
 
   describe('after Sync Now', () => {
