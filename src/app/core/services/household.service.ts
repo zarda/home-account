@@ -384,9 +384,10 @@ export class HouseholdService {
   readonly members = computed(() => (this.status() === 'member' ? this.memberDocs() ?? [] : []));
   /**
    * The number each member who gave no name goes by, by uid, while two or
-   * more gave none: their place among the nameless of `members`. Every
-   * section of the household page that names members reads it from here, so
-   * "A member (1)" is one person wherever the page says it.
+   * more gave none: their place among the nameless of `members`. Three
+   * places read it, so "A member (1)" is one person in each: the members
+   * list, the overview's member lines and a goal's contributions. A shared
+   * row's chip on the overview carries no number.
    */
   readonly memberListNumbers = computed<ReadonlyMap<string, number>>(() => namelessOrdinals(this.members()));
   readonly isOwner = computed(() => this.ownMember()?.role === 'owner');
