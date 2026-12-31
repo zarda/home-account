@@ -672,6 +672,24 @@ describe('InsightsTabComponent, through its own template, its five feature child
         expect(refreshed).toHaveBeenCalledTimes(1);
       });
 
+      it('tells the shell its failed state holds the way out, though the sentence that says it is given no action', () => {
+        clientGoes();
+        renderFailed();
+        TestBed.tick();
+
+        expect(alert()?.textContent?.trim()).toBe('insights.clientGoneReopen');
+        expect(TestBed.inject(ClientGoneService).wayOutOffered()).toBeTrue();
+      });
+
+      it('tells the shell nothing of the kind over cards that loaded before the shutdown', () => {
+        render(historyRows());
+        clientGoes();
+        fixture.detectChanges();
+        TestBed.tick();
+
+        expect(TestBed.inject(ClientGoneService).wayOutOffered()).toBeFalse();
+      });
+
       it('draws no button in the banner of a tab that had loaded before the shutdown, and keeps its cards', () => {
         render(historyRows());
         expect(el().querySelector('.window-banner .refresh-button')).withContext('the refresh, while the client runs').not.toBeNull();

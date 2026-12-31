@@ -290,6 +290,28 @@ describe('LoadFailedComponent', () => {
       }
     });
 
+    it('tells the shell the way out is offered here while its action stands, and no longer once it is gone, on the web and on a device', () => {
+      for (const device of [false, true]) {
+        configure('en', device);
+        const fixture = create();
+        const client = TestBed.inject(ClientGoneService);
+        expect(client.wayOutOffered()).withContext('with its action').toBeTrue();
+
+        fixture.componentRef.setInput('showAction', false);
+        fixture.detectChanges();
+        expect(client.wayOutOffered()).withContext('its sentence alone').toBeFalse();
+
+        fixture.componentRef.setInput('showAction', true);
+        fixture.detectChanges();
+        expect(client.wayOutOffered()).withContext('its action back').toBeTrue();
+
+        fixture.destroy();
+        expect(client.wayOutOffered()).withContext('gone from the page').toBeFalse();
+        for (const each of made.splice(0)) host(each).remove();
+        TestBed.resetTestingModule();
+      }
+    });
+
     describe('on a device, where the app has no page to reload', () => {
       it('still offers Retry while the client runs', () => {
         configure('en', true);

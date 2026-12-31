@@ -146,7 +146,7 @@ describe('HouseholdComponent', () => {
    * `canReload` is set false for the native app before that. A double, since
    * the page is built before a case can choose its page reload.
    */
-  let client: { gone: Signal<boolean>; canReload: boolean; reload: jasmine.Spy };
+  let client: { gone: Signal<boolean>; canReload: boolean; reload: jasmine.Spy; offersWayOut: jasmine.Spy };
   let clientGoes: () => void;
   let status: ReturnType<typeof signal<HouseholdStatus>>;
   /** The memberships read is what failed: the service then reads `unavailable` whatever else it heard. */
@@ -290,7 +290,12 @@ describe('HouseholdComponent', () => {
     };
 
     const gone = signal(false);
-    client = { gone: gone.asReadonly(), canReload: true, reload: jasmine.createSpy('reload') };
+    client = {
+      gone: gone.asReadonly(),
+      canReload: true,
+      reload: jasmine.createSpy('reload'),
+      offersWayOut: jasmine.createSpy('offersWayOut')
+    };
     clientGoes = () => {
       gone.set(true);
       fixture.detectChanges();
@@ -606,6 +611,16 @@ describe('HouseholdComponent', () => {
           elsewhere.remove();
         }
       });
+    });
+
+    it('tells the shell the way out is offered here only while its notice stands', () => {
+      showMember(HOUSEHOLD);
+      render();
+      const offered = client.offersWayOut.calls.mostRecent().args[0] as () => boolean;
+      expect(offered()).withContext('the household drawn').toBeFalse();
+
+      status.set('unavailable');
+      expect(offered()).withContext('the notice').toBeTrue();
     });
 
     it('moves to the reload when a retry finds the client gone', async () => {

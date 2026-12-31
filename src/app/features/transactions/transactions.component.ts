@@ -391,6 +391,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       if (gone.length > 0) untracked(() => this.unhide(...gone));
     });
 
+    this.client.offersWayOut(
+      () => this.totalsState() === 'unavailable' || this.windowSource.loadError() !== null
+    );
+
     effect(() => {
       if (this.client.gone()) untracked(() => this.focusInPlaceOfRetryTotals());
     });

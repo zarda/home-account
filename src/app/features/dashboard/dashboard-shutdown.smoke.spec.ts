@@ -9,6 +9,12 @@
  * owner, what the case seeded and the closed months the page wrote. Goals feed
  * no card, so none is read for them here.
  *
+ * The shutdown leaves every card its rows and focus where it was, and the
+ * shell's line says over them, once, that they may be out of date, with
+ * *Reload page*: no snackbar, no failed state and nothing through the
+ * announcer, since the line is a status region of its own. The page reload is
+ * a double, a real one aborting the Karma run.
+ *
  * The second case ends the account's session through the SDK under the same
  * page, and the rules refuse every open listener (`permission-denied`): the
  * cards keep their rows, and no notice, stale line or failed state is drawn.
@@ -39,6 +45,7 @@ import {
 import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/storage';
 import { routes } from '../../app.routes';
 import { AuthService } from '../../core/services/auth.service';
+import { PAGE_RELOAD } from '../../core/services/page-reload';
 import { InsightSnapshotService } from '../../core/services/insight-snapshot.service';
 import { budgetPeriodWindow, dayKey } from '../../core/utils/transaction-date.utils';
 import { MockAuthService, createMockUser, provideNoMotion } from '../../core/services/testing';
@@ -69,8 +76,10 @@ describe('the dashboard when its Firestore shuts down (emulator smoke test)', ()
   /** The account's collections the case seeds, and the one the page writes its closed months to. */
   const WRITTEN = ['categories', 'transactions', 'budgets', 'insightSnapshots'];
 
-  /** A notice, the shell's stale line while it is shown, or a card's failed state. */
-  const NOTICES = '.mat-mdc-snack-bar-container, app-stale-line.stale-line-shown, app-load-failed';
+  /** The shell's stale line, while it is shown. */
+  const STALE_LINE = 'app-stale-line.stale-line-shown';
+  /** A notice or a card's failed state, which neither ending may draw. */
+  const NOTICES = '.mat-mdc-snack-bar-container, app-load-failed';
 
   /** What each card shows that the shutdown could take away. */
   interface Shown {
@@ -242,26 +251,31 @@ describe('the dashboard when its Firestore shuts down (emulator smoke test)', ()
   const ENDINGS: readonly {
     title: string;
     code: string;
+    /** Whether the shell's line speaks for the rows the page still shows. */
+    lineSpeaks: boolean;
     end: (client: { auth: Auth; firestore: Firestore }) => Promise<void>;
   }[] = [
     {
-      title: 'keeps every card and says nothing to the global handler when its Firestore shuts down',
+      title: 'keeps every card when its Firestore shuts down, says over them once to reload, and nothing to the global handler (#675)',
       code: 'aborted',
+      lineSpeaks: true,
       end: ({ firestore }) => terminate(firestore)
     },
     {
       title: 'keeps every card, its rows among them, and raises no notice when the account is signed out under it (#621)',
       code: 'permission-denied',
+      lineSpeaks: false,
       end: ({ auth }) => signOut(auth)
     }
   ];
 
-  for (const { title, code, end } of ENDINGS) it(
+  for (const { title, code, lineSpeaks, end } of ENDINGS) it(
     title,
     async () => {
       const { auth, firestore, storage, uid } = await seededClient();
       const errorHandler = jasmine.createSpyObj<ErrorHandler>('ErrorHandler', ['handleError']);
       const mockAuth = new MockAuthService();
+      const reload = jasmine.createSpy('reload');
       TestBed.configureTestingModule({
         providers: [
           provideRouter(routes),
@@ -273,7 +287,8 @@ describe('the dashboard when its Firestore shuts down (emulator smoke test)', ()
           { provide: Auth, useValue: auth },
           { provide: Storage, useValue: storage },
           { provide: AuthService, useValue: mockAuth },
-          { provide: ErrorHandler, useValue: errorHandler }
+          { provide: ErrorHandler, useValue: errorHandler },
+          { provide: PAGE_RELOAD, useValue: reload }
         ]
       });
       const zoneErrors: unknown[] = [];
@@ -308,10 +323,12 @@ describe('the dashboard when its Firestore shuts down (emulator smoke test)', ()
         const consoleWarn = spyOn(console, 'warn').and.callThrough();
         const announce = spyOn(TestBed.inject(LiveAnnouncer), 'announce').and.callThrough();
         let noticeDrawn = false;
+        let lineDrawn = false;
         const notices = new MutationObserver(() => {
           noticeDrawn ||= !!page().querySelector(NOTICES);
+          lineDrawn ||= !!page().querySelector(STALE_LINE);
         });
-        notices.observe(page().body, { childList: true, subtree: true });
+        notices.observe(page().body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
         try {
           await end({ auth, firestore });
           await waitForDom(`the listeners ended ${code}`, () => stoppedWith?.code === code);
@@ -322,10 +339,14 @@ describe('the dashboard when its Firestore shuts down (emulator smoke test)', ()
         }
         probe();
 
-        expect(noticeDrawn).withContext('a notice, a stale line or a failed state, drawn at any moment').toBeFalse();
+        expect(noticeDrawn).withContext('a notice or a failed state, drawn at any moment').toBeFalse();
         expect(page().querySelector(NOTICES))
-          .withContext('a notice, a stale line or a failed state, once things settle')
+          .withContext('a notice or a failed state, once things settle')
           .toBeNull();
+        expect(lineDrawn).withContext("the shell's stale line, drawn at any moment").toBe(lineSpeaks);
+        expect(page().querySelectorAll(STALE_LINE).length)
+          .withContext("the shell's stale line, once things settle")
+          .toBe(lineSpeaks ? 1 : 0);
         expect(page().querySelectorAll('app-recent-transactions .row-activate').length)
           .withContext('the rows of the Recent Transactions card')
           .toBeGreaterThan(0);
@@ -350,6 +371,17 @@ describe('the dashboard when its Firestore shuts down (emulator smoke test)', ()
         expect(after.recent).withContext('the Recent Transactions card').toBe(before.recent);
         expect(after.upcoming).withContext('the Upcoming card').toBe(before.upcoming);
         expect(after.insights).withContext('the insights card').toBe(before.insights);
+
+        if (lineSpeaks) {
+          const line = page().querySelector(STALE_LINE);
+          expect(squeezed(line?.querySelector('[role="status"] > span') ?? null))
+            .withContext('the line').toBe('shell.stale');
+          const button = line?.querySelector<HTMLButtonElement>('button.stale-line-action');
+          expect(squeezed(button?.querySelector('.mdc-button__label') ?? null))
+            .withContext("the line's button").toBe('common.reloadPage');
+          button?.click();
+        }
+        expect(reload).withContext('the page reload').toHaveBeenCalledTimes(lineSpeaks ? 1 : 0);
       } finally {
         zoneWatch.unsubscribe();
       }

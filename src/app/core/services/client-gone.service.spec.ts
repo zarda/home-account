@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ClientGoneService } from './client-gone.service';
 import { PAGE_RELOAD } from './page-reload';
@@ -37,6 +38,31 @@ describe('ClientGoneService', () => {
     service.reload();
 
     expect(reload).toHaveBeenCalledOnceWith();
+  });
+
+  it('says a failed state on the page holds the way out while any one of them stands', () => {
+    const service = serviceOver(reload);
+    const first = signal(false);
+    const second = signal(false);
+    TestBed.runInInjectionContext(() => {
+      service.offersWayOut(first);
+      service.offersWayOut(second);
+    });
+    TestBed.tick();
+    expect(service.wayOutOffered()).withContext('no failed state').toBeFalse();
+
+    first.set(true);
+    second.set(true);
+    TestBed.tick();
+    expect(service.wayOutOffered()).withContext('two failed states').toBeTrue();
+
+    first.set(false);
+    TestBed.tick();
+    expect(service.wayOutOffered()).withContext('one left').toBeTrue();
+
+    second.set(false);
+    TestBed.tick();
+    expect(service.wayOutOffered()).withContext('none left').toBeFalse();
   });
 
   it('cannot reload on a device, where the page reload is null, and reload() does nothing', () => {

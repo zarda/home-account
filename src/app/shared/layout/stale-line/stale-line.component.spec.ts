@@ -432,6 +432,68 @@ describe('StaleLineComponent', () => {
     expect(button()).toBeNull();
   });
 
+  for (const device of [false, true]) {
+    const where = device ? 'on a device' : 'on the web';
+
+    it(`speaks for a client that has shut down with no read marked, ${where}`, () => {
+      create('en', { device });
+
+      clientGoes();
+
+      expect(host().classList).toContain('stale-line-shown');
+      expect(words()).toBe(device ? `${WORDS.en.stale}${WORDS.en.reopen}` : WORDS.en.stale);
+      expect(label()).toBe(device ? undefined : WORDS.en.reload);
+      if (!device) {
+        button()!.click();
+        expect(reload).toHaveBeenCalledOnceWith();
+        expect(refresh).not.toHaveBeenCalled();
+      }
+    });
+
+    it(`stays out of a page whose failed state already holds the way out of a shutdown, a read marked or not, and speaks once that state has gone, ${where}`, () => {
+      create('en', { device });
+      const failed = signal(true);
+      TestBed.runInInjectionContext(() => TestBed.inject(ClientGoneService).offersWayOut(failed));
+      TestBed.tick();
+
+      clientGoes();
+      expect(words()).withContext('gone').toBe('');
+      expect(button()).withContext('gone').toBeNull();
+
+      mark();
+      expect(words()).withContext('gone, with a read marked').toBe('');
+
+      failed.set(false);
+      TestBed.tick();
+      render();
+      expect(host().classList).withContext('the failed state gone').toContain('stale-line-shown');
+    });
+  }
+
+  it('still speaks for a marked read beside a failed state while the client runs, whose Retry opens another read', () => {
+    create();
+    TestBed.runInInjectionContext(() => TestBed.inject(ClientGoneService).offersWayOut(() => true));
+    TestBed.tick();
+
+    mark();
+
+    expect(words()).toBe(WORDS.en.stale);
+    expect(label()).toBe(WORDS.en.refresh);
+  });
+
+  it('is empty offline on a client that has shut down, and speaks once online', () => {
+    create();
+    clientGoes();
+
+    isOnline.set(false);
+    render();
+    expect(words()).toBe('');
+
+    isOnline.set(true);
+    render();
+    expect(words()).toBe(WORDS.en.stale);
+  });
+
   it('reloads the page from the same button once the client has shut down, a refresh out or not', () => {
     create();
     mark();

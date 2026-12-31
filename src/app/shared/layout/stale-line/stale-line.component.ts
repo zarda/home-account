@@ -39,7 +39,11 @@ const PAGE_HEADINGS = ['h1.page-title', 'h1'] as const;
  * Once the Firestore client has shut down (#638) no read can answer, so the
  * button reads *Reload page* and reloads. In the native app, where there is
  * no page to reload, there is no button and the sentence goes on, on a line
- * of its own, to say to close the app and open it again.
+ * of its own, to say to close the app and open it again. The line speaks then
+ * with no read marked: a shutdown ends each listener `aborted`, which marks
+ * nothing, and the page keeps rows that nothing will update. A page whose
+ * failed state already carries the way out does not get the line as well
+ * (`ClientGoneService.wayOutOffered`).
  *
  * The box draws an edge in the colour of its words, as the offline line's
  * does: the fill alone reads 1.02:1 against the page in light, and no fill
@@ -150,8 +154,15 @@ export class StaleLineComponent {
   /** The sentence's id, which the button is described by. The shell holds one line, so one id. */
   readonly wordsId = 'stale-line-words';
 
-  /** A held read stands stopped and the connection is up: the line speaks. */
-  protected readonly shown = computed(() => this.reads.stale() && this.pwa.isOnline());
+  /**
+   * The line speaks, with the connection up: for a held read that stands
+   * stopped, or, on a client that has shut down, for whatever the page still
+   * shows, unless a failed state on it already carries the way out.
+   */
+  protected readonly shown = computed(() => {
+    if (!this.pwa.isOnline()) return false;
+    return this.client.gone() ? !this.client.wayOutOffered() : this.reads.stale();
+  });
   /** A refresh is out on a client that is running: the button is busy. */
   protected readonly busy = computed(() => this.reads.refreshing() && !this.client.gone());
   /** The last refresh came back failed and none is out. */

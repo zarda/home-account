@@ -3246,6 +3246,20 @@ describe('TransactionsComponent, through its own template', () => {
           expect(totals.retry).not.toHaveBeenCalled();
         });
 
+        it("tells the shell the way out is offered here while the totals or the list say they failed", () => {
+          renderUnavailableOver(false);
+          const client = TestBed.inject(ClientGoneService);
+          expect(client.wayOutOffered()).withContext('the totals unavailable').toBeTrue();
+
+          totals.status.set({ kind: 'computing' });
+          fixture.detectChanges();
+          expect(client.wayOutOffered()).withContext('neither failed').toBeFalse();
+
+          windowMock.loadError.set('next');
+          fixture.detectChanges();
+          expect(client.wayOutOffered()).withContext("the list's edge failed").toBeTrue();
+        });
+
         it('draws no button on a device, and says to open the app again', () => {
           renderUnavailableOver(true);
           expect(retryButton()?.textContent?.trim()).withContext('Retry, while the client runs').toBe('common.retry');

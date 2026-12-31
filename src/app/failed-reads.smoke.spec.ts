@@ -305,10 +305,16 @@ describe('a read that fails, on the pages that own up to it (emulator smoke test
 
   /**
    * The page on a client that has shut down: Retry is written nowhere on it,
-   * and a press of `button`, a Reload page, reaches the reload double once.
+   * the shell's stale line leaves the reload to the failed state, and a
+   * press of `button`, a Reload page, reaches the reload double once. The
+   * line follows what an application render has drawn, which the harness's
+   * own change detection does not run.
    */
   function expectReloadAlone(page: HTMLElement, button: HTMLButtonElement | null, name: string): void {
+    TestBed.tick();
+    harness?.detectChanges();
     expect(page.textContent).withContext(`${name}: a Retry anywhere on the page`).not.toContain('common.retry');
+    expect(staleLine(page).shown).withContext(`${name}: the stale line beside a failed state that reloads`).toBeFalse();
     expect(reload).withContext(`${name}: reloads before the press`).not.toHaveBeenCalled();
     button?.click();
     expect(reload).withContext(`${name}: reloads once Reload page is pressed`).toHaveBeenCalledTimes(1);

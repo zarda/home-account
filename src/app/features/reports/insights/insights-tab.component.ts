@@ -93,7 +93,8 @@ export class InsightsTabComponent implements OnInit {
    * it would offer *Try again*. One failed state is drawn through the change,
    * so its button, and focus on it, stay. On a device its message already
    * says to open the app again, so it is given no action, which would add
-   * those words a second time.
+   * those words a second time; the tab therefore tells `ClientGoneService`
+   * itself that its failed state holds the way out.
    */
   readonly needsReload = this.insights.needsReload;
   /** False on a device: the app has no page to reload there, so the failed state says to open the app again. */
@@ -155,6 +156,8 @@ export class InsightsTabComponent implements OnInit {
       const period = this.period();
       untracked(() => this.insights.load(period));
     });
+
+    this.client.offersWayOut(() => !this.isLoading() && this.hasFailed());
 
     effect(() => {
       if (this.clientGone()) untracked(() => this.focusInPlaceOfRefresh());

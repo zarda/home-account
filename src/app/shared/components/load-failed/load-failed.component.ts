@@ -40,7 +40,9 @@ let made = 0;
  * button reads *Reload page* and reloads, and `retry` is not emitted. In the
  * native app, where there is no page to reload, the button is not drawn and
  * the alert goes on to say to close the app and open it again. A state with
- * `showAction` false says its sentence alone either way.
+ * `showAction` false says its sentence alone either way. One with an action
+ * tells `ClientGoneService` that the way out is offered here, so the shell's
+ * stale line leaves it to this state.
  *
  * `load-failed-landing` marks where a page hands focus after a retry that
  * failed again: the button, or, on a gone client in the native app, the
@@ -147,6 +149,7 @@ export class LoadFailedComponent {
   });
 
   constructor() {
+    this.client.offersWayOut(this.showAction);
     effect(() => {
       if (this.unreachable()) untracked(() => this.focusSentenceInPlaceOfButton());
     });

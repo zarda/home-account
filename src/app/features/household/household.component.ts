@@ -353,6 +353,8 @@ export class HouseholdComponent implements OnInit {
       untracked(() => this.moveOnFrom(lost));
     });
 
+    this.client.offersWayOut(() => this.view() === 'unavailable');
+
     effect(() => {
       if (this.client.gone() && !this.client.canReload) untracked(() => this.focusSentenceInPlaceOfRetry());
     });
