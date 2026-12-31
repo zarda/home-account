@@ -228,7 +228,10 @@ Every one of the page's reads is held by its service
 subscription open, marks the read, and is said once by the shell's line,
 *Some of what's shown may be out of date.*, with **Refresh**, which opens
 the listener again and brings the cards up to date on the same
-subscription. The one console line for it names the service that holds the
+subscription. The same press opens each read of the page that stands
+failed, and any *Retry* on the page opens the marked reads in its turn
+([page-states.md](page-states.md#retry-and-refresh-open-the-same-reads)).
+The one console line for it names the service that holds the
 read, `[Budgets]`, `[Transactions]`, `[Goals]`, `[Recurring]` or
 `[Categories]`, not `[Dashboard]`
 ([page-states.md](page-states.md#stale),

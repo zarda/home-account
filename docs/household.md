@@ -521,7 +521,11 @@ closes the listeners those marks would stand over. That is as far as the
 rule goes: a household or members read that fails before its first answer,
 while the memberships or the own-member read stands marked, draws the
 page's notice and its *Retry* beside the shell's line and its *Refresh*,
-and a mark another service's read raised shows over either notice. Offline
+and a mark another service's read raised shows over either notice. A press
+of either control then opens both, the household's listeners afresh and
+every marked read; only *Retry* moves focus
+([page-states.md](page-states.md#retry-and-refresh-open-the-same-reads)).
+Offline
 the stale line is empty, so *Household changes need a connection.* stands
 alone. The lost-access notice can stand with it; the two say different
 things ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
@@ -1681,7 +1685,8 @@ the first sign.
   second press forms a second household ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **The page's *Retry* can stand beside the shell's *Refresh*:** a
   household or members read that fails before its first answer while the
-  memberships or the own-member read stands marked ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+  memberships or the own-member read stands marked. Either one opens what
+  both would ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 - **An own member read whose only answer was *nothing cached*, and which
   then fails, is held:** the page waits under the stale line until a
   *Refresh* is answered ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
