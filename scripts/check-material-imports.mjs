@@ -173,6 +173,11 @@
  *   - A class of the global sheet's own that Tailwind does not generate.
  *   - A utility that loses to the component's own sheet rather than to
  *     Material's; that one loses in both orders, so specs see it too.
+ *
+ * --self-test holds the evaluators case by case, and then runs the whole
+ * check, run(), over a small tree handed in through its reader: one that
+ * passes, and one for each list a finding can be filed in, each pinned to that
+ * list, its sites, its paragraph and the exit code.
  */
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -978,7 +983,24 @@ async function cardUtilityHits(template) {
   return hits;
 }
 
-async function run() {
+/** The repository as run() reads it from the working directory. */
+const DISK = {
+  read: path => readFileSync(path, 'utf8'),
+  sources: dir => walk(dir),
+  templates: dir => walkTemplates(dir)
+};
+
+/**
+ * The whole check, over `io`: `read(path)` a file's text, `sources(dir)` and
+ * `templates(dir)` the paths of the `.ts` and the `.html` files under a
+ * directory. Hands back the exit code, the lines for standard output (`out`)
+ * and standard error (`err`), and `lists`, each finding under the name of the
+ * rule it breaks, and prints nothing itself. A finding in any list is a
+ * failure, so a list added to `lists` cannot be left out of the exit code.
+ */
+async function run(io = DISK) {
+  const out = [];
+  const err = [];
   const findings = [];
   const untabled = new Map();
   const unparsed = [];
@@ -999,8 +1021,8 @@ async function run() {
   let selects = 0;
   let nullOffering = 0;
 
-  for (const file of walk(SOURCE_DIR)) {
-    const source = readFileSync(file, 'utf8');
+  for (const file of io.sources(SOURCE_DIR)) {
+    const source = io.read(file);
     for (const created of calendarsCreatedInCode(source)) {
       const site = `${relative('.', file)}:${lineOf(source, created.index)}`;
       if (created.unread) {
@@ -1019,7 +1041,7 @@ async function run() {
       let template = block.template;
       if (template === null && block.templateUrl !== null) {
         const path = resolve(dirname(file), block.templateUrl);
-        template = readFileSync(path, 'utf8');
+        template = io.read(path);
       }
       if (template === null) {
         templateless++;
@@ -1055,9 +1077,9 @@ async function run() {
     }
   }
 
-  for (const file of walkTemplates(SOURCE_DIR)) {
+  for (const file of io.templates(SOURCE_DIR)) {
     templates++;
-    const template = readFileSync(file, 'utf8');
+    const template = io.read(file);
     for (const select of readSelects(template)) {
       selects++;
       if (!select.offersNull) continue;
@@ -1072,30 +1094,30 @@ async function run() {
     [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([name, n]) => `${name} (${n})`).join(', ');
   const total = counts => [...counts.values()].reduce((sum, n) => sum + n, 0);
 
-  console.log(
+  out.push(
     `Checked ${entries} Mat*Module entries across ${components} components ` +
       `(${templateless} with no template).`
   );
-  console.log(
+  out.push(
     untabled.size === 0
       ? 'Skipped 0 entries outside the table.'
       : `Skipped ${total(untabled)} entries outside the table: ${named(untabled)}`
   );
-  console.log(
+  out.push(
     unparsed.length === 0
       ? 'No unparsed files.'
       : `${unparsed.length} file(s) unparsed: ${unparsed.join(', ')}`
   );
 
-  console.log(
+  out.push(
     `Checked ${selects} mat-select elements across ${templates} templates ` +
       `(${nullOffering} offer a null or undefined option).`
   );
 
   if (unparsed.length > 0) {
-    console.error(`\n${unparsed.length} file(s) have more @Component( decorators than readComponents resolved into blocks:\n`);
-    for (const file of unparsed) console.error(`  ${file}`);
-    console.error(
+    err.push(`\n${unparsed.length} file(s) have more @Component( decorators than readComponents resolved into blocks:\n`);
+    for (const file of unparsed) err.push(`  ${file}`);
+    err.push(
       '\nA component silently dropped out of every count above. The usual cause is an unescaped\n' +
         "quote outside a real string (a regex literal such as /'/) desyncing maskComments' or\n" +
         "balanced's quote tracker so the decorator's object never resolves. Fix the file so it\n" +
@@ -1104,14 +1126,14 @@ async function run() {
   }
 
   if (findings.length > 0) {
-    console.error(`\n${findings.length} module(s) imported by a component whose template does not use them:\n`);
+    err.push(`\n${findings.length} module(s) imported by a component whose template does not use them:\n`);
     for (const { site, module, selectors } of findings.sort((a, b) => a.site.localeCompare(b.site))) {
       const shown = selectors.slice(0, 8).join(', ');
       const rest = selectors.length > 8 ? `, +${selectors.length - 8} more` : '';
-      console.error(`  ${site}  ${module}`);
-      console.error(`      no ${shown}${rest}`);
+      err.push(`  ${site}  ${module}`);
+      err.push(`      no ${shown}${rest}`);
     }
-    console.error(
+    err.push(
       '\nDelete the entry and its ES import. A module is declared because the template uses\n' +
         'one of its selectors; a service it also ships (MatDialog, MatSnackBar) is providedIn\n' +
         "'root' and needs no declaration.\n"
@@ -1119,9 +1141,9 @@ async function run() {
   }
 
   if (nullSelects.length > 0) {
-    console.error(`\n${nullSelects.length} mat-select(s) offer a null or undefined option but cannot select it:\n`);
-    for (const site of nullSelects.sort()) console.error(`  ${site}`);
-    console.error(
+    err.push(`\n${nullSelects.length} mat-select(s) offer a null or undefined option but cannot select it:\n`);
+    for (const site of nullSelects.sort()) err.push(`  ${site}`);
+    err.push(
       '\nMaterial reads an option whose value is null or undefined as a reset option, so a model\n' +
         'holding either shows an empty trigger with its label unfloated, whatever the option says.\n' +
         'Add `canSelectNullableOptions` to the <mat-select>. Set it on the element, not through\n' +
@@ -1129,24 +1151,24 @@ async function run() {
     );
   }
 
-  console.log(`Checked ${calendarHosts} components that declare a calendar.`);
+  out.push(`Checked ${calendarHosts} components that declare a calendar.`);
 
   if (unrelabelled.length > 0) {
-    console.error(`\n${unrelabelled.length} component(s) declare a <mat-datepicker> without relabelling it:\n`);
-    for (const site of unrelabelled.sort()) console.error(`  ${site}`);
-    console.error(
+    err.push(`\n${unrelabelled.length} component(s) declare a <mat-datepicker> without relabelling it:\n`);
+    for (const site of unrelabelled.sort()) err.push(`  ${site}`);
+    err.push(
       '\nAdd RelabelOpenCalendarDirective (shared/directives/relabel-open-calendar.directive.ts) to the\n' +
         "component's imports. Without it a calendar left open across a change of language keeps its\n" +
         'close button in the old one, and nothing else says so.\n'
     );
   }
 
-  console.log(`Checked ${createdCalendars} calendars created in code.`);
+  out.push(`Checked ${createdCalendars} calendars created in code.`);
 
   if (unreadCalls.length > 0) {
-    console.error(`\n${unreadCalls.length} call(s) creating a component in code that the scan cannot close:\n`);
-    for (const site of unreadCalls.sort()) console.error(`  ${site}`);
-    console.error(
+    err.push(`\n${unreadCalls.length} call(s) creating a component in code that the scan cannot close:\n`);
+    for (const site of unreadCalls.sort()) err.push(`  ${site}`);
+    err.push(
       "\nAn unescaped quote or bracket outside a real string (a regex literal such as /'/) keeps the call\n" +
         'open to the scan, so it cannot tell whether the call names RelabelOpenCalendarDirective, and a\n' +
         'calendar created after it in the same file can be hidden as well. Fix the file so the call\n' +
@@ -1156,9 +1178,9 @@ async function run() {
   }
 
   if (createdBare.length > 0) {
-    console.error(`\n${createdBare.length} calendar(s) created in code without RelabelOpenCalendarDirective:\n`);
-    for (const site of createdBare.sort()) console.error(`  ${site}`);
-    console.error(
+    err.push(`\n${createdBare.length} calendar(s) created in code without RelabelOpenCalendarDirective:\n`);
+    for (const site of createdBare.sort()) err.push(`  ${site}`);
+    err.push(
       '\nName the directive in the call: createComponent(MatDatepicker, { directives:\n' +
         "[RelabelOpenCalendarDirective] }), or new ComponentPortal's sixth argument. A calendar created in\n" +
         'code matches no template selector, so only the call can give it the directive, and without it the\n' +
@@ -1167,9 +1189,9 @@ async function run() {
   }
 
   if (rangePickers.length > 0) {
-    console.error(`\n${rangePickers.length} range picker(s) the relabelling does not reach:\n`);
-    for (const site of rangePickers.sort()) console.error(`  ${site}`);
-    console.error(
+    err.push(`\n${rangePickers.length} range picker(s) the relabelling does not reach:\n`);
+    for (const site of rangePickers.sort()) err.push(`  ${site}`);
+    err.push(
       "\nRelabelOpenCalendarDirective matches <mat-datepicker> only and writes the close label only. A range\n" +
         "picker's calendar copies its close label, and MatCalendarBody.comparisonDateAccessibleName, when\n" +
         "it is built, and MatDateRangePicker forwards the start and end dates' descriptions\n" +
@@ -1183,15 +1205,15 @@ async function run() {
     );
   }
 
-  console.log(`Checked ${cardPartCount} card parts (${classedParts} with a class) against Material's card sheet.`);
+  out.push(`Checked ${cardPartCount} card parts (${classedParts} with a class) against Material's card sheet.`);
 
   if (overridden.length > 0) {
-    console.error(`\n${overridden.length} card part(s) carry a utility Material's card sheet overrides in the built app:\n`);
+    err.push(`\n${overridden.length} card part(s) carry a utility Material's card sheet overrides in the built app:\n`);
     for (const { site, part, utilities } of overridden.sort((a, b) => a.site.localeCompare(b.site, 'en', { numeric: true }))) {
       const lost = utilities.map(({ name, properties }) => `${name} (${properties.join(', ')})`).join(', ');
-      console.error(`  ${site}  ${part}  ${lost}`);
+      err.push(`  ${site}  ${part}  ${lost}`);
     }
-    console.error(
+    err.push(
       '\nThe built app links the global sheet before the sheets components add, so a utility no heavier\n' +
         "than Material's rule for the same property loses there and wins only under Karma, which links\n" +
         "the global sheet last. Set the look in the component's own sheet, where the component's\n" +
@@ -1200,18 +1222,15 @@ async function run() {
     );
   }
 
-  if (
-    unparsed.length > 0 || findings.length > 0 || nullSelects.length > 0 || unrelabelled.length > 0
-    || unreadCalls.length > 0 || createdBare.length > 0 || rangePickers.length > 0 || overridden.length > 0
-  ) {
-    process.exit(1);
-  }
+  const lists = { findings, unparsed, nullSelects, unrelabelled, unreadCalls, createdBare, rangePickers, overridden };
+  if (Object.values(lists).some(list => list.length > 0)) return { code: 1, out, err, lists };
 
-  console.log('Every Material module a component declares is used by its template.');
-  console.log('Every mat-select that offers a null or undefined option can select it.');
-  console.log('Every component that declares a calendar relabels it.');
-  console.log('Every calendar created in code is given the directive, and no range picker is declared.');
-  console.log("No card part carries a utility Material's card sheet overrides.");
+  out.push('Every Material module a component declares is used by its template.');
+  out.push('Every mat-select that offers a null or undefined option can select it.');
+  out.push('Every component that declares a calendar relabels it.');
+  out.push('Every calendar created in code is given the directive, and no range picker is declared.');
+  out.push("No card part carries a utility Material's card sheet overrides.");
+  return { code: 0, out, err, lists };
 }
 
 /** Every selector string the installed package declares, commas split out. */
@@ -1737,6 +1756,94 @@ class A {}
     }
   );
 
+  /** A component's source in the synthetic tree: its `imports`, its template and the code after the class. */
+  const component = (imports, template, after = '') =>
+    `@Component({ selector: 'app-x', imports: [${imports}], template: \`${template}\` })\nexport class X {}\n${after}`;
+
+  /** A tree run() finds nothing wrong with, holding one of each thing it counts. */
+  const CLEAN = {
+    'src/app/icon.component.ts': component('MatIconModule', '<mat-icon>add</mat-icon>'),
+    'src/app/date.component.ts': component(
+      'MatDatepickerModule, RelabelOpenCalendarDirective',
+      '<mat-datepicker #p />',
+      'createComponent(MatDatepicker, { directives: [RelabelOpenCalendarDirective] });\n'
+    ),
+    'src/app/pick.component.ts':
+      "@Component({ selector: 'app-pick', imports: [MatSelectModule], templateUrl: './pick.component.html' })\nexport class Pick {}\n",
+    'src/app/pick.component.html':
+      '<mat-select canSelectNullableOptions><mat-option [value]="null">None</mat-option></mat-select>\n',
+    'src/app/plain.ts': 'export const ONE = 1;\n'
+  };
+
+  /** What run() returns over CLEAN with `files` laid over it. */
+  const over = files => {
+    const tree = { ...CLEAN, ...files };
+    const under = (dir, extension) => Object.keys(tree).filter(path => path.startsWith(`${dir}/`) && path.endsWith(extension));
+    return run({
+      read: path => tree[relative('.', path)],
+      sources: dir => under(dir, '.ts'),
+      templates: dir => under(dir, '.html')
+    });
+  };
+
+  /** The lists run() filled, each with its sites. */
+  const filled = ({ lists }) =>
+    Object.fromEntries(
+      Object.entries(lists)
+        .filter(([, entries]) => entries.length > 0)
+        .map(([name, entries]) => [name, entries.map(entry => entry.site ?? entry)])
+    );
+
+  const clean = await over({});
+  check('run(): a tree with nothing wrong exits 0, fills no list and says nothing on standard error', [clean.code, filled(clean), clean.err], [0, {}, []]);
+  check('run(): counts what it read in that tree', clean.out.filter(line => line.startsWith('Checked') || line.startsWith('Skipped')), [
+    'Checked 3 Mat*Module entries across 3 components (0 with no template).',
+    'Skipped 1 entries outside the table: MatDatepickerModule (1)',
+    'Checked 1 mat-select elements across 1 templates (1 offer a null or undefined option).',
+    'Checked 1 components that declare a calendar.',
+    'Checked 1 calendars created in code.',
+    "Checked 0 card parts (0 with a class) against Material's card sheet."
+  ]);
+  check('run(): one closing line for each rule when all pass', clean.out.slice(-5).map(line => line.split(' ').slice(0, 3).join(' ')), [
+    'Every Material module', 'Every mat-select that', 'Every component that', 'Every calendar created', 'No card part'
+  ]);
+
+  const FILED = [
+    ['findings', 'imported by a component whose template does not use them',
+      { 'src/app/a.component.ts': component('MatIconModule', '<p>none</p>') }, ['src/app/a.component.ts:1']],
+    ['unparsed', 'more @Component( decorators than readComponents resolved',
+      { 'src/app/a.component.ts': "@Component({ template: '<p></p>', q: /'/ })\nexport class X {}\n" }, ['src/app/a.component.ts']],
+    ['nullSelects', 'offer a null or undefined option but cannot select it',
+      { 'src/app/a.html': '\n<mat-select><mat-option [value]="null">None</mat-option></mat-select>' }, ['src/app/a.html:2']],
+    ['unrelabelled', 'declare a <mat-datepicker> without relabelling it',
+      { 'src/app/a.component.ts': component('MatDatepickerModule', '<mat-datepicker #p />') }, ['src/app/a.component.ts']],
+    ['unreadCalls', 'that the scan cannot close',
+      { 'src/app/a.ts': "createComponent(MatDatepicker, { pattern: /'/ });\n" }, ['src/app/a.ts:1']],
+    ['createdBare', 'created in code without RelabelOpenCalendarDirective',
+      { 'src/app/a.ts': '\ncreateComponent(MatDatepicker);\n' }, ['src/app/a.ts:2']],
+    ['rangePickers', 'the relabelling does not reach',
+      { 'src/app/a.ts': 'createComponent(MatDateRangePicker);\n' }, ['src/app/a.ts:1']],
+    ['rangePickers', 'the relabelling does not reach',
+      { 'src/app/a.component.ts': component('MatDatepickerModule', '<mat-date-range-picker #p />') }, ['src/app/a.component.ts']],
+    ['overridden', "a utility Material's card sheet overrides",
+      { 'src/app/a.component.ts': component('MatCardModule', '<mat-card>\n<mat-card-content class="p-0">x</mat-card-content></mat-card>') },
+      ['src/app/a.component.ts (inline template):2']]
+  ];
+  for (const [list, words, files, sites] of FILED) {
+    const result = await over(files);
+    check(
+      `run(): ${Object.keys(files)[0]} holding what ${list} is for is filed there and nowhere else, exits 1 and prints that list's paragraph alone: ${words}`,
+      [filled(result), result.code, result.err.length > 0 && result.err[0].includes(words), result.err.filter(line => /^\n\d+ /.test(line)).length,
+        result.out.some(line => line.startsWith('Every '))],
+      [{ [list]: sites }, 1, true, 1, false]
+    );
+  }
+  check(
+    'run(): every list it returns has a case above, so a list added with none fails here',
+    Object.keys(clean.lists).filter(name => !FILED.some(([list]) => list === name)),
+    []
+  );
+
   const failed = cases.filter(c => !c.ok);
   for (const c of cases) {
     console.log(`  ${c.ok ? 'ok  ' : 'FAIL'} ${c.name}`);
@@ -1755,5 +1862,8 @@ class A {}
 if (process.argv.includes('--self-test')) {
   await selfTest();
 } else {
-  await run();
+  const { code, out, err } = await run();
+  for (const line of out) console.log(line);
+  for (const line of err) console.error(line);
+  process.exitCode = code;
 }
