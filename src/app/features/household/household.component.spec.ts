@@ -1,15 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ComponentRef,
   EnvironmentInjector,
   NgZone,
   Signal,
   afterNextRender,
   computed,
+  createComponent,
   inject,
   signal
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatListModule } from '@angular/material/list';
 import { MatSelect } from '@angular/material/select';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -56,6 +59,14 @@ import {
 import { planWindow } from '../../core/utils/household-plans.utils';
 import { Household, HouseholdBudget, HouseholdMember, HouseholdMembership } from '../../models';
 import { HouseholdPageFocus } from './household-focus';
+
+/** The side navigation's kind of list, whose stylesheet colours the words of every list item on the page, an option's too. */
+@Component({
+  selector: 'app-side-list',
+  imports: [MatListModule],
+  template: '<mat-nav-list><a mat-list-item href="#">Household</a></mat-nav-list>',
+})
+class SideListComponent {}
 
 /** The setup state has its own spec; here only its presence, and its first heading, are the question. */
 @Component({
@@ -1590,20 +1601,37 @@ describe('HouseholdComponent', () => {
       }
     }
 
-    it("paints the setup choice in --mat-sys-on-primary-container at 6:1 or better on the open panel, at rest and active, and in the chosen fill's own words at AA once the setup shows, in the four palettes", async () => {
-      const read: string[] = [];
-      await eachChoicePainted((choice, state, where) => {
-        if (!choice.classList.contains('switcher-setup')) return;
-        read.push(where);
-        expectPainted(
-          choice.querySelector(':scope > .mdc-list-item__primary-text'),
-          state === 'selected' ? '--mat-sys-on-secondary-container' : '--mat-sys-on-primary-container',
-          `${where}: the setup choice`,
-          state === 'selected' ? 4.5 : 6
-        );
+    /**
+     * Draws the side navigation's kind of list beside the page, by hand:
+     * TestBed.createComponent takes the page made before off the document.
+     */
+    function drawSideList(): void {
+      const list = createComponent(SideListComponent, { environmentInjector: TestBed.inject(EnvironmentInjector) });
+      document.body.appendChild(list.location.nativeElement);
+      list.changeDetectorRef.detectChanges();
+      drawn.push(list);
+    }
+
+    const drawn: ComponentRef<SideListComponent>[] = [];
+    afterEach(() => drawn.splice(0).forEach(list => list.destroy()));
+
+    for (const beside of [false, true]) {
+      it(`paints the setup choice in --mat-sys-on-primary-container at 6:1 or better on the open panel, at rest and active, and in the chosen fill's own words at AA once the setup shows, in the four palettes${beside ? ', beside the side navigation too' : ''}`, async () => {
+        if (beside) drawSideList();
+        const read: string[] = [];
+        await eachChoicePainted((choice, state, where) => {
+          if (!choice.classList.contains('switcher-setup')) return;
+          read.push(where);
+          expectPainted(
+            choice.querySelector(':scope > .mdc-list-item__primary-text'),
+            state === 'selected' ? '--mat-sys-on-secondary-container' : '--mat-sys-on-primary-container',
+            `${where}: the setup choice`,
+            state === 'selected' ? 4.5 : 6
+          );
+        });
+        expect(read.length).withContext(`the setup choice read at rest and active in each palette, then chosen: ${read.join('; ')}`).toBe(12);
       });
-      expect(read.length).withContext(`the setup choice read at rest and active in each palette, then chosen: ${read.join('; ')}`).toBe(12);
-    });
+    }
 
     it("paints each household choice's name and the owner's role at AA on the open panel, at rest, active and chosen, with a household shown and with the setup shown, in the four palettes", async () => {
       const names: string[] = [];

@@ -34,6 +34,9 @@
 .switcher-setup {
   border-block-start: 1px solid var(--border-primary);
   color: var(--mat-sys-on-primary-container);
+  --mat-list-list-item-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-list-list-item-hover-label-text-color: var(--mat-sys-on-primary-container);
+  --mat-list-list-item-focus-label-text-color: var(--mat-sys-on-primary-container);
 }
 
 .household-note {

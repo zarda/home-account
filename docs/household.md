@@ -272,7 +272,9 @@ the invitee's index to refuse an account that already holds ten
   its list rather than stepping through the households one by one. The setup
   choice is painted in `--mat-sys-on-primary-container`, on the open panel's
   active layer and at rest 6.36:1 and 8.06:1 in light, 9.21:1 and 12.64:1 in
-  dark
+  dark. It is the same with the side navigation on the page, whose list
+  brings a stylesheet that colours every list item's words, an option's
+  among them: the choice names its colour in that list's tokens as well
   ([ADR 0334](ADR/0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md)).
   The field is as wide as the column under the header, up to
   its own 28rem (448px at text size 1), in en, ja and tc and in both
