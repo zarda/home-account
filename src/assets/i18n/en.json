@@ -1924,6 +1924,7 @@
     "usage": "{{used}} of {{limit}} receipt images used",
     "usageUnlimited": "{{used}} receipt images stored (unlimited)",
     "limitTitle": "Receipt image limit reached",
+    "limitTitleSomeLeft": "Not enough room for these receipt images",
     "limitMessage": "Free accounts can store up to {{limit}} receipt images, and you have used them all.",
     "limitMessageSomeLeft": "Free accounts can store up to {{limit}} receipt images, and you have room for {{remaining}} more, fewer than you are adding.",
     "freeUpSpace": "To add a new image, remove an existing one or convert it into detailed note text.",

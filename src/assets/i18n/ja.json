@@ -1750,6 +1750,7 @@
     "usage": "レシート画像 {{limit}} 枚中 {{used}} 枚使用中",
     "usageUnlimited": "レシート画像 {{used}} 枚保存中（無制限）",
     "limitTitle": "レシート画像の上限に達しました",
+    "limitTitleSomeLeft": "レシート画像の残り枚数が足りません",
     "limitMessage": "無料アカウントで保存できるレシート画像は最大 {{limit}} 枚で、すべて使用済みです。",
     "limitMessageSomeLeft": "無料アカウントで保存できるレシート画像は最大 {{limit}} 枚で、あと {{remaining}} 枚保存できますが、追加しようとした枚数には足りません。",
     "freeUpSpace": "新しい画像を追加するには、既存の画像を削除するか、画像を詳細なメモに変換してください。",

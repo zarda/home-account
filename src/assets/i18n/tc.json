@@ -1750,6 +1750,7 @@
     "usage": "已使用 {{used}} / {{limit}} 張收據圖片",
     "usageUnlimited": "已儲存 {{used}} 張收據圖片（無上限）",
     "limitTitle": "已達收據圖片上限",
+    "limitTitleSomeLeft": "收據圖片的剩餘額度不足",
     "limitMessage": "免費帳戶最多可儲存 {{limit}} 張收據圖片，你已全部用完。",
     "limitMessageSomeLeft": "免費帳戶最多可儲存 {{limit}} 張收據圖片，你還可以再存 {{remaining}} 張，不足以容納這次要新增的圖片。",
     "freeUpSpace": "若要新增圖片，請刪除現有圖片，或將圖片轉換為詳細備註文字。",
