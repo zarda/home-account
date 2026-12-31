@@ -328,6 +328,16 @@ axe over the screen as it opens, with Face ID offered, after a wrong PIN
 and during the wait, in both schemes, and `app-lock.smoke.spec.ts` runs the
 pass and a heading run on the screen the guard opened.
 
+`src/app/features/auth/app-lock.smoke.spec.ts` also reads the routed screen
+in its refused states on the emulators, axe over it in both schemes in each.
+A wrong PIN is said in an alert and clears the field. The third in a row
+starts the wait: the field and *Unlock* are held, *Sign out* is not, and
+even the right PIN is refused until the wait ends, after which it unlocks
+and the count goes back to none. A prompt that answers `failed` and one that
+answers `lockedOut` each say their own sentence in an alert, count no wrong
+PIN and leave the PIN field open, and pressing the button raises a second
+prompt, which unlocks when it succeeds.
+
 `lastBiometricOutcome` exists only so that sentence can be worded. It is
 cleared on account change and on `lockNow()`, so one account's lockout never
 greets the next.
