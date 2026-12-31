@@ -87,13 +87,10 @@ import { dialogSize } from '../../../core/config/dialog.config';
  */
 const PREFETCH_MARGIN_PX = 600;
 /**
- * Auto-fill cap per trigger: bounds how much history one search that matches
- * almost nothing can scan, once it lists a row. A page waits for its render
- * only where a row is there to anchor on (runAnchored), and the check each
- * page schedules lands inside the loop then. With no row listed the tenth
- * page's check lands after the loop and starts it again, so a search that
- * lists nothing reads on to the end of the account, where the empty state
- * can say so.
+ * Pages one run of the fetch loop reads at most. With no search, tag or amount
+ * it bounds a single run and nothing else: every page schedules another check,
+ * and scrolling reads on. Under one of those the window counts the pages of
+ * the whole search, whatever run read them, and says when to stop (`mayRead`).
  */
 const MAX_AUTO_FETCHES = 10;
 const HIGHLIGHT_MS = 2000;
@@ -1356,7 +1353,9 @@ export class TransactionListComponent {
    * Keep pulling pages while an edge is inside the prefetch margin. Covers
    * fast flings (a batch lands, the edge is still near, fetch again) and
    * batches emptied entirely by client-only filters (no height change, so the
-   * observer alone would never re-fire).
+   * observer alone would never re-fire). A search that has read its pages
+   * stops here, with or without a row listed, until the reader asks it to read
+   * on (`mayRead`).
    */
   private async maybeFetch(): Promise<void> {
     if (this.fetching || this.windowSource.isInitialLoading()) return;
@@ -1366,9 +1365,9 @@ export class TransactionListComponent {
         const source = this.windowSource;
         if (source.loadError()) break;
 
-        if (this.isNearEdge('bottom') && !source.reachedEnd()) {
+        if (this.isNearEdge('bottom') && !source.reachedEnd() && source.mayRead('next')) {
           if ((await this.runAnchored(() => source.fetchNext())) === 0) break;
-        } else if (this.isNearEdge('top') && !source.reachedStart()) {
+        } else if (this.isNearEdge('top') && !source.reachedStart() && source.mayRead('prev')) {
           if ((await this.runAnchored(() => source.fetchPrev())) === 0) break;
         } else {
           break;

@@ -4388,6 +4388,9 @@ describe('TransactionsComponent, focus once a form it opened, or one adding a ro
       fetchNext: jasmine.createSpy('fetchNext').and.resolveTo(0),
       fetchPrev: jasmine.createSpy('fetchPrev').and.resolveTo(0),
       retry: jasmine.createSpy('retry').and.resolveTo(undefined),
+      searchReach: signal(null),
+      mayRead: jasmine.createSpy('mayRead').and.returnValue(true),
+      readOn: jasmine.createSpy('readOn'),
       clearScrollTarget: jasmine.createSpy('clearScrollTarget'),
     } as typeof windowSource;
     const userId = signal<string | null>('user-1');

@@ -12,7 +12,7 @@ import { TransactionListComponent } from './transaction-list.component';
 import { TransactionRowComponent } from '../../../shared/components/transaction-row/transaction-row.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
-import { TransactionWindowService } from '../../../core/services/transaction-window.service';
+import { SearchReach, TransactionWindowService } from '../../../core/services/transaction-window.service';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
@@ -97,6 +97,9 @@ function createMockWindowSource() {
     loadError: signal<'initial' | 'prev' | 'next' | null>(null),
     scrollTarget,
     resetSeq: signal(0),
+    searchReach: signal<SearchReach | null>(null),
+    mayRead: jasmine.createSpy('mayRead').and.returnValue(true),
+    readOn: jasmine.createSpy('readOn'),
     requestScrollTo: jasmine
       .createSpy('requestScrollTo')
       .and.callFake((id: string) => scrollTarget.set({ id, seq: ++scrollSeq })),
@@ -5929,35 +5932,72 @@ describe('TransactionListComponent a search over an account longer than the wind
     expect(firestore.getPageSpy.calls.length).withContext('pages read: the first 50 rows and four of 25').toBe(5);
   });
 
-  describe('on an account of 400 rows, more than ten fetches reach', () => {
-    beforeEach(() => {
+  describe('on an account longer than ten pages reach', () => {
+    /** Rows held once a search has read its first page and the ten after it. */
+    const FIRST_STOP = 300;
+
+    /** An account of `count` rows, newest first, the ones at `named` called Grocery run. */
+    function seedAccount(count: number, named: readonly number[] = []): void {
       const newest = new Date(2026, 5, 30, 12).getTime();
-      seeded = Array.from({ length: 400 }, (_, i) =>
+      seeded = Array.from({ length: count }, (_, i) =>
         createTransaction({
           id: `txn-${String(i).padStart(4, '0')}`,
           date: Timestamp.fromMillis(newest - i * 60 * 60 * 1000),
           amount: 10 + i,
-          description: i === 390 ? 'Grocery run' : `row ${i}`,
+          description: named.includes(i) ? 'Grocery run' : `row ${i}`,
         })
       );
       firestore.setMockCollection(PATH, seeded);
-    });
+    }
 
-    it('reads on to the end while a search lists no row, past ten fetches, and says so with the empty state: a list with no row and a page owed would show nothing at all', async () => {
-      await source.reset({ searchQuery: 'No such words' });
-      await untilNoPageIsAsked();
-
-      expect(shownIds()).withContext('the rows drawn').toEqual([]);
-      expect(source.reachedEnd()).withContext('the window holds the oldest row').toBeTrue();
-      expect(page().querySelector('app-empty-state')).withContext('the empty state').not.toBeNull();
-      expect(firestore.getPageSpy.calls.length).withContext('pages read: 50 rows, fourteen of 25, and the one that came back empty').toBe(16);
-    });
-
-    it('finds the one match in the oldest rows of a search that lists nothing before it', async () => {
+    it('stops a search that lists no row after ten pages, and does not say nothing matched', async () => {
+      seedAccount(400);
       await source.reset({ searchQuery: 'Grocery run' });
       await untilNoPageIsAsked();
 
-      expect(shownIds()).withContext('the rows drawn').toEqual([seeded[390].id]);
+      expect(firestore.getPageSpy.calls.length).withContext('pages read: the first and ten more').toBe(11);
+      expect(source.window().length).withContext('rows held').toBe(FIRST_STOP);
+      expect(shownIds()).withContext('the rows drawn').toEqual([]);
+      expect(page().querySelector('app-empty-state')).withContext('the empty state').toBeNull();
+    });
+
+    it('stops a search that lists a few rows after the same ten', async () => {
+      seedAccount(400, [3, 120, 390]);
+      await source.reset({ searchQuery: 'Grocery run' });
+      await untilNoPageIsAsked();
+
+      expect(firestore.getPageSpy.calls.length).toBe(11);
+      expect(shownIds()).toEqual([seeded[3].id, seeded[120].id]);
+    });
+
+    it('reads its ten again for a changed search, and none more for a refresh of the same one', async () => {
+      seedAccount(400);
+      await source.reset({ searchQuery: 'Grocery run' });
+      await untilNoPageIsAsked();
+
+      await source.refresh();
+      await untilNoPageIsAsked();
+      expect(firestore.getPageSpy.calls.length).withContext('the refresh alone').toBe(12);
+
+      await source.reset({ searchQuery: 'No such words' });
+      await untilNoPageIsAsked();
+      expect(firestore.getPageSpy.calls.length).withContext('the changed search').toBe(23);
+    });
+
+    it('reads a list with no search on past ten pages as it is scrolled, and holds a hundred rows of it', async () => {
+      seedAccount(500);
+      await source.reset({});
+      const box = page().querySelector<HTMLElement>('.searched-box')!;
+      for (let turn = 0; turn < 40 && !source.reachedEnd(); turn++) {
+        await untilNoPageIsAsked();
+        box.scrollTop = box.scrollHeight;
+        box.dispatchEvent(new Event('scroll'));
+        await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+      }
+
+      expect(source.reachedEnd()).withContext('the oldest row is read').toBeTrue();
+      expect(source.window().length).withContext('rows held').toBeLessThanOrEqual(125);
+      expect(source.searchReach()).toBeNull();
     });
   });
 });

@@ -37,7 +37,7 @@ import { injectIsMobileViewport } from '../../core/layout/viewport';
 import { parseDayKey, yearWindow } from '../../core/utils/transaction-date.utils';
 import { countSentences } from '../../core/utils/import-review.utils';
 import { quotedTransactionName } from '../../core/utils/transaction-display.utils';
-import { applyClientTransactionFilters, matchesTransactionWhere, onlyDatesSet } from '../../core/utils/transaction-query.utils';
+import { applyClientTransactionFilters, hasClientOnlyFilter, matchesTransactionWhere, onlyDatesSet } from '../../core/utils/transaction-query.utils';
 import { pinLeadingMinus, snapDisplayZero } from '../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../shared/directives/fit-text.directive';
 import { TransactionListComponent } from './transaction-list/transaction-list.component';
@@ -189,14 +189,7 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * count is shown, and with none there is no count.
    */
   transactionCount = computed<string | null>(() => {
-    const filters = this.currentFilters();
-    const hasClientOnlyFilter =
-      typeof filters.minAmount === 'number' ||
-      typeof filters.maxAmount === 'number' ||
-      !!filters.searchQuery ||
-      !!filters.tags?.length;
-
-    if (!hasClientOnlyFilter) {
+    if (!hasClientOnlyFilter(this.currentFilters())) {
       const total = this.windowSource.totalCount();
       if (total !== null) return `${Math.max(0, total - this.hiddenCounted())}`;
     }
