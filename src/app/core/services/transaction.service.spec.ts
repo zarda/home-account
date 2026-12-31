@@ -804,6 +804,52 @@ describe('TransactionService', () => {
         expect(loads).withContext('the row, then its link').toBe(2);
         expect(written()).toEqual([`${STARTED}/transactions/new-1`, `${STARTED}/goals/g1`]);
       });
+
+      describe('to nobody', () => {
+        const nobody = () => mockAuth.setAuthenticated(false);
+        const signsOutDuringTheRates = () =>
+          (currencyService.ensureRatesLoaded as jasmine.Spy).and.callFake(async () => nobody());
+
+        /** The add rejects as it did when its path was built at the write, with nothing written and nothing said to be on its way. */
+        async function expectRefused(data: CreateTransactionDTO, options: { id?: string } = {}): Promise<void> {
+          const onIssued = jasmine.createSpy('onIssued');
+          await expectAsync(service.addTransaction(data, { ...options, onIssued })).toBeRejectedWithError('User not authenticated');
+          expect(written()).withContext('writes').toEqual([]);
+          expect(onIssued).withContext('told that it waits for a connection').not.toHaveBeenCalled();
+        }
+
+        it('refuses a plain row', async () => {
+          signsOutDuringTheRates();
+          await expectRefused(dto());
+        });
+
+        it('refuses a row at an id its caller chose', async () => {
+          signsOutDuringTheRates();
+          await expectRefused(dto(), chosen);
+        });
+
+        it('refuses a shared row when the sharing code is what it waited for, and follows no copy', async () => {
+          const follow = jasmine.createSpy('follow');
+          spyOn(service as unknown as { ledgerShare: () => Promise<unknown> }, 'ledgerShare').and.callFake(async () => {
+            nobody();
+            return { follow };
+          });
+
+          await expectRefused(dto({ sharedWith: [shareKey('h1')] }));
+
+          expect(follow).not.toHaveBeenCalled();
+        });
+
+        it("refuses a goal-linked row, and leaves the goal's counter, when the link's own rates load is what it waited for", async () => {
+          seedGoals();
+          let loads = 0;
+          (currencyService.ensureRatesLoaded as jasmine.Spy).and.callFake(async () => {
+            if (++loads === 2) nobody();
+          });
+
+          await expectRefused(dto({ goalId: 'g1' }));
+        });
+      });
     });
 
     describe('its issued point', () => {

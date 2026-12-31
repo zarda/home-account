@@ -592,6 +592,7 @@ export class TransactionService {
         id = this.firestoreService.generateId(rowsPath);
         await this.writeNewRow(userId, id, transaction, false, options?.onIssued);
       } else {
+        this.requireSignedIn();
         const write = this.firestoreService.addDocument(rowsPath, transaction);
         options?.onIssued?.();
         id = await write;
@@ -647,11 +648,22 @@ export class TransactionService {
   }
 
   /**
+   * Refuses a new row once nobody is signed in, asked just before its write:
+   * the account can sign out while the rates, a receipt or the sharing code
+   * load. The rules would refuse such a write, but only once the server is
+   * reached, and offline it would be said to wait for a connection.
+   */
+  private requireSignedIn(): void {
+    if (!this.authService.userId()) throw new Error('User not authenticated');
+  }
+
+  /**
    * A new row written at a known id, to the account the add started with: the
    * signed-in one can change while the sharing code loads. A shared row's
    * copies follow it: with the sharing code at hand, the write is issued,
    * then followed, then awaited (sharingOrNull). `onIssued` is called between
-   * the follow and the wait, in the step that issued the write.
+   * the follow and the wait, in the step that issued the write. With nobody
+   * signed in by then nothing is written (requireSignedIn).
    */
   private async writeNewRow(
     userId: string,
@@ -661,6 +673,7 @@ export class TransactionService {
     onIssued?: () => void
   ): Promise<void> {
     const ledger = isShared(row) ? await this.sharingOrNull() : null;
+    this.requireSignedIn();
     const write = this.firestoreService.setDocument(`users/${userId}/transactions/${id}`, row, merge);
     ledger?.follow(id, null, row);
     onIssued?.();
@@ -673,7 +686,8 @@ export class TransactionService {
    * the counter moving, and two devices linking rows to the same goal both
    * land because the loser retries against the winner's counter. The
    * converted figure snapshots here, at write time, against loaded rates.
-   * Both paths are the account's the add started with, as writeNewRow's is.
+   * Both paths are the account's the add started with, as writeNewRow's is,
+   * and nothing is written once nobody is signed in.
    */
   private async createWithGoalLink(
     userId: string,
@@ -685,6 +699,7 @@ export class TransactionService {
     const rowRef = this.firestoreService.getDocRef(`users/${userId}/transactions/${id}`);
     const goalRef = this.firestoreService.getDocRef(`users/${userId}/goals/${goalId}`);
     const ledger = await this.journalShared([[id, null, transaction]]);
+    this.requireSignedIn();
     let linked!: Omit<Transaction, 'id'>;
 
     await this.firestoreService.runTransaction(async tx => {
