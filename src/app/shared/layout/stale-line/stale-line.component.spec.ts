@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EnvironmentInjector, createComponent, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { StaleLineComponent } from './stale-line.component';
@@ -24,6 +24,15 @@ import {
   withScheme,
 } from '../../../core/services/testing';
 import { consoleLines, quietConsole } from '../../../core/services/testing/console-quiet';
+
+@Component({ standalone: true, template: 'failed', changeDetection: ChangeDetectionStrategy.OnPush })
+class FailedStateComponent {
+  shown: () => boolean = () => false;
+
+  constructor() {
+    inject(ClientGoneService).offersWayOut(() => this.shown());
+  }
+}
 
 describe('StaleLineComponent', () => {
   const WORDS: Record<SupportedLocale, { stale: string; still: string; refresh: string; reload: string; reopen: string }> = {
@@ -62,6 +71,7 @@ describe('StaleLineComponent', () => {
   let frame: HTMLElement | undefined;
   let heading: HTMLElement | undefined;
   let elsewhere: HTMLElement | undefined;
+  let failedState: HTMLElement | undefined;
 
   const host = (): HTMLElement => fixture.nativeElement;
   const box = (): HTMLElement => host().querySelector('.stale-line-box') as HTMLElement;
@@ -130,6 +140,17 @@ describe('StaleLineComponent', () => {
     render();
   }
 
+  /** A failed state on the page that carries the way out of a shutdown while `shown` answers true. */
+  function standFailedState(shown: () => boolean): void {
+    failedState = document.createElement('div');
+    document.body.appendChild(failedState);
+    createComponent(FailedStateComponent, {
+      environmentInjector: TestBed.inject(EnvironmentInjector),
+      hostElement: failedState,
+    }).instance.shown = shown;
+    TestBed.tick();
+  }
+
   /** A page heading under the line, as `app-page-header` draws it unless `focusable` is false, and a control of the page's own. */
   function standPage(focusable = true): void {
     heading = document.createElement('h1');
@@ -149,7 +170,8 @@ describe('StaleLineComponent', () => {
     frame?.remove();
     heading?.remove();
     elsewhere?.remove();
-    frame = heading = elsewhere = undefined;
+    failedState?.remove();
+    frame = heading = elsewhere = failedState = undefined;
   });
 
   it('keeps an empty status region and no button in the page while nothing is marked, taking no room', () => {
@@ -453,8 +475,7 @@ describe('StaleLineComponent', () => {
     it(`stays out of a page whose failed state already holds the way out of a shutdown, a read marked or not, and speaks once that state has gone, ${where}`, () => {
       create('en', { device });
       const failed = signal(true);
-      TestBed.runInInjectionContext(() => TestBed.inject(ClientGoneService).offersWayOut(failed));
-      TestBed.tick();
+      standFailedState(failed);
 
       clientGoes();
       expect(words()).withContext('gone').toBe('');
@@ -472,8 +493,7 @@ describe('StaleLineComponent', () => {
 
   it('still speaks for a marked read beside a failed state while the client runs, whose Retry opens the marked read too', () => {
     create();
-    TestBed.runInInjectionContext(() => TestBed.inject(ClientGoneService).offersWayOut(() => true));
-    TestBed.tick();
+    standFailedState(() => true);
 
     mark();
 

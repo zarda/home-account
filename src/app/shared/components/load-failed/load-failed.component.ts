@@ -42,7 +42,8 @@ let made = 0;
  * the alert goes on to say to close the app and open it again. A state with
  * `showAction` false says its sentence alone either way. One with an action
  * tells `ClientGoneService` that the way out is offered here, so the shell's
- * stale line leaves it to this state.
+ * stale line leaves it to this state while it is in sight. A page whose own
+ * sentence says the way out, given with no action, tells the service itself.
  *
  * `load-failed-landing` marks where a page hands focus after a retry that
  * failed again: the button, or, on a gone client in the native app, the

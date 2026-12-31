@@ -290,22 +290,26 @@ describe('LoadFailedComponent', () => {
       }
     });
 
-    it('tells the shell the way out is offered here while its action stands, and no longer once it is gone, on the web and on a device', () => {
+    it('tells the shell the way out is offered here while its action stands, on the web and on a device, and leaves a sentence given no action to the page that wrote it', () => {
       for (const device of [false, true]) {
         configure('en', device);
         const fixture = create();
         const client = TestBed.inject(ClientGoneService);
+        TestBed.tick();
         expect(client.wayOutOffered()).withContext('with its action').toBeTrue();
 
         fixture.componentRef.setInput('showAction', false);
         fixture.detectChanges();
+        TestBed.tick();
         expect(client.wayOutOffered()).withContext('its sentence alone').toBeFalse();
 
         fixture.componentRef.setInput('showAction', true);
         fixture.detectChanges();
+        TestBed.tick();
         expect(client.wayOutOffered()).withContext('its action back').toBeTrue();
 
         fixture.destroy();
+        TestBed.tick();
         expect(client.wayOutOffered()).withContext('gone from the page').toBeFalse();
         for (const each of made.splice(0)) host(each).remove();
         TestBed.resetTestingModule();

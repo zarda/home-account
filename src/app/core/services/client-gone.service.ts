@@ -1,6 +1,20 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, ElementRef, Injectable, afterEveryRender, inject, signal, untracked } from '@angular/core';
 import { ClientShutDownError } from '../utils/firebase-error.utils';
 import { PAGE_RELOAD } from './page-reload';
+
+/** A failed state that can carry the way out, and the element it is drawn in. */
+interface WayOut {
+  host: HTMLElement;
+  shown: () => boolean;
+}
+
+/**
+ * Whether `host` is drawn: in the document, with a box, and not hidden by
+ * itself or by what holds it. An element scrolled out of view is drawn.
+ */
+function isDrawn(host: HTMLElement): boolean {
+  return host.getClientRects().length > 0 && getComputedStyle(host).visibility === 'visible';
+}
 
 /**
  * Whether this page's Firestore client has shut down, and the one thing
@@ -17,7 +31,12 @@ import { PAGE_RELOAD } from './page-reload';
 export class ClientGoneService {
   private reloadPage = inject(PAGE_RELOAD);
   private known = signal(false);
-  private offers = signal(0);
+  private waysOut = new Set<WayOut>();
+  private offered = signal(false);
+
+  constructor() {
+    afterEveryRender({ read: () => this.lookForWayOut() });
+  }
 
   /** True once the client has shut down. It never turns false again: only a reload brings a new client. */
   readonly gone = this.known.asReadonly();
@@ -26,24 +45,29 @@ export class ClientGoneService {
   readonly canReload = this.reloadPage !== null;
 
   /**
-   * True while a failed state on the page carries the way out of a shutdown:
-   * *Reload page*, or on a device the words that say to open the app again.
-   * It is true before the client goes as well, since such a state turns its
-   * *Retry* into that way out at the moment of the shutdown.
+   * True while a failed state the reader can see carries the way out of a
+   * shutdown: *Reload page*, or on a device the words that say to open the
+   * app again. It is true before the client goes as well, since such a state
+   * turns its *Retry* into that way out at the moment of the shutdown.
+   *
+   * What is drawn is read from the page after each render, not from a
+   * component's life: a tab's body is built at once and stays alive out of
+   * the document while another tab is open, and a failed state in it helps
+   * nobody. A page with tabs, or with a panel that closes, says nothing of
+   * them here.
    */
-  readonly wayOutOffered = computed(() => this.offers() > 0);
+  readonly wayOutOffered = this.offered.asReadonly();
 
   /**
-   * Counts the caller among the failed states that carry the way out for as
-   * long as `shown` answers true and the caller stands. Called in the
-   * caller's injection context, whose going takes it off the count.
+   * Counts the caller among the failed states that carry the way out while
+   * `shown` answers true and the caller's element is drawn. Called in the
+   * injection context of the component whose element that is, whose going
+   * takes it off the count.
    */
   offersWayOut(shown: () => boolean): void {
-    effect(onCleanup => {
-      if (!shown()) return;
-      untracked(() => this.offers.update(count => count + 1));
-      onCleanup(() => untracked(() => this.offers.update(count => count - 1)));
-    });
+    const wayOut: WayOut = { host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, shown };
+    this.waysOut.add(wayOut);
+    inject(DestroyRef).onDestroy(() => this.waysOut.delete(wayOut));
   }
 
   /** Records that the client has shut down. */
@@ -63,5 +87,9 @@ export class ClientGoneService {
   /** Reloads the page, which starts a new client. Does nothing on a device. */
   reload(): void {
     this.reloadPage?.();
+  }
+
+  private lookForWayOut(): void {
+    untracked(() => this.offered.set([...this.waysOut].some(({ host, shown }) => shown() && isDrawn(host))));
   }
 }

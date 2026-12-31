@@ -80,6 +80,7 @@ import {
   SearchAnswerRecord,
 } from './models';
 import { PageHeaderComponent } from './shared/components/page-header/page-header.component';
+import { StaleLineComponent } from './shared/layout/stale-line/stale-line.component';
 import { defaultPeriodSelection } from './shared/components/period-selector/period-selector.component';
 import { keepTheStorageWhereFound } from './core/services/testing/page-storage';
 
@@ -160,6 +161,24 @@ class CategoryManagerInItsPanelComponent {}
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class ForecastOnItsPageComponent {}
+
+/** The Budgets page under the shell's stale line. */
+@Component({
+  standalone: true,
+  imports: [StaleLineComponent, BudgetsComponent],
+  template: '<app-stale-line /><app-budgets />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class BudgetsUnderTheShellComponent {}
+
+/** The Reports page under the shell's stale line. */
+@Component({
+  standalone: true,
+  imports: [StaleLineComponent, ReportsComponent],
+  template: '<app-stale-line /><app-reports />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class ReportsUnderTheShellComponent {}
 
 const goal: Goal = {
   id: 'g1',
@@ -1216,6 +1235,59 @@ describe("A period's read that fails at its listener (#564)", () => {
   });
 
   afterEach(closeEveryDialog);
+
+  describe("under the shell's stale line, on a client that shut down", () => {
+    const words = (): string => host().querySelector('app-stale-line p')?.textContent?.trim() ?? '';
+    const drawn = (selector: string): number =>
+      Array.from(host().querySelectorAll<HTMLElement>(selector)).filter(each => each.getClientRects().length > 0).length;
+
+    async function openTab(strip: string, index: number): Promise<void> {
+      host().querySelectorAll<HTMLElement>(`${strip} [role="tab"]`)[index].click();
+      await landed();
+      await landed();
+    }
+
+    it('speaks over the budgets still shown while Goals and Recurring stand failed in tabs not open, and leaves it to each once its tab is open', async () => {
+      line(BUDGETS, failingListener<unknown>([createBudget({ id: 'books', name: 'Books' })]));
+      lineShutDown(RULES);
+      lineShutDown(GOALS);
+      TestBed.inject(ClientGoneService).mark();
+
+      mount(BudgetsUnderTheShellComponent);
+      await landed();
+
+      expect(drawn('app-budget-progress-card')).withContext('budgets shown').toBe(1);
+      expect(drawn('app-load-failed')).withContext('failed states in sight').toBe(0);
+      expect(words()).withContext('the line, over the budgets').toContain(say('shell.stale'));
+
+      for (const index of [1, 2]) {
+        await openTab('.budget-tabs', index);
+        expect(drawn('app-load-failed')).withContext(`failed states in sight, tab ${index}`).toBe(1);
+        expect(words()).withContext(`the line, over tab ${index}`).toBe('');
+      }
+
+      await openTab('.budget-tabs', 0);
+      expect(words()).withContext('the line, back over the budgets').toContain(say('shell.stale'));
+    });
+
+    it("speaks over Spending Analysis while the year before stands failed in Monthly's tab, and leaves it to that state once the tab is open", async () => {
+      const period = line(thisMonth(), failingListener<unknown>(lunch()));
+      lineShutDown(windowFrom(addMonths(defaultPeriodSelection().start, -12)));
+      mount(ReportsUnderTheShellComponent);
+      await landed();
+      TestBed.inject(ClientGoneService).mark();
+      fail(period, 'aborted');
+      await landed();
+
+      expect(drawn('app-spending-analysis')).withContext('the period, shown').toBe(1);
+      expect(drawn('app-load-failed')).withContext('failed states in sight').toBe(0);
+      expect(words()).withContext('the line, over Spending Analysis').toContain(say('shell.stale'));
+
+      await openTab('.reports-tabs', 2);
+      expect(drawn('.prior-year-failed')).withContext('the comparison, failed').toBe(1);
+      expect(words()).withContext('the line, over Monthly').toBe('');
+    });
+  });
 
   describe('under Reports', () => {
     const FED = [0, 1, 2, 4];
