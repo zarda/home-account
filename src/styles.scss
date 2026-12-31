@@ -589,7 +589,8 @@ body.bottom-nav-shown .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container) {
   pointer-events: none;
 }
 
-body.action-notice-shown .main-container.with-bottom-nav {
+body.action-notice-shown .main-container.with-bottom-nav,
+body.action-notice-shown .main-container:not(.with-bottom-nav) {
   padding-bottom: calc(var(--action-notice-height, 48px) + 8px);
 }
 

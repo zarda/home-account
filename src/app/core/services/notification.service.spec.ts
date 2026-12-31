@@ -1411,7 +1411,7 @@ describe('NotificationService: a notice with an action', () => {
     const band = containers()[0].getBoundingClientRect().height + 8;
 
     const rooms = styleRules()
-      .filter(({ rule }) => rule.selectorText === 'body.action-notice-shown .main-container.with-bottom-nav')
+      .filter(({ rule }) => rule.selectorText.includes('body.action-notice-shown .main-container.with-bottom-nav'))
       .map(({ media, rule }) => ({ media, paddingBottom: rule.style.paddingBottom }));
 
     expect(band).withContext("the notice's height on one line, and its 8px gap above the bar").toBe(56);

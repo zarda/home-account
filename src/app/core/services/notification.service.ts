@@ -10,7 +10,7 @@ import { scrollerOf } from '../../shared/utils/scroller-of';
 
 /**
  * The body's class while a notice with an action is up: by it, styles.scss
- * gives the shell's scrolling page on a phone room at its end, the notice's
+ * gives the shell's scrolling page room at its end, the notice's
  * own height (ACTION_NOTICE_HEIGHT) and its gap, so the last row can be
  * scrolled clear of the notice however many lines it runs to.
  */
@@ -19,7 +19,7 @@ const ACTION_NOTICE_SHOWN = 'action-notice-shown';
 /**
  * The custom property on the body that holds the laid-out height of the
  * notice with an action that carries the mark, which the room styles.scss
- * gives the phone page reads: the notice wraps a long name, and its text
+ * gives the page reads: the notice wraps a long name, and its text
  * scales with the account's text size and the browser's.
  */
 const ACTION_NOTICE_HEIGHT = '--action-notice-height';
@@ -498,7 +498,7 @@ export class NotificationService {
    * action, a dialog, a menu or the palette, all standing over the page. So
    * is focus on the document itself. A scroller with less room left than it
    * needs goes as far as it can, which can leave the control under the
-   * notice; the shell's scrolling page on a phone has room at its end while
+   * notice; the shell's scrolling page has room at its end while
    * the body is marked, the notice's own height and its gap, so its last row
    * can clear it however many lines the notice runs to. Read as focus lands:
    * by then Chrome has scrolled the control into view, one partly in view to
