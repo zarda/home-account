@@ -322,6 +322,11 @@ whose longest line went grows back.
 - **The members list alone numbers nameless members.** The overview's
   chips, the plans' contribution rows and a shared row's chip still read *A
   member* for each.
+  *Narrowed by
+  [0334](0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md):
+  the overview's member lines and the plans' contribution rows carry the
+  members list's number too. A shared row's chip still reads
+  `household.unnamedMember` alone.*
 - **The number moves when the list's order does.** A nameless member who
   leaves renumbers those after them.
 - **A removed member's kept number can meet another's new one.** A removal

@@ -784,6 +784,8 @@ The run met no defect on the screens this record owns.
   every choice is painted at AA on the open panel, at rest, active and chosen,
   in the four palettes, and the walkthrough paints the live choices in each
   scheme; the setup choice moved to `--color-primary-text`.*
+  *2026-12-31:* the setup choice moved on to `--mat-sys-on-primary-container`
+  ([0334](0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md)).
 - **Material's select values and the slider's value label** are left
   undecided by Material's layers in the budget form and the plan dialogs.
   *Closed by
