@@ -34,6 +34,7 @@ import { ShareStashStore } from '../../../../core/services/share-stash.store';
 import { TransactionFormComponent } from '../../../transactions/transaction-form/transaction-form.component';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   AUDIT_SCHEMES,
   MockAuthService,
@@ -4904,6 +4905,22 @@ describe('ImportWizardComponent', () => {
 
       await expectBusyControl(importButton(), 'import.confirmImport', 'the Import button');
     }, BUSY_CONTROL_TIMEOUT_MS);
+
+    it("draws Import's arc on the disabled fill at the contrast recorded for it", () => {
+      const stepper = realFixture.componentInstance.stepper;
+      stepper.linear = false;
+      stepper.selectedIndex = 3;
+      realFixture.componentInstance.isImporting.set(true);
+      realFixture.detectChanges();
+
+      expectBusyArcRecorded(
+        TestBed.inject(ThemeService),
+        (realFixture.nativeElement as HTMLElement).querySelector('.import-button') as HTMLButtonElement,
+        () => realFixture.detectChanges(),
+        'the Import button',
+        { light: 4.68, dark: 8.31 }
+      );
+    });
 
     it("leaves the shell's scroller where it is when a reader changes step", () => {
       const scroller = document.createElement('div');

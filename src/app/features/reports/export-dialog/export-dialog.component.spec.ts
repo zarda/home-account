@@ -12,8 +12,10 @@ import { DateFormatService } from '../../../core/services/date-format.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { Transaction, Category } from '../../../models';
 import { dayKey } from '../../../core/utils/transaction-date.utils';
+import { ThemeService } from '../../../core/services/theme.service';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   accessibleDescription,
   accessibleName,
@@ -422,6 +424,20 @@ describe('ExportDialogComponent', () => {
 
       await expectBusyControl(exportButton(), 'reports.exporting', 'the Export button');
     }, BUSY_CONTROL_TIMEOUT_MS);
+
+    it("draws its arc, in the label's colour, on the disabled fill at the contrast recorded for it", () => {
+      (fixture.nativeElement as HTMLElement).style.backgroundColor = 'var(--mat-sys-surface)';
+      component.isExporting.set(true);
+      fixture.detectChanges();
+
+      expectBusyArcRecorded(
+        TestBed.inject(ThemeService),
+        exportButton() as HTMLButtonElement,
+        () => fixture.detectChanges(),
+        'the Export button',
+        { light: 2.23, dark: 2.87 }
+      );
+    });
   });
 
   describe('cancel', () => {

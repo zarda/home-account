@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNativeDateAdapter } from '@angular/material/core';
 
+import { ThemeService } from '../../../../core/services/theme.service';
 import {
   HouseholdContributionDialogComponent,
   HouseholdContributionDialogData
@@ -11,6 +12,7 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { TranslationService } from '../../../../core/services/translation.service';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   catalogTranslationStub,
   createTranslationStub,
@@ -257,6 +259,24 @@ describe('HouseholdContributionDialogComponent', () => {
       dialog.close();
     }
   }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it("draws Add's arc on the disabled fill at the contrast recorded for it", async () => {
+    const dialog = await openPlanDialog(HouseholdContributionDialogComponent, { goalName: 'Holiday', currency: 'EUR', save }, {});
+    try {
+      dialog.ref.componentInstance.saving.set(true);
+      TestBed.tick();
+
+      expectBusyArcRecorded(
+        TestBed.inject(ThemeService),
+        dialog.container.querySelector('.plan-dialog-save') as HTMLButtonElement,
+        () => TestBed.tick(),
+        'the Add button',
+        { light: 4.82, dark: 8.17 }
+      );
+    } finally {
+      dialog.close();
+    }
+  });
 
   it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
     await readDialogActions(HouseholdContributionDialogComponent, { data: { goalName: 'Holiday', currency: 'EUR', save } }, container => {

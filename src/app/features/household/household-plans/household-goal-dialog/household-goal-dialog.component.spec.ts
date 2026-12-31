@@ -10,8 +10,10 @@ import { HouseholdError } from '../../../../core/services/household.service';
 import { HouseholdGoalInput } from '../../../../core/services/household-plans.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TranslationService } from '../../../../core/services/translation.service';
+import { ThemeService } from '../../../../core/services/theme.service';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   catalogTranslationStub,
   createTranslationStub,
@@ -371,6 +373,24 @@ describe('HouseholdGoalDialogComponent', () => {
       dialog.close();
     }
   }, BUSY_CONTROL_TIMEOUT_MS);
+
+  it("draws Create's arc on the disabled fill at the contrast recorded for it", async () => {
+    const dialog = await openPlanDialog(HouseholdGoalDialogComponent, { currency: 'USD', save }, {});
+    try {
+      dialog.ref.componentInstance.saving.set(true);
+      TestBed.tick();
+
+      expectBusyArcRecorded(
+        TestBed.inject(ThemeService),
+        dialog.container.querySelector('.plan-dialog-save') as HTMLButtonElement,
+        () => TestBed.tick(),
+        'the Create button',
+        { light: 4.82, dark: 8.17 }
+      );
+    } finally {
+      dialog.close();
+    }
+  });
 
   it('gives its actions the shared row, and stacks them on one edge under the phone rule', async () => {
     await readDialogActions(HouseholdGoalDialogComponent, { data: { currency: 'USD', save } }, container => {

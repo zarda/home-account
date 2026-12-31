@@ -127,6 +127,12 @@ export function paintedColor(el: Element): Rgb {
   return composite(target, channels(getComputedStyle(target).color));
 }
 
+/** The colour an SVG shape's line is painted in: its computed `stroke`, composited as `paintedColor` does. */
+export function paintedStroke(el: Element): Rgb {
+  const target = settled(el);
+  return composite(target, channels(getComputedStyle(target).stroke));
+}
+
 /**
  * Runs `fn` with `<html>` carrying exactly one of `.light-theme` and
  * `.dark-theme`, then restores both classes as they were — after the

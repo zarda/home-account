@@ -1,7 +1,7 @@
 /// <reference types="jasmine" />
 import type { ThemeService } from '../theme.service';
 import { AUDIT_SCHEMES, accessibleName, expectNoNestedInteractive, withScheme } from './axe';
-import { channels, paintedBackground, ratio } from './painted-contrast';
+import { paintedBackground, paintedStroke, ratio } from './painted-contrast';
 
 /** Room for a case's one-rule axe run, whose cost is mostly axe walking the page, on a loaded runner. */
 export const BUSY_CONTROL_TIMEOUT_MS = 15000;
@@ -38,7 +38,8 @@ export async function expectBusyControl(control: Element | null, name: string, l
  *   - `filled, stays enabled`: a filled button that keeps its fill, so the
  *     arc must stand out of that fill (`expectBusyArcSeen`);
  *   - `filled, disabled`: a filled button that is disabled while it waits and
- *     draws Material's own arc on the disabled fill, which nothing measures;
+ *     draws its arc on the disabled fill, whose contrast is recorded and held
+ *     where it stands (`expectBusyArcRecorded`);
  *   - `not filled`: a text, stroked, raised or icon button, or an element in
  *     the button role, whose arc is drawn on the surface under it.
  */
@@ -66,10 +67,12 @@ export interface BusyButton {
  * `[attr.aria-busy]` is added here with its standing, and one that is
  * `filled, stays enabled` gets a case that calls `expectBusyArcSeen`: its arc
  * is otherwise the primary colour on a primary fill, which nobody can see.
+ * One that is `filled, disabled` and draws a spinner gets a case that calls
+ * `expectBusyArcRecorded`.
  *
  * `npm run busy:check` (scripts/check-busy-list.mjs) holds the list to the
- * sources: a binding with no row, a row with no binding and a button that
- * keeps its fill with no arc case in the spec beside it each fail there. It
+ * sources: a binding with no row, a row with no binding and a filled button
+ * with no arc case of its standing in the spec beside it each fail there. It
  * reads the rows from this file's text, so each stays one object literal of
  * `markup`, `control` and `standing`, in that order.
  */
@@ -95,15 +98,26 @@ export const BUSY_BUTTONS: readonly BusyButton[] = [
   { markup: 'src/app/shared/layout/stale-line/stale-line.component.ts', control: 'Refresh, or Reload', standing: 'not filled' },
 ];
 
+/** Whether `el`, or a box between it and `within`, is faded to nothing. */
+function fadedOut(el: Element, within: Element): boolean {
+  for (let node: Element | null = el; node && node !== within; node = node.parentElement) {
+    if (Number(getComputedStyle(node).opacity) === 0) return true;
+  }
+  return false;
+}
+
 /**
  * The contrast of each arc `button`'s spinner draws against the fill painted
- * under the button, one ratio an arc; empty where the button draws no arc.
+ * under the button, one ratio an arc, a translucent arc read as it is
+ * painted over that fill; empty where the button draws no arc. A spinner
+ * holds the still arc of a determinate one too, faded out whole, which
+ * paints nothing and is left out.
  */
 export function busyArcRatios(button: Element): number[] {
   const fill = paintedBackground(button);
-  return Array.from(button.querySelectorAll('mat-spinner circle')).map(arc =>
-    ratio(channels(getComputedStyle(arc).stroke).rgb, fill)
-  );
+  return Array.from(button.querySelectorAll('mat-spinner circle, mat-progress-spinner circle'))
+    .filter(arc => !fadedOut(arc, button))
+    .map(arc => ratio(paintedStroke(arc), fill));
 }
 
 /**
@@ -125,6 +139,52 @@ export function expectBusyArcSeen(theme: ThemeService, button: HTMLButtonElement
       expect(ratios.length).withContext(`${label}, ${scheme}: arcs`).toBeGreaterThan(0);
       for (const found of ratios) {
         expect(found).withContext(`${label}, ${scheme}: the arc on the button's fill`).toBeGreaterThanOrEqual(3);
+      }
+    });
+  }
+}
+
+/** An arc's contrast against the disabled fill under it, as measured in each scheme. */
+export interface ArcReading {
+  light: number;
+  dark: number;
+}
+
+/** How far under its recorded contrast an arc may read before a case fails: rounding, not a colour that moved. */
+const ARC_READING_MARGIN = 0.1;
+
+/**
+ * Expects a filled button that is disabled while busy to draw its spinner's
+ * arc against the disabled fill at the contrast `measured` records, or
+ * better, in light and in dark. It is a reading held where it stands and not
+ * a verdict: ADR 0281 leaves Material's arc on that fill, so nothing here
+ * asks for 3:1, and a change that dims the arc further fails.
+ *
+ * `disabled` may be the attribute or, on a button that keeps its focus,
+ * `aria-disabled`. The disabled fill is translucent, so the button has to
+ * stand on the surface it stands on in the app: a dialog's component drawn
+ * with no dialog round it is given `--mat-sys-surface` first. Enter the busy
+ * state, then call it; `render` draws the page again under each scheme.
+ */
+export function expectBusyArcRecorded(
+  theme: ThemeService,
+  button: HTMLButtonElement,
+  render: () => void,
+  label: string,
+  measured: ArcReading
+): void {
+  for (const scheme of AUDIT_SCHEMES) {
+    withScheme(theme, scheme, () => {
+      render();
+      expect(button.disabled || button.getAttribute('aria-disabled') === 'true')
+        .withContext(`${label}, ${scheme}: disabled`)
+        .toBeTrue();
+      const ratios = busyArcRatios(button);
+      expect(ratios.length).withContext(`${label}, ${scheme}: arcs`).toBeGreaterThan(0);
+      for (const found of ratios) {
+        expect(found)
+          .withContext(`${label}, ${scheme}: the arc on the disabled fill, recorded at ${measured[scheme]}`)
+          .toBeGreaterThanOrEqual(measured[scheme] - ARC_READING_MARGIN);
       }
     });
   }

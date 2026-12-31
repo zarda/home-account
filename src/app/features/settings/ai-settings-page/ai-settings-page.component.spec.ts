@@ -18,8 +18,10 @@ import { ProviderKeyService } from '../../../core/services/provider-key.service'
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import {
   BUSY_CONTROL_TIMEOUT_MS,
+  expectBusyArcRecorded,
   expectBusyControl,
   accessibleName,
   afterTwoFrames,
@@ -1168,6 +1170,22 @@ describe('AiSettingsPageComponent', () => {
         await expectBusyControl(button, name, `the ${name} button`);
       }
     }, 3 * BUSY_CONTROL_TIMEOUT_MS);
+
+    it("draws each test button's arc on the disabled fill at the contrast recorded for it", () => {
+      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.provider-card:not(.openrouter-card)');
+      for (const [index, flag] of (['isTestingGemini', 'isTestingOpenai', 'isTestingClaude'] as const).entries()) {
+        component[flag].set(true);
+        fixture.detectChanges();
+
+        expectBusyArcRecorded(
+          TestBed.inject(ThemeService),
+          cards[index].querySelector('mat-card-actions button') as HTMLButtonElement,
+          () => fixture.detectChanges(),
+          flag,
+          { light: 4.82, dark: 8.17 }
+        );
+      }
+    });
 
     describe('each card names its provider (real template)', () => {
       const PROVIDERS = ['Gemini', 'OpenAI', 'Claude'];

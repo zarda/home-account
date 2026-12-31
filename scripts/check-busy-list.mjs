@@ -12,7 +12,7 @@
  * an inline template while the list, and the spec that counted it, said
  * eighteen.
  *
- * Four things fail:
+ * Five things fail:
  *   - `unlisted`: a file binds `aria-busy` more times than the list has rows
  *     for it. A control given the binding joins the list. Five spellings
  *     count: `[attr.aria-busy]`, `[aria-busy]`, `[ariaBusy]`, an
@@ -24,6 +24,9 @@
  *   - `repeated`: two rows name the same control of the same file.
  *   - `no-arc-case`: a row is `filled, stays enabled` and the spec beside its
  *     file never calls `expectBusyArcSeen`.
+ *   - `no-arc-reading`: a row is `filled, disabled`, its file draws a
+ *     spinner, and the spec beside it never calls `expectBusyArcRecorded`,
+ *     which holds the arc on the disabled fill to the contrast measured.
  *
  * It reads every `.html` under `src/app` and every `.ts` there that is not a
  * spec, comments stepped over, so an inline template counts and a JSDoc
@@ -40,7 +43,9 @@
  *   - `aria-busy` set by script (`setAttribute`), or written as a plain
  *     attribute that never changes.
  *   - Whether the arc case reads the control the row names: the spec only
- *     has to call the helper.
+ *     has to call the helper, once for a file with several rows, and a file
+ *     that draws a spinner anywhere is asked for the reading even when the
+ *     row's own control draws none, as the two OpenRouter buttons do.
  *   - A comment inside a template literal's `${ … }`, and a regex literal
  *     written straight after a closing bracket or a word other than
  *     `return`, `typeof` and `case`: the first is kept as string text, the
@@ -57,6 +62,8 @@ const BINDING =
   /\[attr\.aria-busy\]|\[aria-busy\]|\[ariaBusy\]|\bHostBinding\s*\(\s*['"`](?:attr\.aria-busy|aria-busy|ariaBusy)['"`]|\b(?:attr\.)?(?:aria-busy|ariaBusy)\s*=\s*(?:"[^"]*\{\{|'[^']*\{\{)/g;
 const ROW = /\{\s*markup:\s*'([^']+)',\s*control:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"),\s*standing:\s*'([^']+)',?\s*\}/g;
 const ARC_CASE = /\bexpectBusyArcSeen\s*\(/;
+const ARC_READING = /\bexpectBusyArcRecorded\s*\(/;
+const SPINNER = /<mat-(?:progress-)?spinner\b/;
 
 /** What a `/` may follow and still open a regex literal: an operator, an opening bracket, or nothing. */
 const BEFORE_REGEX = /(?:^|[(,=:[!&|?{};+\-*%<>~^]|\breturn|\btypeof|\bcase)\s*$/;
@@ -154,6 +161,15 @@ export function findingsFor(rows, bindings, read) {
         });
       }
     }
+    if (row.standing === 'filled, disabled' && SPINNER.test(read(row.markup) ?? '')) {
+      if (!ARC_READING.test(read(specBeside(row.markup)) ?? '')) {
+        findings.push({
+          kind: 'no-arc-reading',
+          file: row.markup,
+          text: `"${row.control}" is disabled while busy and ${specBeside(row.markup)} never calls expectBusyArcRecorded`,
+        });
+      }
+    }
   }
   for (const [file, count] of bindings) {
     const rowsFor = listed.get(file) ?? 0;
@@ -187,6 +203,7 @@ const ADVICE = {
   unlisted: `add a row for the control to BUSY_BUTTONS in ${LIST_FILE}, with how it stands while busy`,
   stale: `take the row out of BUSY_BUTTONS in ${LIST_FILE}, or correct its file`,
   repeated: 'tell the two controls apart in their words',
+  'no-arc-reading': 'call expectBusyArcRecorded on the busy button in that spec, with the contrast it measures in light and in dark',
   'no-arc-case': 'call expectBusyArcSeen on the busy button in that spec, in light and in dark',
 };
 
@@ -216,7 +233,7 @@ function run() {
     console.error('\nReference: docs/testing.md, the BUSY_BUTTONS row of the shared helpers.\n');
     process.exit(1);
   }
-  console.log('BUSY_BUTTONS names every control that binds aria-busy, and each that keeps its fill has its arc case.');
+  console.log('BUSY_BUTTONS names every control that binds aria-busy, and each filled one that draws an arc has the case its standing asks for.');
 }
 
 function selfTest() {
@@ -320,7 +337,22 @@ function selfTest() {
     kinds([{ markup: 'src/app/b/b.component.ts', control: 'Refresh', standing: 'filled' }], [['src/app/b/b.component.ts', 1]]),
     ['stale src/app/b/b.component.ts']
   );
-  check('each kind names what to do about it', Object.keys(ADVICE).sort(), ['no-arc-case', 'repeated', 'stale', 'unlisted']);
+  const off = [{ markup: 'src/app/d/d.component.html', control: 'Export', standing: 'filled, disabled' }];
+  const offIn = (markup, spec) =>
+    kinds(off, [['src/app/d/d.component.html', 1]], file => (file.endsWith('.spec.ts') ? spec : markup));
+  check(
+    'a button that is disabled while busy, its arc recorded by no case',
+    offIn('<button><mat-spinner diameter="20" /></button>', 'it("exports", () => { expectBusyArcSeen(theme, button); });'),
+    ['no-arc-reading src/app/d/d.component.html']
+  );
+  check('and with no spec at all', offIn('<button><mat-progress-spinner /></button>', null), ['no-arc-reading src/app/d/d.component.html']);
+  check(
+    'a disabled one whose arc is recorded',
+    offIn('<button><mat-spinner diameter="20" /></button>', "expectBusyArcRecorded(theme, button, render, 'Export', { light: 2, dark: 2 });"),
+    []
+  );
+  check('a disabled one whose file draws no spinner has no arc to record', offIn('<button><mat-icon>link</mat-icon></button>', 'it("links", () => {});'), []);
+  check('each kind names what to do about it', Object.keys(ADVICE).sort(), ['no-arc-case', 'no-arc-reading', 'repeated', 'stale', 'unlisted']);
 
   let failed = 0;
   for (const result of results) {
