@@ -278,7 +278,15 @@ that mends nothing.
   leaves.*
 - **Writes on a gone client are not guarded,** and neither is any
   one-shot read but the page read and the count.
+  *Closed by
+  [0328](0328-a-client-known-gone-refuses-every-read-and-write-a-save-it-refused-says-to-reload-and-the-shells-line-offers-the-reload-where-no-failed-state-does.md):
+  every read and write asks whether the client has gone and is refused at once
+  where it has.*
 - **A page that still shows what it had is told nothing** until a read of
   its own fails, or one of its held reads goes stale (0252).
+  *Closed by
+  [0328](0328-a-client-known-gone-refuses-every-read-and-write-a-save-it-refused-says-to-reload-and-the-shells-line-offers-the-reload-where-no-failed-state-does.md):
+  the shell's line says it, with the reload, wherever no failed state on the
+  page already does.*
 - **Not driven on a device.** The native words and the missing button are
   the specs'; no simulator run was made.

@@ -320,3 +320,11 @@ anywhere else stays there.
 - **One line for every read.** It does not say which rows are old.
 - **Not heard:** what a screen reader says as the line arrives. The
   region and its contents are read in the DOM.
+
+*2026-12-31:* on a client that shut down the line no longer waits for a mark.
+A shutdown ends a held read with `aborted`, which marks nothing, so a page
+that had loaded said nothing at all. With the connection up the line now shows
+as soon as the client is known gone, with the same *Reload page* or reopen
+sentence, unless a failed state drawn on the page already carries it
+([0328](0328-a-client-known-gone-refuses-every-read-and-write-a-save-it-refused-says-to-reload-and-the-shells-line-offers-the-reload-where-no-failed-state-does.md)).
+On a client that is running it speaks for a marked read alone, as before.

@@ -385,6 +385,9 @@ IndexedDB deleted.
   [0251](0251-a-failed-read-on-a-client-that-shut-down-offers-a-reload-everywhere.md):
   `getPage` and `countDocuments` refuse at once there; the other one-shot
   reads and every write are still not guarded.*
+  *Closed by
+  [0328](0328-a-client-known-gone-refuses-every-read-and-write-a-save-it-refused-says-to-reload-and-the-shells-line-offers-the-reload-where-no-failed-state-does.md):
+  all of them refuse there.*
 - **The pass-over is still written twice.** The dashboard's
   `keepsWhatItShowed` tests a refusal or `aborted` in its own words beside
   `readFailed`.
