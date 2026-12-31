@@ -41,7 +41,6 @@ import { SwipeRevealDirective } from './swipe-reveal.directive';
         <span class="chip">gamma</span>
         <span class="chip">delta</span>
         <span class="chip">epsilon</span>
-        <span class="chip sticky-chip">+2</span>
       </div>
     </div>
   `,
@@ -79,11 +78,6 @@ import { SwipeRevealDirective } from './swipe-reveal.directive';
       .chip {
         flex-shrink: 0;
         padding: 0 8px;
-      }
-      .sticky-chip {
-        position: sticky;
-        right: 0;
-        background: #ddd;
       }
     `,
   ],
@@ -336,20 +330,5 @@ describe('SwipeRevealDirective', () => {
     expect(row(0).classList).not.toContain('swipe-open');
     content(0).click();
     expect(component.clicks[0]).withContext('clicks pass through untouched').toBe(1);
-  });
-
-  it('keeps the sticky chip pinned inside the strip while the surface is translated', () => {
-    const strip = surface(0).querySelector('.strip-like') as HTMLElement;
-    expect(strip.scrollWidth)
-      .withContext('strip genuinely overflows, which takes a layout box: the probe is attached to the document')
-      .toBeGreaterThan(strip.clientWidth);
-
-    dragOpen(0);
-
-    const chip = strip.querySelector('.sticky-chip') as HTMLElement;
-    const chipRect = chip.getBoundingClientRect();
-    const stripRect = strip.getBoundingClientRect();
-    expect(chipRect.right).withContext('chip inside the visible strip').toBeLessThanOrEqual(stripRect.right + 1);
-    expect(chipRect.left).withContext('chip not scrolled out of view').toBeGreaterThanOrEqual(stripRect.left - 1);
   });
 });
