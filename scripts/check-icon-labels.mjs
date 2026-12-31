@@ -394,10 +394,10 @@
  *     holds into it and hands it its `aria-label` and `aria-labelledby`
  *     inputs (TOGGLE_NAMES), clearing its host's own. `mat-chip-option` and
  *     `mat-chip-row`, and their `mat-basic-chip-option` and
- *     `mat-basic-chip-row` spellings (CHIP_TAGS), render the control a user
- *     acts on and project what they hold into it too, but take the
- *     `aria-label` input alone (CHIP_NAMES):
- *     a chip has no `aria-labelledby` input, and its host binding clears the
+ *     `mat-basic-chip-row` spellings (CHIP_TAGS), each written as a tag or as
+ *     an attribute (controlTag), render the control a user acts on and
+ *     project what they hold into it too, but take the `aria-label` input
+ *     alone (CHIP_NAMES): a chip has no `aria-labelledby` input, and its host binding clears the
  *     host's `aria-label`, so neither `[attr.aria-label]` nor any
  *     `aria-labelledby` names one. A static `mat-chip` is no action and is
  *     not read.
@@ -2135,7 +2135,7 @@ const CHIP_ROW_TAGS = new Set(['mat-chip-row', 'mat-basic-chip-row']);
 
 /**
  * True when an element written directly inside a chip (CHIP_TAGS), `parent`
- * being the chip's tag, is one the chip projects into a cell of its own,
+ * being the tag it is read as (controlTag), is one the chip projects into a cell of its own,
  * outside the action its name lands on, as Material's chips select them
  * (chips.mjs): a `<mat-chip-trailing-icon>`, a `matChipRemove` or a
  * `matChipTrailingIcon` into its trailing cell, and a `matChipEdit` into a
@@ -2227,8 +2227,8 @@ function ownTextKey(runs) {
  * `aria-labelledby` that points there names its control with
  * (pointerStates). What the sixth and ninth rules read is the same either
  * way. The pass keeps its open elements
- * innermost last, each `{ name, hidden, unseen, cell, control }`, `unseen`
- * when a class hides it from sight, `cell` when a chip projects it into a
+ * innermost last, each `{ name, kind, hidden, unseen, cell, control }`,
+ * `kind` the tag it is read as (controlTag), `unseen` when a class hides it from sight, `cell` when a chip projects it into a
  * cell of its own, and `control` being what a control, a `<mat-label>` or an
  * element with such an id has gathered (`{ at, runs, seen, textNamed, kept,
  * exposed, id, stamped }`, `kept` when `shown` keeps it, `exposed` when no
@@ -2281,16 +2281,18 @@ function readOwnTexts(source, shown = null, targets = null) {
       if (id !== undefined) declare(id, stamped ? null : []);
       continue;
     }
-    const shows = TEXT_NAMED_TAGS.has(name) || CONTROL_ROLE.test(attrs);
+    const kind = controlTag(name, attrs);
+    const shows = TEXT_NAMED_TAGS.has(kind) || CONTROL_ROLE.test(attrs);
     const textNamed = name === 'mat-label' || (shows && !thumbNamed(attrs));
     const kept = shows || name === 'mat-label';
     const hidden = name === 'mat-icon' || literallyHidden(attrs);
     const exposed = !hidden && !open.some((frame) => frame.hidden);
     open.push({
       name,
+      kind,
       hidden,
       unseen: hiddenFromSight(attrs),
-      cell: open.length > 0 && inChipCell(open.at(-1).name, name, attrs),
+      cell: open.length > 0 && inChipCell(open.at(-1).kind, name, attrs),
       control:
         textNamed || shows || id !== undefined
           ? { at: match.index, runs: [], seen: [], textNamed, kept, exposed, id, stamped }
@@ -2399,8 +2401,9 @@ function readHeldApart(source, selectors = null) {
   const locals = localNames(source);
   walkTemplate(
     source,
-    ({ name, attrs, line, at, repeated, cases, arms, inMenu, repeatedInMenu }) => {
-      if (selectors?.has(name)) stamps.push({ name, at, repeated, cases, arms, outputs: outputsOf(attrs, locals) });
+    ({ name: written, attrs, line, at, repeated, cases, arms, inMenu, repeatedInMenu }) => {
+      if (selectors?.has(written)) stamps.push({ name: written, at, repeated, cases, arms, outputs: outputsOf(attrs, locals) });
+      const name = controlTag(written, attrs);
       if (!CONTROL_TAGS.has(name) && !CONTROL_ROLE.test(attrs)) return;
       const action = actionOf(name, attrs, locals);
       const label = bareKeyLabel(attrs);
@@ -3169,10 +3172,18 @@ const TOGGLE_TAGS = new Set(['mat-checkbox', 'mat-slide-toggle', 'mat-radio-butt
  * inside itself and projecting what it holds into it, in both tag spellings
  * Material's selectors give each: `mat-chip-option` or
  * `mat-basic-chip-option`, `mat-chip-row` or `mat-basic-chip-row`. A static
- * `mat-chip` is no action and is not read, and neither is a chip written as
- * an attribute (`<span mat-chip-option>`).
+ * `mat-chip` is no action and is not read. Material takes each of the four as
+ * an attribute too, `<span mat-chip-option>`, which controlTag reads.
  */
 const CHIP_TAGS = new Set(['mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row']);
+
+/**
+ * The tag an element is read as: the chip an attribute makes it, spelled as
+ * one of CHIP_TAGS whole, `<div mat-basic-chip-row>` being a
+ * `mat-basic-chip-row`, or else its own.
+ */
+const controlTag = (name, attrs) =>
+  attributesOf(attrs).find(({ name: attr }) => CHIP_TAGS.has(attr))?.name ?? name;
 
 /**
  * The attributes of a tag as ATTRIBUTE reads them, `{ name, value }`, the
@@ -3579,7 +3590,8 @@ function readControls(source) {
         continue;
       }
       if (node.type !== 'element') continue;
-      const { name, attrs, line } = node;
+      const { attrs, line } = node;
+      const name = controlTag(node.name, attrs);
       if (name === 'mat-slider') {
         const named = thumbsIn(node.children).every(thumbNamed);
         found.push({ line, tag: name, kind: 'slider', named, ever: named, always: named, blocks: false });
@@ -4262,7 +4274,8 @@ function readLabelInName(source, catalogs) {
   const { declared } = readIds(source);
   const locales = Object.keys(catalogs).filter((locale) => Object.hasOwn(INTL_LOCALES, locale));
   const reads = [];
-  walkTemplate(source, ({ name, attrs, line, at }) => {
+  walkTemplate(source, ({ name: written, attrs, line, at }) => {
+    const name = controlTag(written, attrs);
     const field = labelOf.get(at);
     const seen = field !== undefined ? kept.get(field) : name === 'mat-label' ? undefined : kept.get(at);
     if (seen === undefined) return;
@@ -4691,9 +4704,9 @@ const OPENS_FLAG = 'appOpenFlagTooltip';
  * CONTROL_ROLE), as `{ index, line, flag, controls }`, `index` and `line` its
  * opening tag's, `flag` whether it is a hidden flag, a `mat-icon` with a
  * literal `aria-hidden="true"` (FLAG_HIDDEN), and `controls` the controls
- * around it, outermost first, each `{ name, index, line, opens }`, `opens`
- * whether it carries OPENS_FLAG. The tags are walked as readControlSpinners
- * walks them.
+ * around it, outermost first, each `{ name, index, line, opens }`, `name` the
+ * tag it is read as (controlTag) and `opens` whether it carries OPENS_FLAG.
+ * The tags are walked as readFileInputs walks them.
  */
 function readControlTooltips(source) {
   const masked = maskComments(source);
@@ -4715,14 +4728,16 @@ function readControlTooltips(source) {
         index: match.index,
         line: lineOf(masked, match.index),
         flag: name === 'mat-icon' && FLAG_HIDDEN.test(attrs),
-        controls: controls.map(({ name: tag, index, opens }) => ({ name: tag, index, line: lineOf(masked, index), opens })),
+        controls: controls.map(({ kind: tag, index, opens }) => ({ name: tag, index, line: lineOf(masked, index), opens })),
       });
     }
     if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
+    const kind = controlTag(name, attrs);
     open.push({
       name,
+      kind,
       index: match.index,
-      control: CONTROL_TAGS.has(name) || CONTROL_ROLE.test(attrs),
+      control: CONTROL_TAGS.has(kind) || CONTROL_ROLE.test(attrs),
       opens: attributesOf(attrs).some(({ name: attr }) => attr === OPENS_FLAG),
     });
   }
@@ -7064,6 +7079,55 @@ function selfTest() {
       ),
     ],
     [[], [], [], [], []]
+  );
+  check(
+    'a chip written as an attribute is read as the chip it is, in each of Material\'s four spellings: unnamed by [attr.aria-label] or aria-labelledby alone, named by its aria-label input or by its text',
+    ['mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row'].map((chip) => [
+      unnamedTags(`<span ${chip} [attr.aria-label]="'x.star' | translate">\n  <mat-icon>star</mat-icon>\n</span>`),
+      unnamedTags(`<span id="t">Star</span><div ${chip} aria-labelledby="t"><mat-icon>star</mat-icon></div>`),
+      unnamedTags(`<span ${chip} [aria-label]="'x.star' | translate"><mat-icon>star</mat-icon></span>`),
+      unnamedTags(`<div ${chip}>{{ name() }}</div>`),
+    ]),
+    ['mat-chip-option', 'mat-chip-row', 'mat-basic-chip-option', 'mat-basic-chip-row'].map((chip) => [[`1 ${chip}`], [`1 ${chip}`], [], []])
+  );
+  check(
+    'a chip attribute is the whole attribute: a longer name, one inside another attribute\'s value, a class and a static chip\'s make no control',
+    [
+      '<span mat-chip-options><mat-icon>star</mat-icon></span>',
+      '<span title="mat-chip-option"><mat-icon>star</mat-icon></span>',
+      '<span class="mat-chip-option"><mat-icon>star</mat-icon></span>',
+      '<span mat-chip><mat-icon>star</mat-icon></span>',
+    ].map(unnamedTags),
+    [[], [], [], []]
+  );
+  check(
+    'an @for of chips written as attributes, each showing one bare key or named by one, is reported at each, and two such chips side by side are a pair',
+    [
+      itemlessLines("@for (t of tags(); track t) {\n  <span mat-chip-option>{{ 'common.tag' | translate }}</span>\n}"),
+      itemlessLines("@for (t of tags(); track t) {\n  <div mat-chip-row [aria-label]=\"'common.tag' | translate\">{{ t }}</div>\n}"),
+      scanSiblingLabels("<span mat-chip-option (click)=\"a()\">{{ 'x.go' | translate }}</span>\n<span mat-chip-option (click)=\"a()\">{{ 'x.go' | translate }}</span>").map(
+        ({ line, tag, beside }) => `${line} ${tag} beside ${beside}`
+      ),
+    ],
+    [[2], [2], ['1 mat-chip-option beside 2', '2 mat-chip-option beside 1']]
+  );
+  check(
+    'a chip written as an attribute is held to its shown words by its aria-label and not by [attr.aria-label], its remove button\'s cell left out, and a hidden flag in it is a hit until it opens it',
+    [
+      scanLabelInName(
+        [
+          `<span mat-chip-row aria-label="{{ 'b.y' | translate }}">{{ 'b.x' | translate }}<button matChipRemove>{{ 'b.s' | translate }}</button></span>`,
+          `<span mat-chip-row [attr.aria-label]="'b.y' | translate">{{ 'b.x' | translate }}</span>`,
+        ].join('\n'),
+        { en: { b: { x: 'Food', y: 'Remove', s: 'Clear' } } }
+      ).map(({ line, tag, shown }) => `${line} ${tag} ${shown}`),
+      ['', ' appOpenFlagTooltip'].map((opens) =>
+        scanUnopenedFlags(`<span mat-chip-option${opens}><mat-icon matTooltip="Doubted" aria-hidden="true">error</mat-icon></span>`).map(
+          ({ line, control }) => `${line} ${control}`
+        )
+      ),
+    ],
+    [['1 mat-chip-row b.x'], [['1 mat-chip-option'], []]]
   );
   check(
     'a chip named by its text, the form\'s share targets and tags, or by its aria-label input in each spelling',
