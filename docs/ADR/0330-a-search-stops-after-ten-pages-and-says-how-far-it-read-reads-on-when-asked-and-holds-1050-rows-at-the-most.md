@@ -72,10 +72,17 @@ it.*
 | At the ceiling | the same sentence, then *One search reads no further. Set dates to narrow it.* | none |
 
 Round a jump a press reads up first, to the account's first row, then down.
-While it reads, the button is disabled in a way that keeps its focus. The
-empty state shows only once the whole account, or the whole of the dates asked
-for, has been read, so it never stands with the line. A page that failed has
-its row with *Retry* in the line's place.
+While it reads, the button is disabled in a way that keeps its focus. It is
+held the same way while any other read of the list is out: a page a failed
+edge's *Retry* opened, a refresh, or a jump. The list does one read at a time,
+so a press then would read nothing and be answered at once with the reach as
+it stood. The empty state shows only once the whole account, or the whole of
+the dates asked for, has been read, so it never stands with the line. A page
+that failed has its row with *Retry* in the line's place.
+
+On a client known to have shut down, a press asks for one page, which is
+refused and counts toward none of the ten. The failed page's row then offers
+*Reload page* and no *Retry*, with focus on it, and no reach is announced.
 
 ### What is announced, and where focus goes
 
@@ -99,7 +106,12 @@ too.
 - `transaction-list.component.spec.ts`, *on an account longer than ten pages
   reach* and *the line at the foot*: the sentences, the button, the empty
   state, the announcements and every landing. They replace 0320's case that
-  read 400 rows to the end for a search that lists nothing.
+  read 400 rows to the end for a search that lists nothing. Among them, *holds
+  the button while the page a failed edge's Retry opened is out, where a press
+  asks for nothing and says nothing*, the same while *a refresh* and *a jump*
+  is out, each read on by a press after it, and *offers the reload, with focus
+  on it, for a press on a client that has shut down, its page asked for once
+  and left out of the ten*.
 - `transaction-search-reach.smoke.spec.ts`: 400 rows on the emulators with
   the one match at row 340, found by a press, and the line in Traditional
   Chinese.
@@ -136,7 +148,10 @@ too.
   nothing is trimmed, and they stand in the 1,050 like the rest.
 - **At the ceiling only dates reach further.** The line says so, and offers
   no control that opens them.
-- **Read in no browser, and heard through no screen reader.** What the line
-  says is read in the DOM and in what is handed to the announcer.
+- **Heard through no screen reader.** What the line says is read in the DOM
+  and in what is handed to the announcer.
+  [Journey 260](../e2e.md#260-a-search-that-says-how-far-it-read) reads the
+  line in a browser whose window stayed out of view, and no search round a
+  jump.
 - **The Japanese and Chinese sentences** have not been read by a native
   reader.
