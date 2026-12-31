@@ -673,6 +673,10 @@ another record's, and no reading turned on a comment the strip took.
   tsconfigs, the plists, the `.strings` files and the receipt fixtures page
   under `docs/model-probe/`. The rules' reasons would need a document of
   their own before they could leave.
+  *Narrowed by
+  [0335](0335-the-rules-files-carry-no-comments-the-reasons-document-holds-each-reason-and-the-comment-gate-reads-both-files.md):
+  the rules have that document, their comments are gone, and the gate reads
+  both files. The others keep theirs.*
 - **A script in a folder the scope does not name is not read.** The scope
   names `src/`, `scripts/`, `functions/src/`, the tool scripts under
   `docs/`, the root, the worker, and shell and Swift files anywhere; a new
@@ -800,3 +804,10 @@ another record's, and no reading turned on a comment the strip took.
   [0279](0279-auto-sync-is-read-where-the-queue-drains-and-a-failed-save-puts-the-usage-switch-back.md):
   the queue reads the preference as the connection comes back, and with it
   off the receipts wait for Sync Now.*
+
+*2026-12-31:* the security rules are in scope. *Out, each for its reason* and
+*What was rejected* leave them out for want of a place for their reasons;
+`docs/rules-reasons.md` is that place now, so the 535 and 49 comment lines the
+two files had by then are gone and the gate refuses a new one
+([0335](0335-the-rules-files-carry-no-comments-the-reasons-document-holds-each-reason-and-the-comment-gate-reads-both-files.md)).
+The rest of what is out stays out, for the reasons given.

@@ -669,3 +669,8 @@ before are the must-not-hit ones.
   clip-path's shape is not read, as in the clip check.
 - **Only the toggle group and the expansion panel are read**, the two the
   gap named.
+
+*2026-12-31:* `comments:check` has one more reader, for the security rules,
+and its listing check asks after a `.rules` file as it does after the other
+kinds. Its self-test runs 161 cases, five more than the table above counts
+([0335](0335-the-rules-files-carry-no-comments-the-reasons-document-holds-each-reason-and-the-comment-gate-reads-both-files.md)).
