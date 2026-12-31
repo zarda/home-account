@@ -527,6 +527,24 @@ describe('HouseholdService', () => {
       expect(service.members().length).toBe(2);
     });
 
+    it('numbers the members who gave no name by their place in the members list, whichever order they arrive in, and none once one is left', () => {
+      service.connect();
+      index$.next([entry()]);
+      own$.next(confirmed(member()));
+      household$.next(householdDoc());
+
+      members$.next([
+        member({ uid: 'lee', displayName: '', joinedAt: LATER }),
+        member(),
+        member({ uid: 'alex', displayName: '  ', role: 'owner' })
+      ]);
+      expect(service.members().map(m => m.uid)).toEqual(['alex', ME, 'lee']);
+      expect([...service.memberListNumbers()]).toEqual([['alex', 1], ['lee', 2]]);
+
+      members$.next([member(), member({ uid: 'alex', displayName: '  ', role: 'owner' })]);
+      expect([...service.memberListNumbers()]).toEqual([]);
+    });
+
     it('lists the invites addressed to the account newest first, member or not', () => {
       service.connect();
       received$.next([

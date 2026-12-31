@@ -60,7 +60,7 @@
         <ul class="member-lines">
           @for (line of memberLines(); track line.member.uid) {
             <li class="member-line">
-              <app-member-chip class="member-line-who" [member]="line.member" />
+              <app-member-chip class="member-line-who" [member]="line.member" [listNumber]="listNumbers().get(line.member.uid)" />
               @if (line.pending === 'offline') {
                 <p class="member-not-loaded">{{ 'household.overview.notLoaded' | translate }}</p>
               } @else if (line.pending === 'loading') {

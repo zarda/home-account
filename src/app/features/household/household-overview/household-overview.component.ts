@@ -20,6 +20,7 @@ import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { HouseholdService } from '../../../core/services/household.service';
 import { HouseholdPlansService } from '../../../core/services/household-plans.service';
 import { FailedSaveWordsService } from '../../../core/services/failed-save-words.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -254,6 +255,8 @@ export class HouseholdOverviewComponent {
   private moreHasFocus = false;
 
   readonly rowCap = LEDGER_VIEW_CAP;
+  /** The numbers of the members who gave no name, as the members list gives them. */
+  readonly listNumbers = inject(HouseholdService).memberListNumbers;
   readonly combined = this.ledger.combined;
   readonly truncated = this.ledger.truncated;
   readonly incomplete = this.ledger.incomplete;

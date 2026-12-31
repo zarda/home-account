@@ -34,6 +34,7 @@ import {
   provideNoMotion
 } from '../../../core/services/testing';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { namelessOrdinals } from '../../../core/utils/person-name.utils';
 import { Household, HouseholdInvite, HouseholdMember } from '../../../models';
 import { HouseholdPageFocus } from '../household-focus';
 
@@ -200,6 +201,7 @@ describe('HouseholdMembersComponent', () => {
             ...service,
             household,
             members,
+            memberListNumbers: computed(() => namelessOrdinals(members())),
             ownMember,
             isOwner: computed(() => ownMember()?.role === 'owner'),
             sentInvites

@@ -25,7 +25,7 @@ import {
   isMemberPhotoUrl
 } from '../../models';
 import { errorCode, isRefused, readFailed } from '../utils/firebase-error.utils';
-import { givenName } from '../utils/person-name.utils';
+import { givenName, namelessOrdinals } from '../utils/person-name.utils';
 import {
   HouseholdIndexData as IndexData,
   chunked,
@@ -382,6 +382,13 @@ export class HouseholdService {
   readonly ownMember = computed(() => (this.status() === 'member' ? this.ownMemberDoc() ?? null : null));
   /** The owner first, then by joining order. */
   readonly members = computed(() => (this.status() === 'member' ? this.memberDocs() ?? [] : []));
+  /**
+   * The number each member who gave no name goes by, by uid, while two or
+   * more gave none: their place among the nameless of `members`. Every
+   * section of the household page that names members reads it from here, so
+   * "A member (1)" is one person wherever the page says it.
+   */
+  readonly memberListNumbers = computed<ReadonlyMap<string, number>>(() => namelessOrdinals(this.members()));
   readonly isOwner = computed(() => this.ownMember()?.role === 'owner');
   /** Invites addressed to the account, newest first. */
   readonly receivedInvites = this.receivedDocs.asReadonly();

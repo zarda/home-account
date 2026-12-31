@@ -45,6 +45,7 @@ import {
   tokenValue,
   withTheme
 } from '../../../core/services/testing';
+import { namelessOrdinals } from '../../../core/utils/person-name.utils';
 import { defaultBudgetStart, startOfDay } from '../../../core/utils/transaction-date.utils';
 import {
   ConfirmDialogComponent,
@@ -207,7 +208,13 @@ describe('HouseholdPlansComponent', () => {
         { provide: HouseholdPlansService, useValue: { ...plans, ...writes } },
         {
           provide: HouseholdService,
-          useValue: { household: shown, members, ownMember: own, isOwner: computed(() => own()?.role === 'owner') }
+          useValue: {
+            household: shown,
+            members,
+            memberListNumbers: computed(() => namelessOrdinals(members())),
+            ownMember: own,
+            isOwner: computed(() => own()?.role === 'owner')
+          }
         },
         { provide: AuthService, useValue: { currentUser: viewer, userId: computed(() => viewer()?.id ?? null) } },
         { provide: NotificationService, useValue: notification },
@@ -476,6 +483,31 @@ describe('HouseholdPlansComponent', () => {
 
       const chips = all('.plans-goals li.contribution app-member-chip').map(chip => readAs(chip));
       expect(chips).toEqual(['household.unnamedMember', 'Alex']);
+    });
+
+    it('number the contributors who gave no name by their place in the members list, not among the contributors, and a lone one not at all', () => {
+      const chips = () => all('.plans-goals li.contribution app-member-chip').map(chip => readAs(chip));
+      members.set([member('me', 'Alex'), member('lee', ''), member('kai', '  '), member('sam', '')]);
+      plans.goals.set([goalFigures({}, {
+        contributions: [
+          contribution('c4', 'sam', 10, new Date(2026, 8, 22)),
+          contribution('c3', 'kai', 25, new Date(2026, 8, 21)),
+          contribution('c2', 'kai', 50, new Date(2026, 8, 20)),
+          contribution('c1', 'me', 200, new Date(2026, 8, 1))
+        ]
+      })]);
+      render();
+
+      expect(chips()).toEqual([
+        'household.unnamedMemberNumbered:{"n":3}',
+        'household.unnamedMemberNumbered:{"n":2}',
+        'household.unnamedMemberNumbered:{"n":2}',
+        'Alex'
+      ]);
+
+      members.set([member('me', 'Alex'), member('kai', '  ')]);
+      render();
+      expect(chips()[1]).withContext('one nameless member').toBe('household.unnamedMember');
     });
   });
 

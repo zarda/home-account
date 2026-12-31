@@ -218,7 +218,7 @@
                   <ul class="contributions" [attr.aria-labelledby]="view.contributionsId">
                     @for (entry of view.contributions; track entry.id) {
                       <li class="contribution">
-                        <app-member-chip class="contribution-who" [member]="entry.member" />
+                        <app-member-chip class="contribution-who" [member]="entry.member" [listNumber]="listNumbers().get(entry.member.uid)" />
                         <span class="contribution-amount" appFitText>{{ entry.amount }}</span>
                         <span class="contribution-date">{{ entry.date }}</span>
                         @if (canWrite() && entry.deletable) {

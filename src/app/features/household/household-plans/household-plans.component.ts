@@ -321,6 +321,14 @@ export class HouseholdPlansComponent {
   /** A list's listener failed before the server answered, so some plans may be missing from it. */
   readonly incomplete = this.plans.incomplete;
 
+  /**
+   * The numbers of the members who gave no name, as the members list gives
+   * them. The template reads them, not the goals' views: a goal still being
+   * counted keeps its last view, which would keep a number the list has
+   * since given to someone else.
+   */
+  readonly listNumbers = this.householdService.memberListNumbers;
+
   private readonly membersByUid = computed(
     () => new Map(this.householdService.members().map(member => [member.uid, member] as const))
   );

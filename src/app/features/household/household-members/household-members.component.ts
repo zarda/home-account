@@ -44,7 +44,7 @@ import { NOTIFICATION_DURATION_MS, NotificationService } from '../../../core/ser
 import { PwaService } from '../../../core/services/pwa.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { AnalyticsEventParams } from '../../../core/config/analytics-events';
-import { memberDisplayName, namelessOrdinals } from '../../../core/utils/person-name.utils';
+import { memberDisplayName } from '../../../core/utils/person-name.utils';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData
@@ -147,7 +147,7 @@ interface MemberView {
   name: string;
   /**
    * The member's place among those of the list who gave no name, when two
-   * or more gave none (`namelessOrdinals`); undefined otherwise.
+   * or more gave none (`memberListNumbers`); undefined otherwise.
    */
   listNumber: number | undefined;
   /** The DOM id of their Remove, where focus goes when a neighbour's row is removed. */
@@ -333,11 +333,11 @@ export class HouseholdMembersComponent {
     const owner = this.isOwner();
     const translate = (key: string, params?: Record<string, string | number>) => this.t(key, params);
     const members = this.household.members();
-    const ordinals = namelessOrdinals(members);
+    const numbers = this.household.memberListNumbers();
     return members.map(member => ({
       member,
-      name: memberDisplayName(member.displayName, translate, 'inline', ordinals.get(member.uid)),
-      listNumber: ordinals.get(member.uid),
+      name: memberDisplayName(member.displayName, translate, 'inline', numbers.get(member.uid)),
+      listNumber: numbers.get(member.uid),
       removeId: `household-member-remove-${member.uid}`,
       owner: member.role === 'owner',
       self: member.uid === me,
