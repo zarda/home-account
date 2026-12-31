@@ -728,8 +728,9 @@ headers and keep Material's two
 on a scrolling element.
 
 **Check, specific to this app:** no `overflow-x: auto` on any **ancestor** of
-`app-transaction-list`. `findScrollParent` walks up for the first vertically
-scrolling ancestor and adopts it as the sliding window's paging root; the rule
+`app-transaction-list`. `scrollerOf` (`src/app/shared/utils/scroller-of.ts`)
+walks up for the first vertically scrolling ancestor, and the list adopts it
+as the sliding window's paging root; the rule
 above means an `overflow-x` up there becomes one, and paging stops with no
 error. `transaction-overflow.smoke.spec.ts` asserts the root is still
 `.main-container`.

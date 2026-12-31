@@ -763,15 +763,21 @@ taps as it did.
 A dialog at its panel's cap ends in its action row near the window's foot,
 and on a phone the lift above the bar put a notice on a form's *Cancel* and
 submit. `NotificationService.standClearOfActions` looks at each notice
-raised while a dialog is open: where its own place would overlap the
+raised while a dialog is open, and at the notice raised last as a dialog
+opens over it: where its own place would overlap the
 topmost open dialog's `mat-dialog-actions`, or end less than 8px above it,
 the notice's bottom margin is written so that it ends 8px above the row, it
 carries `notice-clear-of-actions`, by which its pane lets a press through
 to the row, and it follows the row as the dialog or the notice changes
 size. A dialog already closing lifts nothing, and the notice goes back to
-its place as the dialog closes. **Enforced by**
-`notification.service.spec.ts`, *NotificationService: a notice raised over
-an open dialog's action row*.
+its place as the dialog closes. A notice already up when the dialog opens is
+also stacked over it, whether or not it has to move, since it would stand
+hidden behind the dialog. Under a dialog that shows no `mat-dialog-actions`
+it stays underneath, in its own place, until the dialog closes or shows a
+row. While a notice is lifted, the dialog's `mat-dialog-content`, where it
+scrolls, is padded at its end by the notice's height and 16px. **Enforced
+by** `notification.service.spec.ts`, *NotificationService: a notice raised
+over an open dialog's action row*.
 
 **Enforced by** `main-layout.component.spec.ts`, *MainLayoutComponent, its
 real bottom nav under a notice on a phone*: a tap on each of the bar's tabs

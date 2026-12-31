@@ -2197,14 +2197,15 @@ whatever takes focus clear of it (`keepClear`,
   at once.
 - **The page gains room while the notice is up.** The body is marked
   `action-notice-shown` from the call until the notice goes, and the
-  notice's laid-out height is written to `--action-notice-height`; a phone
-  page then pads its end by that height and 8px, 56px for a one-line notice
+  notice's laid-out height is written to `--action-notice-height`; the page,
+  at every width, then pads its end by that height and 8px, 56px for a one-line notice
   and 116px for three, so its last row can scroll clear of it. A later
   notice with an action takes the mark over, one without lets it go, and
   every way a notice ends removes the listeners, the observer and the mark.
   The rule lives in the global sheet because the shell's own is emulated, and
-  a `body` selector there would match nothing. Desktop and tablet pages gain
-  no room (*Known gaps*).
+  a `body` selector there would match nothing. Desktop and tablet pages
+  gained no room before, and the notice covered the last 32px of the last
+  row there.
 
 The clearing scroll is the page's own, so on a phone the header, which hides
 for a downward scroll past 64px, may slide out of view; focus that then
@@ -5871,11 +5872,9 @@ did not describe
   wide and 320px tall: the case for a window wider than tall answers
   Material's query for it in Karma's own window
   ([ADR 0236](ADR/0236-a-notice-stays-inside-the-window-and-lets-a-tap-through-to-the-bar-wherever-the-bar-shows.md#known-gaps)).
-- **The room leaves with the notice, and desktop gains none.** A page
-  scrolled into the room settles back as the notice goes, 40px for a
-  one-line notice and 100px for three. Desktop and tablet pages gain no room,
-  so at the very end of a list the last row's 40px menu button can stay
-  about 32px under the notice, worked from geometry and not measured.
+- **The room leaves with the notice.** A page scrolled into the room settles
+  back as the notice goes, on a phone 40px for a one-line notice and 100px
+  for three.
 - **The listener is added once the notice has opened.** With motion on, a
   control that takes focus during the 150 ms enter animation stands under
   the notice until the look at the open moves it. A focused element taller
