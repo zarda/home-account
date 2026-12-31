@@ -282,6 +282,9 @@ one pixel wider than that and in one eight narrower.
   page would collide.
 - **Eleven module-level id counters remain** outside Reports and the
   charts.
+  *Closed by
+  [0334](0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md):
+  each takes its ids from `uniqueElementId`.*
 - **Monthly Comparison's tooltip was read in two currencies on the
   emulators' chart, and no tooltip in Japanese or Traditional Chinese.**
   The three-decimal figure is read through the callback and the formatter,

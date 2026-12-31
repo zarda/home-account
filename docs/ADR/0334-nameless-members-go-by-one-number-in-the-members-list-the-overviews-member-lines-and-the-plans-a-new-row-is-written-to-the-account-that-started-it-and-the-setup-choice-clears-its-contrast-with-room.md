@@ -10,9 +10,11 @@ two nameless members apart as *A member (1)* and *A member (2)* while the
 overview and the plans called both *A member*; all three now read one map. A
 new row was composed with the account's id taken first and written to a path
 read from the session again after its waits; both now come from the first
-read. And the switcher's setup choice stood at 4.677:1 in light when active,
+read, and nothing is written once nobody is signed in. And the switcher's setup choice stood at 4.677:1 in light when active,
 over the line with nothing to spare; it takes a token that reads above 6:1 at
-rest and active in all four palettes.
+rest and active in all four palettes. With them goes a smaller one of the same
+kind: the ids that elements are named by come from one count, where eleven
+counters each kept their own.
 
 Narrows a gap of
 [0311](0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md):
@@ -27,6 +29,10 @@ its path.
 Closes a gap of
 [0205](0205-a-page-guard-puts-the-page-back-between-specs-tailwinds-layer-is-held-to-a-record-the-date-run-fails-on-a-warning-the-stylesheet-gates-step-over-an-unquoted-url-and-an-axe-pass-that-skipped-a-rule-is-refused.md):
 the setup choice has a margin.
+
+Closes a gap of
+[0313](0313-a-charts-table-is-built-when-it-is-opened-its-region-has-a-name-of-its-own-its-heads-stay-in-view-and-monthly-comparisons-tooltip-prints-the-tables-figure.md):
+the eleven id counters it left outside Reports and the charts are gone.
 
 Amends 0205: the setup choice no longer takes `--color-primary-text`, and
 light changes with dark. Keeps 0311's numbers, which count only while two or
@@ -63,8 +69,16 @@ a number the list has since given to somebody else.
 
 `addTransaction` takes the account's id once. The row, the id drawn for it,
 the receipt's folder, the row's path and the goal's path are all of that
-account; `writeNewRow` and `createWithGoalLink` are handed the id and read no
-session.
+account; `writeNewRow` and `createWithGoalLink` are handed the id, take no path
+from the session, and ask it only whether anybody is signed in.
+
+They ask that just before the write, and so does a plain row's own: with
+nobody signed in the add fails with *User not authenticated* and writes
+nothing. The rules would refuse the row in any case. Offline, though, an
+issued write is said to wait for a connection, and this one could only be
+refused once it had one. Another account signed in by then is not asked
+about: the row is issued to the path of the account that started it, and the
+rules refuse it.
 
 ### The setup choice's token
 
@@ -79,6 +93,20 @@ session.
 
 Chosen, it still reads the chosen fill's own words.
 
+### One count for the ids of elements
+
+The eleven counters in ten components that numbered ids for
+`aria-describedby`, `aria-labelledby` and the like are gone, and each id comes
+from `uniqueElementId(prefix)` (`core/utils/element-id.utils.ts`), as the
+charts' and Reports' already did: the AI settings page, the transaction list,
+the transaction filters (two), the upload area, the receipt viewer, the
+category suggestion, the import preview table, the data page, the note's
+translation and the failed state. Each keeps its prefix.
+
+Two counters stay, since neither names an element:
+`import-row-id.utils.ts` numbers the rows of an import, and
+`core/services/testing/test-data.ts` the documents of a spec's fixtures.
+
 ### Where it is held
 
 - `household.service.spec.ts`, *numbers the members who gave no name by their
@@ -90,7 +118,12 @@ Chosen, it still reads the chosen fill's own words.
   awaits*, five cases: a plain row and one at a chosen id while the rates
   load, a shared row while the sharing code loads, a row with a receipt while
   the quota is read, and a goal-linked row while the link's rates load. Each
-  reads every path written.
+  reads every path written. Under it, *to nobody*, four more, each expecting
+  no write and no word that one was issued: *refuses a plain row*, *refuses a
+  row at an id its caller chose*, *refuses a shared row when the sharing code
+  is what it waited for, and follows no copy*, and *refuses a goal-linked row,
+  and leaves the goal's counter, when the link's own rates load is what it
+  waited for*.
 - `household.component.spec.ts`, *paints the setup choice in
   --mat-sys-on-primary-container at 6:1 or better on the open panel, at rest
   and active, and in the chosen fill's own words at AA once the setup shows,
@@ -103,7 +136,8 @@ Chosen, it still reads the chosen fill's own words.
   *(1)* in one and *(2)* in the next.
 - **Asking the session again and stopping when it differs.** Each wait would
   need its own question, and one missed would leave the two halves apart as
-  before. One id, handed on, cannot come apart.
+  before. One id, handed on, cannot come apart. What is asked before the write
+  is only whether anybody is signed in.
 - **Other tokens for the setup choice.** `--color-primary-dark` reads 2.46:1
   active in dark; `--mat-sys-primary` 4.41:1 and `--color-accent` 4.28:1 at
   their least; `--mat-sys-on-surface` and `--text-primary` clear it and give
@@ -117,6 +151,8 @@ Chosen, it still reads the chosen fill's own words.
   account that made it. The rules refuse it there too, since the client then
   speaks for the other account, so the row is not written; nothing of the
   other account's is addressed.
+- An add that was waiting when its account signed out fails, and nothing of it
+  is written or said to be waiting.
 - The setup choice looks darker in light and lighter in dark than it did.
 
 ## Known gaps
@@ -125,9 +161,8 @@ Chosen, it still reads the chosen fill's own words.
   it reads *A member* for each nameless member.
 - **A number moves when the list does**, and a failed removal keeps the one
   its row had, as 0311 records.
-- **An add whose account signed out while it waited is still issued**, to
-  the path of the account that started it. Before, the second read of the
-  session threw.
+- **An add refused for want of an account after its receipt was uploaded
+  leaves the image in storage.** Read in the code; no case holds it.
 - **Only a new row is written this way.** `addSplitTransaction`,
   `splitTransaction`, an edit, a delete and a receipt's change take their
   paths from the signed-in account as they go, and the rules are what stops
