@@ -72,6 +72,7 @@ import {
   holdsFocus,
   pageHeadingOf,
 } from '../../../shared/utils/focus-when-rendered';
+import { topOpenDialog } from '../../../shared/utils/open-dialog';
 import { scrollerOf } from '../../../shared/utils/scroller-of';
 import { ShareTarget, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
 import { isUntitled, quotedTransactionName, transactionDisplayName } from '../../../core/utils/transaction-display.utils';
@@ -1190,11 +1191,11 @@ export class TransactionListComponent {
    * row leaving hands it (focusAfterDelete), from the place the row was last
    * listed at. Focus the reader has put anywhere else stays there, and so
    * does all of it while another row's delete, confirmed since, waits to
-   * hand focus on.
+   * hand focus on, or while a dialog is open over the list.
    */
   deleteTooLate(id: string): void {
     const left = this.lastLeft;
-    if (this.deletedRow() || left?.id !== id) return;
+    if (this.deletedRow() || left?.id !== id || topOpenDialog(this.dialog)) return;
     const leaving = this.host.nativeElement.ownerDocument.activeElement
       ?.closest('.mat-mdc-snack-bar-container[mat-exit]');
     this.focusAfterDelete(left, this.sortedTransactions(), leaving ?? null);
@@ -1243,12 +1244,16 @@ export class TransactionListComponent {
    *
    * While another row's delete, confirmed since, waits to hand focus on, that
    * hand-off, the reader's latest, decides where focus goes, and the view is
-   * left where it is.
+   * left where it is. So it is while a dialog is open over the list, whose
+   * Undo the pointer can still reach (NotificationService): the reader is in
+   * the dialog, the notice gives focus back to it, and the dialog gives it
+   * back to the page as it closes.
    */
   private rowBack(id: string): void {
     const followed = this.deletedRow();
     if (followed && followed.id !== id) return;
     this.deletedRow.set(null);
+    if (topOpenDialog(this.dialog)) return;
     this.windowSource.requestScrollTo(id);
     const leaving = this.host.nativeElement.ownerDocument.activeElement
       ?.closest('.mat-mdc-snack-bar-container[mat-exit]');

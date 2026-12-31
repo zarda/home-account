@@ -1,11 +1,13 @@
 import { DestroyRef, Injectable, Injector, NgZone, afterNextRender, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { FocusTrapFactory } from '@angular/cdk/a11y';
 import { OverlayContainer } from '@angular/cdk/overlay';
-import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { Subscription } from 'rxjs';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
+import { topOpenDialog } from '../../shared/utils/open-dialog';
 import { scrollerOf } from '../../shared/utils/scroller-of';
 
 /**
@@ -157,6 +159,7 @@ export class NotificationService {
   private overlay = inject(OverlayContainer);
   private dialogs = inject(MatDialog);
   private injector = inject(Injector);
+  private traps = inject(FocusTrapFactory);
 
   /** The notice raised last, which a dialog opening later finds up or gone (bringOver). */
   private standing: MatSnackBarRef<unknown> | null = null;
@@ -571,9 +574,7 @@ export class NotificationService {
     { closing = [], under = false }: { closing?: MatDialogRef<unknown>[]; under?: boolean } = {}
   ): void {
     if (this.standing === ref) this.unwatch = null;
-    const dialog = this.dialogs.openDialogs
-      .filter(open => open.getState() === MatDialogState.OPEN && !closing.includes(open))
-      .pop();
+    const dialog = topOpenDialog(this.dialogs, closing);
     const surface = dialog ? this.document.getElementById(dialog.id) : null;
     if (!dialog || !surface) return;
     const element: HTMLElement = ref.containerInstance._elementRef.nativeElement;
@@ -618,10 +619,12 @@ export class NotificationService {
       watched = false;
       this.ends.delete(end);
       sizing.disconnect();
+      letFocusGo();
       place();
     };
     this.ends.add(end);
     if (this.standing === ref) this.unwatch = end;
+    const letFocusGo = this.keepFocusIn(surface, element);
     ref.afterOpened().subscribe(() => {
       if (watched) place();
     });
@@ -646,6 +649,44 @@ export class NotificationService {
       afterNextRender(() => this.bringOver(), { injector: this.injector });
     });
     this.standClearOfActions(ref);
+  }
+
+  /**
+   * Gives focus back to `surface`, the dialog a notice stands over, when the notice's
+   * button is pressed there, Undo, View or Close. A mouse press puts focus on
+   * the button, which leaves with the notice, and dropped to the document it
+   * would be behind the dialog, where a page's own hand-off could take it to
+   * a control the dialog hides (`aria-modal`). It goes to the control in
+   * the dialog that held it as the press began, without scrolling
+   * the dialog; to the dialog's first tabbable control where that one has
+   * gone, or none held it; and to the dialog itself where it holds none.
+   * Focus a press left in the dialog, as a tap can, stays. The click is heard
+   * on its way down, ahead of every handler the notice's caller gave it, so a
+   * page finds focus in the dialog and a dialog the press opens takes it from
+   * there. It answers what stops it, for when the dialog starts to close.
+   */
+  private keepFocusIn(surface: HTMLElement, notice: HTMLElement): () => void {
+    const doc = this.document;
+    let before: Element | null = null;
+    const onPress = (): void => {
+      if (!notice.contains(doc.activeElement)) before = doc.activeElement;
+    };
+    const onClick = (event: Event): void => {
+      if (!(event.target as Element).closest('button') || surface.contains(doc.activeElement)) return;
+      if (before instanceof HTMLElement && surface.contains(before)) before.focus({ preventScroll: true });
+      if (surface.contains(doc.activeElement)) return;
+      const trap = this.traps.create(surface, true);
+      if (!trap.focusFirstTabbableElement()) surface.focus();
+      trap.destroy();
+    };
+    this.zone.runOutsideAngular(() => {
+      notice.addEventListener('pointerdown', onPress, true);
+      notice.addEventListener('click', onClick, true);
+    });
+    return () => {
+      notice.removeEventListener('pointerdown', onPress, true);
+      notice.removeEventListener('click', onClick, true);
+    };
   }
 
   /**

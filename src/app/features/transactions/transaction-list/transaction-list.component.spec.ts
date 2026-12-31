@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { By } from '@angular/platform-browser';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { FocusMonitor } from '@angular/cdk/a11y';
-import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, type MatDialogRef } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Sort } from '@angular/material/sort';
 import { Timestamp } from '@angular/fire/firestore';
@@ -112,6 +112,17 @@ function createMockWindowSource() {
   };
 }
 
+/** A form's shape: two fields, and an action row a notice can stand over. */
+@Component({
+  selector: 'app-list-form-dialog',
+  imports: [MatDialogModule],
+  template: `
+    <mat-dialog-content><input class="amount" /><input class="note" /></mat-dialog-content>
+    <mat-dialog-actions><button type="button">Save</button></mat-dialog-actions>
+  `,
+})
+class ListFormDialogComponent {}
+
 describe('TransactionListComponent', () => {
   let component: TransactionListComponent;
   let fixture: ComponentFixture<TransactionListComponent>;
@@ -143,7 +154,7 @@ describe('TransactionListComponent', () => {
     categoryHelper.getCategoryColor.and.returnValue('#000');
     translation = jasmine.createSpyObj('TranslationService', ['t']);
     translation.t.and.callFake((k: string) => k);
-    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] });
     windowSource = createMockWindowSource();
     quickAdd = jasmine.createSpyObj('QuickAddService', ['openAddTransaction']);
 
@@ -753,7 +764,7 @@ describe('TransactionListComponent mobile row wiring', () => {
     categoryHelper.getCategoryColor.and.returnValue('#000');
     translation = jasmine.createSpyObj('TranslationService', ['t']);
     translation.t.and.callFake((k: string) => k);
-    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] });
 
     await TestBed.configureTestingModule({
       imports: [TransactionListComponent],
@@ -961,7 +972,7 @@ describe('TransactionListComponent desktop note doors', () => {
     categoryHelper.getCategoryColor.and.returnValue('#000');
     const translation = jasmine.createSpyObj('TranslationService', ['t']);
     translation.t.and.callFake(echoTranslation);
-    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] });
 
     await TestBed.configureTestingModule({
       imports: [TransactionListComponent],
@@ -1233,7 +1244,7 @@ describe('TransactionListComponent desktop receipt doors', () => {
     categoryHelper.getCategoryColor.and.returnValue('#000');
     const translation = jasmine.createSpyObj('TranslationService', ['t']);
     translation.t.and.callFake(echoTranslation);
-    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] });
 
     await TestBed.configureTestingModule({
       imports: [TransactionListComponent],
@@ -2047,6 +2058,64 @@ describe('TransactionListComponent focus after a dialog a row menu opened (real 
           }
         });
 
+        describe('with a dialog open over the list', () => {
+          const field = (): HTMLElement => document.querySelector<HTMLElement>('app-list-form-dialog .note')!;
+
+          /** Row 'b' deleted, a form opened over its Undo with focus in the second field, and Undo pressed as a mouse presses it. */
+          async function pressUndoOverForm(pressed: () => void): Promise<void> {
+            await confirmAndHide('b');
+            TestBed.inject(NotificationService).withAction('Deleted Apple', 'Undo').onAction(pressed);
+            const form = TestBed.inject(MatDialog).open(ListFormDialogComponent);
+            fixture.detectChanges();
+            TestBed.tick();
+            await firstValueFrom(form.afterOpened());
+            field().focus();
+            scrolledTo.calls.reset();
+            const undo = document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container button')!;
+            undo.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            undo.focus();
+            undo.click();
+            fixture.detectChanges();
+            TestBed.tick();
+          }
+
+          it('after Undo, lists the row, scrolls nothing and leaves focus in the field that held it', async () => {
+            await pressUndoOverForm(() => bringBack('b', 'deleteUndone'));
+
+            expect((fixture.nativeElement as HTMLElement).querySelector('[data-tx-id="b"]')).withContext('the restored row').not.toBeNull();
+            expect(document.activeElement).withContext("focus, in the form's field").toBe(field());
+            expect(windowSource().requestScrollTo).not.toHaveBeenCalled();
+            expect(scrolledTo).withContext('a scroll of the list under the form').not.toHaveBeenCalled();
+          });
+
+          it('after an Undo that came too late, leaves focus in the field that held it', async () => {
+            await pressUndoOverForm(() => fixture.componentInstance.deleteTooLate('b'));
+
+            expect(document.activeElement).withContext("focus, in the form's field").toBe(field());
+          });
+
+          for (const why of ['deleteUndone', 'deleteFailed', 'deleteTooLate'] as const) {
+            it(`offers no row focus that dropped, nor a scroll, on ${why}`, async () => {
+              await confirmAndHide('b');
+              const form = TestBed.inject(MatDialog).open(ListFormDialogComponent);
+              fixture.detectChanges();
+              TestBed.tick();
+              await firstValueFrom(form.afterOpened());
+              (document.activeElement as HTMLElement).blur();
+
+              if (why === 'deleteTooLate') fixture.componentInstance.deleteTooLate('b');
+              else bringBack('b', why);
+              fixture.detectChanges();
+              TestBed.tick();
+
+              expect((fixture.nativeElement as HTMLElement).contains(document.activeElement))
+                .withContext('focus, in the list under the form')
+                .toBeFalse();
+              expect(windowSource().requestScrollTo).not.toHaveBeenCalled();
+            });
+          }
+        });
+
         it('after an Undo that came too late, moves focus off the notice as it leaves, to the row that followed the one gone', async () => {
           await confirmAndHide('b');
           const notice = document.createElement('div');
@@ -2155,7 +2224,7 @@ describe("TransactionListComponent a first load that failed: its words said at o
           useValue: { getCategoryName: () => 'Cat', getCategoryIcon: () => 'icon', getCategoryColor: () => '#000' },
         },
         { provide: TranslationService, useValue: createTranslationStub() },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         { provide: FirestoreService, useValue: { subscribeToCollection: () => of(households) } },
         { provide: PAGE_RELOAD, useValue: onDevice ? null : reload },
@@ -3048,7 +3117,7 @@ describe('TransactionListComponent desktop category cell', () => {
         { provide: DateFormatService, useValue: dateFormat },
         { provide: CategoryHelperService, useValue: categoryHelper },
         { provide: TranslationService, useValue: translation },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
         provideNoMotion(),
@@ -3105,7 +3174,7 @@ describe('TransactionListComponent desktop sort headers', () => {
         { provide: DateFormatService, useValue: dateFormat },
         { provide: CategoryHelperService, useValue: categoryHelper },
         { provide: TranslationService, useValue: translation },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
         provideNoMotion(),
@@ -3286,7 +3355,7 @@ describe('TransactionListComponent desktop hit boxes', () => {
         { provide: DateFormatService, useValue: dateFormat },
         { provide: CategoryHelperService, useValue: categoryHelper },
         { provide: TranslationService, useValue: translation },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
         provideNoMotion(),
@@ -3447,7 +3516,7 @@ describe('TransactionListComponent desktop table width floor', () => {
         { provide: DateFormatService, useValue: dateFormat },
         { provide: CategoryHelperService, useValue: categoryHelper },
         { provide: TranslationService, useValue: translation },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
         provideNoMotion(),
@@ -3549,7 +3618,7 @@ describe('TransactionListComponent the row a save lands on, marked still where m
           useValue: { getCategoryName: () => 'Cat', getCategoryIcon: () => 'icon', getCategoryColor: () => '#000' },
         },
         { provide: TranslationService, useValue: { t: (k: string) => k } },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         { provide: FirestoreService, useValue: { subscribeToCollection: () => of(households) } },
         provideNoMotion(),
@@ -4010,7 +4079,7 @@ describe("TransactionListComponent desktop tag chips, three and a +N after the d
         { provide: DateFormatService, useValue: dateFormat },
         { provide: CategoryHelperService, useValue: categoryHelper },
         { provide: TranslationService, useValue: createTranslationStub({ t: catalogTranslator('en') }) },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
         provideNoMotion(),
@@ -4206,7 +4275,7 @@ describe('TransactionListComponent sharing', () => {
   }
 
   beforeEach(() => {
-    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] });
     index = [HOME, OFFICE];
     ledger = jasmine.createSpyObj('LedgerShareService', ['share', 'unshare']);
     ledger.share.and.resolveTo(undefined);
@@ -4689,7 +4758,7 @@ describe('TransactionListComponent select mode', () => {
     dialog.open.and.returnValue({ afterClosed: () => of(chosen) } as never);
 
   beforeEach(() => {
-    dialog = jasmine.createSpyObj('MatDialog', ['open']);
+    dialog = jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] });
     index = [HOME, OFFICE];
     ledger = jasmine.createSpyObj('LedgerShareService', ['share', 'unshare']);
     ledger.share.and.resolveTo(undefined);
@@ -5594,7 +5663,7 @@ describe('TransactionListComponent colours', () => {
           useValue: { getCategoryName: () => 'Cat', getCategoryIcon: () => 'icon', getCategoryColor: () => '#000' },
         },
         { provide: TranslationService, useValue: { t: (k: string) => k } },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
         provideNoMotion(),
@@ -5738,7 +5807,7 @@ describe('TransactionListComponent an empty list, in the words a reader sees (re
           useValue: { getCategoryName: () => 'Cat', getCategoryIcon: () => 'icon', getCategoryColor: () => '#000' },
         },
         { provide: TranslationService, useValue: catalogTranslationStub(locale) },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: quickAdd },
         { provide: FirestoreService, useValue: NO_HOUSEHOLDS },
         provideNoMotion(),
@@ -5869,7 +5938,7 @@ describe('TransactionListComponent a search over an account longer than the wind
         { provide: DateFormatService, useValue: dateFormat },
         { provide: CategoryHelperService, useValue: categoryHelper },
         { provide: TranslationService, useValue: { t: (key: string, params?: Record<string, string | number>) => say(key, params) } },
-        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open']) },
+        { provide: MatDialog, useValue: jasmine.createSpyObj('MatDialog', ['open'], { openDialogs: [] }) },
         { provide: QuickAddService, useValue: jasmine.createSpyObj('QuickAddService', ['openAddTransaction']) },
         provideNoMotion(),
       ],

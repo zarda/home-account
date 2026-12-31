@@ -2022,6 +2022,78 @@ describe("NotificationService: a notice raised over an open dialog's action row"
     });
   });
 
+  describe('its button pressed over the dialog', () => {
+    /** The notice's own button, pressed as a mouse presses it: the press, the focus it gives, the click. */
+    function press(): void {
+      const button = notice().querySelector<HTMLElement>('button')!;
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      button.focus();
+      button.click();
+    }
+
+    it('gives focus back to the control that held it, before its caller hears of the press', async () => {
+      const heard: (Element | null)[] = [];
+      service.withAction('Deleted Coffee', 'Undo').onAction(() => heard.push(document.activeElement));
+      await openDialog(2000);
+      const save = row().querySelector<HTMLElement>('.save')!;
+      save.focus();
+
+      press();
+
+      expect(heard).withContext('focus, as the caller hears of the press').toEqual([save]);
+      await shown();
+      expect(document.activeElement).withContext('focus, once the notice has gone').toBe(save);
+    });
+
+    it('gives focus back from Close too', async () => {
+      await openDialog(2000);
+      service.error('Could not save');
+      await shown();
+      const save = row().querySelector<HTMLElement>('.save')!;
+      save.focus();
+
+      press();
+
+      expect(document.activeElement).toBe(save);
+    });
+
+    it("gives focus to the dialog's first control when the one that held it has gone", async () => {
+      service.withAction('Deleted Coffee', 'Undo').onAction(() => undefined);
+      await openDialog(2000);
+      const gone = document.createElement('button');
+      row().append(gone);
+      gone.focus();
+      const button = notice().querySelector<HTMLElement>('button')!;
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      button.focus();
+      gone.remove();
+
+      button.click();
+
+      expect(document.activeElement).toBe(row().querySelector('.cancel'));
+    });
+
+    it('gives focus to the dialog itself when it holds no control', async () => {
+      service.withAction('Deleted Coffee', 'Undo');
+      const ref = await openDialog(2000);
+      for (const button of row().querySelectorAll('button')) button.disabled = true;
+
+      press();
+
+      expect(document.activeElement).toBe(document.getElementById(ref.id));
+    });
+
+    it('leaves focus where the press left it with no dialog open', async () => {
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+      const button = notice().querySelector<HTMLElement>('button')!;
+
+      press();
+
+      expect(document.activeElement).toBe(button);
+    });
+  });
+
   it('stands where it always did with no dialog open', async () => {
     service.error('Could not save');
     await shown();
