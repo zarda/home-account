@@ -51,6 +51,7 @@ import {
   MockAuthService,
   createMockUser,
   expectPageHeadingsInOrder,
+  keepTheThemeWhereFound,
   provideNoMotion,
   runAxe,
   unexpectedViolations,
@@ -64,6 +65,8 @@ silenceFirebaseWarnings();
 stripProviderKeys();
 
 describe('App lock biometric door (emulator smoke test)', () => {
+  keepTheThemeWhereFound();
+
   const AUTH_URL = 'http://127.0.0.1:9099';
   const SPEC_TIMEOUT = 30000;
   const PIN = '123456';
