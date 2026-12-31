@@ -12,6 +12,7 @@ import { GoalService } from '../../../core/services/goal.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { NlSearchService } from '../../../core/services/nl-search.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { PendingFiltersService } from '../../../core/services/pending-filters.service';
 import { SearchAnswerHistoryService } from '../../../core/services/search-answer-history.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -536,6 +537,23 @@ describe('AiSearchDialogComponent', () => {
       expect(fixture.componentInstance.isRefreshing()).toBeFalse();
     });
 
+    it('says to reload when a shut-down client refuses the refreshed answer (#675)', async () => {
+      storedAnswers.set([rec('a-1', 1_000_000)]);
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('.history-open') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      nlSearch.replayAggregate.and.resolveTo({
+        operation: 'sum' as const, value: 500, currency: 'USD', transactionCount: 21, scope: {},
+      });
+      answerHistory.refreshAnswer.and.rejectWith(new ClientShutDownError());
+
+      (fixture.nativeElement.querySelector('.history-refresh') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
     it('deleting a row asks for confirmation first', async () => {
       storedAnswers.set([rec('a-1', 1_000_000)]);
       fixture.detectChanges();
@@ -587,6 +605,15 @@ describe('AiSearchDialogComponent', () => {
 
         expect(notifications.error)
           .toHaveBeenCalledOnceWith(echoTranslation('aiSearch.historyDeleteFailed', { query: 'coffee in August' }));
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('a delete a shut-down client refuses says to reload (#675)', async () => {
+        answerHistory.deleteAnswer.and.rejectWith(new ClientShutDownError());
+
+        await deleteTheAnswer();
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
         expect(notifications.success).not.toHaveBeenCalled();
       });
 
