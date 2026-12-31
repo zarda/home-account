@@ -24,6 +24,7 @@ import { NoteDialogComponent } from '../note-dialog/note-dialog.component';
 import { ReceiptViewerDialogComponent } from '../receipt-viewer/receipt-viewer-dialog.component';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
+import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { FirestoreService } from '../../../core/services/firestore.service';
 import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { LedgerShareRefusal, LedgerShareService } from '../../../core/services/ledger-share.service';
@@ -2341,6 +2342,27 @@ describe("TransactionListComponent a first load that failed: its words said at o
       expect(document.activeElement)
         .withContext('focus, on the menu button of the first row the fill listed')
         .toBe(host.querySelector(`[data-tx-id="c"] ${menu}`));
+    });
+  }
+
+  for (const [place, failing] of [['in place of the rows', 'initial'], ['above the rows', 'prev'], ['below the rows', 'next']] as const) {
+    it(`opens every read that stopped on its Retry ${place}: its own once, another's failed one with no focus of its own, and the ones held stale (#675)`, async () => {
+      windowSource.loadError.set(failing);
+      windowSource.reachedStart.set(failing !== 'prev');
+      await render(false, failing === 'initial' ? [] : [banana, apple]);
+      const reads = TestBed.inject(StaleReadsService);
+      const refreshed = spyOn(reads, 'refresh').and.callThrough();
+      const reopened: boolean[] = [];
+      TestBed.runInInjectionContext(() => {
+        reads.registerFailed({ stands: () => true, reopen: retried => reopened.push(retried) });
+        reads.registerFailed({ stands: () => false, reopen: () => fail('opened a read that does not stand failed') });
+      });
+
+      host.querySelector<HTMLElement>('.edge-row button')!.click();
+
+      expect(windowSource.retry).withContext("the list's own read").toHaveBeenCalledTimes(1);
+      expect(reopened).withContext("another page read's own opening, told it was not pressed").toEqual([false]);
+      expect(refreshed).withContext('the reads held stale').toHaveBeenCalledTimes(1);
     });
   }
 

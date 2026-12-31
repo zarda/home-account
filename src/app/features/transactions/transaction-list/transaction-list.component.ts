@@ -48,6 +48,7 @@ import {
 import { CurrencyService } from '../../../core/services/currency.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
+import { FailedRead, StaleReadsService } from '../../../core/services/stale-reads.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { CategoryHelperService } from '../../../core/services/category-helper.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -206,6 +207,7 @@ export class TransactionListComponent {
    * open the app again.
    */
   readonly client = inject(ClientGoneService);
+  private staleReads = inject(StaleReadsService);
   private breakpointObserver = inject(BreakpointObserver);
   private host = inject(ElementRef) as ElementRef<HTMLElement>;
   private injector = inject(Injector);
@@ -642,6 +644,10 @@ export class TransactionListComponent {
    * page lands or fails (edgeRetried); a press that opened no fetch has no
    * page to follow. While a delete is being followed neither is, since its
    * hand-off already waits through that load.
+   *
+   * Every other read that stopped is opened with it
+   * (StaleReadsService.reopenStopped), the page's totals among them, and
+   * none of those moves focus.
    */
   onRetry(): void {
     const failed = this.windowSource.loadError();
@@ -652,12 +658,24 @@ export class TransactionListComponent {
       this.holdFocusOnPageHeading();
       this.retriedAt.set(this.windowSource.resetSeq());
     }
-    void this.windowSource.retry();
+    this.staleReads.reopenStopped(this.failedPage);
     if ((failed !== 'prev' && failed !== 'next') || following || !held) return;
     const beside = this.sortedTransactions().at(failed === 'prev' ? 0 : -1)?.id;
     this.focusBesideEdge(beside);
     if (this.windowSource.fetchingEdge() !== null) this.edgeRetried.set({ edge: failed, beside, window });
   }
+
+  /**
+   * The page of the window that failed, as the list's Retry opens it again:
+   * the first or one at an edge. The Transactions page registers the first
+   * for every other control (StaleReadsService.registerFailed), so this one
+   * is not registered: the window drops its failure as it starts to load, and
+   * the page's registration no longer stands by its turn.
+   */
+  private readonly failedPage: FailedRead = {
+    stands: () => this.windowSource.loadError() !== null,
+    reopen: () => void this.windowSource.retry(),
+  };
 
   /**
    * The hold the list's own Retry made (holdFocusWhenRendered), for the
