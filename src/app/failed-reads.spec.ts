@@ -60,6 +60,7 @@ import {
   fromServer,
   provideNoMotion,
   quietConsole,
+  keepThePageWhereFound,
 } from './core/services/testing';
 import { outlineClippedBy } from './core/services/testing/focus-indicator';
 import { inView } from './shared/utils/focus-when-rendered';
@@ -2858,6 +2859,77 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(drawn.right + reach).withContext('its right edge, in the card').toBeLessThanOrEqual(clip.right);
       });
     }
+
+    describe('in a page whose scroll port is shorter than the card retried (#708)', () => {
+      keepThePageWhereFound();
+
+      const PORT = 120;
+      const inside = (element: HTMLElement): boolean => {
+        const box = element.getBoundingClientRect();
+        const port = host().getBoundingClientRect();
+        return box.top >= port.top && box.bottom <= port.bottom;
+      };
+
+      for (const { card, read, answer, landing } of [
+        {
+          card: 'app-recent-transactions',
+          read: () => NEWEST,
+          answer: () => [1, 2, 3, 4, 5].map(n => createTransaction({ id: `row-${n}`, date: Timestamp.fromDate(new Date()) })),
+          landing: 'app-recent-transactions app-transaction-row .row-activate',
+        },
+        {
+          card: 'app-upcoming-bills',
+          read: () => RULES,
+          answer: () => ['rent', 'water', 'power'].map(id => createRecurring({ id, name: id })),
+          landing: 'app-upcoming-bills .bill-row',
+        },
+        {
+          card: 'app-budget-progress',
+          read: () => BUDGETS,
+          answer: () => ['books', 'food', 'fuel'].map(id => createBudget({ id, name: id })),
+          landing: 'app-budget-progress .view-all-link',
+        },
+      ]) {
+        /** Mounts the page with the card's read failed, in the short port, its Retry scrolled to and pressed. */
+        async function pressedInTheShortPort(): Promise<FailingListener<unknown>> {
+          queued.delete(BUDGETS);
+          const retried = await failedThenHeld(read());
+          const port = host();
+          port.style.display = 'block';
+          port.style.height = `${PORT}px`;
+          port.style.overflowY = 'auto';
+          expect(found(card).getBoundingClientRect().height).withContext('the card, taller than the port').toBeGreaterThan(PORT);
+          const retry = found(`${card} .load-failed-retry`);
+          retry.scrollIntoView({ block: 'end' });
+
+          press(`${card} .load-failed-retry`);
+
+          const heading = found(`${card} h2`);
+          expect(document.activeElement).withContext('focus, while the read is out').toBe(heading);
+          expect(inside(heading)).withContext('the heading, whole in the port').toBeTrue();
+          return retried;
+        }
+
+        it(`keeps the heading of ${card} in view under focus while its retried read is out, and lands in view once it answers`, async () => {
+          const retried = await pressedInTheShortPort();
+
+          retried.emit(answer());
+          settle();
+
+          expect(document.activeElement).withContext('focus, once the read answered').toBe(found(landing));
+          expect(inView(found(landing))).withContext('the landing, in view').toBeTrue();
+        });
+
+        it(`lands on the Retry of ${card}, in view, when its retried read fails again`, async () => {
+          const retried = await pressedInTheShortPort();
+
+          fail(retried, 'unavailable');
+
+          expect(document.activeElement).withContext('focus, once the read failed again').toBe(found(`${card} .load-failed-retry`));
+          expect(inView(found(`${card} .load-failed-retry`))).withContext('the Retry, in view').toBeTrue();
+        });
+      }
+    });
 
     describe('in its Recent Transactions card, which reads for itself', () => {
       const PERIOD_RETRY = '.period-load-failed .load-failed-retry';
