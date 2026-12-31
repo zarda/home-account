@@ -6,6 +6,7 @@ import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
 import { Subscription } from 'rxjs';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
+import { scrollerOf } from '../../shared/utils/scroller-of';
 
 /**
  * The body's class while a notice with an action is up: by it, styles.scss
@@ -518,24 +519,8 @@ export class NotificationService {
     ) {
       return;
     }
-    const scroller = this.scrollerOf(target) ?? doc.scrollingElement ?? doc.documentElement;
+    const scroller = scrollerOf(target, { withMoreToShow: true }) ?? doc.scrollingElement ?? doc.documentElement;
     scroller.scrollBy({ top: Math.ceil(box.bottom - covered.top) + NOTICE_CLEARANCE_PX, behavior: 'instant' });
-  }
-
-  /**
-   * The nearest ancestor of `element` with more to show down its vertical
-   * axis: overflow-y auto or scroll, and content taller than its box. A box
-   * that scrolls only sideways computes overflow-y auto too, since one axis
-   * that scrolls turns the other from its default to auto, and it has nothing
-   * to scroll down: the desktop list's rows stand in one. Null when only the
-   * document scrolls.
-   */
-  private scrollerOf(element: Element): HTMLElement | null {
-    for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-      const overflowY = getComputedStyle(parent).overflowY;
-      if ((overflowY === 'auto' || overflowY === 'scroll') && parent.scrollHeight > parent.clientHeight) return parent;
-    }
-    return null;
   }
 
   /**

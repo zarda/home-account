@@ -72,6 +72,7 @@ import {
   holdsFocus,
   pageHeadingOf,
 } from '../../../shared/utils/focus-when-rendered';
+import { scrollerOf } from '../../../shared/utils/scroller-of';
 import { ShareTarget, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
 import { isUntitled, quotedTransactionName, transactionDisplayName } from '../../../core/utils/transaction-display.utils';
 import { openReceiptViewer } from '../receipt-viewer/receipt-viewer-dialog.component';
@@ -1384,7 +1385,7 @@ export class TransactionListComponent {
    * the loop nor make it fetch too much.
    */
   private setupEdgeObserver(): void {
-    this.scrollParent = this.findScrollParent(this.host.nativeElement);
+    this.scrollParent = scrollerOf(this.host.nativeElement);
 
     const observer = new IntersectionObserver(() => void this.maybeFetch(), {
       root: this.scrollParent,
@@ -1398,16 +1399,6 @@ export class TransactionListComponent {
     this.destroyRef.onDestroy(() => observer.disconnect());
 
     void this.maybeFetch();
-  }
-
-  private findScrollParent(element: HTMLElement): HTMLElement | null {
-    let parent = element.parentElement;
-    while (parent) {
-      const overflowY = getComputedStyle(parent).overflowY;
-      if (overflowY === 'auto' || overflowY === 'scroll') return parent;
-      parent = parent.parentElement;
-    }
-    return null;
   }
 
   private get scrollEl(): HTMLElement {
