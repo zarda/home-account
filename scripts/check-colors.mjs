@@ -121,7 +121,9 @@
  * Exemptions, precisely:
  *   - In src/styles.scss, a declaration of a theme token
  *     (`--surface-* --border-* --text-* --color-* --scrollbar-* --shadow-*
- *     --overlay-*`): that is where the literals belong.
+ *     --overlay-*`): that is where the literals belong. A ring among the
+ *     `--shadow-*` layers is the exception: a mix or a literal with an alpha
+ *     in one is a hit, as it is a faint edge wherever the token is read.
  *   - Under src/theme, the two partials whose work is to define colour, each
  *     by a row in TOKEN_SOURCES that names one rule, a count and a reason:
  *     the tonal palettes of _theme-colors.scss, which Material's theme is
@@ -168,15 +170,22 @@
  *     joined on in the binding itself is a hit (a string or a number after
  *     a `+`, or a template literal that interpolates); the rest is for the
  *     component's rendered spec to measure.
- *   - A mix that reaches an edge from another module: a variable another
- *     partial declares and a stylesheet reads through `@use` (`theme.$edge`),
- *     a mixin other than tinted-edge that writes one, or a function's result.
- *     Each file is read on its own.
- *   - A ring or an edge whose colour arrives through a custom property: a
- *     `--ring: color-mix(…)` under a name that does not end in
- *     `outline-color` or `border-color`, read by a `box-shadow` or a border
- *     elsewhere. Nor what the `--shadow-*` tokens of src/styles.scss hold:
- *     their declarations are exempt whole, a ring among them included.
+ *   - A mix that reaches an edge out of a mixin other than tinted-edge, or
+ *     out of a function's result. A variable another module declares is read
+ *     where an `@use` or an `@forward` leads to it, under src/theme or beside
+ *     the stylesheet; one a `show` or a `hide` keeps back is read all the
+ *     same, and an `@import` is not followed.
+ *   - A variable that takes its value from another variable of the same file
+ *     (`$line: $edge`). One that takes another module's (`$line: a.$edge`)
+ *     is followed.
+ *   - Which rule a custom property inherits its value from. A name the
+ *     reading stylesheet declares is read by those declarations, any other
+ *     by every stylesheet's: one that carries a mix anywhere is taken to
+ *     carry it, so a property mixed in one component and a token in another
+ *     fails at an edge in a third, and one firmed for high contrast by a
+ *     declaration under `.high-contrast` fails all the same, as that mix
+ *     belongs in tinted-edge. A property an inline `styles:` declares is
+ *     read in that string and nowhere else.
  *   - The order of a variable's declarations. A variable holds a mix when
  *     any declaration that writes it does, so one overwritten with a token
  *     before the edge reads it still fails; and a nested block's
@@ -200,7 +209,7 @@
 
 import { readFileSync, readdirSync, realpathSync, statSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, resolve, sep } from 'node:path';
+import { posix as posixPath, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SOURCE_DIR = 'src/app';
@@ -1010,6 +1019,24 @@ const RING_PROPERTY = /^(?:-webkit-)?box-shadow$/i;
 /** A length that is zero as written, with any unit or none. */
 const ZERO_LENGTH = /^[+-]?(?:0+(?:\.0*)?|0*\.0+)[a-z%]*$/i;
 
+/** The alpha digits of a hex of four or eight. */
+const HEX_ALPHA = /^#(?:[\da-f]{3}([\da-f])|[\da-f]{6}([\da-f]{2}))$/i;
+
+/** The alpha of a colour function: its fourth part, or what stands after its `/`. */
+const FUNCTION_ALPHA = /^[a-z]+\((?:(?:[^,/]*,){3}|[^/]*\/)\s*([^/]*)\)$/i;
+
+/**
+ * Whether a literal lets the surface through: it is written with an alpha under 1. One written as
+ * `1`, `100%`, `f` or `ff` is opaque; one that is no number, a `var()`, is taken to let it through.
+ */
+function letsSurfaceThrough(token) {
+  const hex = HEX_ALPHA.exec(token);
+  if (hex) return !/^f+$/i.test(hex[1] ?? hex[2]);
+  const alpha = FUNCTION_ALPHA.exec(token)?.[1].trim();
+  if (alpha === undefined) return false;
+  return !(Number.parseFloat(alpha) >= (alpha.endsWith('%') ? 100 : 1));
+}
+
 /** A value cut at its top-level whitespace, so a `calc(1px + 2px)` stays one word. */
 function topLevelWords(text) {
   const words = [];
@@ -1038,19 +1065,23 @@ function topLevelWords(text) {
  * cannot be read here, so a layer that has one where an offset or the blur
  * stands passes, as does a shadow that is offset or blurred; one that has it
  * where the spread stands is taken for a ring.
+ *
+ * The mix may be written there or arrive by a variable or a custom property,
+ * as `edgeHits` reads it. `translucent` adds a literal that lets the surface
+ * through, for a shadow token, whose literals no other rule reads.
  */
-function ringMixHits(value, offset, found) {
+function ringMixHits(value, offset, found, reads, { translucent = false } = {}) {
   const hits = [];
   let from = 0;
   for (const layer of topLevelArguments(value)) {
     const layerStart = from;
     from += layer.length + 1;
-    const mix = /color-mix\(/i.exec(layer);
+    const at = offset + layerStart;
+    const colours = edgeHits(layer, at, found, reads);
+    if (translucent) colours.push(...literalHits(layer, at).filter((hit) => letsSurfaceThrough(hit.token)));
+    const [mix] = colours.sort((a, b) => a.start - b.start);
     if (!mix) continue;
-    const end = closeParen(layer, mix.index + mix[0].length - 1);
-    const start = offset + layerStart + mix.index;
-    if (found.some((hit) => start >= hit.start && start < hit.end)) continue;
-    const lengths = topLevelWords(`${layer.slice(0, mix.index)} ${layer.slice(end)}`).filter(
+    const lengths = topLevelWords(`${layer.slice(0, mix.start - at)} ${layer.slice(mix.end - at)}`).filter(
       (word) => !/^inset$/i.test(word) && !/^[!#]/.test(word)
     );
     const [x, y, blur, spread] = lengths;
@@ -1058,10 +1089,13 @@ function ringMixHits(value, offset, found) {
     if (!ZERO_LENGTH.test(x) || !ZERO_LENGTH.test(y)) continue;
     if (blur !== undefined && !ZERO_LENGTH.test(blur)) continue;
     if (spread === undefined || ZERO_LENGTH.test(spread)) continue;
-    hits.push({ start, end: offset + layerStart + end, token: normalise(layer.slice(mix.index, end)), rule: 'ring-mix' });
+    hits.push({ ...mix, rule: 'ring-mix' });
   }
   return hits;
 }
+
+/** A Sass variable where it is read: the namespace it is read under, if any, and its name. */
+const SASS_VARIABLE = /(?<![\w.$-])(?:([\w-]+)\.)?\$([\w-]+)/g;
 
 /** A Sass variable's name as Sass compares it: a `_` and a `-` are one character. */
 const sassName = (name) => name.replace(/_/g, '-');
@@ -1074,7 +1108,7 @@ const ARGUMENTS_PRELUDE = /^@(?:mixin|function)\s+[\w-]+\s*\(/i;
 
 /**
  * Which Sass variable a name read in a block is, and whether it holds a `color-mix()`, by Sass's own
- * scope and not by file. Returns the reader: `(name, block) => boolean`.
+ * scope and not by file. Returns the reader: `(name, block, namespace) => boolean`.
  *
  *   - A declaration at the top of the file is the file's variable. One inside a block is that
  *     block's own: a sibling block does not see it, and it shadows the file's variable of that
@@ -1089,8 +1123,13 @@ const ARGUMENTS_PRELUDE = /^@(?:mixin|function)\s+[\w-]+\s*\(/i;
  *
  * Order is not read: a variable holds a mix when any declaration that writes it does, since a
  * mixin's body runs where it is included and not where it is written.
+ *
+ * `imported` answers for a variable another module declares, by its namespace and its name.
  */
-function sassVariables(list) {
+function sassVariables(list, imported = () => false) {
+  const mixes = (value) =>
+    /color-mix\(/i.test(value) ||
+    [...value.matchAll(SASS_VARIABLE)].some(([, namespace, name]) => namespace !== undefined && imported(namespace, sassName(name)));
   const parent = new Map([[0, null]]);
   const flow = new Set();
   const homes = new Map();
@@ -1109,7 +1148,7 @@ function sassVariables(list) {
         const open = head[0].length - 1;
         for (const argument of topLevelArguments(statement.text.slice(open + 1, closeParen(statement.text, open) - 1))) {
           const named = /^\s*\$([\w-]+)\s*(?::([\s\S]*))?/.exec(argument);
-          if (named) hold(statement.opens, sassName(named[1]), /color-mix\(/i.test(named[2] ?? ''));
+          if (named) hold(statement.opens, sassName(named[1]), mixes(named[2] ?? ''));
         }
       }
       const loop = /^@(?:each\s+([\s\S]*?)\s+in\b|for\s+(\$[\w-]+))/i.exec(statement.text);
@@ -1123,7 +1162,7 @@ function sassVariables(list) {
     const value = statement.text.slice(declaration[0].length);
     let block = /!global\b/i.test(value) ? 0 : statement.block;
     while (flow.has(block)) block = parent.get(block);
-    written.push({ block, name: sassName(declaration[1]), mix: /color-mix\(/i.test(value) });
+    written.push({ block, name: sassName(declaration[1]), mix: mixes(value) });
   }
 
   const declares = new Map([...homes].map(([block, names]) => [block, new Set(names.keys())]));
@@ -1139,26 +1178,174 @@ function sassVariables(list) {
     hold(home, name, mix);
   }
 
-  return (name, block) => {
+  return (name, block, namespace) => {
+    if (namespace !== undefined) return imported(namespace, name);
     for (let scope = block; scope !== null && scope !== undefined; scope = parent.get(scope)) {
       const names = homes.get(scope);
       if (names?.has(name)) return names.get(name);
     }
-    return false;
+    return imported('*', name);
   };
+}
+
+/**
+ * The path a module's address leads to, as Sass looks for it: beside the stylesheet that names it,
+ * then under src/theme, the one include path angular.json gives, each as a file or as a folder's
+ * index, with the underscore or without. Null for a module the tree does not hold, such as
+ * `sass:map` or `@angular/material`. `read` answers a path's source, or null.
+ */
+function modulePath(address, from, read) {
+  if (/^[a-z]+:/i.test(address)) return null;
+  for (const root of [posixPath.dirname(from), THEME_DIR]) {
+    const base = posixPath.join(root, address.replace(/\.scss$/, ''));
+    const folder = posixPath.dirname(base);
+    const name = posixPath.basename(base);
+    for (const path of [`${folder}/${name}.scss`, `${folder}/_${name}.scss`, `${base}/_index.scss`, `${base}/index.scss`]) {
+      if (read(path) !== null) return path;
+    }
+  }
+  return null;
+}
+
+/** An `@use` or an `@forward`: its address, and what it is known as here. */
+const MODULE_LOAD = /^@(use|forward)\s+(["'])([^"']+)\2(?:\s+as\s+(\*|[\w-]+\*?))?/;
+
+/**
+ * Which variable of the modules a stylesheet loads holds a `color-mix()`, by the namespace the
+ * stylesheet reads it under: `(namespace, name) => boolean`, the namespace `*` for a variable read
+ * with none. A `$-name` or a `$_name` is its module's own and answers false.
+ */
+function importedMixes(list, from, read, seen = new Set()) {
+  const held = new Map();
+  for (const { text } of list) {
+    const load = MODULE_LOAD.exec(text);
+    if (load?.[1] !== 'use') continue;
+    const path = modulePath(load[3], from, read);
+    if (path === null) continue;
+    const namespace = load[4] ?? posixPath.basename(load[3], '.scss').replace(/^_/, '');
+    const names = held.get(namespace) ?? new Set();
+    for (const name of moduleMixes(path, read, seen)) names.add(name);
+    held.set(namespace, names);
+  }
+  return (namespace, name) => held.get(namespace)?.has(name) === true;
+}
+
+/** The variables of a module that hold a `color-mix()`, those it forwards included, under the names a user of it reads. */
+function moduleMixes(path, read, seen) {
+  const names = new Set();
+  if (seen.has(path)) return names;
+  const inner = new Set([...seen, path]);
+  const list = statements(maskComments(read(path), { css: true }));
+  const holdsMix = sassVariables(list, importedMixes(list, path, read, inner));
+  for (const { text } of list) {
+    const declaration = /^\$([\w-]+)\s*:/.exec(text);
+    const name = declaration && sassName(declaration[1]);
+    if (name && !name.startsWith('-') && holdsMix(name, 0)) names.add(name);
+    const load = MODULE_LOAD.exec(text);
+    if (load?.[1] !== 'forward') continue;
+    const target = modulePath(load[3], path, read);
+    if (target === null) continue;
+    const prefix = sassName((load[4] ?? '').replace(/\*$/, ''));
+    for (const forwarded of moduleMixes(target, read, inner)) names.add(prefix + forwarded);
+  }
+  return names;
+}
+
+const moduleSources = new Map();
+
+/** A stylesheet's source by its repo-relative path, or null when there is none. */
+function moduleSource(path) {
+  if (!moduleSources.has(path)) moduleSources.set(path, existsSync(path) && statSync(path).isFile() ? readFileSync(path, 'utf8') : null);
+  return moduleSources.get(path);
+}
+
+/** The custom properties a value reads through `var()`, in order. */
+const CUSTOM_READ = /var\(\s*(--[\w-]+)/gi;
+
+/**
+ * What a stylesheet's custom properties carry, by name: whether a declaration writes a
+ * `color-mix()` or a variable that holds one, and which other properties their values read. A
+ * property whose own declaration the edge rule fails is left out, so one mix is one hit.
+ */
+function customProperties(list, holdsMix, into = new Map()) {
+  for (const { text, block, terminator } of list) {
+    const declaration = terminator === '{' ? null : /^(--[\w-]+)\s*:/.exec(text);
+    if (!declaration) continue;
+    const name = declaration[1];
+    if (EDGE_TOKEN.test(name) && !TOKEN_PREFIXES.some((prefix) => name.startsWith(prefix))) continue;
+    const value = text.slice(declaration[0].length);
+    const entry = into.get(name) ?? { mix: false, reads: new Set() };
+    entry.mix ||= /color-mix\(/i.test(value) || edgeVariableHits(value, 0, holdsMix, block).length > 0;
+    for (const read of value.matchAll(CUSTOM_READ)) entry.reads.add(read[1]);
+    into.set(name, entry);
+  }
+  return into;
+}
+
+/** What the custom properties of several stylesheets carry between them, each stylesheet a `source` and its `file`. */
+export function carriedIn(sheets, read = () => null) {
+  const carried = new Map();
+  for (const { source, file = '' } of sheets) {
+    const list = statements(maskComments(source, { css: true }));
+    customProperties(list, sassVariables(list, importedMixes(list, file, read)), carried);
+  }
+  return carried;
+}
+
+let treeCarriedCache = null;
+
+/** What every custom property declared in a stylesheet under src carries. */
+function treeCarried() {
+  treeCarriedCache ??= carriedIn(
+    walk(STYLESHEET_ROOT, ['.scss']).map((path) => ({ file: posix(path), source: readFileSync(path, 'utf8') })),
+    moduleSource
+  );
+  return treeCarriedCache;
+}
+
+/**
+ * Whether a custom property carries a mix to where it is read: by what the reading stylesheet
+ * declares it as when it does, and by what any stylesheet does otherwise, through the properties
+ * its value reads.
+ */
+function carriesMix(name, own, carried, seen = new Set()) {
+  const entry = own.get(name) ?? carried.get(name);
+  if (entry === undefined || seen.has(name)) return false;
+  return entry.mix || [...entry.reads].some((read) => carriesMix(read, own, carried, new Set([...seen, name])));
 }
 
 /**
  * Each use, in a border's or an outline's value, of a variable that holds a `color-mix()` where it
  * is read, `holdsMix` answering for the block the declaration stands in: the mix reaches the edge
- * all the same, one line removed. A variable of another module (`theme.$edge`) is not read.
+ * all the same, one line removed. A variable of another module is read under its namespace.
  */
 function edgeVariableHits(value, offset, holdsMix, block) {
   const hits = [];
-  for (const use of value.matchAll(/(?<![\w.-])\$([\w-]+)/g)) {
-    if (!holdsMix(sassName(use[1]), block)) continue;
+  for (const use of value.matchAll(SASS_VARIABLE)) {
+    if (!holdsMix(sassName(use[2]), block, use[1])) continue;
     const start = offset + use.index;
     hits.push({ start, end: start + use[0].length, token: use[0], rule: 'edge-mix' });
+  }
+  return hits;
+}
+
+/**
+ * Every mix that reaches an edge's value and that no other rule has flagged: written there, held by
+ * a Sass variable, or carried by a custom property. `reads` answers for the last two:
+ * `variables` is `edgeVariableHits` for the block the value stands in, `carries` says whether a
+ * custom property carries one. A mix and what it is written inside are one hit.
+ */
+function edgeHits(value, offset, found, { variables, carries }) {
+  const hits = edgeMixHits(value, offset, found);
+  const add = (hit) => {
+    if ([...found, ...hits].some((other) => hit.start < other.end && other.start < hit.end)) return;
+    hits.push(hit);
+  };
+  variables(value, offset).forEach(add);
+  for (const read of value.matchAll(CUSTOM_READ)) {
+    if (!carries(read[1])) continue;
+    const start = offset + read.index;
+    add({ start, end: offset + closeParen(value, read.index + 3), token: `var(${read[1]})`, rule: 'edge-mix' });
   }
   return hits;
 }
@@ -1170,7 +1357,7 @@ function edgeVariableHits(value, offset, holdsMix, block) {
  * tinted edge by another door. A key's value runs to the comma or the
  * parenthesis that ends its entry.
  */
-function overrideEdgeHits(text, offset, found) {
+function overrideEdgeHits(text, offset, found, reads) {
   if (!/^@include\b/.test(text)) return [];
   const hits = [];
   for (const key of text.matchAll(EDGE_OVERRIDE_KEY)) {
@@ -1184,7 +1371,7 @@ function overrideEdgeHits(text, offset, found) {
         depth -= 1;
       } else if (text[to] === ',' && depth === 0) break;
     }
-    hits.push(...edgeMixHits(text.slice(from, to), offset + from, [...found, ...hits]));
+    hits.push(...edgeHits(text.slice(from, to), offset + from, [...found, ...hits], reads));
   }
   return hits;
 }
@@ -1256,15 +1443,22 @@ function statements(masked) {
 /**
  * Every hit in a stylesheet, before markers, at its offset in `source`.
  * `global` is src/styles.scss, where the theme tokens' own declarations are
- * exempt.
+ * exempt but for the rings among the shadow tokens. `file` is where the
+ * stylesheet stands, `modules` answers the source of a module it loads and
+ * `carried` what the custom properties of the other stylesheets carry.
  */
-function stylesheetHits(source, { global, declared }) {
+function stylesheetHits(
+  source,
+  { global = false, declared = treeDeclared(), file = '', modules = moduleSource, carried = treeCarried() } = {}
+) {
   const masked = maskComments(source, { css: true });
   const forcedBlocks = new Set();
   const byBlock = new Map();
   const hits = [];
   const list = statements(masked);
-  const holdsMix = sassVariables(list);
+  const holdsMix = sassVariables(list, importedMixes(list, file, modules));
+  const own = customProperties(list, holdsMix);
+  const carries = (name) => carriesMix(name, own, carried);
 
   for (const statement of list) {
     if (statement.terminator === '{') {
@@ -1274,6 +1468,10 @@ function stylesheetHits(source, { global, declared }) {
       continue;
     }
     const forced = forcedBlocks.has(statement.block);
+    const reads = {
+      variables: (text, at) => edgeVariableHits(text, at, holdsMix, statement.block),
+      carries,
+    };
     const found = [];
     let property = null;
     let value = null;
@@ -1286,23 +1484,26 @@ function stylesheetHits(source, { global, declared }) {
     } else if (statement.text.startsWith('@')) {
       found.push(...literalHits(statement.text, statement.start, quotedRanges(statement.text)));
       found.push(...tintedEdgeHits(statement.text, statement.start, declared));
-      found.push(...overrideEdgeHits(statement.text, statement.start, found));
+      found.push(...overrideEdgeHits(statement.text, statement.start, found, reads));
     } else {
       const colon = statement.text.indexOf(':');
       if (colon === -1) continue;
       property = statement.text.slice(0, colon).trim();
       value = statement.text.slice(colon + 1);
-      if (global && TOKEN_PREFIXES.some((prefix) => property.startsWith(prefix))) continue;
+      const valueAt = statement.start + colon + 1;
+      if (global && TOKEN_PREFIXES.some((prefix) => property.startsWith(prefix))) {
+        if (property.startsWith('--shadow-')) hits.push(...ringMixHits(value, valueAt, [], reads, { translucent: true }));
+        continue;
+      }
       const named =
         /^(?:--|\$|-)?[a-zA-Z][\w-]*$/.test(property) &&
         !IDENTIFIER_PROPERTIES.test(property.replace(/^-[a-z]+-/i, ''));
-      found.push(...valueHits(value, statement.start + colon + 1, { declared, named, forced }));
+      found.push(...valueHits(value, valueAt, { declared, named, forced }));
       if (EDGE_PROPERTY.test(property) || EDGE_TOKEN.test(property)) {
-        found.push(...edgeMixHits(value, statement.start + colon + 1, found));
-        found.push(...edgeVariableHits(value, statement.start + colon + 1, holdsMix, statement.block));
+        found.push(...edgeHits(value, valueAt, found, reads));
       }
-      if (RING_PROPERTY.test(property)) {
-        found.push(...ringMixHits(value, statement.start + colon + 1, found));
+      if (RING_PROPERTY.test(property) || property.startsWith('--')) {
+        found.push(...ringMixHits(value, valueAt, found, reads));
       }
       if (/^--(?:mat|mdc)-/.test(property)) {
         for (const hit of found) if (hit.rule === 'literal') hit.rule = 'material-token';
@@ -1328,9 +1529,9 @@ function stylesheetHits(source, { global, declared }) {
 }
 
 /** Every hit in a stylesheet, before markers. */
-export function scanScss(source, { global = false, declared = treeDeclared() } = {}) {
+export function scanScss(source, options = {}) {
   const lineAt = lineIndex(source);
-  return stylesheetHits(source, { global, declared })
+  return stylesheetHits(source, options)
     .sort((a, b) => a.start - b.start)
     .map((hit) => ({ line: lineAt(hit.start), token: hit.token, rule: hit.rule }));
 }
@@ -1560,7 +1761,7 @@ function styleStrings(masked, strings) {
  * read as the stylesheet they are, so every stylesheet rule applies to them
  * and a comment in them is a comment.
  */
-export function scanTs(source, { file = '', surfaces = surfaceKeys(), declared = treeDeclared() } = {}) {
+export function scanTs(source, { file = '', surfaces = surfaceKeys(), declared, modules, carried } = {}) {
   const { masked, strings } = lexTs(source);
   const lineAt = lineIndex(masked);
   const styles = styleStrings(masked, strings);
@@ -1569,7 +1770,7 @@ export function scanTs(source, { file = '', surfaces = surfaceKeys(), declared =
     const text = source.slice(start, end);
     if (styles.has(start)) {
       const css = text.replace(/\$\{[^}]*\}/g, (code) => ' '.repeat(code.length));
-      hits.push(...stylesheetHits(css, { global: false, declared }).map((hit) => ({ ...hit, start: start + hit.start })));
+      hits.push(...stylesheetHits(css, { declared, file, modules, carried }).map((hit) => ({ ...hit, start: start + hit.start })));
       continue;
     }
     hits.push(...paletteHits(text, start));
@@ -1674,18 +1875,18 @@ export function parseMarkers(raw, masked, flavour) {
 export function review(
   flavour,
   source,
-  { file = '', declared = undefined, global = false, surfaces = surfaceKeys() } = {}
+  { file = '', declared, global = false, surfaces = surfaceKeys(), modules, carried } = {}
 ) {
   let hits;
   let masked;
   if (flavour === 'scss') {
-    hits = scanScss(source, { global, declared: declared ?? treeDeclared() });
+    hits = scanScss(source, { global, declared, file, modules, carried });
     masked = maskComments(source, { css: true, blankAddress: false });
   } else if (flavour === 'html') {
     hits = scanHtml(source, { file, surfaces });
     masked = maskHtmlComments(source);
   } else {
-    hits = scanTs(source, { file, surfaces, declared: declared ?? treeDeclared() });
+    hits = scanTs(source, { file, surfaces, declared, modules, carried });
     masked = lexTs(source).masked;
   }
 
@@ -2028,7 +2229,7 @@ function selfTest() {
   ]);
   const surfaces = new Set(['panel', 'iconGrid']);
   const kept = (flavour, source, options = {}) =>
-    review(flavour, source, { declared, ...options }).kept;
+    review(flavour, source, { declared, carried: new Map(), modules: () => null, ...options }).kept;
   const tokens = (flavour, source, options) => kept(flavour, source, options).map((hit) => hit.token);
   const rules = (flavour, source, options) => kept(flavour, source, options).map((hit) => hit.rule);
   const scss = (source, options) => tokens('scss', source, options);
@@ -2393,6 +2594,164 @@ function selfTest() {
     ),
     ['edge-mix']
   );
+  const partials = {
+    'src/theme/_lines.scss':
+      '$edge: color-mix(in srgb, var(--color-primary) 30%, transparent);\n$plain: var(--border-primary);\n$-own: color-mix(in srgb, currentColor 30%, transparent);',
+    'src/theme/_shelf.scss': "@use 'sass:map';\n@forward 'lines' as line-*;\n@forward 'shelf';",
+    'src/theme/_named.scss': "@use 'lines';\n$again: lines.$edge;",
+    'src/app/near/_near.scss': '$edge: color-mix(in srgb, currentColor 20%, transparent);',
+  };
+  const placedWith = (source, options = {}) =>
+    kept('scss', source, { file: 'src/app/near/near.component.scss', modules: (path) => partials[path] ?? null, ...options }).map((hit) => [
+      hit.line,
+      hit.rule,
+      hit.token,
+    ]);
+  check(
+    "a border given another module's mix, by the module's own name, by the name it is used under and with none",
+    [
+      placedWith("@use 'lines';\n.a { border: 1px solid lines.$edge; }"),
+      placedWith("@use 'lines' as l;\n.a { outline-color: #{l.$edge}; }"),
+      placedWith("@use 'lines' as *;\n.a { border-color: $edge; }"),
+    ],
+    [[[2, 'edge-mix', 'lines.$edge']], [[2, 'edge-mix', 'l.$edge']], [[2, 'edge-mix', '$edge']]]
+  );
+  check(
+    "a mix read through a module that forwards it, one that hands it on under a name of its own, a file beside the stylesheet and a variable that takes it",
+    [
+      placedWith("@use 'shelf';\n.a { border-color: shelf.$line-edge; }"),
+      placedWith("@use 'named';\n.a { border-color: named.$again; }"),
+      placedWith("@use './near';\n.a { border-color: near.$edge; }"),
+      placedWith("@use 'lines';\n.a { $c: lines.$edge; border-color: $c; }"),
+    ],
+    [
+      [[2, 'edge-mix', 'shelf.$line-edge']],
+      [[2, 'edge-mix', 'named.$again']],
+      [[2, 'edge-mix', 'near.$edge']],
+      [[2, 'edge-mix', '$c']],
+    ]
+  );
+  check(
+    "another module's token, its private variable, its mix in a fill, a module that is not on disk and a namespace no @use gives",
+    placedWith(
+      "@use 'lines';\n@use 'lines' as *;\n@use 'sass:map';\n@use '@angular/material' as mat;\n.a { border-color: lines.$plain; outline-color: $-own; background: lines.$edge; border-width: mat.$edge; border-left-color: other.$edge; }"
+    ),
+    []
+  );
+  check(
+    "a ring given a variable that holds a mix, the file's own and another module's",
+    placedWith("@use 'lines';\n$ring: color-mix(in srgb, currentColor 30%, transparent);\n.a { box-shadow: 0 0 0 1px $ring; }\n.b { box-shadow: inset 0 0 0 2px lines.$edge; }"),
+    [
+      [3, 'ring-mix', '$ring'],
+      [4, 'ring-mix', 'lines.$edge'],
+    ]
+  );
+  check(
+    "a ring and a border whose colour a custom property carries, in the file and through a second property",
+    placedWith(
+      '.a { --line: color-mix(in srgb, var(--color-primary) 30%, transparent); --again: var(--line); }\n.b { box-shadow: 0 0 0 1px var(--line); }\n.c { border: 1px solid var(--again, var(--border-primary)); }'
+    ),
+    [
+      [2, 'ring-mix', 'var(--line)'],
+      [3, 'edge-mix', 'var(--again)'],
+    ]
+  );
+  const carried = carriedIn(
+    [
+      '.a { --far: color-mix(in srgb, var(--color-primary) 30%, transparent); --mat-x-outline-color: color-mix(in srgb, currentColor 30%, transparent); }',
+      ':root { --border-soft: color-mix(in srgb, currentColor 30%, transparent); --step: var(--far); --even: var(--border-primary); }',
+    ].map((source) => ({ source }))
+  );
+  check(
+    "a border, an override's edge key and a ring whose colour another stylesheet's custom property carries",
+    placedWith(
+      '.a { border-color: var(--far); }\n.b { outline: 1px solid var(--border-soft); }\n.c { @include mat.button-overrides((outlined-outline-color: var(--step))); }\n.d { box-shadow: 0 0 0 1px var(--step); }',
+      { carried }
+    ),
+    [
+      [1, 'edge-mix', 'var(--far)'],
+      [2, 'edge-mix', 'var(--border-soft)'],
+      [3, 'edge-mix', 'var(--step)'],
+      [4, 'ring-mix', 'var(--step)'],
+    ]
+  );
+  check(
+    "a carried mix in a fill, a shadow that is offset or blurred, a property that carries a token, one the file declares again as a token, and one its own declaration already fails",
+    placedWith(
+      '.a { background: var(--far); }\n.b { box-shadow: 0 1px 3px var(--far); }\n.c { border-color: var(--even); }\n.d { --step: var(--border-primary); border-color: var(--step); }\n.e { border-color: var(--mat-x-outline-color); }',
+      { carried }
+    ),
+    []
+  );
+  check(
+    'a property one stylesheet gives a mix and a later one a token carries the mix, in either order',
+    [
+      ['--two: color-mix(in srgb, currentColor 30%, transparent)', '--two: var(--border-primary)'],
+      ['--two: var(--border-primary)', '--two: color-mix(in srgb, currentColor 30%, transparent)'],
+    ].map((pair) =>
+      placedWith('.c { border-color: var(--two); }', { carried: carriedIn(pair.map((text) => ({ source: `.a { ${text}; }` }))) })
+    ),
+    [[[1, 'edge-mix', 'var(--two)']], [[1, 'edge-mix', 'var(--two)']]]
+  );
+  check(
+    'a border whose colour a custom property takes from a Sass variable that holds a mix',
+    placedWith(
+      '$edge: color-mix(in srgb, currentColor 30%, transparent);\n.a { --line: #{$edge}; }\n.b { border-color: var(--line); }'
+    ),
+    [[3, 'edge-mix', 'var(--line)']]
+  );
+  check(
+    'two properties that read each other carry nothing and end the reading',
+    placedWith('.a { --one: var(--other); --other: var(--one); }\n.b { border-color: var(--one); }'),
+    []
+  );
+  check(
+    'a carried colour in inline styles, and a mix a carried colour is part of, once',
+    kept(
+      'ts',
+      '@Component({ styles: `.a { --line: color-mix(in srgb, currentColor 30%, transparent); border-color: var(--line); }\n.b { border-color: color-mix(in srgb, var(--far) 30%, transparent); }` })\nclass A {}',
+      { carried, declared: new Set(['--far']) }
+    ).map((hit) => [hit.line, hit.rule]),
+    [
+      [1, 'edge-mix'],
+      [2, 'edge-mix'],
+    ]
+  );
+  check(
+    'a ring a custom property holds whole fails where it is declared, a shadow token of the global stylesheet included',
+    [
+      placedWith('.a { --halo: 0 0 0 2px color-mix(in srgb, currentColor 30%, transparent); box-shadow: var(--halo); }'),
+      placedWith(
+        ':root {\n  --shadow-a: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);\n  --shadow-b: 0 0 0 1px rgba(0, 0, 0, 0.1);\n  --shadow-c: inset 0 0 0 1px rgb(0 0 0 / 10%);\n  --shadow-d: 0 0 0 1px #0000001a;\n}',
+        { global: true }
+      ),
+    ],
+    [
+      [[1, 'ring-mix', 'color-mix(in srgb, currentcolor 30%, transparent)']],
+      [
+        [2, 'ring-mix', 'color-mix(in srgb, currentcolor 30%, transparent)'],
+        [3, 'ring-mix', 'rgba(0, 0, 0, 0.1)'],
+        [4, 'ring-mix', 'rgb(0 0 0 / 10%)'],
+        [5, 'ring-mix', '#0000001a'],
+      ],
+    ]
+  );
+  check(
+    'a shadow token that is offset or blurred, and a ring in one drawn in a token or an opaque literal',
+    placedWith(
+      ':root {\n  --shadow-a: 0 4px 6px rgba(0, 0, 0, 0.1);\n  --shadow-b: 0 0 6px 1px rgba(0, 0, 0, 0.1);\n  --shadow-c: 0 0 0 1px var(--border-primary);\n  --shadow-d: 0 0 0 1px #545454;\n  --shadow-e: 0 0 0 1px rgb(84, 84, 84);\n}',
+      { global: true }
+    ),
+    []
+  );
+  check(
+    'a ring in a shadow token whose alpha is written and is 1 is opaque, and one a hair under it or a var() is not',
+    placedWith(
+      ':root {\n  --shadow-a: 0 0 0 1px rgba(0, 0, 0, 1);\n  --shadow-b: 0 0 0 1px #000000ff;\n  --shadow-c: 0 0 0 1px rgb(0 0 0 / 100%);\n  --shadow-d: 0 0 0 1px #000F;\n  --shadow-e: 0 0 0 1px rgb(0 0 0 / 1.0);\n  --shadow-f: 0 0 0 1px #000000fe;\n  --shadow-g: 0 0 0 1px rgb(0 0 0 / 99%);\n  --shadow-h: 0 0 0 1px rgba(0, 0, 0, 0.99);\n  --shadow-i: 0 0 0 1px #000e;\n  --shadow-j: 0 0 0 1px rgb(0 0 0 / var(--a));\n}',
+      { global: true }
+    ).map(([line]) => line),
+    [7, 8, 9, 10, 11]
+  );
   check(
     "a theme partial's palette is read like any stylesheet",
     kept('scss', '$_palettes: (\n  primary: (\n    0: #000000,\n    100: #ffffff,\n  ),\n);\n@mixin tinted($hue) {\n  border-color: color-mix(in srgb, #{$hue} 30%, transparent);\n}').map((hit) => [hit.line, hit.rule]),
@@ -2637,7 +2996,7 @@ function selfTest() {
     []
   );
   check(
-    "a mix's variable in a fill, and a border given a variable that holds no mix or one of another module",
+    "a mix's variable in a fill, and a border given a variable that holds no mix or one under a namespace no @use gives",
     scss(
       '$edge: color-mix(in srgb, var(--color-primary) 30%, transparent);\n$line: var(--border-primary);\n.a {\n  background: $edge;\n  border: 1px solid $line;\n  outline: 1px solid theme.$edge;\n  border-color: $edge-strong;\n}'
     ),
