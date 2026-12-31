@@ -1776,6 +1776,23 @@ describe('TransactionFiltersComponent', () => {
       const { pill } = openOnAPhone();
       expect(pill.getBoundingClientRect().height).withContext('the search pill, px').toBeGreaterThanOrEqual(40);
     });
+
+    it('stands the search box itself 24px tall or more, and its pill no taller for it', () => {
+      const { pill, input } = openOnAPhone();
+      expect(input.getBoundingClientRect().height).withContext('the search box, px').toBeGreaterThanOrEqual(24);
+      expect(pill.getBoundingClientRect().height).withContext('the search pill, px').toBeCloseTo(40, 1);
+    });
+
+    it('stands the save-search box 24px tall or more', () => {
+      component.filters.searchQuery = 'utilities';
+      openOnAPhone();
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('.save-search-button')!.click();
+      fixture.detectChanges();
+      const label = root.querySelector<HTMLInputElement>('.save-label-input');
+      expect(label).withContext('the save-search box').not.toBeNull();
+      expect(label!.getBoundingClientRect().height).withContext('the save-search box, px').toBeGreaterThanOrEqual(24);
+    });
   });
 
   describe("the two text boxes' ring (real template)", () => {
