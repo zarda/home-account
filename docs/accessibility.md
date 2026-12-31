@@ -1257,12 +1257,12 @@ list it keeps is empty:
   names itself: 0 of the rest lack [inControl]="true" or a message*
   ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md),
   [ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
-- a `routerLink`, `[routerLink]` or `bind-routerLink` stands on an `<a>` or a
-  `<button>` (`scanLinksOffAnchors`). On any other element Angular adds a
-  click and a tab stop and gives no role, no address and no answer to Enter:
-  a stop the keyboard reaches and cannot press, which a screen reader calls
-  nothing. A literal role does not clear it, since a role answers no key.
-  Nothing is frozen. The run reads
+- a `routerLink`, `[routerLink]` or `bind-routerLink` stands on an `<a>`, an
+  `<area>`, an `<svg:a>` or a `<button>` (`scanLinksOffAnchors`). On any
+  other element Angular adds a click and a tab stop and gives no role, no
+  address and no answer to Enter: a stop the keyboard reaches and cannot
+  press, which a screen reader calls nothing. A literal role does not clear
+  it, since a role answers no key. Nothing is frozen. The run reads
   *Checked 15 router link(s) across 107 template(s): 0 of them stand on an
   element that is no link and no button*.
 

@@ -1269,8 +1269,8 @@
  * gives no role, no answer to Enter and no address. A `<div routerLink>` is
  * then a stop the keyboard reaches and cannot press, which a screen reader
  * calls nothing. The rule: a `routerLink`, `[routerLink]` or
- * `bind-routerLink` stands on an `<a>` or a `<button>` (readRouterLinks,
- * scanLinksOffAnchors). A control's literal role on another element does not
+ * `bind-routerLink` stands on an `<a>`, an `<area>`, an `<svg:a>` or a
+ * `<button>` (readRouterLinks, scanLinksOffAnchors). A control's literal role on another element does not
  * clear it, since the role answers no key either.
  *
  * What it cannot see, each limit with what to do about it:
@@ -1439,8 +1439,9 @@ export function scanProgress(source) {
 /**
  * Any opening or closing tag. The attribute part steps over quoted values
  * whole, so a binding such as `[class.wide]="a > b"` does not end the tag.
+ * A name keeps the prefix of its namespace, so `<svg:a>` is no `<svg>`.
  */
-const ANY_TAG = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+const ANY_TAG = /<(\/?)([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
 
 /** Elements that never close, so they never hold an icon. */
 const VOID_ELEMENTS = new Set([
@@ -4817,8 +4818,11 @@ export function scanSecondTooltips(source) {
 /** The spellings that give an element a router link: literal, interpolated or not, and bound. */
 const ROUTER_LINK = new Set(['routerLink', '[routerLink]', 'bind-routerLink']);
 
-/** The elements a router link may stand on: a link, and a button, which a menu item and a page's call to act are. */
-const LINK_TAGS = new Set(['a', 'button']);
+/**
+ * The elements a router link may stand on: a link, an image map's `<area>` and an SVG's `<svg:a>` included, and a
+ * button, which a menu item and a page's call to act are.
+ */
+const LINK_TAGS = new Set(['a', 'area', 'svg:a', 'button']);
 
 /**
  * The router links of one template (ROUTER_LINK), as `{ line, tag, attr,
@@ -4837,7 +4841,7 @@ function readRouterLinks(source) {
   return links;
 }
 
-/** Every router link on an element that is no `<a>` and no `<button>` (readRouterLinks), as `{ line, tag, attr }`. */
+/** Every router link on an element that is no link and no button (LINK_TAGS, readRouterLinks), as `{ line, tag, attr }`. */
 export function scanLinksOffAnchors(source) {
   return readRouterLinks(source)
     .filter(({ reached }) => !reached)
@@ -12065,6 +12069,15 @@ function selfTest() {
     'a routerLink on an <a> or a <button> is no hit, with Material\'s attribute on it or not',
     linkHits('<a routerLink="/data">Data</a>\n<a mat-button [routerLink]="r">Data</a>\n<button mat-menu-item routerLink="/settings">Settings</button>'),
     []
+  );
+  check(
+    'a routerLink on an <area> or an <svg:a> is no hit, a link each, and on another tag of either kind it is',
+    [
+      linkHits('<map name="m"><area routerLink="/data" alt="Data" /></map>'),
+      linkHits('<svg><svg:a [routerLink]="r"><svg:text>Data</svg:text></svg:a></svg>'),
+      linkHits('<svg><svg:g routerLink="/data"></svg:g></svg>\n<map routerLink="/data"></map>'),
+    ],
+    [[], [], ['1 <svg:g> routerLink', '2 <map> routerLink']]
   );
   check(
     'only the whole attribute is a routerLink: routerLinkActive and its options, a reference to one, a word inside another attribute\'s value and a commented-out tag are no hit',
