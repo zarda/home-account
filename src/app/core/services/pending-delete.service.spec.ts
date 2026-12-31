@@ -1717,6 +1717,85 @@ describe('PendingDeleteService', () => {
       expect(locks.held()).toEqual([]);
     });
 
+    describe('on a client that has shut down (#675)', () => {
+      const keptNotice = t('transactions.deleteKeptReload', { description: '「Coffee」' });
+
+      /** The client goes, and every delete from then on is refused as FirestoreService refuses it. */
+      function clientGoes(): void {
+        spyOn(console, 'warn');
+        TestBed.inject(ClientGoneService).mark();
+        deleteTransaction.and.rejectWith(new ClientShutDownError());
+      }
+
+      it('refused, then the window ends: the page\'s own delete is refused too and ends kept, its record left unmarked for the next start', async () => {
+        service.finishingKept('txn-coffee', made);
+        const { outcome } = deferred(coffee);
+        clientGoes();
+        fail(new ClientShutDownError());
+        await settle();
+
+        jasmine.clock().tick(UNDO_WINDOW_MS);
+
+        await expectAsync(outcome).toBeResolvedTo('kept');
+        await settle();
+        expect(deleteTransaction).withContext('the row may still stand').toHaveBeenCalledOnceWith('txn-coffee');
+        expect(kept().map(record => [record.id, record.landed])).withContext('a delete still to make').toEqual([['txn-coffee', undefined]]);
+        expect(notificationInfo).toHaveBeenCalledOnceWith(keptNotice, { durationMs: NOTIFICATION_DURATION_MS.error });
+        expect(notificationError).not.toHaveBeenCalled();
+      });
+
+      it('refused while the page\'s own delete waits for it: ends kept all the same', async () => {
+        service.finishingKept('txn-coffee', made);
+        const { outcome } = deferred(coffee);
+        jasmine.clock().tick(UNDO_WINDOW_MS);
+        clientGoes();
+        fail(new ClientShutDownError());
+
+        await expectAsync(outcome).toBeResolvedTo('kept');
+        expect(kept().map(record => [record.id, record.landed])).toEqual([['txn-coffee', undefined]]);
+      });
+
+      for (const [when, pressFirst] of [['after', false], ['before', true]] as const) {
+        it(`refused, with Undo pressed ${when}: the row is restored and its record goes, so no later start deletes it`, async () => {
+          service.finishingKept('txn-coffee', made);
+          const { outcome } = deferred(coffee);
+          clientGoes();
+          if (pressFirst) notices[0].press();
+          fail(new ClientShutDownError());
+          await settle();
+          if (!pressFirst) notices[0].press();
+
+          await expectAsync(outcome).toBeResolvedTo('undone');
+          await settle();
+          expect(announce).toHaveBeenCalledOnceWith(restored, 'polite');
+          expect(kept()).withContext('a row its reader took back').toEqual([]);
+          expect(deleteTransaction).not.toHaveBeenCalled();
+          expect(notificationInfo).withContext('a delete kept, told of a row restored').not.toHaveBeenCalled();
+        });
+      }
+
+      for (const [ending, act, ended] of [
+        ['the window ends', () => jasmine.clock().tick(UNDO_WINDOW_MS), 'deleted-before'],
+        ['Undo is pressed', () => notices[0].press(), 'too-late']
+      ] as const) {
+        it(`made, but for a budget step the shutdown refused, then ${ending}: ends ${ended} and never kept, its record marked landed`, async () => {
+          service.finishingKept('txn-coffee', made);
+          const { outcome } = deferred(coffee);
+          clientGoes();
+          fail(new DeleteLandedError('txn-coffee', { cause: new ClientShutDownError() }));
+          await settle();
+
+          act();
+
+          await expectAsync(outcome).toBeResolvedTo(ended);
+          await settle();
+          expect(kept().map(record => [record.id, record.landed])).withContext('only the budget owed').toEqual([['txn-coffee', true]]);
+          expect(deleteTransaction).withContext('a delete of a row already gone').not.toHaveBeenCalled();
+          expect(notificationInfo).withContext('told that its delete is still to come').not.toHaveBeenCalled();
+        });
+      }
+    });
+
     it('waits, at a flush, for the resume\'s delete still running, and deletes itself only when that one failed', async () => {
       service.finishingKept('txn-coffee', made);
       const { outcome, landed } = deferred(coffee);

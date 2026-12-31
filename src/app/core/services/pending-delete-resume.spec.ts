@@ -5,6 +5,7 @@ import { PendingDeleteService, UNDO_WINDOW_MS } from './pending-delete.service';
 import { LOCK_MANAGER, forgetKeptDelete, keepDelete, keptDeletesKey, markKeptDeleteLanded, pendingDeleteLockName, readKeptDeletes } from './pending-delete-store';
 import { AuthService } from './auth.service';
 import { AnnouncerService } from './announcer.service';
+import { ClientGoneService } from './client-gone.service';
 import { BudgetService } from './budget.service';
 import { FirestoreService } from './firestore.service';
 import { NotificationService } from './notification.service';
@@ -106,6 +107,7 @@ describe('PendingDeleteResume', () => {
   let recalculate: jasmine.Spy<(categoryId: string) => Promise<void>>;
   let withAction: jasmine.Spy;
   let notificationError: jasmine.Spy;
+  let notificationInfo: jasmine.Spy;
   let announce: jasmine.Spy;
   let handleError: jasmine.Spy;
   let locks: FakeLocks;
@@ -129,7 +131,7 @@ describe('PendingDeleteResume', () => {
         { provide: StorageService, useValue: { deleteReceiptSlots } },
         { provide: ReceiptQuotaService, useValue: { invalidateCount } },
         { provide: BudgetService, useValue: { recalculateBudgetsForCategory: recalculate } },
-        { provide: NotificationService, useValue: { withAction, error: notificationError } },
+        { provide: NotificationService, useValue: { withAction, error: notificationError, info: notificationInfo } },
         { provide: AnnouncerService, useValue: { announce } },
         { provide: TranslationService, useValue: { t: (key: string) => key } },
         { provide: ErrorHandler, useValue: { handleError } },
@@ -150,6 +152,7 @@ describe('PendingDeleteResume', () => {
     recalculate = jasmine.createSpy('recalculateBudgetsForCategory').and.resolveTo();
     withAction = jasmine.createSpy('withAction').and.callFake((message: string, action: string) => new FakeNotice(message, action));
     notificationError = jasmine.createSpy('error');
+    notificationInfo = jasmine.createSpy('info');
     announce = jasmine.createSpy('announce');
     handleError = jasmine.createSpy('handleError');
     locks = new FakeLocks();
@@ -698,6 +701,56 @@ describe('PendingDeleteResume', () => {
       expect(deleteTransaction).not.toHaveBeenCalled();
       expect(ended).withContext('how the page\'s delete ended').toEqual(['deleted-before']);
       expect(kept()).toEqual([]);
+    });
+
+    for (const [ending, act, ended] of [
+      ['the window ends', () => jasmine.clock().tick(UNDO_WINDOW_MS), 'deleted-before'],
+      ['Undo is pressed', () => (withAction.calls.mostRecent().returnValue as FakeNotice).press(), 'too-late']
+    ] as const) {
+      it(`marks landed, never kept as a delete to make, a row it found already gone whose budget step a client shut down refuses, once ${ending} (#675)`, async () => {
+        spyOn(console, 'warn');
+        keepDelete(UID, groceries);
+        getDocument.and.resolveTo(null);
+        const outcomes: string[] = [];
+        deleteReceiptSlots.and.callFake(async () => {
+          void pendingDeletes.defer(groceries).then(outcome => outcomes.push(outcome));
+        });
+        recalculate.and.callFake(async () => {
+          TestBed.inject(ClientGoneService).mark();
+          throw new ClientShutDownError();
+        });
+        await resume.finishKeptDeletes(UID);
+        expect(pendingDeletes.holds(groceries.id)).withContext('its Undo still up').toBeTrue();
+
+        act();
+        await settle();
+
+        expect(outcomes).withContext('how the page\'s delete ended').toEqual([ended]);
+        expect(readKeptDeletes(UID).map(record => [record.id, record.landed])).withContext('the budget alone owed').toEqual([[groceries.id, true]]);
+        expect(deleteTransaction).not.toHaveBeenCalled();
+        expect(notificationInfo).not.toHaveBeenCalled();
+      });
+    }
+
+    it('leaves a delete to its page, which keeps it, when the client shuts down as the finish deletes the row (#675)', async () => {
+      spyOn(console, 'warn');
+      keepDelete(UID, groceries);
+      getDocument.and.resolveTo(groceries);
+      const outcomes: string[] = [];
+      deleteTransaction.and.callFake(async () => {
+        TestBed.inject(ClientGoneService).mark();
+        if (!pendingDeletes.holds(groceries.id)) void pendingDeletes.defer(groceries).then(outcome => outcomes.push(outcome));
+        throw new ClientShutDownError();
+      });
+      await resume.finishKeptDeletes(UID);
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+      await settle();
+
+      expect(outcomes).withContext('how the page\'s delete ended').toEqual(['kept']);
+      expect(readKeptDeletes(UID).map(record => [record.id, record.landed])).withContext('the delete, still to make').toEqual([[groceries.id, undefined]]);
+      expect(notificationInfo).toHaveBeenCalledTimes(1);
+      expect(notificationError).not.toHaveBeenCalled();
     });
 
     it('tells its page nothing of a record that came marked landed, whose row may stand again, so an Undo restores it', async () => {
