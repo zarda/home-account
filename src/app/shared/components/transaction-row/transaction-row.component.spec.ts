@@ -276,7 +276,7 @@ describe('TransactionRowComponent', () => {
     expect(meta).withContext('meta line present').not.toBeNull();
     expect(head.querySelector('.row-description')).withContext('description on line 1').not.toBeNull();
     expect(head.querySelector('.row-amount .amount')).withContext('amount on line 1').not.toBeNull();
-    expect(root.querySelector('.row-body > .row-category')).withContext('strip is line 2').not.toBeNull();
+    expect(root.querySelector('.row-body > .row-strip > .row-category')).withContext('strip is line 2').not.toBeNull();
     expect(meta.querySelector('.row-date')).withContext('date on the meta line').not.toBeNull();
     expect(meta.querySelector('.amount-converted'))
       .withContext('converted amount rides the meta line, not the amount stack')
@@ -1345,6 +1345,71 @@ describe("TransactionRowComponent's category strip, which the keys reach where i
       expect(parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset))
         .withContext("how far past the link's box its outline reaches, px")
         .toBeLessThanOrEqual(0);
+    });
+
+    describe('beside the +N chip of a row with more tags than it shows, at 375px', () => {
+      const chip = () => host.querySelector<HTMLElement>('.tag-overflow')!;
+
+      /** The part of the link its strip shows, px from the window's edge. */
+      function shownLink(): { left: number; right: number; height: number } {
+        const box = link().getBoundingClientRect();
+        const around = strip().getBoundingClientRect();
+        return {
+          left: Math.max(box.left, around.left),
+          right: Math.min(box.right, around.right),
+          height: Math.min(box.bottom, around.bottom) - Math.max(box.top, around.top),
+        };
+      }
+
+      for (const [length, name] of [
+        ['short', 'Aoyama Market'],
+        ['long', withPlaceAndTags.location!.name],
+      ] as const) {
+        for (const scale of [1, 1.3] as const) {
+          it(`stands clear of it at rest, a ${length} place at text size ${scale}, and stays a ${MIN_TARGET_PX}px target`, () => {
+            render(PHONE_ROW_PX, { tags: withPlaceAndTags.tags, location: { name, lat: 35.66, lng: 139.71 } });
+            if (scale === 1.3) {
+              atExtraLarge(fixture);
+              TestBed.tick();
+            }
+            expect(chip().textContent).withContext('the chip').toBe('+2');
+            expect(strip().scrollLeft).withContext("the strip's scroll, at rest").toBe(0);
+
+            host.scrollIntoView({ block: 'nearest' });
+            const seen = shownLink();
+            const over = chip().getBoundingClientRect();
+            expect(seen.right).withContext("the shown link's right edge against the chip's left, px").toBeLessThanOrEqual(over.left);
+            expect(seen.right - seen.left).withContext("the shown link's width, px").toBeGreaterThanOrEqual(MIN_TARGET_PX);
+            expect(seen.height).withContext("the shown link's height, px").toBeGreaterThanOrEqual(MIN_TARGET_PX - 0.01);
+
+            const hit = document.elementFromPoint(seen.right - 2, over.top + over.height / 2);
+            expect(link().contains(hit)).withContext("a press just inside the shown link's right edge reaches the link").toBeTrue();
+          });
+        }
+      }
+
+      it('covers no part of the strip wherever the strip is scrolled, and stays inside the row, its middle on the strip\'s', () => {
+        render(PHONE_ROW_PX, { tags: withPlaceAndTags.tags, location: { name: withPlaceAndTags.location!.name, lat: 35.66, lng: 139.71 } });
+        const row = host.querySelector<HTMLElement>('.transaction-row')!.getBoundingClientRect();
+
+        for (const at of [0, 120, strip().scrollWidth]) {
+          strip().scrollLeft = at;
+          const around = strip().getBoundingClientRect();
+          const box = chip().getBoundingClientRect();
+          expect(box.left).withContext(`the chip's left edge against the strip's right, scrolled to ${at}`).toBeGreaterThanOrEqual(around.right);
+          expect(box.right).withContext(`the chip's right edge inside the row, scrolled to ${at}`).toBeLessThanOrEqual(row.right - 8 + 0.01);
+          expect(Math.abs((box.top + box.bottom - around.top - around.bottom) / 2))
+            .withContext("the chip's middle against the strip's, px")
+            .toBeLessThanOrEqual(1);
+        }
+      });
+
+      it('follows the last tag it shows where the row has room for them all', () => {
+        render(1200, { tags: withPlaceAndTags.tags });
+        const tags = host.querySelector<HTMLElement>('.row-tags')!.getBoundingClientRect();
+        expect(chip().getBoundingClientRect().left - tags.right).withContext('the gap after the last tag, px').toBeCloseTo(6, 0);
+        expect(strip().hasAttribute('tabindex')).withContext('a tabindex on the strip').toBeFalse();
+      });
     });
 
     it('leaves a strip that scrolls, with a link in it, the height ADR 0273 gave it', () => {

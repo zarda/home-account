@@ -268,9 +268,9 @@ describe('overflow guard', () => {
       const overflow = el('.narrow', '.tag-overflow');
       expect(overflow).withContext('+N chip rendered').not.toBeNull();
       expect(contains(el('.narrow', '.transaction-row'), overflow)).toBeTrue();
-      expect(contains(el('.narrow', '.row-category'), overflow))
-        .withContext('+N pinned inside the visible strip, not scrolled off it')
-        .toBeTrue();
+      expect(overflow.getBoundingClientRect().left)
+        .withContext('+N beside the strip it counts for, over none of it')
+        .toBeGreaterThanOrEqual(el('.narrow', '.row-category').getBoundingClientRect().right);
       expect(overflow.getBoundingClientRect().right)
         .withContext('+N clear of the pinned menu')
         .toBeLessThanOrEqual(el('.narrow', '.menu-probe').getBoundingClientRect().left + 1);
@@ -346,7 +346,7 @@ describe('overflow guard', () => {
       expect(getComputedStyle(el('.bare', '.row-head')).paddingRight)
         .withContext('no head reserve')
         .toBe('0px');
-      expect(getComputedStyle(el('.bare', '.row-category')).marginRight)
+      expect(getComputedStyle(el('.bare', '.row-strip')).marginRight)
         .withContext('no strip reserve')
         .toBe('0px');
       expect(Math.abs(amountGapToRightEdge('.bare')))

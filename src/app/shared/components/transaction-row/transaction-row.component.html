@@ -87,42 +87,44 @@
         </span>
       </ng-template>
 
-      <span
-        #strip
-        class="row-category"
-        role="group"
-        [attr.tabindex]="stripScrolls() ? 0 : null"
-        [attr.aria-label]="stripScrolls() ? ('transactions.rowDetailsFor' | translate: { description: transactionName() }) : null"
-      >
-        {{ categoryName() }}
-        @if (transaction().location | locationLabel; as locationName) {
-          @if (mapsUrl(); as url) {
-            <a
-              class="location-chip location-link"
-              [href]="url"
-              target="_blank"
-              rel="noopener"
-              (click)="$event.stopPropagation()"
-            >
-              <mat-icon class="location-icon">place</mat-icon>{{ locationName }}
-            </a>
-          } @else {
-            <span class="location-chip">
-              <mat-icon class="location-icon">place</mat-icon>{{ locationName }}
+      <div class="row-strip">
+        <span
+          #strip
+          class="row-category"
+          role="group"
+          [attr.tabindex]="stripScrolls() ? 0 : null"
+          [attr.aria-label]="stripScrolls() ? ('transactions.rowDetailsFor' | translate: { description: transactionName() }) : null"
+        >
+          {{ categoryName() }}
+          @if (transaction().location | locationLabel; as locationName) {
+            @if (mapsUrl(); as url) {
+              <a
+                class="location-chip location-link"
+                [href]="url"
+                target="_blank"
+                rel="noopener"
+                (click)="$event.stopPropagation()"
+              >
+                <mat-icon class="location-icon">place</mat-icon>{{ locationName }}
+              </a>
+            } @else {
+              <span class="location-chip">
+                <mat-icon class="location-icon">place</mat-icon>{{ locationName }}
+              </span>
+            }
+          }
+          @if (visibleTags().length > 0) {
+            <span class="row-tags">
+              @for (tag of visibleTags(); track tag) {
+                <span class="tag-chip">{{ tag }}</span>
+              }
             </span>
           }
-        }
-        @if (visibleTags().length > 0) {
-          <span class="row-tags">
-            @for (tag of visibleTags(); track tag) {
-              <span class="tag-chip">{{ tag }}</span>
-            }
-          </span>
-        }
+        </span>
         @if (overflowTagCount() > 0) {
           <span class="tag-chip tag-overflow">+{{ overflowTagCount() }}</span>
         }
-      </span>
+      </div>
 
       <div class="row-meta" [class.has-member]="member() !== null" [class.has-share]="sharedNames() !== null">
         @if (member(); as who) {
