@@ -326,8 +326,8 @@ reaches what a browser reads:
   rules of one selector, the same declarations in the same order. And
   `.sticky` went, the utility the stripped comment alone had shipped: no
   class attribute, class binding, `@apply` or string uses it, and the two
-  `position: sticky` declarations in the transaction list's and row's
-  stylesheets are written out. No selector was gained. The sheet went from
+  `position: sticky` declarations the transaction list's and row's
+  stylesheets held then were written out (the row's has gone since). No selector was gained. The sheet went from
   32,355 bytes to 32,309.
 - **What the tool's proof cannot see.** It compiles each stylesheet
   compressed, with the tree's own partials, so a lost `@charset`, two rules
