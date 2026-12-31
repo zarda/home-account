@@ -830,7 +830,7 @@ of a filled primary button. A button disabled while it waits shows the
 arc on its disabled fill; one that stays enabled, so that focus does not
 leave it, would show nothing. The transaction form's submit, the budget
 form's and the feedback dialog's *Send* give their arc `currentColor` in
-their own stylesheets, as *Export*'s does, and each one's spec reads the
+their own stylesheets, and each one's spec reads the
 arc against the button's fill at 3 to 1 or more in light and in dark. No
 axe rule reads it: a spinner is a graphical object, not text.
 
@@ -840,13 +840,13 @@ the button stands on:
 
 | Button | Its arc | Light | Dark |
 |---|---|---|---|
-| The camera's process button, *Save* in the three household dialogs, the three key tests of the AI settings page | Material's, the primary colour | 4.83 | 8.18 |
+| The camera's process button, *Save* in the three household dialogs, *Export*, the three key tests of the AI settings page | Material's, the primary colour | 4.83 | 8.18 |
 | *Import*, on the wizard's card | Material's, the primary colour | 4.69 | 8.31 |
-| *Export* | `currentColor`, the disabled label's own translucent ink | 2.24 | 2.87 |
 
-*Export*'s is the one under 3 to 1: `currentColor` lifts an arc off a
-filled button that stays enabled and dims it on one that is disabled. Its
-words, *Exporting*, stand beside it. The two OpenRouter buttons draw no
+None is under 3 to 1. `currentColor` lifts an arc off a filled button that
+stays enabled and dims it on one that is disabled, to the disabled label's
+own translucent ink: *Export*'s arc took it and read 2.24 light and 2.87
+dark, so it keeps Material's. The two OpenRouter buttons draw no
 arc. Each spec holds its reading through `expectBusyArcRecorded`, 0.1 under
 the measure, so an arc that dims fails, and `npm run busy:check` fails a
 *filled, disabled* row whose file draws a spinner and whose spec has no
