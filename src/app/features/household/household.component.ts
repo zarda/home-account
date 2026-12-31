@@ -288,8 +288,6 @@ export class HouseholdComponent implements OnInit {
   private lastSelected: string | null | undefined = undefined;
   /** The household this page selected in place of one whose loss it saw. */
   private replacement: string | null = null;
-  /** The view last seen, to tell which one a notice came in place of. Undefined before the first. */
-  private lastView: HouseholdView | undefined = undefined;
   /** The losses already moved on from. */
   private lossesSeen: ReadonlySet<string> = new Set();
 
@@ -362,8 +360,8 @@ export class HouseholdComponent implements OnInit {
     });
 
     effect(() => {
-      const view = this.view();
-      untracked(() => this.focusNoticeInPlaceOf(view));
+      const failed = this.membershipsFailed() || this.view() === 'unavailable';
+      if (failed) untracked(() => this.focusNotice());
     });
   }
 
@@ -605,22 +603,21 @@ export class HouseholdComponent implements OnInit {
   }
 
   /**
-   * A read that fails by itself takes the member view or the setup away, and
-   * a failed memberships read the switcher in the same render. Focus on a
-   * control that leaves goes to the notice, as it does after an action.
+   * A read that fails by itself takes what the page showed away, a household
+   * still loading or the notice that one is not loaded here included, and a
+   * failed memberships read the switcher in the same render, over a
+   * household that had failed already too. Focus on a control that leaves
+   * goes to the notice, as it does after an action.
    * Where focus stands is read before that render: focus outside the page,
    * or nowhere, moves nothing, and focus on what stays, such as the page
-   * heading, is not dropped and stays too. A first load that fails replaces
-   * neither view, and nor does a retry, whose swap goes through the wait and
-   * is landed by land().
+   * heading, or the switcher when one household alone failed, is not dropped
+   * and stays too. The wait is no landing of a swap (SWAP_LANDINGS) and the
+   * failure arms none: a swap that waits is landed by land(), a retry's among
+   * them, and this then finds focus landed.
    */
-  private focusNoticeInPlaceOf(view: HouseholdView): void {
-    const left = this.lastView;
-    this.lastView = view;
-    const landing = SWAP_LANDINGS.unavailable;
-    if (view !== 'unavailable' || (left !== 'member' && left !== 'setup') || !landing) return;
+  private focusNotice(): void {
     if (!holdsFocus(this.focus.host)) return;
-    focusWhenRendered(this.focus, landing, { onlyIfDropped: true });
+    focusWhenRendered(this.focus, '.household-unavailable .load-failed-landing', { onlyIfDropped: true });
   }
 
   /**

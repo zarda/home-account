@@ -1152,6 +1152,88 @@ describe('HouseholdComponent', () => {
         expect(document.activeElement).toBe(button());
       });
 
+      it("hands focus from the switcher to the notice's retry when the read fails while the household chosen in it still loads", async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        choose('Flat 4B');
+        await settleRoute();
+        await settleFocus();
+        const select = switcher()!;
+        expect(status()).withContext('the status, while the household loads').toBe('loading');
+        expect(document.activeElement).withContext('focus before').toBe(select);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(select.isConnected).withContext('the switcher left').toBeFalse();
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+        expect(pageFocus().awaited()).withContext('the switch, still waited for').toBeNull();
+      });
+
+      it("hands focus from the switcher to the notice's retry when the read fails while a household nobody chose there loads", async () => {
+        memberships.set([membership(HOUSEHOLD), membership(FLAT)]);
+        selected.set(HOUSEHOLD.id);
+        status.set('loading');
+        render();
+        const select = switcher()!;
+        select.focus();
+        expect(document.activeElement).withContext('focus before').toBe(select);
+        expect(pageFocus().awaited()).withContext('a swap, armed').toBeNull();
+
+        failMemberships();
+        await settleFocus();
+
+        expect(select.isConnected).withContext('the switcher left').toBeFalse();
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
+      it('leaves focus on the switcher, which stays, when the household that loads is what fails', async () => {
+        memberships.set([membership(HOUSEHOLD), membership(FLAT)]);
+        selected.set(HOUSEHOLD.id);
+        status.set('loading');
+        render();
+        const select = switcher()!;
+        select.focus();
+
+        status.set('unavailable');
+        await settleFocus();
+
+        expect(button()).withContext('the notice').not.toBeNull();
+        expect(document.activeElement).toBe(select);
+      });
+
+      it("hands focus from the switcher to the notice's retry when the read fails under a household that had failed already", async () => {
+        showMember(HOUSEHOLD, [membership(HOUSEHOLD), membership(FLAT)]);
+        status.set('unavailable');
+        render();
+        const select = switcher()!;
+        select.focus();
+        expect(document.activeElement).withContext('focus before').toBe(select);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(select.isConnected).withContext('the switcher left').toBeFalse();
+        expect(document.activeElement).toBe(button());
+      });
+
+      it("hands focus from the notice that a household is not loaded here to the notice's retry when the read then fails", async () => {
+        memberships.set([membership(HOUSEHOLD)]);
+        selected.set(HOUSEHOLD.id);
+        status.set('notLoaded');
+        render();
+        const notice = element().querySelector<HTMLElement>('.household-not-loaded app-empty-state')!;
+        notice.focus();
+        expect(document.activeElement).withContext('focus before').toBe(notice);
+
+        failMemberships();
+        await settleFocus();
+
+        expect(button()).not.toBeNull();
+        expect(document.activeElement).toBe(button());
+      });
+
       it("hands focus to the notice's sentence on a device whose client has shut down, where there is no button", async () => {
         client.canReload = false;
         showMember(HOUSEHOLD);
