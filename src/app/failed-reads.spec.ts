@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Type, WritableSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, NgZone, Type, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -299,10 +299,17 @@ interface StaleElsewhere {
   fail: () => void;
 }
 
-/** Holds a read that answered and then failed, as a list another card or the shell reads does. */
+/**
+ * Holds a read that answered and then failed, as a list another card or the
+ * shell reads does. A refresh of it runs outside the zone: its bound is a
+ * timer of 15 seconds, and `whenStable` would wait that out while the read is
+ * unanswered.
+ */
 function staleElsewhere(): StaleElsewhere {
   const lined: FailingListener<string>[] = [];
   const stale = TestBed.inject(StaleReadsService);
+  const refresh = stale.refresh.bind(stale);
+  spyOn(stale, 'refresh').and.callFake(() => TestBed.inject(NgZone).runOutsideAngular(refresh));
   stale
     .hold('Goals', 'rows kept elsewhere', () => {
       const listener = failingListener<string>();
@@ -508,6 +515,53 @@ function holdsFocusOnItsHeading({
     await settle();
 
     expect(document.activeElement).withContext('focus, once the read failed again').toBe(held());
+  });
+
+  describe('with a read held stale opened again by the same press (#675)', () => {
+    it("stands focus on its heading through the stale read's answer, and hands it on once its own read answers", async () => {
+      const second = await failedThenHeld();
+      const kept = staleElsewhere();
+
+      await press(retry);
+      expect(kept.listeners()).withContext('listeners on the stale read').toBe(2);
+      expect(document.activeElement).withContext('focus, while both reads are out').toBe(held());
+      kept.answer();
+      await settle();
+      expect(document.activeElement).withContext('focus, once the stale read alone answered').toBe(held());
+
+      second.emit(answer());
+      await settle();
+
+      expect(document.activeElement).withContext('focus, once its own read answered').toBe(found(landing));
+    });
+
+    it('leaves focus where its own read landed it when the stale read answers after', async () => {
+      const second = await failedThenHeld();
+      const kept = staleElsewhere();
+
+      await press(retry);
+      second.emit(answer());
+      await settle();
+      expect(document.activeElement).withContext('focus, once its own read answered').toBe(found(landing));
+      kept.answer();
+      await settle();
+
+      expect(document.activeElement).withContext('focus, once the stale read answered').toBe(found(landing));
+    });
+
+    it('hands focus from its heading back to Retry when both reads fail again', async () => {
+      const second = await failedThenHeld();
+      const kept = staleElsewhere();
+
+      await press(retry);
+      kept.fail();
+      await settle();
+      expect(document.activeElement).withContext('focus, once the stale read failed again').toBe(held());
+      second.fail(coded('unavailable'));
+      await settle();
+
+      expect(document.activeElement).withContext('focus, once its own read failed again').toBe(found(retry));
+    });
   });
 
   if (tabStop && heldAgain) {

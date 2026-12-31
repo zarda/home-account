@@ -65,7 +65,7 @@ import { CategoryHelperService } from '../../core/services/category-helper.servi
 import { ClientGoneService } from '../../core/services/client-gone.service';
 import { FirestoreService } from '../../core/services/firestore.service';
 import { PAGE_RELOAD } from '../../core/services/page-reload';
-import { StaleReadsService } from '../../core/services/stale-reads.service';
+import { HeldAnswer, StaleReadsService } from '../../core/services/stale-reads.service';
 import { ClientShutDownError } from '../../core/utils/firebase-error.utils';
 import { keptDeletesKey } from '../../core/services/pending-delete-store';
 import { provideAppDialogs } from '../../core/config/dialog.config';
@@ -3615,6 +3615,40 @@ describe('TransactionsComponent, through its own template', () => {
             }
             expect(announced()).withContext('both settled lines, still announced').toHaveBeenCalledTimes(2);
           });
+
+          if (ask === 'Retry') {
+            it("lands as it does alone with a read held stale and the list's failed page opened again by the same press", async () => {
+              const lined: Subject<HeldAnswer<string>>[] = [];
+              TestBed.inject(StaleReadsService)
+                .hold('Goals', 'rows kept elsewhere', () => {
+                  const listener = new Subject<HeldAnswer<string>>();
+                  lined.push(listener);
+                  return listener;
+                })
+                .subscribe();
+              lined[0].next({ value: 'kept', fromServer: true });
+              spyOn(console, 'warn');
+              lined[0].error(Object.assign(new Error('stopped'), { code: 'unavailable' }));
+              windowMock.loadError.set('next');
+              windowMock.retry.and.callFake(async () => windowMock.loadError.set(null));
+
+              press(true);
+              expect(lined.length).withContext('listeners on the stale read').toBe(2);
+              expect(windowMock.retry).withContext("the list's page").toHaveBeenCalledTimes(1);
+              lined[1].next({ value: 'newer', fromServer: true });
+              tickInZone();
+              expect(document.activeElement).withContext('focus, while the recount is out').toBe(group());
+
+              await settle('unavailable');
+              tickInZone();
+              expect(document.activeElement).withContext('focus, once the recount failed again').toBe(retryButton());
+
+              press(true);
+              await settle('ready');
+              tickInZone();
+              expect(document.activeElement).withContext('focus, once the recount landed').toBe(group());
+            });
+          }
 
           it('stays on the group and says nothing when something newer superseded the sweep', async () => {
             press(true);

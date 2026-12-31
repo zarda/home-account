@@ -38,7 +38,7 @@ import { PwaService } from '../../core/services/pwa.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { RecurringService } from '../../core/services/recurring.service';
 import { type SupportedLocale, TranslationService } from '../../core/services/translation.service';
-import { StaleReadsService } from '../../core/services/stale-reads.service';
+import { HeldAnswer, StaleReadsService } from '../../core/services/stale-reads.service';
 import {
   PALETTES,
   catalogTranslator,
@@ -574,6 +574,41 @@ describe('HouseholdComponent', () => {
         status.set('member');
         await settleFocus();
 
+        expect(document.activeElement).withContext('focus, once the household came in').toBe(overviewTitle());
+      });
+
+      it("lands as it does alone with a read held stale opened again by the same press, whichever way the household's went", async () => {
+        const lined: Subject<HeldAnswer<string>>[] = [];
+        const stale = TestBed.inject(StaleReadsService);
+        const refresh = stale.refresh.bind(stale);
+        spyOn(stale, 'refresh').and.callFake(() => TestBed.inject(NgZone).runOutsideAngular(refresh));
+        stale
+          .hold('Household', 'rows kept elsewhere', () => {
+            const listener = new Subject<HeldAnswer<string>>();
+            lined.push(listener);
+            return listener;
+          })
+          .subscribe();
+        lined[0].next({ value: 'kept', fromServer: true });
+        spyOn(console, 'warn');
+        lined[0].error(Object.assign(new Error('stopped'), { code: 'unavailable' }));
+
+        await pressRetry();
+        expect(lined.length).withContext('listeners on the stale read').toBe(2);
+        lined[1].next({ value: 'newer', fromServer: true });
+        await settleFocus();
+        expect(document.activeElement).withContext('focus, once the stale read alone answered').toBe(pageTitle());
+
+        status.set('unavailable');
+        await settleFocus();
+        expect(document.activeElement).withContext('focus, once the retry failed again').toBe(retryButton());
+
+        retryButton()!.click();
+        await settleFocus();
+        expect(document.activeElement).withContext('focus, while the second retry is out').toBe(pageTitle());
+        household.set(HOUSEHOLD);
+        status.set('member');
+        await settleFocus();
         expect(document.activeElement).withContext('focus, once the household came in').toBe(overviewTitle());
       });
 
