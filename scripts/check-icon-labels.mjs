@@ -1113,6 +1113,12 @@
  * button inside an `@if` and a spinner inside a button's `@if` are both read,
  * and inline templates are read as `.html` files are.
  *
+ *   - **A template is read where it is stamped** (controlsAround). A spinner
+ *     in an `<ng-template #x>` stands in every control that holds an outlet
+ *     naming `x`, `[ngTemplateOutlet]` or `*ngTemplateOutlet`, through any
+ *     number of templates between, and is one hit at its own line however
+ *     many controls stamp it. A name declared by two templates is taken for
+ *     both. An outlet on the control itself stamps beside it, not in it.
  *   - **Only that binding passes.** A literal `tabindex`, whatever its
  *     value, still leaves the attribute on, and `[tabindex]` sets the DOM
  *     property, which writes the attribute back.
@@ -1131,10 +1137,11 @@
  *   - **A spinner another component stamps** inside a control is not read:
  *     its template and the control's are walked apart. Bind the attribute in
  *     that component, as the shared spinner does, with a case in its spec.
- *   - **A template stamped elsewhere** is read where it is written: a spinner
- *     in an `<ng-template>` outside a control is not read, though an
- *     `ngTemplateOutlet` inside the control stamps it there. Bind the
- *     attribute in that template all the same.
+ *   - **A template handed on some other way** is read where it is written:
+ *     one an `*ngIf`'s `else` names, one a component takes through an input or
+ *     a query, and one an outlet reaches by a name that is not the template's
+ *     own reference, an `@let` or a member of the class. Bind the attribute
+ *     in that template all the same.
  *   - **A role that is bound or set by a host** is not read as a control. The
  *     tenth rule fails a bound role, in a template or on a host; a literal
  *     `role: 'button'` in host metadata is left to the component's spec.
@@ -1220,6 +1227,9 @@
  *   - **Only that binding passes.** `false`, another expression, the literal
  *     `inControl` and `bind-inControl` are hits: the gate cannot say the arc
  *     is hidden.
+ *   - **A template is read where it is stamped**, as the thirteenth rule
+ *     reads one. A spinner stamped in two controls is let through only where
+ *     each names itself.
  *   - **A message is needed.** With the arc hidden, the drawn `message` is
  *     all the spinner gives the control's name. A blank literal `message` is
  *     none, and neither is a `[message]` bound to an empty literal: `''`,
@@ -1247,10 +1257,10 @@
  *     the same.
  *   - **A label nested deeper than one ternary** is not read for an empty
  *     branch, as absentWhen does not read one.
- *   - **A shared spinner another component stamps** inside a control, or one
- *     in an `<ng-template>` outside the control that stamps it, is not read,
- *     as the thirteenth rule does not read one. Give it the binding where it
- *     is written, with a case in that component's spec.
+ *   - **A shared spinner another component stamps** inside a control is not
+ *     read, as the thirteenth rule does not read one, and neither is a
+ *     template handed on some other way than by an outlet. Give it the binding
+ *     where it is written, with a case in that component's spec.
  *   - **A control of another kind, or a role bound or set by a host**, is not
  *     read, as the thirteenth rule does not read one.
  *
@@ -4419,10 +4429,7 @@ function readFileInputs(source) {
     const attributes = attributesOf(attrs);
     const isFile = attributes.some(({ name: attr, value }) => attr.toLowerCase() === 'type' && value?.toLowerCase() === 'file');
     if (name === 'input' && isFile) {
-      const refs = attributes
-        .filter(({ value }) => value === undefined || value === '')
-        .map(({ name: attr }) => (attr.startsWith('#') ? attr.slice(1) : attr.startsWith('ref-') ? attr.slice(4) : ''))
-        .filter(Boolean);
+      const refs = referencesOf(attributes.filter(({ value }) => value === undefined || value === ''));
       const inside = [];
       for (const element of open) {
         for (const handler of element.clicks) {
@@ -4488,16 +4495,64 @@ const namesItself = (attributes) =>
     return OWN_NAME_BOUND.has(name) && !isEmptyLiteral(value) && absentWhen(value) === null;
   });
 
+/** The names a tag gives an element it can be read by, `#x` or `ref-x`, each without its prefix. */
+const referencesOf = (attributes) =>
+  attributes
+    .map(({ name }) => (name.startsWith('#') ? name.slice(1) : name.startsWith('ref-') ? name.slice(4) : ''))
+    .filter(Boolean);
+
+/** The two spellings that bind an outlet's template as an input. */
+const OUTLET_BOUND = new Set(['[ngTemplateOutlet]', 'bind-ngTemplateOutlet']);
+
 /**
- * The elements of one template that have a control open around them
- * (holdsNoFocus), as `{ name, attributes, line, control, at, labelled }`,
- * `name` and `line` the element's, `control` and `at` the innermost control's
- * tag and line, and `labelled` whether that control names itself
- * (namesItself). The tags are walked as readFileInputs walks them.
+ * The names an element's template outlet reads for the template it stamps
+ * (namesRead): the whole expression of a bound outlet (OUTLET_BOUND), and of
+ * a starred one what stands before its context.
+ */
+const stampedBy = (attributes) =>
+  attributes.flatMap(({ name, value }) => {
+    if (value === undefined) return [];
+    if (OUTLET_BOUND.has(name)) return namesRead(value);
+    return name === '*ngTemplateOutlet' ? namesRead(value.split(/[;,]|\s+context\s*:/)[0]) : [];
+  });
+
+/**
+ * The controls an element stands in, `open` being the elements open around
+ * it, innermost last: the innermost control written around it, and, while no
+ * control has been met on the way out, those around each outlet that stamps
+ * an `<ng-template>` it is written in. An outlet inside another template is
+ * followed the same way, and `passed` holds the templates already followed,
+ * so two that stamp each other end.
+ */
+function controlsAround(open, outlets, passed = new Set()) {
+  const stamping = [];
+  for (const element of open.toReversed()) {
+    if (element.control) return [element, ...stamping];
+    if (element.name !== 'ng-template' || passed.has(element)) continue;
+    const within = new Set(passed).add(element);
+    for (const outlet of outlets) {
+      if (outlet.stamps.some((name) => element.references.includes(name))) {
+        stamping.push(...controlsAround(outlet.open, outlets, within));
+      }
+    }
+  }
+  return stamping;
+}
+
+/**
+ * The elements of one template that stand in a control (holdsNoFocus), as
+ * `{ name, attributes, line, control, at, labelled }`, `name` and `line` the
+ * element's, `control` and `at` the control's tag and line, and `labelled`
+ * whether that control names itself (namesItself). The tags are walked as
+ * readFileInputs walks them, and an element in an `<ng-template>` stands
+ * where the template's outlets do (controlsAround). An element in more than
+ * one control is given once, in the first that does not name itself, or in
+ * the first where each does.
  */
 function readInsideControls(source) {
   const masked = maskComments(source);
-  const inside = [];
+  const elements = [];
+  const outlets = [];
   const open = [];
   ANY_TAG.lastIndex = 0;
   let match;
@@ -4510,22 +4565,35 @@ function readInsideControls(source) {
       continue;
     }
     const attributes = attributesOf(attrs);
-    const control = open.findLast((element) => element.control);
-    if (control !== undefined) {
-      inside.push({
+    const around = [...open];
+    elements.push({ name, attributes, index: match.index, open: around });
+    const stamps = stampedBy(attributes);
+    if (stamps.length > 0) outlets.push({ stamps, open: around });
+    if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
+    const isControl = holdsNoFocus(name, attributes);
+    open.push({
+      name,
+      index: match.index,
+      control: isControl,
+      labelled: isControl && namesItself(attributes),
+      references: referencesOf(attributes),
+    });
+  }
+  return elements.flatMap(({ name, attributes, index, open: around }) => {
+    const controls = controlsAround(around, outlets);
+    if (controls.length === 0) return [];
+    const control = controls.find(({ labelled }) => !labelled) ?? controls[0];
+    return [
+      {
         name,
         attributes,
-        line: lineOf(masked, match.index),
+        line: lineOf(masked, index),
         control: control.name,
         at: lineOf(masked, control.index),
         labelled: control.labelled,
-      });
-    }
-    if (/\/\s*$/.test(attrs) || VOID_ELEMENTS.has(name)) continue;
-    const isControl = holdsNoFocus(name, attributes);
-    open.push({ name, index: match.index, control: isControl, labelled: isControl && namesItself(attributes) });
-  }
-  return inside;
+      },
+    ];
+  });
 }
 
 /**
@@ -11321,11 +11389,64 @@ function selfTest() {
     ['3 <mat-spinner> in <button>:1']
   );
   check(
-    'a spinner in an <ng-template> written outside the button that stamps it is not read, a limit',
-    spinnerHits(
-      `<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`
-    ),
-    []
+    'a spinner in an <ng-template> written outside the button whose outlet stamps it is a hit at its own line, the template before the button or after it',
+    [
+      spinnerHits(`<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`),
+      spinnerHits(`<button>\n  <span><ng-container [ngTemplateOutlet]="wait" /></span>\n</button>\n<ng-template ref-wait>\n  <mat-spinner />\n</ng-template>`),
+      spinnerHits(
+        `<ng-template #wait><mat-spinner [attr.tabindex]="null" /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`
+      ),
+    ],
+    [['1 <mat-spinner> in <button>:2'], ['5 <mat-spinner> in <button>:1'], []]
+  );
+  check(
+    'an outlet names its template in each spelling: bound, bind-, starred with a context or with none, and a ternary that may give it',
+    [
+      '[ngTemplateOutlet]="wait"',
+      'bind-ngTemplateOutlet="wait"',
+      '*ngTemplateOutlet="wait"',
+      '*ngTemplateOutlet="wait; context: { $implicit: other }"',
+      '*ngTemplateOutlet="wait context: ctx"',
+      '[ngTemplateOutlet]="busy() ? wait : null"',
+    ].map((outlet) => spinnerHits(`<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container ${outlet} /></button>`)),
+    Array(6).fill(['1 <mat-spinner> in <button>:2'])
+  );
+  check(
+    'an outlet stamps only the template it names, and where it stands: another template, a name inside a string or a context, a member of that name, an outlet outside any control or on the control itself',
+    [
+      `<button><ng-container [ngTemplateOutlet]="other" /></button>`,
+      `<button><ng-container [ngTemplateOutlet]="pick('wait')" /></button>`,
+      `<button><ng-container *ngTemplateOutlet="other; context: { $implicit: wait }" /></button>`,
+      `<button><ng-container [ngTemplateOutlet]="other" [ngTemplateOutletContext]="{ $implicit: wait }" /></button>`,
+      `<button><ng-container [ngTemplateOutlet]="row.wait" /></button>`,
+      `<ng-container [ngTemplateOutlet]="wait" /><button>Go</button>`,
+      `<button [ngTemplateOutlet]="wait">Go</button>`,
+    ].map((outlet) => spinnerHits(`<ng-template #wait><mat-spinner /></ng-template>\n${outlet}`)),
+    Array(7).fill([])
+  );
+  check(
+    'a template stamped through another is followed to the control, and two that stamp each other end the search',
+    [
+      spinnerHits(
+        `<ng-template #inner><mat-spinner /></ng-template>\n<ng-template #outer><ng-container [ngTemplateOutlet]="inner" /></ng-template>\n<button><ng-container [ngTemplateOutlet]="outer" /></button>`
+      ),
+      spinnerHits(
+        `<ng-template #a><mat-spinner /><ng-container [ngTemplateOutlet]="b" /></ng-template>\n<ng-template #b><ng-container [ngTemplateOutlet]="a" /></ng-template>`
+      ),
+    ],
+    [['1 <mat-spinner> in <button>:3'], []]
+  );
+  check(
+    'a spinner is one hit however many controls stamp its template, and the control written around it inside the template is its own',
+    [
+      spinnerHits(
+        `<ng-template #wait><mat-spinner /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>\n<a><ng-container [ngTemplateOutlet]="wait" /></a>`
+      ),
+      spinnerHits(
+        `<ng-template #wait>\n  <button><mat-spinner /></button>\n</ng-template>\n<div role="button"><ng-container [ngTemplateOutlet]="wait" /></div>`
+      ),
+    ],
+    [['1 <mat-spinner> in <button>:2'], ['2 <mat-spinner> in <button>:2']]
   );
   check(
     'an inline template is read at its lines in the .ts file',
@@ -11442,6 +11563,22 @@ function selfTest() {
     'a shared spinner inside an @if arm in a control is read',
     sharedHits(`<button>\n  @if (busy()) {\n    <app-loading-spinner ${BUSY} />\n  } @else {\n    Go\n  }\n</button>`),
     ['3 in <button>:1']
+  );
+  check(
+    'a shared spinner in a template a control stamps is read as in that control, let through only where every control that stamps it names itself',
+    [
+      sharedHits(`<ng-template #wait><app-loading-spinner ${BUSY} /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`),
+      sharedHits(
+        `<ng-template #wait><app-loading-spinner [inControl]="true" ${BUSY} /></ng-template>\n<button><ng-container [ngTemplateOutlet]="wait" /></button>`
+      ),
+      sharedHits(
+        `<ng-template #wait><app-loading-spinner ${BUSY} /></ng-template>\n<button aria-label="Open"><ng-container [ngTemplateOutlet]="wait" /></button>`
+      ),
+      sharedHits(
+        `<ng-template #wait><app-loading-spinner ${BUSY} /></ng-template>\n<button aria-label="Open"><ng-container [ngTemplateOutlet]="wait" /></button>\n<a><ng-container [ngTemplateOutlet]="wait" /></a>`
+      ),
+    ],
+    [['1 in <button>:2'], [], [], ['1 in <a>:3']]
   );
   check(
     'a commented-out shared spinner in a control is not read',
