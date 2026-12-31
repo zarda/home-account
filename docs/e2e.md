@@ -1848,7 +1848,7 @@ memberships that fail (268), nameless members (269) and the setup choice
 that did not change
 ([ADR 0338](ADR/0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md)).
 Alex signs in for all but 260, which is Robin's, and 268 to 270, which are
-Sam's. 260 to 272 were driven on 2026-12-31, on the tree at `3793d8f4e`, in a
+Sam's. 260 to 270 and 272 were driven on 2026-12-31, on the tree at `3793d8f4e`, in a
 hidden pane ([In a hidden pane](#in-a-hidden-pane)). Journeys 264 and 270
 each failed in part and were fixed. A second run the same day, on the tree at
 `fbb1dff9e`, in a hidden pane too, read both again and passed what had
@@ -29529,8 +29529,8 @@ screen reader says.
 **What stays in the specs, and why.** `transaction-window.service.spec.ts`
 holds the ten pages, the ceiling and the trimming;
 `transaction-search-reach.smoke.spec.ts` the reads against the emulator;
-`transactions.component.spec.ts` the line's wording and focus. The line under
-a real list at a phone's width is the journey's.
+`transaction-list.component.spec.ts` the line's wording and focus. The line
+under a real list at a phone's width is the journey's.
 
 ### 261. A client that shut down says to reload
 
@@ -29723,9 +29723,9 @@ reduced motion, which carries the same rule; a screen reader's cursor over
 the notice; a phone's keyboard under it.
 
 **What stays in the specs, and why.** `notification.service.spec.ts` holds the
-stacking, the room and the focus, and `main-layout.component.spec.ts` the
-page's end, in a window where no opening motion runs. A dialog that opens with
-its motion, over a notice a real delete raised, is the journey's.
+stacking, the room and the focus, two of its cases over a dialog that opens
+with its motion, and `main-layout.component.spec.ts` the page's end. The app's
+own forms, opened over a notice a real delete raised, are the journey's.
 
 ### 265. The receipt-limit dialog says whether any are left
 
@@ -29889,8 +29889,8 @@ and at 1440 alike the words are 8.06:1 at rest and 6.36:1 active in light,
 Not read: the two high-contrast palettes; Japanese and Traditional Chinese.
 
 **What stays in the specs, and why.** `household.component.spec.ts` holds the
-contrast of the choice alone. The choice beside a list that brings another
-stylesheet is the journey's.
+choice's colour and contrast, alone and beside a side navigation's list, in
+the four palettes. The choice in the real shell is the journey's.
 
 ### 271. Six cards in forced colours, owed
 
