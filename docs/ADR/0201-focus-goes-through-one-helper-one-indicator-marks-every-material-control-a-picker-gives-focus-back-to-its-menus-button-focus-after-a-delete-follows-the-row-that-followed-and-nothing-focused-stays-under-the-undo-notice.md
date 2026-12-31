@@ -1037,3 +1037,12 @@ and the calendar button still named *Select Month* with *Oct 2026* chosen
   the notice above the tab bar, not where focus stood.
 - **Two scroller walks stand**, the list's `findScrollParent` and the
   service's `scrollerOf`, which counts only an ancestor with more to show.
+
+*2026-12-31:* both of the notice's two deferrals were taken up. The overlap
+off the phone was measured in a window 768px and one 1440px wide: at the end
+of a full page the notice covered the last 32px of the last row, as the
+geometry said, and the page now gains its room at every width. The two
+scroller walks are one, `scrollerOf` in `src/app/shared/utils/scroller-of.ts`,
+with a spec of its own; the notice asks it for an ancestor with more to show
+(`withMoreToShow`), and the list, which adopts its scroller before its rows
+fill it, does not.

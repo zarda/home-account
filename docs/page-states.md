@@ -936,6 +936,38 @@ half-landed one's come from `OfflineQueueProcessorService`, and a sync's,
 after **Sync Now** or a reconnect, from `QueueSyncNoticeService`
 ([receipt-import.md](receipt-import.md#offline-capture-and-the-queue)).
 
+## A notice that stands over a page or a dialog
+
+A notice is transient and no page state; `NotificationService` raises every
+one. Where it stands is the same on every page:
+
+- **The page gains room under a notice with an action, at every width.**
+  The body is marked `action-notice-shown` while an Undo or a View is up,
+  and `styles.scss` pads the end of the shell's scroller by the notice's
+  height and 8px, with the bottom bar shown or not. Before, on a page off
+  the phone scrolled to its end, the notice covered the last 32px of the
+  last row (measured at 768 and 1440 wide). The page settles back as the
+  notice goes.
+- **A dialog opened under a standing notice does not bury it.** The notice
+  is stacked over the dialog and ends 8px above its action row, as one
+  raised while the dialog was open does, and goes back to its own place as
+  the dialog closes. It is not announced again. A dialog with no
+  `mat-dialog-actions` leaves it underneath.
+- **The dialog's content gains room under it.** An Undo's window stands
+  still under a dialog, so its notice stays as long as the dialog does. A
+  content box that scrolls is padded at its end by the notice's height and
+  16px while the notice stands over it, so its last field scrolls clear.
+- **An Undo that comes too late says so.** Where the finish of a kept
+  delete made the delete, or found the row already gone, an Undo pressed
+  over the row restores nothing and an error notice says *Couldn't restore
+  {{description}}: it was already deleted* (`transactions.undoTooLate`);
+  the page reads its window again
+  ([auth.md](auth.md)).
+
+`notification.service.spec.ts` holds the dialogs, *already up when the
+dialog opens*; `main-layout.component.spec.ts` the page's room at the two
+widths; `pending-delete-resume.spec.ts` the late Undo.
+
 ## How to add a page
 
 - [ ] **Loading.** Pass `app-loading-spinner` a message that names what is

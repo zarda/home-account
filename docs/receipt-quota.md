@@ -281,6 +281,17 @@ upload a paying account makes.
 The repeated `firestore.get()` of one path costs **one** billed read; rules
 serve the rest from a per-evaluation cache.
 
+### What the dialog says
+
+The app asks before it uploads: images that would pass the limit open
+`ReceiptLimitDialogComponent` instead. Its title and its first sentence
+follow what is left:
+
+| Images left | Title | First sentence |
+|---|---|---|
+| none, or the count is not known | *Receipt image limit reached* (`receiptImages.limitTitle`) | every one is used (`limitMessage`) |
+| some, fewer than were offered | *Not enough room for these receipt images* (`receiptImages.limitTitleSomeLeft`) | how many more fit (`limitMessageSomeLeft`) |
+
 ### The emulator disagrees about overwrites
 
 The create branch carries `(resource != null || underReceiptQuota(userId))`.
