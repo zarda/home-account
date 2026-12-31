@@ -466,7 +466,11 @@ failed with `retried` false, then the marked reads through `refresh()`.
   the page scrolls to the landing (`handOnFromPeriodRetry`). A read that
   fails again leaves the button, and the focus on it.
 - **The period totals on `/transactions`** opened by *Refresh* or by
-  another *Retry* are not announced.
+  another *Retry* are not announced by themselves. Where that press also
+  opened the list's failed first load, the page announces the result as it
+  does for any new one, and waits for the recount to do it: the count of
+  rows and the totals are spoken together, once
+  ([period-totals.md](period-totals.md#the-announcement-contract)).
 - **The transaction list's own *Retry***, in place of the rows or in an
   edge row, opens every other read that stopped with the list's page, and
   focus follows the list's landing alone. The other controls open the
