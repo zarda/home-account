@@ -187,10 +187,11 @@ the list, and scrolling reads the rest. Round a jump a press reads the rows
 above the window first, up to the first row of the account, and then the
 rows below, so newer matches come back before older ones; the ten the jump
 starts read down first. The button is held while they are read and keeps
-focus. It is held as well while a page is out for another control, as the
-one a failed edge's *Retry* opened is, since the list reads one page at a
-time and a press then would read nothing. The count of rows listed and the line are announced together when the
-search stops, and after each press. A refresh that leaves the line reading
+focus. It is held as well while any other read of the list is out, a page a
+failed edge's *Retry* opened, a refresh after a save or a jump to a row
+outside the window, since the list does one read at a time and a press then
+would read nothing. The count of rows listed and the line are announced
+together when the search stops, and after each press. A refresh that leaves the line reading
 as it did announces nothing.
 
 **An end once seen is looked for again.** A refresh of a search that had

@@ -446,11 +446,12 @@ export class TransactionListComponent {
 
   /**
    * Whether the line's button is held: while the pages its press asked for
-   * are read, and while a page is out for another control, an edge's Retry
-   * among them. The window reads one page at a time, so a press then would
-   * open nothing and be answered at once with the reach as it stood.
+   * are read, and while any other read of the window is out: a page an edge's
+   * Retry opened, a refresh or a jump. The window reads one thing at a time,
+   * so a press then would open nothing and be answered at once with the reach
+   * as it stood.
    */
-  protected readonly searchHeld = computed(() => this.searchingOn() || this.windowSource.isFetching());
+  protected readonly searchHeld = computed(() => this.searchingOn() || this.windowSource.isReading());
 
   /** The rows listed as that button was last pressed, by id, so the first one it found can be told. */
   private listedAtPress: ReadonlySet<string> | null = null;

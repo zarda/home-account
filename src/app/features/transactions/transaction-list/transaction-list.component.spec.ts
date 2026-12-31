@@ -93,6 +93,7 @@ function createMockWindowSource() {
     isInitialLoading: signal(false),
     fetchingEdge,
     isFetching: computed(() => fetchingEdge() !== null),
+    isReading: computed(() => fetchingEdge() !== null),
     reachedStart: signal(true),
     reachedEnd: signal(true),
     totalCount: signal<number | null>(null),
@@ -6382,6 +6383,41 @@ describe('TransactionListComponent a search over an account longer than the wind
         expect(words()).toBe(back(549));
         expect(button()!.getAttribute('aria-disabled')).withContext('once read').not.toBe('true');
       });
+
+      for (const [read, start, after] of [
+        ['a refresh', () => source.refresh(), () => back(549)],
+        ['a jump', () => source.jumpTo(seeded[400].date), () => between(125, 699)],
+      ] as const) {
+        it(`holds the button while ${read} is out, where a press asks for nothing and says nothing, and reads on for a press after it`, async () => {
+          seedAccount(900);
+          await search();
+          said.length = 0;
+          const getPage = firestore.getPage.bind(firestore);
+          let answer = (): void => undefined;
+          const out = new Promise<void>(resolve => (answer = resolve));
+          const pages = spyOn(firestore, 'getPage').and.callFake(async (path, options) => {
+            await out;
+            return getPage(path, options);
+          });
+          const reading = start();
+          await untilNoPageIsAsked();
+          expect(button()?.getAttribute('aria-disabled')).withContext('the button, meanwhile').toBe('true');
+          const asked = pages.calls.count();
+
+          await press();
+
+          expect(said).withContext('said by a press while it is out').toEqual([]);
+          expect(pages.calls.count()).withContext('pages asked for by that press').toBe(asked);
+          expect(document.activeElement).withContext('focus').toBe(button());
+
+          answer();
+          await reading;
+          await untilNoPageIsAsked();
+          expect(button()!.getAttribute('aria-disabled')).withContext('once read').not.toBe('true');
+          await press();
+          expect(words()).withContext('the line after a press once it is in').toBe(after());
+        });
+      }
 
       it("takes the focus of the list's own Retry once the search it loaded has stopped with no row", async () => {
         seedAccount(400);

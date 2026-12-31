@@ -4501,6 +4501,7 @@ describe('TransactionsComponent, focus once a form it opened, or one adding a ro
       scrollTarget,
       fetchingEdge: signal<'next' | 'prev' | null>(null),
       isFetching: signal(false),
+      isReading: signal(false),
       fetchNext: jasmine.createSpy('fetchNext').and.resolveTo(0),
       fetchPrev: jasmine.createSpy('fetchPrev').and.resolveTo(0),
       retry: jasmine.createSpy('retry').and.resolveTo(undefined),

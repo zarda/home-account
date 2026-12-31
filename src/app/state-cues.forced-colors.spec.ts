@@ -267,6 +267,7 @@ describe("a saved row's ringed tick in forced colours", () => {
       isInitialLoading: signal(false),
       fetchingEdge,
       isFetching: computed(() => fetchingEdge() !== null),
+      isReading: computed(() => fetchingEdge() !== null),
       reachedStart: signal(true),
       reachedEnd: signal(true),
       totalCount: signal<number | null>(null),

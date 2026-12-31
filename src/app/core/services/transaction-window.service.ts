@@ -114,7 +114,7 @@ export class TransactionWindowService {
    * Symbol lock: a preempting op (reset/refresh/jump) takes over the lock and
    * a superseded fetch's cleanup cannot release it out from under the new op.
    */
-  private currentOp: symbol | null = null;
+  private readonly currentOp = signal<symbol | null>(null);
 
   /**
    * The newest reset, refresh or jump while it is out, and null once it has
@@ -199,6 +199,12 @@ export class TransactionWindowService {
   /** Which edge a scroll prefetch is currently loading (drives the edge spinners). */
   readonly fetchingEdge = signal<'next' | 'prev' | null>(null);
   readonly isFetching = computed(() => this.fetchingEdge() !== null);
+  /**
+   * Whether any read is out: a page at an edge, a reset, a refresh or a jump.
+   * No page is read for the asking meanwhile (fetchNext, fetchPrev). A page
+   * that one of the others replaced counts until it has ended too.
+   */
+  readonly isReading = computed(() => this.currentOp() !== null || this.isFetching());
   readonly reachedStart = signal<boolean>(true);
   readonly reachedEnd = signal<boolean>(false);
   /**
@@ -367,13 +373,13 @@ export class TransactionWindowService {
    * already at the end, or the fetch failed).
    */
   async fetchNext(): Promise<number> {
-    if (this.currentOp || this.reachedEnd() || this.snaps.length === 0) return 0;
+    if (this.currentOp() || this.reachedEnd() || this.snaps.length === 0) return 0;
     return this.fetchEdge('next');
   }
 
   /** Prepend a batch above the window (scrolling back up). */
   async fetchPrev(): Promise<number> {
-    if (this.currentOp || this.reachedStart() || this.snaps.length === 0) return 0;
+    if (this.currentOp() || this.reachedStart() || this.snaps.length === 0) return 0;
     return this.fetchEdge('prev');
   }
 
@@ -700,12 +706,12 @@ export class TransactionWindowService {
 
   private takeLock(): symbol {
     const op = Symbol('window-op');
-    this.currentOp = op;
+    this.currentOp.set(op);
     return op;
   }
 
   private releaseLock(op: symbol): void {
-    if (this.currentOp === op) this.currentOp = null;
+    if (this.currentOp() === op) this.currentOp.set(null);
   }
 
   private delay(ms: number): Promise<void> {
