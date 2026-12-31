@@ -1384,6 +1384,14 @@ describe('MonthlyComparisonComponent, a month that did not change', () => {
     }
   }
 
+  it('keeps the words on one line in every cell', () => {
+    const fixture = render('en', 10000);
+
+    for (const [name, at] of CHANGES) {
+      expect(getComputedStyle(juneCell(fixture, at).querySelector('.unchanged')!).whiteSpace).withContext(name).toBe('nowrap');
+    }
+  });
+
   it('still draws the smallest change it can state, a tenth of a percent, as the rise or the fall it is', () => {
     for (const [june, arrow, trend, income, expense] of [
       [10010, 'arrow_upward', 'trending_up', 'positive', 'negative'],
