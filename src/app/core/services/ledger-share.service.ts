@@ -27,7 +27,7 @@ import { BatchOp, FirestoreService, QueryOptions } from './firestore.service';
 import { PwaService } from './pwa.service';
 import { defaultCategories, mergeCategories } from '../utils/category-merge.utils';
 import { ProjectableRow, copyDiffers, projectRow } from '../utils/ledger-projection.utils';
-import { errorCode, isRefused, readFailed } from '../utils/firebase-error.utils';
+import { errorCode, isClientShutDown, isRefused, readFailed } from '../utils/firebase-error.utils';
 import { HouseholdIndexData, chunked, isStamp, sameStamp, toMembership } from '../utils/household-index.utils';
 import {
   LedgerJournalRow,
@@ -269,6 +269,19 @@ function equalities(shape: LedgerQueryShape, values: Readonly<Record<string, unk
     if (!(field in values)) throw new Error(`No value for ${field}, which the query shape filters on`);
     return { field, op: '==', value: values[field] };
   });
+}
+
+/**
+ * Why the server's count of a household's copies did not come, for the log.
+ * A refusal on a client that shut down carries the code of a missing index,
+ * so it is told apart first.
+ */
+function uncounted(error: unknown): string {
+  if (isClientShutDown(error)) return 'A household\'s copies were not counted, since the client has shut down; a pass after a reload compares them';
+  if (errorCode(error) === 'failed-precondition') {
+    return 'The server refused to count a household\'s copies for want of an index; a full pass compares them';
+  }
+  return 'The server did not count a household\'s copies; a full pass compares them';
 }
 
 function groupByHousehold(rows: readonly LedgerJournalRow[]): Map<string, string[]> {
@@ -1250,9 +1263,7 @@ export class LedgerShareService {
       ]);
       return rows.count === copies.count;
     } catch (error) {
-      this.warn(errorCode(error) === 'failed-precondition'
-        ? 'The server refused to count a household\'s copies for want of an index; a full pass compares them'
-        : 'The server did not count a household\'s copies; a full pass compares them', error);
+      this.warn(uncounted(error), error);
       return false;
     }
   }
