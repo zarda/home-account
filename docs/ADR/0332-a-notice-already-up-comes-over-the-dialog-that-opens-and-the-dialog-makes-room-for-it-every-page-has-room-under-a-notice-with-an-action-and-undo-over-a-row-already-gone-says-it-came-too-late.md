@@ -168,7 +168,9 @@ adopts its scroller before its rows fill it, does not.
   with no change: a full list's last row was read in a browser and ends above
   the notice, 24px at 1440, 23.9px at 768 and 16.2px at 375.*
 - **Not read in a browser or on a device.** The stacking, the room and the
-  focus are held in Karma's window.
+  focus are held in Karma's window. *Narrowed by 0338: journey 264 read them
+  in a browser, from the page's own boxes in a pane out of view. No window in
+  view and no device has.*
 - **The finish in another tab still tells this page nothing**, as 0312 says.
 
 *2026-12-31:* three things were put right once a browser had read this

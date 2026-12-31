@@ -171,6 +171,8 @@ Two counters stay, since neither names an element:
   the account the add started with.
 - **No gate scores the setup choice.** The painted cases are its only guard.
 - **Not read in a browser by hand, and not heard on a screen reader.**
+  *Narrowed by 0338: journeys 269 and 270 read the numbers and the setup
+  choice in a browser, from the page's own boxes in a pane out of view.*
 
 *2026-12-31:* `.switcher-setup` also names its colour in the list's label, hover
 and focus tokens

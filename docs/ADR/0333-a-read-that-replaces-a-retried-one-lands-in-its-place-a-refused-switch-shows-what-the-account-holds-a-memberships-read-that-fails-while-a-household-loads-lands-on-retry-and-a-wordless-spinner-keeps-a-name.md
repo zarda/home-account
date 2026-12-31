@@ -211,4 +211,8 @@ blank message counts as none.
   that read with no switch out.
 - **The header's case is pending where motion is reduced**, as its siblings
   are.
-- **No screen reader was run and no device was used.**
+- **No screen reader was run and no device was used.** Journeys
+  [267](../e2e.md#267-a-refused-switch-goes-back-to-what-the-account-holds) and
+  [268](../e2e.md#268-memberships-that-fail-while-a-household-loads) read the
+  refused switch and the memberships landing in a browser, from the page's own
+  boxes in a pane out of view.
