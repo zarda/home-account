@@ -3463,6 +3463,26 @@ describe('TransactionsComponent, through its own template', () => {
         }
       });
 
+      it("says nothing and leaves focus on the shell's Refresh when that asked for the recount", async () => {
+        renderUnavailable();
+        settleReadyOnRetry();
+        const refresh = document.body.appendChild(document.createElement('button'));
+        try {
+          refresh.focus();
+
+          TestBed.inject(StaleReadsService).reopenStopped();
+          await new Promise(resolve => setTimeout(resolve));
+          tickInZone();
+
+          expect(totals.retry).withContext('recounts').toHaveBeenCalledTimes(1);
+          expect(retryButton()).withContext('Retry, gone with the settled line').toBeNull();
+          expect(announcer().announce).not.toHaveBeenCalled();
+          expect(document.activeElement).withContext('focus').toBe(refresh);
+        } finally {
+          refresh.remove();
+        }
+      });
+
       it('stays silent and leaves focus alone when the recount was superseded', async () => {
         renderUnavailable();
         totals.retry.and.resolveTo(false);
