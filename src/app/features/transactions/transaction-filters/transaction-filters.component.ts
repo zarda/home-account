@@ -32,14 +32,9 @@ import {
   weekWindow,
   yearWindow,
 } from '../../../core/utils/transaction-date.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { FocusContext, focusWhenRendered } from '../../../shared/utils/focus-when-rendered';
-
-/** Numbers each filter panel's date descriptions, so two panels on one page never share an id. */
-let nextDateErrorId = 0;
-
-/** Numbers each filter panel's save-search box, so its label's `for` names that panel's box alone. */
-let nextSaveNameId = 0;
 
 /**
  * The transactions page's filters: quick ranges, a search with its recent and
@@ -95,10 +90,10 @@ let nextSaveNameId = 0;
 })
 export class TransactionFiltersComponent implements OnInit, OnChanges, OnDestroy, AfterViewInit {
   /** The ids of the off-screen text that says why From or To is refused; each input is described by its own. */
-  readonly startDateErrorId = `filters-from-error-${nextDateErrorId}`;
-  readonly endDateErrorId = `filters-to-error-${nextDateErrorId++}`;
+  readonly startDateErrorId = uniqueElementId('filters-from-error');
+  readonly endDateErrorId = uniqueElementId('filters-to-error');
   /** The save-search box's id, which its label's `for` names. */
-  readonly saveNameId = `filters-save-name-${nextSaveNameId++}`;
+  readonly saveNameId = uniqueElementId('filters-save-name');
 
   /**
    * Whether the reader is typing in From or in To: set by the input's own

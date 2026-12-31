@@ -77,6 +77,7 @@ import { topOpenDialog } from '../../../shared/utils/open-dialog';
 import { scrollerOf } from '../../../shared/utils/scroller-of';
 import { ShareTarget, landedKinds, shareChange } from '../../../core/utils/share-change.utils';
 import { isUntitled, quotedTransactionName, transactionDisplayName } from '../../../core/utils/transaction-display.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 import { openReceiptViewer } from '../receipt-viewer/receipt-viewer-dialog.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LocationLabelPipe } from '../../../shared/pipes/location-label.pipe';
@@ -108,9 +109,6 @@ const TABLE_COLUMNS = ['date', 'category', 'description', 'amount', 'actions'];
 
 /** Where focus lands on the line that says how far a search read: its button, or the sentence that stands without one. */
 const REACH_LANDINGS = ['.search-more', '.search-reach-text[tabindex]'];
-
-/** Counts the lists made, so each one's failed-load and reach sentences have ids of their own. */
-let made = 0;
 
 /**
  * An edge row's Retry being followed: the edge whose page it loads again, and the row beside that
@@ -274,10 +272,10 @@ export class TransactionListComponent {
    * instance: the Retry or Reload page beside it is described by it. An edge
    * row's button says the sentence in its own words and needs no description.
    */
-  protected readonly initialErrorId = `transaction-list-error-${++made}`;
+  protected readonly initialErrorId = uniqueElementId('transaction-list-error');
 
   /** The id of the sentence that says how far a search read, which the button beside it is described by. */
-  protected readonly reachId = `transaction-list-reach-${made}`;
+  protected readonly reachId = uniqueElementId('transaction-list-reach');
 
   /**
    * The failed row's sentence as it stands before the one that says to open

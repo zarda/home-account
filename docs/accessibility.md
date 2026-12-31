@@ -3157,7 +3157,7 @@ opened the picker twice on Enter and kept Space from Browse
   zone, and Enter or Space opens the picker once, as a native button does.
   Browse is named by its own words and described by the hint, *Supports
   CSV, PDF, images, and JSON backups*, through `aria-describedby` and the
-  zone's own `hintId` (`dropzone-hint-<n>`, from a module-level counter), so
+  zone's own `hintId` (`dropzone-hint-<n>`, from `uniqueElementId`), so
   it never reads another zone's hint. The title, *Drop files here or click
   to upload*, is only a heading, an `h2` one level under the page's `h1`.
 - **A pointer click on the empty zone opens the picker once.** The

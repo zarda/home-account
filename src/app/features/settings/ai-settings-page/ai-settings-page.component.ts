@@ -45,6 +45,7 @@ import { sectionFromParam } from '../../../core/utils/tab-query-param.utils';
 import { landOnSection } from '../../../shared/utils/land-on-section';
 import { NewestPick } from '../../../core/utils/newest-pick.utils';
 import { saveFailedNotice } from '../../../core/utils/save-failed.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 /** The sections a `?section=` link can land on, which the data hub's rows name. */
 export const AI_SECTIONS = ['category-memory', 'tag-memory', 'api-keys'] as const;
@@ -64,9 +65,6 @@ const PROVIDER_PREFERENCE_LABELS: Record<keyof LLMProviderPreferences, string> =
   search: 'settings.searchProvider',
   translation: 'settings.translationProvider',
 };
-
-/** Counts the pages built, so the ids a held queue button names are one page's alone. */
-let queueCardSeq = 0;
 
 /**
  * The AI settings page. Where a card's avatar tile is its `mat-icon` itself,
@@ -822,14 +820,14 @@ export class AiSettingsPageComponent implements OnInit {
    * lines, and the page's offline line. Each is on its element only while
    * that element is drawn.
    */
-  protected readonly queueLineIds = ((seq: number) => ({
-    count: `ai-queue-count-${seq}`,
-    label: `ai-queue-label-${seq}`,
-    reading: `ai-queue-reading-${seq}`,
-    failed: `ai-queue-failed-${seq}`,
-    closed: `ai-queue-closed-${seq}`,
-    offline: `ai-queue-offline-${seq}`,
-  }))(++queueCardSeq);
+  protected readonly queueLineIds = {
+    count: uniqueElementId('ai-queue-count'),
+    label: uniqueElementId('ai-queue-label'),
+    reading: uniqueElementId('ai-queue-reading'),
+    failed: uniqueElementId('ai-queue-failed'),
+    closed: uniqueElementId('ai-queue-closed'),
+    offline: uniqueElementId('ai-queue-offline'),
+  };
 
   /** The ids of the queue card's lines that are drawn now, in the order drawn. */
   private readonly queueLinesDrawn = computed<string[]>(() => [

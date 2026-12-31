@@ -57,9 +57,7 @@ import { FailedSaveWordsService } from '../../../core/services/failed-save-words
 import { NotificationService } from '../../../core/services/notification.service';
 import { dialogSize } from '../../../core/config/dialog.config';
 import { swallowed } from '../../../core/utils/swallowed.utils';
-
-/** Numbers each page's reasons, so their ids are the only ones in the document. */
-let reasonSeq = 0;
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 
 /**
  * The data page's actions: the two exports, Smart Import, the receipt images, the backup and CSV
@@ -113,7 +111,7 @@ export class DataManagementComponent implements OnInit, OnDestroy {
   private storedData = inject(StoredDataService);
   receiptQuota = inject(ReceiptQuotaService);
 
-  private readonly reasonIds = `data-management-${++reasonSeq}`;
+  private readonly reasonIds = uniqueElementId('data-management');
   readonly backupReasonId = `${this.reasonIds}-backup-reason`;
   readonly csvReasonId = `${this.reasonIds}-csv-reason`;
   readonly imagesReasonId = `${this.reasonIds}-images-reason`;

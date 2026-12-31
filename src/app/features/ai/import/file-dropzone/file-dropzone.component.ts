@@ -32,6 +32,7 @@ import { AnnouncerService } from '../../../../core/services/announcer.service';
 import { LocaleFormatService } from '../../../../core/services/locale-format.service';
 import { looksLikeImageFile } from '../../../../core/utils/file.utils';
 import { joinSentences } from '../../../../core/utils/import-review.utils';
+import { uniqueElementId } from '../../../../core/utils/element-id.utils';
 import { FocusContext, dropRepeatsOfHeldKey, focusWhenRendered } from '../../../../shared/utils/focus-when-rendered';
 
 /**
@@ -48,9 +49,6 @@ interface Refusal {
 function sameRefusals(a: readonly Refusal[], b: readonly Refusal[]): boolean {
   return a.length === b.length && a.every((r, i) => r.name === b[i].name && r.reason === b[i].reason);
 }
-
-/** One hint id per zone, so Browse's description never resolves to another zone's hint. */
-let hintSeq = 0;
 
 @Component({
   selector: 'app-file-dropzone',
@@ -167,7 +165,7 @@ export class FileDropzoneComponent implements OnDestroy {
    * and Add more's once files are listed: the same sentence, kept for a
    * screen reader alone where the list stands in the hint's place.
    */
-  readonly hintId = `dropzone-hint-${++hintSeq}`;
+  readonly hintId = uniqueElementId('dropzone-hint');
 
   /** The hidden input whose own click opens the picker. */
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');

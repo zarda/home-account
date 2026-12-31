@@ -16,12 +16,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslationService } from '../../../core/services/translation.service';
 import { sentenceLead } from '../../../core/utils/import-review.utils';
+import { uniqueElementId } from '../../../core/utils/element-id.utils';
 import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
 import { FocusContext, focusWhenRendered, holdsFocus } from '../../utils/focus-when-rendered';
-
-/** Counts the instances made, so each sentence has an id of its own. */
-let made = 0;
 
 /**
  * What a page shows in place of its content when the read behind it failed
@@ -129,7 +127,7 @@ export class LoadFailedComponent {
   readonly retry = output<void>();
 
   /** The sentence's id, unique to this instance, that the button is described by. */
-  readonly messageId = `load-failed-message-${++made}`;
+  readonly messageId = uniqueElementId('load-failed-message');
 
   /** The client has shut down and the page can be reloaded: the button reloads it. */
   protected readonly reloads = computed(() => this.client.gone() && this.client.canReload);
