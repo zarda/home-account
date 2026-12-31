@@ -31,8 +31,8 @@
  * seam: the older write is sent to a profile the rules refuse this account,
  * and the newer one is held until the refusal has been said.
  *
- * The shut-down case marks the client gone while the emulator still answers it, so
- * a write that got past the refusal would land and be read (#675).
+ * The shut-down case marks the client gone while the emulator still answers
+ * it, so a write that got past the refusal would land and be read (#675).
  *
  * Runs only under the emulators: `npm run smoke`.
  */
