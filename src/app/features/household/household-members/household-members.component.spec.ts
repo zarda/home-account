@@ -21,6 +21,7 @@ import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AnnouncerService } from '../../../core/services/announcer.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { PwaService } from '../../../core/services/pwa.service';
 import { SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import {
@@ -480,6 +481,14 @@ describe('HouseholdMembersComponent', () => {
         expect(analytics.trackHouseholdAction).not.toHaveBeenCalled();
       });
 
+      it('says to reload when the failure the service worded was a shut-down client (#675)', async () => {
+        service.remove.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+        await remove();
+
+        expect(notification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+        expect(notification.success).not.toHaveBeenCalled();
+      });
+
       describe('the rows they shared', () => {
         const purge = (): HTMLElement | null => element().querySelector<HTMLElement>('.member-purge');
         const bar = (): HTMLElement | null => purge()?.querySelector<HTMLElement>('mat-progress-bar') ?? null;
@@ -638,6 +647,28 @@ describe('HouseholdMembersComponent', () => {
           expect(notification.error.calls.allArgs()).toEqual([[PURGE_FAILED], [PURGE_FAILED]]);
           expect(retry()).toBe(target);
           expect(document.activeElement).toBe(target);
+        });
+
+        it('says to reload when a shut-down client refuses the retry before the purge starts (#675)', async () => {
+          service.remove.and.rejectWith(new HouseholdPurgeError('household.errors.purge'));
+          await remove();
+          await drain();
+          notification.error.calls.reset();
+          service.purgeRemoved.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+
+          await click(retry());
+          await drain();
+
+          expect(notification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+          expect(notification.success).not.toHaveBeenCalled();
+        });
+
+        it("keeps the purge's own words, with the member's name, when a shut-down client is what stopped it (#675)", async () => {
+          service.remove.and.rejectWith(new HouseholdPurgeError('household.errors.purge', { cause: new ClientShutDownError() }));
+          await remove();
+          await drain();
+
+          expect(notification.error.calls.allArgs()).toEqual([[PURGE_FAILED]]);
         });
 
         it('ties Try again to the line that says what it retries, failed and held', async () => {

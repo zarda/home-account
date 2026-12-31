@@ -16,6 +16,7 @@ import { CurrencyService } from '../../../core/services/currency.service';
 import { DateFormatService } from '../../../core/services/date-format.service';
 import { HouseholdError, HouseholdService } from '../../../core/services/household.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { PwaService } from '../../../core/services/pwa.service';
 import {
   HouseholdBudgetFigures,
@@ -900,6 +901,16 @@ describe('HouseholdPlansComponent', () => {
       expect(notification.error).toHaveBeenCalledOnceWith('household.errors.planNotYours');
       expect(notification.success).not.toHaveBeenCalled();
       expect(analytics.trackHouseholdAction).not.toHaveBeenCalled();
+    });
+
+    it('say to reload when the failure the service worded was a shut-down client (#675)', async () => {
+      writes.deleteBudget.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+      button('.plan-delete', card('Groceries')).click();
+      await answerConfirm(true);
+      await settle();
+
+      expect(notification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notification.success).not.toHaveBeenCalled();
     });
 
     it('keep focus on the delete confirmed from it while the write is on its way, and once it is refused', async () => {

@@ -17,6 +17,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { HouseholdError, HouseholdService } from '../../../core/services/household.service';
 import { HouseholdGoalFigures, HouseholdPlansService } from '../../../core/services/household-plans.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { CurrencyService } from '../../../core/services/currency.service';
 import { LocaleFormatService } from '../../../core/services/locale-format.service';
 import { PwaService } from '../../../core/services/pwa.service';
@@ -1216,6 +1217,15 @@ describe('HouseholdOverviewComponent', () => {
       expect(notification.error).toHaveBeenCalledOnceWith('household.errors.copyGone');
       expect(notification.success).not.toHaveBeenCalled();
       expect(analytics.trackHouseholdAction).not.toHaveBeenCalled();
+    });
+
+    it('says to reload when the failure the service worded was a shut-down client (#675)', async () => {
+      linkCopy.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+      openMenu(linkButtons()[0])[0].click();
+      await fixture.whenStable();
+
+      expect(notification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notification.success).not.toHaveBeenCalled();
     });
 
     it('says which active goal a row of the viewer counts toward', () => {

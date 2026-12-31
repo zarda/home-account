@@ -632,6 +632,14 @@ describe('HouseholdSetupComponent', () => {
         );
       });
 
+      it('says to reload when the failure to join the service worded was a shut-down client (#675)', async () => {
+        household.accept.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+        await accept();
+
+        expect(notification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+        expect(notification.success).not.toHaveBeenCalled();
+      });
+
       for (const key of [
         'household.errors.expired',
         'household.errors.inviteGone',

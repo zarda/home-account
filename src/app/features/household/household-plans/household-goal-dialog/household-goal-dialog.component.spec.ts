@@ -9,6 +9,7 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { HouseholdError } from '../../../../core/services/household.service';
 import { HouseholdGoalInput } from '../../../../core/services/household-plans.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../../core/utils/firebase-error.utils';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { ThemeService } from '../../../../core/services/theme.service';
 import {
@@ -244,6 +245,17 @@ describe('HouseholdGoalDialogComponent', () => {
     expect(notification.error).toHaveBeenCalledOnceWith('household.errors.refused');
     expect(dialogRef.close).not.toHaveBeenCalled();
     expect(component.saving()).toBeFalse();
+  });
+
+  it('says to reload when the failure the service worded was a shut-down client (#675)', async () => {
+    create();
+    component.form.patchValue({ name: 'Holiday', targetAmount: 10 });
+    save.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+
+    await component.submit();
+
+    expect(notification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+    expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
   it("keeps every error inside its own field at a phone's width, at every font scale", async () => {

@@ -14,6 +14,7 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { HouseholdError } from '../../../../core/services/household.service';
 import { HouseholdBudgetInput } from '../../../../core/services/household-plans.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../../core/utils/firebase-error.utils';
 import { TranslationService } from '../../../../core/services/translation.service';
 import { ThemeService } from '../../../../core/services/theme.service';
 import {
@@ -558,6 +559,15 @@ describe('HouseholdBudgetDialogComponent', () => {
       expect(dialogRef.close).not.toHaveBeenCalled();
       expect(component.form.controls.name.value).toBe('  Food for the house  ');
       expect(component.saving()).toBeFalse();
+    });
+
+    it('says to reload when the failure the service worded was a shut-down client (#675)', async () => {
+      save.and.rejectWith(new HouseholdError('errors.generic', { cause: new ClientShutDownError() }));
+
+      await component.submit();
+
+      expect(notification.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(dialogRef.close).not.toHaveBeenCalled();
     });
 
     it('says something went wrong for a failure the service did not word', async () => {
