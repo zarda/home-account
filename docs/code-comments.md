@@ -164,8 +164,8 @@ In scope:
 - the Swift sources, Capacitor's own package under `ios/App/CapApp-SPM/`
   aside.
 
-That is 1,234 files on 31 December 2026: under `src`, 441 non-spec scripts (the
-testing helpers among them), 466 unit, smoke and forced-colours specs, 98
+That is 1,243 files on 31 December 2026: under `src`, 445 non-spec scripts (the
+testing helpers among them), 471 unit, smoke and forced-colours specs, 98
 templates and `index.html`, and 107 stylesheets; 38 under `scripts/`, its two
 shell scripts among them; 25 tool scripts under `docs/`; 31 under
 `functions/src/`; the 6 root scripts; the worker; 3 under `landing/`; the 2
@@ -450,8 +450,8 @@ the JSDoc of the declaration under them.
   3 trailing. Together 22,084 comments, every one the gate counted then,
   in 831 files.
 
-**Now.** `npm run comments:check` passes its 137 self-test cases and finds
-no refused comment in the 1,085 files in scope. Kept: 7,045 JSDoc blocks on
+**When it was done.** `npm run comments:check` passed its 137 self-test cases
+of that day and found no refused comment in the 1,085 files then in scope. Kept: 7,045 JSDoc blocks on
 declarations, 132 file overviews, 301 Swift `///` lines (the reading added 17
 and removed 1) and 73 directives and house markers with their reasons: ten
 `eslint-disable-next-line` lines, two `@ts-expect-error`, `// @ts-check` at
