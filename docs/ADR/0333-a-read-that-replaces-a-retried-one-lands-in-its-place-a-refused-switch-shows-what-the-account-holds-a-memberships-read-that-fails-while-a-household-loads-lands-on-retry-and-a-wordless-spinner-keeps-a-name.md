@@ -84,7 +84,10 @@ the comparison's retried read opens both reads anew, so what is owed from then
 on is the period's landing, and the comparison's hold goes with it. A *Retry*
 of the period pressed while the comparison's retried read is still out keeps
 the hold it has just made: taking over the older one, already let go when
-focus moved, left focus on the page's heading.
+focus moved, left focus on the page's heading. The other way round, the
+comparison's *Retry* pressed while a period's owed read is still out makes the
+comparison's landing the one owed: the period's read, landing first, leaves it
+owed, and a further period change takes it over.
 
 The rules of 0308 hold in both places. Focus the reader put on the heading
 stays there, and a period change after a retried read has answered owes
@@ -124,7 +127,9 @@ blank message counts as none.
   chose the heading, *takes over the comparison's landing when a period change
   replaces its retried read* for an answer and for a failure, and *hands
   focus on from its own hold when it is pressed while the comparison's
-  retried read is still out*.
+  retried read is still out*, and *keeps the comparison's landing owed when
+  the period's read, owed one of its own, lands first, so a further period
+  change takes it over*.
 - `accessibility-settings.component.spec.ts`, *flipped again while a save is
   out*, three cases.
 - `household.component.spec.ts`: five cases, over a household chosen in the
