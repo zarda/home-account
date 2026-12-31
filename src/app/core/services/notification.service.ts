@@ -167,6 +167,12 @@ export class NotificationService {
   /** The dialogs opening, listened to from the first notice raised (keepOverDialogs). */
   private opening: Subscription | null = null;
 
+  /**
+   * The content box of the dialog the notice raised last is lifted over,
+   * which holds the room it was given (giveRoom), or null.
+   */
+  private roomed: HTMLElement | null = null;
+
   /** Ends the watch that keeps the notice raised last clear of a dialog's action row, if it has one. */
   private unwatch: (() => void) | null = null;
 
@@ -498,8 +504,10 @@ export class NotificationService {
    * and may slide out of view, which runs change detection there.
    *
    * Focus inside the CDK's overlays is left where it stands: the notice's own
-   * action, a dialog, a menu or the palette, all standing over the page. So
-   * is focus on the document itself. A scroller with less room left than it
+   * action, a menu, the palette, or a dialog the notice stands clear of or
+   * under. Focus in the content of a dialog the notice is lifted over is
+   * scrolled as the page's is, in that content, which was given the room for
+   * it (giveRoom). Focus on the document itself is left too. A scroller with less room left than it
    * needs goes as far as it can, which can leave the control under the
    * notice; the shell's scrolling page has room at its end while
    * the body is marked, the notice's own height and its gap, so its last row
@@ -511,7 +519,8 @@ export class NotificationService {
   private keepClear(notice: HTMLElement, target: EventTarget | null): void {
     const doc = this.document;
     if (!(target instanceof Element) || target === doc.body || target === doc.documentElement) return;
-    if (this.overlay.getContainerElement().contains(target)) return;
+    const over = this.roomed?.contains(target) ? this.roomed : null;
+    if (!over && this.overlay.getContainerElement().contains(target)) return;
     const box = target.getBoundingClientRect();
     const covered = notice.getBoundingClientRect();
     if (
@@ -522,7 +531,9 @@ export class NotificationService {
     ) {
       return;
     }
-    const scroller = scrollerOf(target, { withMoreToShow: true }) ?? doc.scrollingElement ?? doc.documentElement;
+    const nearest = scrollerOf(target, { withMoreToShow: true });
+    if (over && !(nearest && over.contains(nearest))) return;
+    const scroller = nearest ?? doc.scrollingElement ?? doc.documentElement;
     scroller.scrollBy({ top: Math.ceil(box.bottom - covered.top) + NOTICE_CLEARANCE_PX, behavior: 'instant' });
   }
 
@@ -558,16 +569,28 @@ export class NotificationService {
    * on: back in its own place it stood over the form's row.
    *
    * A notice `under` the dialog, one already up as the dialog opened, is
-   * brought over it first (raise), as soon as the dialog has an action row:
-   * lifted where it was, it would stand hidden behind the dialog. Under a
-   * dialog with no action row it stays, since it would cover that dialog's
-   * end with nothing to stand clear of.
+   * brought over it first (raise), as soon as the dialog has an action row
+   * and a `mat-dialog-content`: lifted where it was, it would stand hidden
+   * behind the dialog. Under a dialog with no action row it stays, since it
+   * would cover that dialog's end with nothing to stand clear of; and under
+   * one with a row and no `mat-dialog-content`, which has no box to give the
+   * room below. A notice raised over such a dialog is lifted all the same,
+   * since in its own place it would cover the row.
    *
    * A lifted notice covers the end of the dialog's content, and an Undo's,
    * whose window stands still under a dialog, does for as long as the dialog
-   * is open. So a content box that scrolls is given room at its end, the
-   * notice's height and its gap on either side, while the notice is lifted. One that does
-   * not scroll is given none, since it would grow the dialog.
+   * is open. So the content box is given room at its end, the notice's height
+   * and its gap on either side, while the notice is lifted (giveRoom). The
+   * dialog grows by it toward its panel's cap, and past that its content
+   * scrolls; the notice's place is read again once it has grown. Whether the
+   * notice needs lifting is read without the room, so the room never keeps
+   * itself. A control in the content that holds focus as the notice comes to
+   * be lifted over it is scrolled clear (keepClear).
+   *
+   * The size observer would hear the dialog grow under its own hand in the
+   * round it is called in, which the browser reports as an error on the
+   * window. It lets go of a dialog it has just resized, and looks at it again
+   * in the next frame.
    */
   private standClearOfActions(
     ref: MatSnackBarRef<unknown>,
@@ -576,24 +599,18 @@ export class NotificationService {
     if (this.standing === ref) this.unwatch = null;
     const dialog = topOpenDialog(this.dialogs, closing);
     const surface = dialog ? this.document.getElementById(dialog.id) : null;
-    if (!dialog || !surface) return;
+    if (!dialog || !surface) {
+      if (this.standing === ref) this.giveRoom(null, 0);
+      return;
+    }
     const element: HTMLElement = ref.containerInstance._elementRef.nativeElement;
     let watched = true;
     let buried = under;
-    const place = (): void => {
-      element.classList.remove(CLEAR_OF_ACTIONS);
-      element.style.removeProperty('margin-bottom');
+    const laidOut = (selector: string): HTMLElement | undefined =>
+      Array.from(surface.querySelectorAll<HTMLElement>(selector)).filter(box => box.offsetHeight > 0).pop();
+    const lift = (row: HTMLElement, content: HTMLElement | undefined): boolean => {
       const pane = element.parentElement;
-      const row = Array.from(surface.querySelectorAll<HTMLElement>('.mat-mdc-dialog-actions'))
-        .filter(actions => actions.offsetHeight > 0)
-        .pop();
-      const content = Array.from(surface.querySelectorAll<HTMLElement>('.mat-mdc-dialog-content')).pop();
-      if (!watched || !pane || !row || element.offsetHeight === 0) {
-        this.makeRoom(content, 0);
-        return;
-      }
-      if (buried) this.raise(pane);
-      buried = false;
+      if (!pane) return false;
       const actions = row.getBoundingClientRect();
       const box = element.getBoundingClientRect();
       const foot = pane.getBoundingClientRect().bottom;
@@ -604,14 +621,45 @@ export class NotificationService {
         box.right <= actions.left ||
         box.left >= actions.right
       ) {
-        this.makeRoom(content, 0);
-        return;
+        return false;
       }
-      element.style.marginBottom = `${foot - actions.top + NOTICE_CLEARANCE_PX}px`;
+      if (content && this.standing === ref) {
+        this.giveRoom(content, element.offsetHeight + 2 * NOTICE_CLEARANCE_PX);
+      }
+      element.style.marginBottom = `${foot - row.getBoundingClientRect().top + NOTICE_CLEARANCE_PX}px`;
       element.classList.add(CLEAR_OF_ACTIONS);
-      this.makeRoom(content, element.offsetHeight + 2 * NOTICE_CLEARANCE_PX);
+      return true;
     };
-    const sizing = this.zone.runOutsideAngular(() => new ResizeObserver(place));
+    const clearFocus = (): void => {
+      const active = this.document.activeElement;
+      if (this.roomed?.contains(active)) this.keepClear(element, active);
+    };
+    const place = (): void => {
+      const wasLifted = element.classList.contains(CLEAR_OF_ACTIONS);
+      const at = this.roomed?.scrollTop ?? 0;
+      const held = this.roomed;
+      element.classList.remove(CLEAR_OF_ACTIONS);
+      element.style.removeProperty('margin-bottom');
+      if (this.standing === ref) this.giveRoom(null, 0);
+      const row = laidOut('.mat-mdc-dialog-actions');
+      const content = laidOut('.mat-mdc-dialog-content');
+      if (!watched || !row || element.offsetHeight === 0 || (buried && !content)) return;
+      if (buried && element.parentElement) this.raise(element.parentElement);
+      buried = false;
+      const lifted = lift(row, content);
+      if (held) held.scrollTop = at;
+      if (lifted && !wasLifted) clearFocus();
+    };
+    const resized = (): void => {
+      const before = surface.offsetHeight;
+      place();
+      if (surface.offsetHeight === before) return;
+      sizing.unobserve(surface);
+      requestAnimationFrame(() => {
+        if (watched) sizing.observe(surface);
+      });
+    };
+    const sizing = this.zone.runOutsideAngular(() => new ResizeObserver(resized));
     sizing.observe(element);
     sizing.observe(surface);
     const end = (): void => {
@@ -626,7 +674,9 @@ export class NotificationService {
     if (this.standing === ref) this.unwatch = end;
     const letFocusGo = this.keepFocusIn(surface, element);
     ref.afterOpened().subscribe(() => {
-      if (watched) place();
+      if (!watched) return;
+      place();
+      clearFocus();
     });
     dialog.beforeClosed().subscribe(() => {
       if (!watched) return;
@@ -722,18 +772,18 @@ export class NotificationService {
 
   /**
    * Gives `content` `room` px more padding at the end of its scroll while a
-   * notice stands over it, and takes it away for 0. A content box with
-   * nothing to scroll without it is given none. It keeps the place it was
-   * scrolled to, which reading it without its room could pull back.
+   * notice stands over it, and as much `scroll-padding-bottom`, by which the
+   * browser scrolls a control that takes focus, or the line being typed on,
+   * clear of the notice. What the last call gave goes first, from whichever
+   * box holds it, so null gives none.
    */
-  private makeRoom(content: HTMLElement | undefined, room: number): void {
+  private giveRoom(content: HTMLElement | null, room: number): void {
+    this.roomed?.style.removeProperty('padding-bottom');
+    this.roomed?.style.removeProperty('scroll-padding-bottom');
+    this.roomed = content;
     if (!content) return;
-    const at = content.scrollTop;
-    content.style.removeProperty('padding-bottom');
-    if (room > 0 && content.scrollHeight > content.clientHeight) {
-      content.style.paddingBottom = `${parseFloat(getComputedStyle(content).paddingBottom) + room}px`;
-    }
-    content.scrollTop = at;
+    content.style.paddingBottom = `${parseFloat(getComputedStyle(content).paddingBottom) + room}px`;
+    content.style.scrollPaddingBottom = `${room}px`;
   }
 
   private show(message: string, tone: NotificationTone, options?: NotificationOptions): void {
