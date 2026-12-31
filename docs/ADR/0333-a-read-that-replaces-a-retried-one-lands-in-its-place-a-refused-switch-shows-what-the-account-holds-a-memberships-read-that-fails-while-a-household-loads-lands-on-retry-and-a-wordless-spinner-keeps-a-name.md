@@ -89,6 +89,13 @@ comparison's *Retry* pressed while a period's owed read is still out makes the
 comparison's landing the one owed: the period's read, landing first, leaves it
 owed, and a further period change takes it over.
 
+The comparison's *Retry* can also leave by itself. The comparison is drawn
+with the totals, so where it fails first and the period's own read fails after
+it, the period's failed state takes the place of both. Focus standing on the
+comparison's *Retry*, whether the reader tabbed to it or a retried read that
+failed again landed it there, goes to the period's *Retry*. It ended on the
+document. Focus anywhere else stays.
+
 The rules of 0308 hold in both places. Focus the reader put on the heading
 stays there, and a period change after a retried read has answered owes
 nothing.
@@ -129,7 +136,10 @@ blank message counts as none.
   focus on from its own hold when it is pressed while the comparison's
   retried read is still out*, and *keeps the comparison's landing owed when
   the period's read, owed one of its own, lands first, so a further period
-  change takes it over*.
+  change takes it over*. There too, *as the chosen period's own read fails
+  under it*, three cases: focus tabbed to the comparison's *Retry*, focus
+  landed on it by a retried read that failed again, and focus the reader holds
+  anywhere else.
 - `accessibility-settings.component.spec.ts`, *flipped again while a save is
   out*, three cases.
 - `household.component.spec.ts`: five cases, over a household chosen in the
