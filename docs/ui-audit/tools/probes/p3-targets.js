@@ -10,7 +10,10 @@
  * `.transaction-row`, whose host opens the row for a press anywhere on it:
  * the row is its area, the row's other controls are counted apart as in the
  * row, and a button whose own box is under the floor reads as information
- * with the note that its row takes the press. A span and an
+ * with the note that its row takes the press. A table's sort header is read
+ * so too: Material puts the button on a box inside the header cell and
+ * answers a press anywhere on the cell, so the cell (`.mat-sort-header`) is
+ * the area of its `.mat-sort-header-container`. A span and an
  * `::after` are first cut to every ancestor whose overflow clips them, since
  * a press outside that clip never reaches them. An ancestor clips a box only
  * where it contains it: a `position: fixed` box is cut by no ancestor but
@@ -152,6 +155,7 @@
     ? el.closest('.mat-mdc-form-field')?.querySelector('.mat-mdc-text-field-wrapper') ?? null
     : null);
   const rowOf = (el) => (el.matches('.row-activate') ? el.closest('.transaction-row') : null);
+  const cellOf = (el) => (el.matches('.mat-sort-header-container') ? el.closest('.mat-sort-header') : null);
   const bar = (n) => {
     const root = document.documentElement;
     for (let a = n; a && a.nodeType === 1 && a !== document.body; a = a.parentElement) {
@@ -182,6 +186,7 @@
   let covered = 0;
   let heldBySpan = 0;
   let heldByRow = 0;
+  let heldByCell = 0;
   let underOverlay = 0;
   let underBar = 0;
   let scrolledOut = 0;
@@ -197,10 +202,12 @@
     const after = afterBox(el, r);
     const fieldOf = fieldWrapper(el);
     const row = fieldOf ? null : rowOf(el);
-    const wrapper = fieldOf ?? row;
+    const cell = fieldOf || row ? null : cellOf(el);
+    const wrapper = fieldOf ?? row ?? cell;
     const field = fieldOf ? box(fieldOf.getBoundingClientRect()) : null;
     const rowBox = row ? box(row.getBoundingClientRect()) : null;
-    const area = join(join(join(join(box(r), span), after), field), rowBox);
+    const cellBox = cell ? box(cell.getBoundingClientRect()) : null;
+    const area = join(join(join(join(join(box(r), span), after), field), rowBox), cellBox);
     const w = area.right - area.left;
     const h = area.bottom - area.top;
     const cut = {};
@@ -241,7 +248,8 @@
     const floor = small < 24 ? 24 : small < 40 ? 40 : null;
     const held = !floor && !wrapper && Math.min(r.width, r.height) < 40;
     const byRow = !floor && !!row && Math.min(r.width, r.height) < 40;
-    if (!floor && !others.length && !held && !byRow && !lost) continue;
+    const byCell = !floor && !!cell && Math.min(r.width, r.height) < 40;
+    if (!floor && !others.length && !held && !byRow && !byCell && !lost) continue;
     const exempt = inline(el) && !others.length;
     if (floor === 24 && !exempt) under24++;
     if (floor && !exempt) under40++;
@@ -249,18 +257,20 @@
     if (others.length) covered++;
     if (held) heldBySpan++;
     if (byRow) heldByRow++;
+    if (byCell) heldByCell++;
     add(sel(el), {
       name: (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40),
-      box: size(box(r)), span: size(span), after: size(after), field: size(field), row: size(rowBox), area: size(area), shown: size(shown),
+      box: size(box(r)), span: size(span), after: size(after), field: size(field), row: size(rowBox), cell: size(cellBox), area: size(area), shown: size(shown),
       under: floor,
       ...(lost ? { cutOff: true } : {}),
       ...(held ? { note: 'box under the floor; its span or ::after holds the area' } : {}),
       ...(byRow ? { note: 'box under the floor; its row takes the press' } : {}),
+      ...(byCell ? { note: 'box under the floor; its header cell takes the press' } : {}),
       hits: `${hits}/${shown ? points.length - unseen : 0}`, unseen, underOverlay: overlaid, underBar: barred, inField, inRow, takenBy: [...new Set(others)],
       disabled: el.matches(':disabled, [aria-disabled="true"]'),
     }, lost || ((floor || others.length) && !exempt) ? 'fail' : 'info');
   }
 
-  add('(summary)', { targets, under40, under24, covered, heldBySpan, heldByRow, inlineLinks, underOverlay, underBar, scrolledOut, cutOff, width: window.innerWidth }, under40 || covered || cutOff ? 'fail' : 'pass');
+  add('(summary)', { targets, under40, under24, covered, heldBySpan, heldByRow, heldByCell, inlineLinks, underOverlay, underBar, scrolledOut, cutOff, width: window.innerWidth }, under40 || covered || cutOff ? 'fail' : 'pass');
   return rows;
 })()
