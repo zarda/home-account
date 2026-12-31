@@ -1039,8 +1039,9 @@ array-contains`) are served by single-field indexes.
   Invites are never written by a client; either party may read or delete
   one. The quota and budget documents are refused to every client.
 
-**Lookups.** A read may make ten document lookups and a commit twenty. The
-rules' own comments count them:
+**Lookups.** A read may make ten document lookups and a commit twenty.
+[rules-reasons.md](rules-reasons.md#what-each-household-rule-looks-up) counts
+them rule by rule (*What each household rule looks up*); by operation they are:
 
 | Operation | Lookups |
 |---|---|
@@ -1594,7 +1595,8 @@ the first sign.
 - **The twenty-lookup ceiling is untested.** The emulator does not enforce
   it — commits of 10 and of 40 contribution deletes beside a goal's delete
   were both allowed — so the goal delete's chunk of six is reasoned from the
-  rules' own count, not tested. Only a production delete, by a member who is
+  count in [rules-reasons.md](rules-reasons.md#what-each-household-rule-looks-up),
+  not tested. Only a production delete, by a member who is
   not the owner, of a goal holding more than six of the other members'
   contributions would prove it, and journey 78 makes no goal. The copy
   commit's chunk of five is reasoned the same way.

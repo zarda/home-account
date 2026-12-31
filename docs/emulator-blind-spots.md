@@ -106,7 +106,8 @@ alone waits for the journal or the weekly full pass
 
 The rules' lookup ceiling is a third thing the emulator does not hold. A
 commit may make at most 20 document lookups in production; the ledger and
-plan commits are sized to that count as the rules' own comments tally it
+plan commits are sized to that count as
+[rules-reasons.md](rules-reasons.md#what-each-household-rule-looks-up) tallies it
 (five copy writes of three lookups each; a goal delete's two with six
 contribution deletes of three each), and probes of ten and of forty
 contribution deletes in one commit were both allowed by the emulator. The
@@ -1733,7 +1734,7 @@ close:
 |---|---|---|
 | Composite indexes not enforced | power-set check computed from the query builder | `npm run indexes:check`, in CI |
 | The household's composites not enforced | each declared household list shape held to its composite; the copy check counts rather than sums; the live journey after the merge, for the ledger view and the active plan lists | `npm run ledger:check`, in CI; the service specs; [e2e.md](e2e.md) journey 78 (three of the six) |
-| The 20-lookup ceiling per commit not enforced | commit chunks sized to the rules' own lookup tally, reasoned rather than tested | `household-ledger.model.ts`, `household-plans.model.ts`, [ADR 0160](ADR/0160-a-households-budgets-and-goals-are-its-own-counted-from-shared-copies-and-members-contributions.md) |
+| The 20-lookup ceiling per commit not enforced | commit chunks sized to the lookup tally in [rules-reasons.md](rules-reasons.md#what-each-household-rule-looks-up), reasoned rather than tested | `household-ledger.model.ts`, `household-plans.model.ts`, [ADR 0160](ADR/0160-a-households-budgets-and-goals-are-its-own-counted-from-shared-copies-and-members-contributions.md) |
 | Index entries not deployed | the merge deploy + the CI wait that holds the run until every index is built | `deploy-web` in CI, `scripts/wait-for-indexes.mjs` |
 | Rules edits not deployed | the merge deploy + a browser pass against the live project (manual) | `deploy-web` in CI, checklist above |
 | Rules accept ≠ services send | one smoke case through the owning service per collection | `*.service.smoke.spec.ts` |
