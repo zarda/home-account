@@ -210,9 +210,9 @@ What the first proves is bounded on purpose:
   selector sets, spelled as the installed `@angular/material` spells them.
   `--self-test` asserts every string in it against the selectors the
   installed package actually declares, plus the three re-export edges it
-  leans on (List → Divider, Input → FormField, Select → Option); its 91
+  leans on (List → Divider, Input → FormField, Select → Option); its 104
   cases cover the other three rules' fixtures too, so it prints
-  `check-material-imports self-test: 91 passed`. A Material upgrade that
+  `check-material-imports self-test: 104 passed`. A Material upgrade that
   renames a selector fails the self-test, where the fix is the table — not
   the app, where the fix would look like deleting a live import.
 - Matching is lenient in every direction but one: an attribute selector
@@ -220,11 +220,11 @@ What the first proves is bounded on purpose:
   commented-out markup counts as a use. Every leniency can only miss a dead
   entry, never invent one, so a clean run is a floor rather than a proof.
 - What it skips is **counted and named in the output**: any module not in
-  the table. A live run prints `Checked 342 Mat*Module entries across 103
+  the table. A live run prints `Checked 352 Mat*Module entries across 107
   components (0 with no template).`, `Skipped 0 entries outside the
   table.`, `No unparsed files.` and the findings; for the other rules it
   prints `Checked 10 components that declare a calendar.`, `Checked 0
-  calendars created in code.` and `Checked 85 card parts (3 with a class)
+  calendars created in code.` and `Checked 89 card parts (3 with a class)
   against Material's card sheet.` It had a second skip, for
   provider-only modules, which held one, `MatNativeDateModule`; no component
   imports it now, and the skip went with it. A file whose
@@ -260,7 +260,7 @@ In any template under `src/app`, a `<mat-select>` whose body holds a
 fails, and a bound expression is trusted. The body runs to the select's own
 `</mat-select>`, matched exactly, so a `<mat-select-trigger>` ahead of the
 options does not end it, and HTML comments are masked first. A live run
-prints `Checked 42 mat-select elements across 96 templates (8 offer a null or
+prints `Checked 43 mat-select elements across 97 templates (8 offer a null or
 undefined option).` It cannot see an option whose null comes from data (the
 reminder select's, which the dialog's real-template spec covers), an option
 bound to an expression that is undefined without naming it, such as
