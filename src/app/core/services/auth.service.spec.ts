@@ -15,6 +15,8 @@ import { AccessibilityService } from './accessibility.service';
 import { NotificationService } from './notification.service';
 import { PwaService } from './pwa.service';
 import { PAGE_RELOAD } from './page-reload';
+import { ClientGoneService } from './client-gone.service';
+import { ClientShutDownError } from '../utils/firebase-error.utils';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 
 silenceFirebaseWarnings();
@@ -741,6 +743,42 @@ describe('AuthService', () => {
           '[Auth] Could not adopt the Google account language:',
           jasmine.any(Error)
         );
+    });
+  });
+
+  describe('on a client known gone', () => {
+    const PROFILE = {
+      id: 'user-1',
+      displayName: 'Before',
+      preferences: { ...DEFAULT_USER_PREFERENCES, theme: 'light' }
+    } as User;
+
+    beforeEach(() => {
+      service.currentUser.set(PROFILE);
+      TestBed.inject(ClientGoneService).mark();
+    });
+
+    const WRITES: [string, () => Promise<unknown>][] = [
+      ['updateUserProfile', () => service.updateUserProfile({ displayName: 'After' })],
+      ['updateUserPreferences', () => service.updateUserPreferences({ theme: 'dark' })],
+      ['clearUserPreferences', () => service.clearUserPreferences(['theme'])],
+      ['updatePreferenceFields', () => service.updatePreferenceFields('dashboardLayout', { summary: { delete: true } } as never)],
+      ['clearStoredProviderApiKeys', () => service.clearStoredProviderApiKeys()]
+    ];
+
+    for (const [name, write] of WRITES) {
+      it(`refuses ${name} and leaves the profile the page runs on as it was`, async () => {
+        await expectAsync(write()).toBeRejectedWithError(ClientShutDownError);
+
+        expect(service.currentUser()).toBe(PROFILE);
+      });
+    }
+
+    it('refuses the profile read of a session', async () => {
+      const read = (service as unknown as { getOrCreateUser: (user: FirebaseUser) => Promise<User> })
+        .getOrCreateUser({ uid: 'user-1' } as FirebaseUser);
+
+      await expectAsync(read).toBeRejectedWithError(ClientShutDownError);
     });
   });
 

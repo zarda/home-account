@@ -31,6 +31,9 @@
  * seam: the older write is sent to a profile the rules refuse this account,
  * and the newer one is held until the refusal has been said.
  *
+ * The shut-down case marks the client gone while the emulator still answers it, so
+ * a write that got past the refusal would land and be read (#675).
+ *
  * Runs only under the emulators: `npm run smoke`.
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -57,6 +60,7 @@ import { getStorage, connectStorageEmulator, Storage } from '@angular/fire/stora
 import { AccessibilityService } from '../../../core/services/accessibility.service';
 import { AnalyticsService } from '../../../core/services/analytics.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ClientGoneService } from '../../../core/services/client-gone.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PAGE_RELOAD } from '../../../core/services/page-reload';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -489,6 +493,38 @@ describe('Theme, Language and Reduce motion against their services (emulator smo
         .withContext('the account on the server')
         .toEqual(jasmine.objectContaining({
           mapValue: { fields: jasmine.objectContaining({ language: { stringValue: 'en' } }) },
+        }));
+    },
+    60000
+  );
+
+  it(
+    'refuses a save on a client known gone, in one notice, and sends the running emulator nothing (#675)',
+    async () => {
+      const { uid, notifications, account } = await signedInOverTheEmulators('settings-gone-smoke');
+      const theme = TestBed.inject(ThemeService);
+      fixture = TestBed.createComponent(ProfileSettingsComponent);
+      const page = fixture.nativeElement as HTMLElement;
+      const view = fixture;
+      await settled('the page, drawn', () => !!page.querySelector('.theme-toggle'));
+
+      TestBed.inject(ClientGoneService).mark();
+      const dark = view.debugElement
+        .queryAll(By.directive(MatButtonToggle))
+        .find(toggle => toggle.nativeElement.closest('.theme-toggle') && toggle.componentInstance.value === 'dark')!
+        .componentInstance as MatButtonToggle;
+      dark._buttonElement.nativeElement.click();
+      await settled('the notice of the refused theme', () => notifications.error.calls.count() > 0);
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      expect(notifications.error).withContext('the notices').toHaveBeenCalledTimes(1);
+      expect(theme.theme()).withContext('the pick, kept on this device').toBe('dark');
+      expect(account.currentUser()?.preferences?.theme).withContext('the profile the page runs on').toBe('light');
+      const stored = await getDocumentAsOwner(`users/${uid}`);
+      expect(stored?.['preferences'])
+        .withContext('the account on the server')
+        .toEqual(jasmine.objectContaining({
+          mapValue: { fields: jasmine.objectContaining({ theme: { stringValue: 'light' } }) },
         }));
     },
     60000
