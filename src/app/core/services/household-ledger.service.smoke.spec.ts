@@ -36,9 +36,12 @@ import { CreateTransactionDTO, User, shareKey } from '../../models';
 import { monthWindow } from '../utils/transaction-date.utils';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { unexpectedConsoleErrors } from './testing/firestore-transport-noise';
+import { keepTheStorageWhereFound } from './testing/page-storage';
 silenceFirebaseWarnings();
 
 describe('HouseholdLedgerService (emulator smoke test)', () => {
+  keepTheStorageWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const AUTH_URL = 'http://127.0.0.1:9099';

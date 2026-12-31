@@ -46,9 +46,12 @@ import {
   timestampField
 } from './testing/emulator-admin';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
+import { keepTheStorageWhereFound } from './testing/page-storage';
 silenceFirebaseWarnings();
 
 describe('AccountDeletionService (emulator smoke test)', () => {
+  keepTheStorageWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const AUTH_URL = 'http://127.0.0.1:9099';

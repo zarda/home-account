@@ -80,6 +80,7 @@ import {
 } from './models';
 import { PageHeaderComponent } from './shared/components/page-header/page-header.component';
 import { defaultPeriodSelection } from './shared/components/period-selector/period-selector.component';
+import { keepTheStorageWhereFound } from './core/services/testing/page-storage';
 
 const USER = 'test-user-123';
 
@@ -881,6 +882,8 @@ function readOf(path: string, options?: QueryOptions): string {
 const windowFrom = (start: Date): string => `${TRANSACTIONS}#from:${start.getTime()}`;
 
 describe("A period's read that fails at its listener (#564)", () => {
+  keepTheStorageWhereFound();
+
   let listen: jasmine.Spy;
   let listenForAnswers: jasmine.Spy;
   let queued: Map<string, LinedUp[]>;

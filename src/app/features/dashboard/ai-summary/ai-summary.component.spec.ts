@@ -16,6 +16,7 @@ import {
   paintedColor, quietConsole, ratio, tokenValue, withTheme, provideNoMotion, PALETTES, computedAs, inPalette,
   withAppCascade,
 } from '../../../core/services/testing';
+import { keepTheStorageWhereFound } from '../../../core/services/testing/page-storage';
 
 describe('AiSummaryComponent', () => {
   let cloudLLM: jasmine.SpyObj<CloudLLMProviderService>;
@@ -604,6 +605,8 @@ describe('AiSummaryComponent', () => {
 class AiSummaryWithActionHostComponent {}
 
 describe('AiSummaryComponent, through its own template', () => {
+  keepTheStorageWhereFound();
+
   let fixture: ComponentFixture<AiSummaryComponent>;
   let component: AiSummaryComponent;
   let llm: jasmine.SpyObj<CloudLLMProviderService>;
@@ -654,8 +657,6 @@ describe('AiSummaryComponent, through its own template', () => {
       ],
     }).compileComponents();
   });
-
-  afterEach(() => sessionStorage.clear());
 
   it('renders nothing at all when no cloud provider is configured', () => {
     llm.hasAnyCloudProvider.and.returnValue(false);

@@ -21,11 +21,14 @@ import { LocaleFormatService } from '../../../../core/services/locale-format.ser
 import { ImportHistory } from '../../../../models';
 import { silenceFirebaseWarnings } from '../../../../core/services/testing/silence-firebase-warnings';
 import { headingOutline, provideNoMotion } from '../../../../core/services/testing';
+import { keepTheStorageWhereFound } from '../../../../core/services/testing/page-storage';
 
 jasmine.getEnv().configure({ random: false });
 silenceFirebaseWarnings();
 
 describe('ImportHistoryComponent transaction shortcut (emulator smoke test)', () => {
+  keepTheStorageWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const AUTH_URL = 'http://127.0.0.1:9099';

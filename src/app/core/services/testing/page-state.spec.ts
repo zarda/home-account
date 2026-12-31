@@ -3,6 +3,7 @@ import { TestBed, getTestBed } from '@angular/core/testing';
 import { keepThePageWhereFound } from './page-scroll';
 import {
   PageChange,
+  StorageWatch,
   keepsItsModule,
   leftBehindFailure,
   leftBehindNotice,
@@ -415,6 +416,109 @@ describe('page state', () => {
       expect(pageChanges(before, pageSnapshot(doc))).toEqual([]);
     });
 
+    it('names a class left on <body>, and takes it off; reads one taken off as no change', () => {
+      const doc = aPage();
+      doc.body.className = 'stays goes';
+      const before = pageSnapshot(doc);
+      doc.body.classList.remove('goes');
+      doc.body.classList.add('action-notice-shown', 'bottom-nav-shown');
+
+      expect(pageChanges(before, pageSnapshot(doc))).toEqual([
+        { kind: 'body-class', text: 'action-notice-shown and bottom-nav-shown left on <body>' },
+      ]);
+
+      putPageBack(before, doc);
+      expect(doc.body.classList.contains('bottom-nav-shown')).withContext("a class a describe's own put-back leaves").toBeTrue();
+
+      putWholePageBack(before, doc);
+      expect(Array.from(doc.body.classList)).withContext('<body> once put back').toEqual(['stays']);
+      expect(pageChanges(before, pageSnapshot(doc))).toEqual([]);
+    });
+
+    it("reads the CDK's scroll block on <html> as no class of <body>", () => {
+      const doc = aPage();
+      const before = pageSnapshot(doc);
+      doc.documentElement.classList.add('cdk-global-scrollblock');
+
+      expect(pageChanges(before, pageSnapshot(doc))).toEqual([]);
+    });
+
+    describe('the keys left in the storages', () => {
+      const KEYS = ['a', 'b', 'c'].map(end => `page-state-probe-${end}`);
+      const there = (): boolean[] => KEYS.map(key => localStorage.getItem(key) !== null || sessionStorage.getItem(key) !== null);
+
+      afterEach(() => {
+        for (const key of KEYS) {
+          localStorage.removeItem(key);
+          sessionStorage.removeItem(key);
+        }
+      });
+
+      it('names each and never what it holds, and takes it out as the spec ends', () => {
+        const watch = new StorageWatch();
+        watch.begin();
+        localStorage.setItem(KEYS[1], 'a secret');
+        localStorage.setItem(KEYS[0], 'a secret');
+        sessionStorage.setItem(KEYS[2], 'a secret');
+        watch.end(false);
+
+        expect(there()).withContext('the three keys once the spec ended').toEqual([false, false, false]);
+        expect(watch.taken()).toEqual({
+          kind: 'storage',
+          text: '2 keys left in localStorage: page-state-probe-a, page-state-probe-b; 1 key left in sessionStorage: page-state-probe-c',
+        });
+        expect(watch.taken()).withContext('named once').toBeUndefined();
+      });
+
+      it("takes a key written after the spec's end for its own, up to the next thing reported, and leaves what a beforeAll stores", () => {
+        const watch = new StorageWatch();
+        watch.begin();
+        watch.end(false);
+        localStorage.setItem(KEYS[0], 'late');
+        watch.close();
+        localStorage.setItem(KEYS[1], "a beforeAll's");
+        watch.close();
+
+        expect(there()).withContext('the late key gone, the one stored for the next cases there').toEqual([false, true, false]);
+        expect(watch.taken()?.text).toBe('1 key left in localStorage: page-state-probe-a');
+
+        watch.begin();
+        localStorage.removeItem(KEYS[1]);
+        watch.end(false);
+        watch.close();
+        expect(watch.taken()).withContext('a key the spec took out').toBeUndefined();
+      });
+
+      it('leaves what a kept module stored, unnamed, and a key that was there as the spec wrote it', () => {
+        const watch = new StorageWatch();
+        localStorage.setItem(KEYS[1], 'found');
+        watch.begin();
+        localStorage.setItem(KEYS[0], 'kept');
+        watch.end(true);
+        watch.close();
+        watch.begin();
+        localStorage.setItem(KEYS[1], 'written again');
+        watch.end(false);
+        watch.close();
+
+        expect([localStorage.getItem(KEYS[0]), localStorage.getItem(KEYS[1])]).toEqual(['kept', 'written again']);
+        expect(watch.taken()).toBeUndefined();
+      });
+
+      it('reads nothing for a spec that never started, or a page with no window', () => {
+        const watch = new StorageWatch();
+        localStorage.setItem(KEYS[0], 'found');
+        watch.end(false);
+        watch.close();
+        const windowless = new StorageWatch(aPage());
+        windowless.begin();
+        windowless.end(false);
+
+        expect(there()[0]).toBeTrue();
+        expect([watch.taken(), windowless.taken()]).toEqual([undefined, undefined]);
+      });
+    });
+
     it('leaves what a module kept between cases left, unnamed and where it is, and still puts a class back', () => {
       const doc = aPage();
       const started = pageSnapshot(doc);
@@ -423,6 +527,7 @@ describe('page state', () => {
       container.className = 'cdk-overlay-container';
       container.appendChild(doc.createElement('div'));
       doc.documentElement.dir = 'rtl';
+      doc.body.classList.add('bottom-nav-shown');
       doc.title = 'Budgets';
       const meta = doc.head.appendChild(doc.createElement('meta'));
       meta.name = 'theme-color';
@@ -439,9 +544,9 @@ describe('page state', () => {
         changes: [{ kind: 'class', text: 'dark-theme put on <html>' }],
       });
       expect(doc.documentElement.classList.contains('dark-theme')).withContext('the class, put back').toBeFalse();
-      expect([host.isConnected, container.isConnected, container.children.length, doc.documentElement.dir, doc.title, meta.isConnected])
-        .withContext('the host, the container, its overlay, the direction, the title and the meta, all as the kept module left them')
-        .toEqual([true, true, 1, 'rtl', 'Budgets', true]);
+      expect([host.isConnected, container.isConnected, container.children.length, doc.documentElement.dir, doc.body.className, doc.title, meta.isConnected])
+        .withContext("the host, the container, its overlay, the direction, <body>'s class, the title and the meta, all as the kept module left them")
+        .toEqual([true, true, 1, 'rtl', 'bottom-nav-shown', 'Budgets', true]);
     });
 
     it('settles a module torn down: each is named against the spec, and put back', () => {
@@ -488,6 +593,8 @@ describe('page state', () => {
       const dir: PageChange = { kind: 'dir', text: '<html dir> rtl, was unset' };
       const title: PageChange = { kind: 'title', text: 'title "Budgets", was ""' };
       const colour: PageChange = { kind: 'theme-color', text: 'theme-color #101010, was unset' };
+      const bodyClass: PageChange = { kind: 'body-class', text: 'action-notice-shown left on <body>' };
+      const storage: PageChange = { kind: 'storage', text: '1 key left in localStorage: a-key' };
       const log = jasmine.createSpy('log');
       const failed = jasmine.createSpy('fail');
       const expectCalls = spyOn(globalThis as unknown as { expect: typeof expect }, 'expect').and.callThrough();
@@ -498,7 +605,7 @@ describe('page state', () => {
       const linesWithNothingToName = log.calls.count();
       const left = [
         { spec: 'a case that scrolled', changes: [scrolled] },
-        { spec: 'a case that left a host', changes: [scrolled, node, focus] },
+        { spec: 'a case that left a host', changes: [scrolled, node, focus, bodyClass, storage] },
         { spec: 'a case that left the rest', changes: [overlay, dir, title, colour, darkOn] },
       ];
       leftBehindNotice(left, log);
@@ -507,11 +614,11 @@ describe('page state', () => {
 
       expect(expectsInTheCheck).withContext('expect() calls the notice made').toBe(0);
       expect(linesWithNothingToName).withContext('lines for no change, for a scroll and a language, and for a class the failure names').toBe(0);
-      expect(failed).withContext('fail() calls for a node and focus left behind').not.toHaveBeenCalled();
+      expect(failed).withContext('fail() calls for a node, focus, a class of <body> and a key left behind').not.toHaveBeenCalled();
       expect(log).toHaveBeenCalledTimes(1);
       expect(String(log.calls.mostRecent().args[0])).toBe(
         '[page guard] 2 specs left the page changed beside what fails a run. Each was put back before the next spec; fix each at its cause:\n' +
-          '  a case that left a host: 1 node left on <body>: <div>; focus left on <button>\n' +
+          '  a case that left a host: 1 node left on <body>: <div>; focus left on <button>; action-notice-shown left on <body>; 1 key left in localStorage: a-key\n' +
           '  a case that left the rest: 1 overlay node left open: <div>; <html dir> rtl, was unset; title "Budgets", was ""; theme-color #101010, was unset'
       );
     });

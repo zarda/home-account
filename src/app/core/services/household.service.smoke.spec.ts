@@ -37,9 +37,12 @@ import {
 import { MAX_HOUSEHOLDS_PER_ACCOUNT, User, ledgerCopyPath, shareKey } from '../../models';
 import { silenceFirebaseWarnings } from './testing/silence-firebase-warnings';
 import { unexpectedConsoleErrors } from './testing/firestore-transport-noise';
+import { keepTheStorageWhereFound } from './testing/page-storage';
 silenceFirebaseWarnings();
 
 describe('HouseholdService (emulator smoke test)', () => {
+  keepTheStorageWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const AUTH_URL = 'http://127.0.0.1:9099';

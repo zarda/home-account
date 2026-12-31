@@ -859,7 +859,7 @@ describe('CategoryService and the household copies', () => {
     if (!condition()) fail(`timed out waiting for ${what}`);
   }
 
-  /** Waits long enough for any work a write left running to have loaded the sharing code. */
+  /** Waits long enough for any work a write left running to have loaded the sharing code, or written the journal. */
   async function drained(): Promise<void> {
     for (let i = 0; i < 5; i++) await settle();
   }
@@ -892,7 +892,8 @@ describe('CategoryService and the household copies', () => {
     service.categories.set([...service.getDefaultCategories(), mine()]);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await drained();
     clearLedgerDeviceState(UID);
     mockFirestore.clearMocks();
     mockAuth.clearMocks();

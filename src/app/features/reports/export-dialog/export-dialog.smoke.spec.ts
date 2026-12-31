@@ -22,9 +22,12 @@ import { ReceiptQuotaService } from '../../../core/services/receipt-quota.servic
 import { TransactionService } from '../../../core/services/transaction.service';
 import { Transaction, Category } from '../../../models';
 import { silenceFirebaseWarnings } from '../../../core/services/testing/silence-firebase-warnings';
+import { keepTheStorageWhereFound } from '../../../core/services/testing/page-storage';
 silenceFirebaseWarnings();
 
 describe('ExportDialogComponent report PDF (emulator smoke test)', () => {
+  keepTheStorageWhereFound();
+
   const FIRESTORE_HOST = '127.0.0.1';
   const FIRESTORE_PORT = 8080;
   const AUTH_URL = 'http://127.0.0.1:9099';

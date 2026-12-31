@@ -12,6 +12,7 @@ import {
   paintedBackground, paintedColor, quietConsole, ratio, settleAnimations, tokenValue, withTheme,
   PALETTES, computedAs, inPalette, withAppCascade,
 } from '../../../../core/services/testing';
+import { keepTheStorageWhereFound } from '../../../../core/services/testing/page-storage';
 
 function factsFor(overrides: Partial<InsightFacts> = {}): InsightFacts {
   return {
@@ -284,6 +285,8 @@ describe('InsightNarrativeComponent', () => {
 });
 
 describe('InsightNarrativeComponent, through its own template', () => {
+  keepTheStorageWhereFound();
+
   let fixture: ComponentFixture<InsightNarrativeComponent>;
   let component: InsightNarrativeComponent;
   let cloud: jasmine.SpyObj<CloudLLMProviderService>;
@@ -328,8 +331,6 @@ describe('InsightNarrativeComponent, through its own template', () => {
     fixture = TestBed.createComponent(InsightNarrativeComponent);
     component = fixture.componentInstance;
   });
-
-  afterEach(() => sessionStorage.clear());
 
   function render(input: InsightFacts | null): void {
     fixture.componentRef.setInput('facts', input);

@@ -43,6 +43,8 @@ export interface PageSnapshot {
   overlays: Element[];
   /** The element that holds focus, or null when `<body>` or nothing does. */
   focus: Element | null;
+  /** `<body>`'s own classes, as NotificationService and MainLayoutComponent put one on for a notice or the bottom bar. */
+  bodyClasses: string[];
 }
 
 /**
@@ -51,24 +53,25 @@ export interface PageSnapshot {
  * nature, and a language too, since a spec of the real `setLocale` sets it
  * by nature; a class or a scale left behind fails the run. A language left
  * behind would carry a `:lang(ja)` rule into the specs after it, by the
- * order they ran in. The other six (`NAMED`) are put back and named at the
+ * order they ran in. The other eight (`NAMED`) are put back and named at the
  * run's end, and fail nothing: a node left on `<body>`, an overlay left
- * open, focus left on a node, `<html dir>`, the title and a theme-color
- * meta.
+ * open, focus left on a node, `<html dir>`, the title, a theme-color meta, a
+ * class of `<body>` and a key left in either storage.
  */
 export interface PageChange {
-  kind: 'scroll' | 'class' | 'scale' | 'lang' | 'nodes' | 'overlay' | 'focus' | 'dir' | 'title' | 'theme-color';
+  kind: 'scroll' | 'class' | 'scale' | 'lang' | 'nodes' | 'overlay' | 'focus' | 'dir' | 'title' | 'theme-color' | 'body-class' | 'storage';
   text: string;
 }
 
 /**
  * The changes the guard puts back and names without failing the run. A
  * module kept between cases (`teardown: { destroyAfterEach: false }`) is
- * exempt from all six: its injector never goes, so its overlay container,
- * its open dialogs, its router's title and whatever holds focus stand until
- * the run ends, and its later cases read them.
+ * exempt from all eight: its injector never goes, so its overlay container,
+ * its open dialogs, its router's title, its shell's class on `<body>`, what
+ * it stored and whatever holds focus stand until the run ends, and its later
+ * cases read them.
  */
-export const NAMED: readonly PageChange['kind'][] = ['nodes', 'overlay', 'focus', 'dir', 'title', 'theme-color'];
+export const NAMED: readonly PageChange['kind'][] = ['nodes', 'overlay', 'focus', 'dir', 'title', 'theme-color', 'body-class', 'storage'];
 
 /** A spec that left the page changed, by its full name, and what it left. */
 export interface LeftBehind {
@@ -94,10 +97,86 @@ function focusHeld(doc: Document): Element | null {
   return active && active !== doc.body && active !== doc.documentElement ? active : null;
 }
 
+/** The two storages a page has. */
+const STORAGES = ['localStorage', 'sessionStorage'] as const;
+
+type StorageName = (typeof STORAGES)[number];
+
+/** The keys `doc`'s window holds in the storage `name`, sorted: none when it has no window. */
+function storedKeys(doc: Document, name: StorageName): string[] {
+  const storage = doc.defaultView?.[name];
+  return storage ? Object.keys(storage).sort() : [];
+}
+
+/**
+ * Watches localStorage and sessionStorage for the keys a spec leaves, apart
+ * from `PageSnapshot`: a describe's `beforeAll` stores what its cases need
+ * (the smoke files' exchange rates), and it runs before the guard's next
+ * `beforeEach`, where a snapshot would take that key for the last spec's and
+ * remove it. So the storages are read as the spec ends, and once more at the
+ * next thing jasmine reports, which comes before any `beforeAll`: a key
+ * written by work that ends just after its case is the spec's too. A key is
+ * read by name, never by what it holds; one that was there, or that a spec
+ * took out, is no change.
+ */
+export class StorageWatch {
+  private found: Record<StorageName, string[]> | undefined;
+  private ended = false;
+  private kept = false;
+  private readonly left: Record<StorageName, Set<string>> = { localStorage: new Set(), sessionStorage: new Set() };
+
+  constructor(private readonly doc: Document = document) {}
+
+  /** A spec starts from the storages as they stand. */
+  begin(): void {
+    this.found = { localStorage: storedKeys(this.doc, 'localStorage'), sessionStorage: storedKeys(this.doc, 'sessionStorage') };
+    this.ended = false;
+  }
+
+  /** The spec ended, its hooks and its module's teardown included. What a module that is `kept` stored stays, unnamed. */
+  end(kept: boolean): void {
+    if (this.ended) this.close();
+    if (!this.found) return;
+    this.kept = kept;
+    this.ended = true;
+    this.takeOut();
+  }
+
+  /** Jasmine reported the next thing after the spec's end: the last reading that is the spec's. Nothing on a later call. */
+  close(): void {
+    if (!this.ended) return;
+    this.takeOut();
+    this.found = undefined;
+    this.ended = false;
+  }
+
+  /** What the last spec left, once: undefined when it left nothing. */
+  taken(): PageChange | undefined {
+    const text = STORAGES.filter(name => this.left[name].size > 0)
+      .map(name => {
+        const keys = Array.from(this.left[name]).sort();
+        this.left[name].clear();
+        return `${keys.length} ${keys.length === 1 ? 'key' : 'keys'} left in ${name}: ${keys.join(', ')}`;
+      })
+      .join('; ');
+    return text ? { kind: 'storage', text } : undefined;
+  }
+
+  private takeOut(): void {
+    if (!this.found || this.kept) return;
+    for (const name of STORAGES) {
+      for (const key of added(this.found[name], storedKeys(this.doc, name))) {
+        this.left[name].add(key);
+        this.doc.defaultView?.[name].removeItem(key);
+      }
+    }
+  }
+}
+
 /**
  * The page's scroll, its app classes, its font scale, its language and
- * direction, its title, its theme-color metas, `<body>`'s nodes, its open
- * overlays and what holds focus, read off `doc`.
+ * direction, its title, its theme-color metas, `<body>`'s nodes and classes,
+ * its open overlays and what holds focus, read off `doc`.
  */
 export function pageSnapshot(doc: Document = document): PageSnapshot {
   const root = doc.documentElement;
@@ -114,6 +193,7 @@ export function pageSnapshot(doc: Document = document): PageSnapshot {
     body: doc.body ? Array.from(doc.body.childNodes) : [],
     overlays: overlayNodes(doc),
     focus: focusHeld(doc),
+    bodyClasses: doc.body ? Array.from(doc.body.classList) : [],
   };
 }
 
@@ -215,6 +295,8 @@ export function pageChanges(before: PageSnapshot, after: PageSnapshot): PageChan
   if (colourBefore !== colourAfter || added(before.themeColor.map(({ meta }) => meta), after.themeColor.map(({ meta }) => meta)).length > 0) {
     changes.push({ kind: 'theme-color', text: `theme-color ${colourAfter}, was ${colourBefore}` });
   }
+  const classes = added(before.bodyClasses, after.bodyClasses);
+  if (classes.length > 0) changes.push({ kind: 'body-class', text: `${classes.join(' and ')} left on <body>` });
   return changes;
 }
 
@@ -229,11 +311,12 @@ export function putPageBack(snapshot: PageSnapshot, doc: Document = document): v
 }
 
 /**
- * Puts back what `putPageBack` does and the six things of `NAMED` with it:
+ * Puts back what `putPageBack` does and the things of `NAMED` with it, the
+ * storages apart, whose keys `StorageWatch` takes out:
  * takes off `<body>` each node the snapshot lacks and out of the overlay
  * containers each overlay it lacks, takes focus off a node that did not hold
- * it, and puts back the direction, the title and the theme-color metas. The
- * guard's put-back after a spec whose module was torn down.
+ * it and off `<body>` a class it lacked, and puts back the direction, the
+ * title and the theme-color metas. The guard's put-back after a spec whose module was torn down.
  */
 export function putWholePageBack(snapshot: PageSnapshot, doc: Document = document): void {
   putBack(snapshot, doc, true);
@@ -251,7 +334,7 @@ function putBack(snapshot: PageSnapshot, doc: Document, whole: boolean): void {
   (doc.scrollingElement ?? root).scrollTo({ top: snapshot.top, left: snapshot.left, behavior: 'instant' });
 }
 
-/** The six things of `NAMED`, put back as `snapshot` holds them. */
+/** The seven things of `NAMED` a snapshot holds, put back as it holds them. */
 function putTheRestBack(snapshot: PageSnapshot, doc: Document): void {
   const root = doc.documentElement;
   if (doc.body) for (const node of added(snapshot.body, Array.from(doc.body.childNodes))) node.remove();
@@ -268,6 +351,7 @@ function putTheRestBack(snapshot: PageSnapshot, doc: Document): void {
     if (content === null) meta.removeAttribute('content');
     else if (meta.getAttribute('content') !== content) meta.setAttribute('content', content);
   }
+  for (const name of added(snapshot.bodyClasses, Array.from(doc.body?.classList ?? []))) doc.body.classList.remove(name);
 }
 
 /**
@@ -323,7 +407,7 @@ export function leftBehindFailure(left: readonly LeftBehind[], fail: (message: s
 }
 
 /**
- * Prints once, through `log`, each spec in `left` that left one of the six
+ * Prints once, through `log`, each spec in `left` that left one of the eight
  * things of `NAMED` and what it left, and prints nothing when none did. It
  * fails nothing and sets no expectation: the guard has put each back, and
  * the line is there for the spec to be fixed at its cause.
