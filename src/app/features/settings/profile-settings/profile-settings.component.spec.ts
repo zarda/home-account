@@ -392,6 +392,14 @@ describe('ProfileSettingsComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith(saveFailed('Currency'));
     });
 
+    it('says to reload when a shut-down client refuses the preference (#675)', async () => {
+      mockAuthService.updateUserPreferences.and.rejectWith(new ClientShutDownError());
+
+      await component.onDateFormatChange(selected('DD/MM/YYYY'));
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+    });
+
     it('should not resnapshot amounts when the preference save fails', async () => {
       mockAuthService.updateUserPreferences.and.returnValue(Promise.reject(new Error('fail')));
       await component.onCurrencyChange(selected(component.baseCurrency));

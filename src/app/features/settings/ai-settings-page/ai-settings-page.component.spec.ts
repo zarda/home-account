@@ -1403,6 +1403,27 @@ describe('AiSettingsPageComponent', () => {
         expect(seams().leaveFor).not.toHaveBeenCalled();
       });
 
+      it('says to reload when a shut-down client is why the request cannot be started (#675)', async () => {
+        spyOn(console, 'error');
+        connect.begin.and.rejectWith(new ClientShutDownError());
+
+        await component.connectOpenrouter();
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
+      it('says to reload when a shut-down client refuses to store the key a finished sign-in brought (#675)', async () => {
+        spyOn(console, 'error');
+        connect.complete.and.resolveTo('made-up-key');
+        strategyServiceMock.applyProviderKey.and.rejectWith(new ClientShutDownError());
+
+        await component.finishOpenrouterConnect('made-up-code');
+
+        expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+        expect(notifications.success).not.toHaveBeenCalled();
+      });
+
       it('opens OpenRouter beside a native shell and asks for the code it shows', async () => {
         strategyServiceMock.platform.and.returnValue('ios');
         const native = TestBed.createComponent(AiSettingsPageComponent);
