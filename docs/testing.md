@@ -1266,7 +1266,7 @@ title read 22px at weight 400 in the app while its spec read 24px and 700
 For that rule the script reads Material's card rules from the installed
 `card.mjs`, and what each utility sets, and how heavy its selector is, from
 the installed `tailwindcss` run over `tailwind.config.js`, with `postcss`.
-The script's `--self-test` runs 91 cases across the four rules.
+The script's `--self-test` runs 104 cases across the four rules.
 
 ### A real reload aborts the whole run
 
@@ -1568,9 +1568,9 @@ client, and leaves the flag down over a `failed-precondition` of its own.
 FirestoreService, on a client that shut down*, the totals reaching
 *unavailable* at once.
 
-**On the emulators.** `failed-reads.smoke.spec.ts` has eighteen cases, each
+**On the emulators.** `failed-reads.smoke.spec.ts` has twenty-eight cases, each
 on a client of its own that `afterEach` deletes, and each with a
-`PAGE_RELOAD` spy:
+`PAGE_RELOAD` spy, these among them:
 
 - **Four on a terminated client:** the budgets page on a client terminated
   after its first load, the goals page on a client whose shutdown ended an
@@ -1927,7 +1927,7 @@ Two specs stand on it:
   No unit case holds the two other ways to a tinted edge, a ring drawn by
   `box-shadow` and a mix carried by a Sass variable of the file's own.
   Neither stands in the tree, so there is no box to lay: `npm run
-  colors:check` fails them, and its self-test, 234 rows, is their proof,
+  colors:check` fails them, and its self-test, 238 rows, is their proof,
   with a mix that comes by an `@use`, by a custom property or inside a
   `--shadow-*` token. Twenty-one of the rows are the first two's, eleven that must hit, *a ring among the
   layers of a box-shadow is the one layer that fails* and *a border given
@@ -2330,7 +2330,7 @@ changed in, and names the spec that left one of eight other things
 - **A module kept between cases is exempt from the eight.** A spec that sets
   `teardown: { destroyAfterEach: false }` never lets its injector go, so its
   overlay container, what is open in it, its router's title and what holds
-  focus stand for its later cases. 23 of the emulator lane's 71 specs keep
+  focus stand for its later cases. 24 of the emulator lane's 72 specs keep
   theirs, each that brings a page online through `bringEmulatorPageOnline`
   among them; the others tear theirs down and are read as any spec is,
   `dashboard-shutdown.smoke.spec.ts` for one. The
@@ -3226,7 +3226,7 @@ too
 ([ADR 0195](ADR/0195-a-gate-holds-the-test-main-to-the-builders-init-specs-stay-out-of-the-stylesheet-a-lone-date-run-is-silent-and-the-opacity-gate-reads-a-url-in-a-comment-as-a-comment.md)).
 
 **The date run fails on a warning.** `npm run test:dates` runs its 26
-specs, 1,577 cases in each zone, through `scripts/quiet-run.mjs`, after
+specs, 1,912 cases in each zone, through `scripts/quiet-run.mjs`, after
 that script's own `--self-test` of 28 cases. Karma prints each console line
 a spec lets through as `WARN: '…'` or `ERROR: '…'` and still exits 0 when
 every case passed, so the wrapper reads the run's output line by line, ANSI
