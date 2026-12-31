@@ -269,8 +269,11 @@ spending chart and the insights card out
 
 ### Retry and focus
 
-`retry()` stands focus on a heading, clears the state, lets go of the old
-subscription and runs the load again with `retried` set. *Retry* leaves
+`retry()` stands focus on a heading and calls
+`StaleReadsService.reopenStopped` with the read's registration, which
+clears the state, lets go of the old subscription and runs the load again
+with `retried` set, and then opens every other read that stopped
+([below](#retry-and-refresh-open-the-same-reads)). *Retry* leaves
 the page as the read opens, and every page gives focus a place meanwhile
 ([below](#where-focus-stands-while-a-retried-read-is-out)). Once the read
 lands the page hands focus on with `focusWhenRendered`, `onlyIfDropped`
@@ -279,11 +282,18 @@ empty state's button, else `.load-failed-landing` when the read failed
 again: *Retry*, or what stands in its place once the client has shut down.
 
 ```ts
+private readonly failedBudgets = this.staleReads.registerFailed({
+  stands: () => this.loadFailed(),
+  reopen: retried => {
+    this.loadFailed.set(false);
+    this.budgetsSub?.unsubscribe();
+    this.loadBudgets(retried);
+  },
+});
+
 retry(): void {
   this.holdFocusOnHeading();
-  this.loadFailed.set(false);
-  this.budgetsSub?.unsubscribe();
-  this.loadBudgets(true);
+  this.staleReads.reopenStopped(this.failedBudgets);
 }
 
 private hold: FocusHold | null = null;
@@ -411,6 +421,41 @@ The column that read brings back can be what makes the table scroll, so
 of the hand-off (`ScrollRegionDirective.remeasure()`), and focus lands on
 the table there too
 ([ADR 0297](ADR/0297-five-landings-0201-and-0253-left.md)).
+
+#### Retry and Refresh open the same reads
+
+A page can have one read that failed before it answered, which it says
+itself beside *Retry*, and another that answered and then stopped, which
+the shell's line says beside *Refresh*. Each control keeps its name and its
+place, and a press of either opens both kinds (#675).
+
+`StaleReadsService` keeps the failed reads in a set of their own, apart
+from the marks, so a read that failed before it answered never draws the
+stale line. A page adds one with `registerFailed`, in a field, and it goes
+with the page. `stands` says whether the read stands failed now, and
+`reopen(retried)` opens it. `reopenStopped(pressed?)` opens the pressed
+read with `retried` true, then each other registered read that stands
+failed with `retried` false, then the marked reads through `refresh()`.
+*Refresh* names no read, nor does the *Retry* in AI Insights' note.
+
+- **Focus follows the pressed *Retry* alone.** A read opened with `retried`
+  false hands focus nowhere when it lands, and neither does a marked one.
+- **A read another opens with itself is not opened twice.** The period
+  before on the dashboard, and the year before on Reports, stand only while
+  the period's own read does not stand failed.
+- **A period reopened by another control stays as it is drawn.** The
+  dashboard's and Reports' period reads draw the page's spinner when their
+  own *Retry* opens them. Opened from a card, from Spending Patterns' *Try
+  again* or from *Refresh*, they keep their failed state until they land,
+  since the spinner would take away the control or the heading that holds
+  focus. The dashboard shows its thin refetch bar meanwhile; Reports shows
+  nothing.
+- **The period totals on `/transactions`** opened by *Refresh* or by
+  another *Retry* are not announced.
+- **The transaction list's own *Retry*** opens the list's read alone. The
+  other controls open the list's with theirs.
+- **`refresh()`** still opens the marked reads alone, for the household's
+  create and join, which are no press for the page's failed reads.
 
 #### Where focus stands while a retried read is out
 
@@ -633,7 +678,7 @@ sentences.
 | The category manager | `settings.categoriesLoadFailed` | *Couldn't load categories* | `complete` | above its list, in place of the empty state |
 | Reports: Trends, Categories, Monthly, Forecast | `reports.loadFailed` | *Couldn't load report data* | `error` | whatever the shared rows hold; under Forecast, in place of the whole forecast |
 | Reports: Forecast | `reports.forecastLoadFailed` | *Couldn't load the forecast* | `complete`, per horizon | in place of the loading state, the empty state and the projection, once the period's read has answered |
-| Reports: Monthly's comparison with last year | `reports.priorYearLoadFailed` | *Couldn't load last year's figures to compare with* | `error`, as `priorYearFailed` | under *Monthly Details*' heading, over the table, on a phone too; with a *Retry* that opens that read alone |
+| Reports: Monthly's comparison with last year | `reports.priorYearLoadFailed` | *Couldn't load last year's figures to compare with* | `error`, as `priorYearFailed` | under *Monthly Details*' heading, over the table, on a phone too; with a *Retry* that opens that read, and not the period's |
 | Reports: Spending Patterns | `insights.errorTitle`, action `insights.retry` | *Could not load your insights*, *Try again* | `InsightsService.hasFailed` | in place of the cards |
 | Spending Patterns, client gone | `insights.clientGoneTitle`, action `common.reloadPage` | *This page lost its connection to your data. Reload to carry on.*, *Reload page* | `InsightsService.needsReload` | in place of the cards |
 | Spending Patterns, client gone, on a device | `insights.clientGoneReopen`, no action | *This page lost its connection to your data. Close the app and open it again.* | the same, with `PAGE_RELOAD` null | in place of the cards |
@@ -721,7 +766,9 @@ after `app-offline-line` and before the routed page, in the page's column:
   screen reader, and `shell.stale`: *Some of what's shown may be out of
   date.*
 - `button.stale-line-action` stands outside the region and is described
-  by it. It reads *Refresh* (`common.refresh`) and calls `refresh()`.
+  by it. It reads *Refresh* (`common.refresh`) and calls
+  `reopenStopped()`, which opens with the marked reads any the page says
+  failed ([above](#retry-and-refresh-open-the-same-reads)).
 - **While a refresh is out** the button carries `aria-busy` and
   `aria-disabled`, a press asks for nothing, and a 16px spinner stands in
   its icon's slot. It is never `disabled`, so it keeps focus.
@@ -741,7 +788,7 @@ after `app-offline-line` and before the routed page, in the page's column:
 The host carries `stale-line-shown` only while it speaks; the shell's
 padding above it hangs on that class.
 
-**A page adds nothing.** The mark is the app's, not the page's: a stale
+**A page adds nothing for a mark.** The mark is the app's, not the page's: a stale
 read of a list the page on screen does not show still draws the line. A
 service that opens a new live read wraps it in `hold`, with the owner and
 the read's words its warning should carry.
@@ -1039,8 +1086,10 @@ widths; `pending-delete-resume.spec.ts` the late Undo.
 - [ ] **A shared list.** If the rows are a service's signal other doors
       fill, show the failed state only while it is empty; if the rows are
       one list reused across periods, show it whatever the list holds.
-- [ ] **`retry()`** stands focus on a heading, then clears the state,
-      unsubscribes and loads again with `retried` set.
+- [ ] **`retry()`** stands focus on a heading, then calls
+      `reopenStopped` with the read's `registerFailed` handle, whose
+      `reopen` clears the state, unsubscribes and loads again with the
+      `retried` it is given.
 - [ ] **Focus while the read is out** on the page's `h1.page-title`,
       through `focusWhenRendered` with `onlyIfDropped` and
       `preventScroll`, asked for before the read is opened. A surface
@@ -1079,20 +1128,20 @@ widths; `pending-delete-resume.spec.ts` the late Undo.
 
 | File | Holds |
 |---|---|
-| `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, the heading each surface stands focus on while its retried read is out (`holdsFocusOnItsHeading`, for every surface, Reports, its comparison, Forecast and the dashboard's five), *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
+| `src/app/failed-reads.spec.ts` | every surface mounted over its real service and a listener that fails: the failed state, silence over a refusal and an abort, rows kept after an answer, Retry and focus, the heading each surface stands focus on while its retried read is out (`holdsFocusOnItsHeading`, for every surface, Reports, its comparison, Forecast and the dashboard's five), the same landings with a read held stale opened by the same press, every failed read opened by *Refresh*, *Reload page* and the device's sentence when a retried read finds the client gone, a shared list's rows, a period or horizon change, Monthly's comparison with last year, and the dashboard's Retry buttons, its three cards, its recap and what it publishes to the widget |
 | `src/app/core/services/testing/failing-listener.ts` | `failingListener()`, the stand-in a spec hands to `subscribeToCollection` (`stream`) or `subscribeToCollectionAnswers` (`answers`): it emits rows as it opens if given any, `emit` delivers a later snapshot as the server's, `tell` one from the cache or a repeat, and `fail` an error inside the Angular zone ([testing.md](testing.md#a-read-that-fails-at-its-listener)) |
 | `src/app/shared/components/load-failed/load-failed.component.spec.ts` | the component: alert, description, output, labels, layout; *once the client has shut down*, the reload, the device's sentence, the landing, and focus handed from the button to the sentence on a device |
 | `transaction-list.component.spec.ts`, `transactions.component.spec.ts`, `household.component.spec.ts`, `insights-tab.component.spec.ts` | their own failed rows: the button that reloads, and focus when the client goes under it; the list's under *an edge row's Retry*, focus while a page is out |
 | `src/app/core/services/client-gone.service.spec.ts` | the flag, true for good, the reload on the web and on a device, the refusal, and the count of failed states that offer the way out |
 | `src/app/core/services/failed-save-words.service.spec.ts` | a save's notice on a gone client, on the web and on a device, a refusal read under another error, and every other failure's own words |
-| `src/app/core/services/stale-reads.service.spec.ts` | the hold: what passes through, what is marked, the refresh, its bound; *an answer says where it came from*: a cached value delivered and marking nothing, the mark kept over it and cleared by the server's, a repeat delivering nothing, and the bound over a server that never answers |
+| `src/app/core/services/stale-reads.service.spec.ts` | the hold: what passes through, what is marked, the refresh, its bound; *an answer says where it came from*: a cached value delivered and marking nothing, the mark kept over it and cleared by the server's, a repeat delivering nothing, and the bound over a server that never answers; *one press for every read that stopped*: the failed reads kept apart from the marks, each opened once, and gone with the page that registered them |
 | the nine services' specs, *a read held through a late stop*, over `core/services/testing/held-read.ts` | each held read kept open through a late failure, warned of once, marked, given again from the cache with the mark standing, and cleared by the server's answer |
 | `src/app/core/services/household.service.spec.ts`, *listeners* | each of the household's four reads held through a late failure with the view and the other listeners kept, a *Refresh* reopening it (the mark outlasting the cache's answer for all but the members read), and the mark dropped with its listener, on a move, a disconnect and an account change; no mark over four reads the cache alone answered; the held reads opened again by a create, a join, a leave and a dissolve that landed; the own-member listener aborted on a gone client reading `unavailable` |
 | `src/app/shared/layout/stale-line/stale-line.component.spec.ts`, `main-layout.component.spec.ts` (*the stale line*) | the line's words, button, busy cue, bound, a refresh answered by the cache alone, silence offline, reload, focus and layout, and its place in the shell |
 | `src/app/shell-lines.forced-colors.spec.ts` (`npm run test:forced-colors`, local) | in forced colours the stale line and the offline line each stand on the page's colour with a solid edge on four sides, and *Refresh* is outlined |
 | the four services' specs, *a listener that stops* | `lastStopFailed` read inside the subscriber's own `complete` |
 | `src/app/core/services/firestore.service.spec.ts`, *clientGone* | both signs of a shutdown, a read ended at once on a client known gone, and every one-shot read and write refusing there without setting the flag |
-| `src/app/failed-reads.smoke.spec.ts` | on the emulators, twenty-two cases, among them: on a terminated client Budgets, Goals, the dashboard and `/transactions` show their failed state with *Reload page* and no *Retry*; a budgets listener failed after it answered keeps its rows under the shell's line and a *Refresh* brings a budget added since; with the client's network off a *Refresh* answered by the cache alone keeps the line, which is empty beside the offline line, reads the failed sentence at the bound and leaves when the server answers; a memberships listener stopped after it answered keeps the household and the reader's focus under the line; Forecast and Monthly's comparison over a failed first read, then *Retry*; a read the rules refuse leaves the budgets page on its empty state; `/household`'s memberships read failed, on a client that shut down, on one that shut down under a household already drawn, and refused by the rules for an account the auth double says is signed in, each showing the notice under the general subtitle |
+| `src/app/failed-reads.smoke.spec.ts` | on the emulators, twenty-eight cases, among them: a goals tab that failed beside a budgets read held stale, both cleared by one press of *Retry* and by one of *Refresh*; on a terminated client Budgets, Goals, the dashboard and `/transactions` show their failed state with *Reload page* and no *Retry*; a budgets listener failed after it answered keeps its rows under the shell's line and a *Refresh* brings a budget added since; with the client's network off a *Refresh* answered by the cache alone keeps the line, which is empty beside the offline line, reads the failed sentence at the bound and leaves when the server answers; a memberships listener stopped after it answered keeps the household and the reader's focus under the line; Forecast and Monthly's comparison over a failed first read, then *Retry*; a read the rules refuse leaves the budgets page on its empty state; `/household`'s memberships read failed, on a client that shut down, on one that shut down under a household already drawn, and refused by the rules for an account the auth double says is signed in, each showing the notice under the general subtitle |
 | `src/app/page-states.smoke.spec.ts` | on the emulators, a new account: none yet on `/transactions` before a row and after its delete is past Undo; `/data`'s actions and Reports' *Export* held at zero and offered above it; a budget saved with the network disabled waits, closes with its notice and is stored once the network returns; offline, the shell's line holds `shell.offline` on `/budgets` and `shell.offlineNoSave` on `/household` |
 | `src/app/shared/components/empty-state/empty-state-titles.spec.ts` | sentence-case titles in en, a title in ja and tc, a terminal mark on every sentence in three languages |
 | `src/app/shared/layout/offline-line/offline-line.component.spec.ts`, `main-layout.component.spec.ts`, `app.smoke.spec.ts` | the offline line, its words by route, its place in the shell, and both lines' empty regions on every route the walk opens |
