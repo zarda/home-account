@@ -6329,6 +6329,29 @@ describe('TransactionListComponent a search over an account longer than the wind
         expect(words()).toBe(back(549));
       });
 
+      it('offers the reload, with focus on it, for a press on a client that has shut down, its page asked for once and left out of the ten', async () => {
+        seedAccount(700);
+        await search();
+        said.length = 0;
+        TestBed.inject(ClientGoneService).mark();
+        const refused = Object.assign(new Error('terminated'), { code: 'failed-precondition' });
+        const pages = spyOn(firestore, 'getPage').and.rejectWith(refused);
+        expect(source.mayRead('next')).withContext('the premise: the search has stopped after its ten').toBeFalse();
+
+        await press();
+
+        expect(pages).withContext('pages asked for by the press').toHaveBeenCalledTimes(1);
+        expect(source.loadError()).toBe('next');
+        expect(line()).withContext("the reach line, its place the failed page's").toBeNull();
+        const landing = page().querySelector<HTMLButtonElement>('.edge-row .load-failed-landing');
+        expect(landing?.textContent?.replace(/\s+/g, ' ')).withContext('the one button').toContain(say('common.reloadPage'));
+        expect(page().querySelectorAll('.edge-row button').length).withContext('and no Retry beside it').toBe(1);
+        expect(document.activeElement).withContext('focus').toBe(landing);
+        expect(said).withContext('said of a reach that moved nowhere').toEqual([]);
+        expect(source.window().length).withContext('rows held').toBe(FIRST_STOP);
+        expect(source.mayRead('next')).withContext('the ten pages of the press, none spent').toBeTrue();
+      });
+
       it("holds the button while the page a failed edge's Retry opened is out, where a press asks for nothing and says nothing", async () => {
         seedAccount(700);
         await search();
