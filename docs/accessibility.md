@@ -858,8 +858,8 @@ such call.
 npm run icon-labels:check
 ```
 
-`scripts/check-icon-labels.mjs` holds fifteen rules over every template,
-inline templates included, and its self-test has 609 cases. Every freeze
+`scripts/check-icon-labels.mjs` holds sixteen rules over every template,
+inline templates included, and its self-test has 639 cases. Every freeze
 list it keeps is empty:
 
 - a `mat-icon` carrying `role="img"` or a label also carries a literal
@@ -1257,6 +1257,25 @@ list it keeps is empty:
   names itself: 0 of the rest lack [inControl]="true" or a message*
   ([ADR 0295](ADR/0295-a-spinner-inside-a-control-is-hidden-and-its-words-name-the-control-once.md),
   [ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
+- a `routerLink`, `[routerLink]` or `bind-routerLink` stands on an `<a>` or a
+  `<button>` (`scanLinksOffAnchors`). On any other element Angular adds a
+  click and a tab stop and gives no role, no address and no answer to Enter:
+  a stop the keyboard reaches and cannot press, which a screen reader calls
+  nothing. A literal role does not clear it, since a role answers no key.
+  Nothing is frozen. The run reads
+  *Checked 15 router link(s) across 107 template(s): 0 of them stand on an
+  element that is no link and no button*.
+
+**A template is read where its outlet stamps it.** A spinner in an
+`<ng-template>` is read in the control whose `ngTemplateOutlet` names that
+template's reference, through a second template that stamps the first as
+well, so the thirteenth and fifteenth rules see it wherever it is written.
+A spinner two controls stamp is one hit, in the first that does not name
+itself.
+
+**A chip written as an attribute is the chip.** `<span mat-chip-option>` is
+read as `<mat-chip-option>` by every rule that reads a chip. None stands in
+the tree today; the thirteenth and fifteenth rules keep their three controls.
 
 It reads the markup, so it cannot tell a useful label from a useless one, nor
 whether the control a hidden indicator sits in really announces the state;
@@ -1283,8 +1302,8 @@ which axe's `button-name` reads at run time in every pass over a real
 child; a label null in a state in any shape but a branch of its top-level
 ternary, or an `@if` on the label's condition spelled any way but it or its
 negation; a name an `@for`, a `@let` or an `as` inside the control declares
-again; what a chip projects into its trailing slot; a chip written as an
-attribute; or whether the name says anything. The ninth cannot see what a
+again; what a chip projects into its trailing slot; or whether the name
+says anything. The ninth cannot see what a
 router outlet, a dialog or an `NgComponentOutlet` puts on one page; a
 component whose selector is an attribute or a list; one component stamped
 twice by a page, read as one; a control in an `<ng-template>`, read once
@@ -1316,8 +1335,8 @@ guards itself in `onZoneClick`, a `<label>` that wraps the input or names
 it, a bound `type`, an element HTML closes implicitly, or a `<` in a
 block's parameters. The thirteenth cannot see a spinner another component's
 template draws, as the shared `app-loading-spinner`, whose own spec holds its
-binding; one in an `<ng-template>` written outside the control that stamps
-it through `ngTemplateOutlet`; a role bound or set by a host; or a control
+binding; one in an `<ng-template>` handed on by an `*ngIf … else`, an
+input, a query, an `@let` or a member of the class; a role bound or set by a host; or a control
 of another kind: an element with another control's literal role, `link`,
 `tab` or `menuitem` among them, a `mat-button-toggle`, a chip that acts
 and a `mat-expansion-panel-header`. The fourteenth
@@ -1333,10 +1352,11 @@ host. The fifteenth cannot see a bound message that is empty when drawn,
 from a method, a signal or a ternary; a bound label that is empty when
 drawn, or an `aria-labelledby` that points inside the control, either of
 which lets the spinner through; a shared spinner another component stamps
-inside the control, or one in an `<ng-template>` written outside it; or a
-control outside the thirteenth rule's set, a role bound or set by a host
-among them. The script's header lists each limit, and
-for the last five what to do about it.
+inside the control, or one in an `<ng-template>` that reaches it by
+anything but an outlet that names its reference; or a control outside the thirteenth rule's set, a role bound or set by a host
+among them. The sixteenth cannot see a `RouterLink` a directive's host
+carries, or a navigation made in code from a click. The script's header lists
+each limit, and for the last six what to do about it.
 
 ### A dialog is named by its title alone
 
@@ -4004,7 +4024,9 @@ written in a border or an outline outside the mixin, and holds the mixin's
 hue to a declared `var()` or `currentColor`. It fails two other ways to
 the same edge as well: a Sass variable that holds a `color-mix()` where
 a border or an outline reads it, found by Sass's scope, and a ring, a
-`box-shadow` layer over a `color-mix()` with no offset and no blur
+`box-shadow` layer over a `color-mix()` with no offset and no blur. Either
+fails as well when the mix comes from another module or through a custom
+property (*Colours come from tokens*)
 ([ADR 0273](ADR/0273-a-rows-scrolling-strip-stands-24px-and-every-date-range-toggle-40px-wide-the-colour-gate-reads-a-ring-and-a-files-own-variable.md),
 [ADR 0316](ADR/0316-the-gates-read-a-list-joined-in-code-a-date-printed-past-its-writers-the-stylesheets-own-rules-a-sass-variable-by-its-scope-a-progress-bar-in-a-control-and-an-empty-catch.md)).
 `contrast:check` cannot read a `color-mix()`, so the 3:1 is the painted
@@ -4557,7 +4579,19 @@ read as the stylesheet it is, so every rule below applies to it:
   bar's *Add* button's `0 4px 12px` for one; so does a layer whose offset
   or blur is a `var()` or a `calc()`, which the gate cannot read; and so
   does one with no spread or a spread written as zero, which paints
-  nothing. The tree holds no hit of either. The only Sass variables that
+  nothing. The mix is followed past its own file. A variable another module
+  declares is read where an `@use` leads to it (`lines.$edge`, under the
+  module's name, an `as` name or none), through an `@forward` and its
+  prefix, under `src/theme` or beside the stylesheet. A custom property
+  that carries a mix, itself or through another property, fails at the edge
+  or the ring that reads it (`border: 1px solid var(--line)`), whichever
+  stylesheet declares it; a name the reading stylesheet declares itself is
+  read by those declarations. A ring held whole in a custom property fails
+  where it is declared, the `--shadow-*` tokens of `src/styles.scss`
+  included, where a literal with an alpha in a ring fails too: every other
+  literal there is exempt. A mix that reaches an edge out of another mixin
+  or a function's result, and a variable set from another of its own file
+  (`$line: $edge`), are not followed. The tree holds no hit of any. The only Sass variables that
   hold a colour are the tinted-edge mixin's own `$colour`, which its
   interpolated `#{$border}` property keeps out of the edge rule, and the
   palettes, so the self-test's rows are the variable rule's only proof;
@@ -4582,8 +4616,8 @@ code (a host binding, `Renderer2`, a custom property bound as
 
 The live run ends *Colours are where the baseline says: 0 frozen in 0
 file(s), 146 marked in 17, 107 defined in 2 token source(s).*, after
-*Checked 106 stylesheets, 97 templates and 374 TypeScript sources*; its
-self-test has 224 cases. The script runs through a link to it as it does
+*Checked 106 stylesheets, 97 templates and 376 TypeScript sources*; its
+self-test has 234 cases. The script runs through a link to it as it does
 by its own path: it resolves both before comparing them, where it used to
 print nothing and exit 0.
 
