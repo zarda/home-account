@@ -6329,6 +6329,37 @@ describe('TransactionListComponent a search over an account longer than the wind
         expect(words()).toBe(back(549));
       });
 
+      it("holds the button while the page a failed edge's Retry opened is out, where a press asks for nothing and says nothing", async () => {
+        seedAccount(700);
+        await search();
+        const getPage = firestore.getPage.bind(firestore);
+        const pages = spyOn(firestore, 'getPage').and.rejectWith(new Error('offline'));
+        await press();
+        let answer = (): void => undefined;
+        const out = new Promise<void>(resolve => (answer = resolve));
+        pages.and.callFake(async (path, options) => {
+          await out;
+          return getPage(path, options);
+        });
+        page().querySelector<HTMLButtonElement>('.edge-row .load-failed-landing')!.click();
+        await untilNoPageIsAsked();
+        expect(source.isFetching()).withContext('the retried page, still out').toBeTrue();
+        expect(button()?.getAttribute('aria-disabled')).withContext('the button, meanwhile').toBe('true');
+        said.length = 0;
+        const asked = pages.calls.count();
+
+        await press();
+
+        expect(said).withContext('said by a press while the page is out').toEqual([]);
+        expect(pages.calls.count()).withContext('pages asked for by that press').toBe(asked);
+        expect(document.activeElement).withContext('focus').toBe(button());
+
+        answer();
+        await untilNoPageIsAsked();
+        expect(words()).toBe(back(549));
+        expect(button()!.getAttribute('aria-disabled')).withContext('once read').not.toBe('true');
+      });
+
       it("takes the focus of the list's own Retry once the search it loaded has stopped with no row", async () => {
         seedAccount(400);
         const getPage = firestore.getPage.bind(firestore);

@@ -488,7 +488,7 @@
         mat-stroked-button
         type="button"
         class="search-more"
-        [disabled]="searchingOn()"
+        [disabled]="searchHeld()"
         disabledInteractive
         [attr.aria-describedby]="reachId"
         (click)="searchOn()"

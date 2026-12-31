@@ -444,6 +444,14 @@ export class TransactionListComponent {
   /** The pages one press of the line's button asked for are being read. */
   protected readonly searchingOn = signal(false);
 
+  /**
+   * Whether the line's button is held: while the pages its press asked for
+   * are read, and while a page is out for another control, an edge's Retry
+   * among them. The window reads one page at a time, so a press then would
+   * open nothing and be answered at once with the reach as it stood.
+   */
+  protected readonly searchHeld = computed(() => this.searchingOn() || this.windowSource.isFetching());
+
   /** The rows listed as that button was last pressed, by id, so the first one it found can be told. */
   private listedAtPress: ReadonlySet<string> | null = null;
 
@@ -1446,10 +1454,10 @@ export class TransactionListComponent {
   /**
    * The reach line's button: reads up to ten pages more (`readOn`), then says
    * aloud what is listed and how far the search has got. The button is held
-   * until they are in and keeps focus meanwhile.
+   * until they are in (searchHeld) and keeps focus meanwhile.
    */
   protected async searchOn(): Promise<void> {
-    if (this.searchingOn()) return;
+    if (this.searchHeld()) return;
     this.listedAtPress = new Set(this.sortedTransactions().map(row => row.id));
     this.searchingOn.set(true);
     const search = this.windowSource.resetSeq();
