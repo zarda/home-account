@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent } from '@angular/core';
+import { EnvironmentInjector, NO_ERRORS_SCHEMA, createComponent, createEnvironmentInjector } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { By } from '@angular/platform-browser';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -22,7 +22,7 @@ import { DialogHeaderComponent } from '../../../shared/components/dialog-header/
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { WritableSignal, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { MatDialog, MatDialogContainer, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatDialog, MatDialogContainer, MatDialogRef, MatDialogState, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, Subject } from 'rxjs';
 import { Timestamp } from '@angular/fire/firestore';
@@ -67,6 +67,7 @@ import {
   GLYPH_PROBE_COLOURS,
   accessibleDescription,
   accessibleName,
+  afterTwoFrames,
   atExtraLarge,
   brokenWords,
   catalogTranslationStub,
@@ -5060,6 +5061,42 @@ describe('TransactionFormComponent, through its own template, its note lens and 
         );
       });
     }
+  });
+
+  it('gives its content the room of a notice lifted over its action row, past the padding its own stylesheet sets', async () => {
+    render();
+    const host = el();
+    host.id = 'the-open-form';
+    host.style.cssText = 'display: block; position: fixed; inset: auto 0 0 0';
+    const open = {
+      id: host.id,
+      getState: () => MatDialogState.OPEN,
+      beforeClosed: () => of(),
+    };
+    const injector = createEnvironmentInjector(
+      [
+        NotificationService,
+        MatSnackBar,
+        { provide: MatDialog, useValue: { openDialogs: [open], afterOpened: of() } },
+      ],
+      TestBed.inject(EnvironmentInjector)
+    );
+    const content = host.querySelector<HTMLElement>('.dialog-content')!;
+    const before = parseFloat(getComputedStyle(content).paddingBottom);
+    expect(before).withContext("the form's own padding, px").toBeGreaterThan(0);
+
+    injector.get(NotificationService).error('Could not save');
+    TestBed.tick();
+    await afterTwoFrames();
+
+    const notice = document.querySelector<HTMLElement>('.mat-mdc-snack-bar-container')!;
+    expect(notice.style.marginBottom).withContext('the premise: the notice, lifted over the row').not.toBe('');
+    expect(getComputedStyle(content).paddingBottom)
+      .withContext("the form's own padding, the notice's height and 8px on either side of it")
+      .toBe(`${before + notice.offsetHeight + 16}px`);
+
+    injector.destroy();
+    expect(getComputedStyle(content).paddingBottom).withContext('once the notice has gone').toBe(`${before}px`);
   });
 
   describe('the type toggle when the scan doubts the type', () => {

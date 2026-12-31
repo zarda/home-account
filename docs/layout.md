@@ -850,7 +850,9 @@ While a notice is lifted, the dialog's `mat-dialog-content` is padded at its
 end by the notice's height and 16px, whether or not it scrolled before: the
 dialog grows by that toward its panel's cap, past which its content scrolls,
 and it shrinks back as the notice goes or the dialog starts to close. The
-content carries the same length as `scroll-padding-bottom`. **Enforced
+padding is added to the content's own and written inline with
+`!important`, since the transaction form's stylesheet pads its content with
+`!important` over Material's. The content carries the same length as `scroll-padding-bottom`. **Enforced
 by** `notification.service.spec.ts`, *NotificationService: a notice raised
 over an open dialog's action row*.
 

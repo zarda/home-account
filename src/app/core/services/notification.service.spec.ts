@@ -2020,6 +2020,31 @@ describe("NotificationService: a notice raised over an open dialog's action row"
       expect(full - content().scrollHeight).withContext('the room, gone with the notice, px').toBe(64);
     });
 
+    it("gives the room to a content box whose own stylesheet pads it with !important, and hands that padding back", async () => {
+      const sheet = document.createElement('style');
+      sheet.textContent = '.mat-mdc-dialog-content { padding: 16px !important; }';
+      document.head.append(sheet);
+      try {
+        const undo = service.withAction('Deleted Coffee', 'Undo');
+        await shown();
+        await openDialog(2000);
+
+        expect(getComputedStyle(content()).paddingBottom)
+          .withContext("the content's own 16px, the notice's height and 8px on either side of it")
+          .toBe(`${16 + notice().offsetHeight + 16}px`);
+        content().scrollTop = content().scrollHeight;
+        expect(notice().getBoundingClientRect().top - content().querySelector('.last')!.getBoundingClientRect().bottom)
+          .withContext("from the content's last control, at the end of its scroll, to the notice's top, px")
+          .toBeGreaterThan(7);
+
+        undo.dismiss();
+        await shown();
+        expect(getComputedStyle(content()).paddingBottom).withContext('once the notice has gone').toBe('16px');
+      } finally {
+        sheet.remove();
+      }
+    });
+
     describe("the room it gave the dialog's content", () => {
       const contents = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.mat-mdc-dialog-content'));
       const roomOf = (box: HTMLElement): string[] => [box.style.paddingBottom, box.style.scrollPaddingBottom];

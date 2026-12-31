@@ -814,15 +814,18 @@ export class NotificationService {
    * Gives `content` `room` px more padding at the end of its scroll while a
    * notice stands over it, and as much `scroll-padding-bottom`, by which the
    * browser scrolls a control that takes focus, or the line being typed on,
-   * clear of the notice. What the last call gave goes first, from whichever
-   * box holds it, so null gives none.
+   * clear of the notice. The padding is written with priority, since a form's
+   * own stylesheet may pad its content with `!important`, over Material's, and
+   * it is added to what that sheet gives. What the last call gave goes first,
+   * from whichever box holds it, so null gives none.
    */
   private giveRoom(content: HTMLElement | null, room: number): void {
     this.roomed?.style.removeProperty('padding-bottom');
     this.roomed?.style.removeProperty('scroll-padding-bottom');
     this.roomed = content;
     if (!content) return;
-    content.style.paddingBottom = `${parseFloat(getComputedStyle(content).paddingBottom) + room}px`;
+    const own = parseFloat(getComputedStyle(content).paddingBottom);
+    content.style.setProperty('padding-bottom', `${own + room}px`, 'important');
     content.style.scrollPaddingBottom = `${room}px`;
   }
 
