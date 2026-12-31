@@ -107,7 +107,8 @@ export class FitTextDirective implements FitTextTarget, AfterViewInit, OnDestroy
    *     item under `align-items: flex-end`, which is exactly how `.row-amount`
    *     stacks its lines. Here scrollWidth *equals* clientWidth no matter how
    *     far the box sticks out, because the box grew with the text. The
-   *     overflow is only visible against the parent's content box.
+   *     overflow is only visible against the parent's content box, less the
+   *     room an icon beside the host takes there (iconRoom).
    *
    * Measuring only the first would silently do nothing on the amount column
    * this exists for.
@@ -130,13 +131,39 @@ export class FitTextDirective implements FitTextTarget, AfterViewInit, OnDestroy
       const cs = getComputedStyle(parent);
       const available =
         parent.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-      const width = el.getBoundingClientRect().width;
-      if (available > 0 && width > available + 1) {
-        ratio = Math.max(ratio, width / available);
+      const box = el.getBoundingClientRect();
+      const room = available - this.iconRoom(parent, cs, box);
+      if (room > 0 && box.width > room + 1) {
+        ratio = Math.max(ratio, box.width / room);
       }
     }
 
     return ratio;
+  }
+
+  /**
+   * How much of the parent's width the icons on the host's own line take, in
+   * px: each one's box, its margins, and a flex parent's gap beside it.
+   *
+   * Icons alone are counted. An icon is a fixed box that neither wraps nor
+   * shrinks, so what it takes is gone for the host. A sibling of text can
+   * give way or be fitted itself, as a budget's two figures beside each other
+   * are, and taking its width off would shrink a value that has room. An
+   * icon that is not drawn, is placed out of the flow, or stands on another
+   * line takes nothing.
+   */
+  private iconRoom(parent: HTMLElement, parentStyle: CSSStyleDeclaration, host: DOMRect): number {
+    const gap = parentStyle.display.includes('flex') ? parseFloat(parentStyle.columnGap) || 0 : 0;
+    let taken = 0;
+    for (const sibling of Array.from(parent.children)) {
+      if (sibling === this.host || !sibling.matches('mat-icon')) continue;
+      const box = sibling.getBoundingClientRect();
+      if (box.width === 0 || box.bottom <= host.top || box.top >= host.bottom) continue;
+      const cs = getComputedStyle(sibling);
+      if (cs.position === 'absolute' || cs.position === 'fixed') continue;
+      taken += box.width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0) + gap;
+    }
+    return taken;
   }
 
   apply(ratio: number): void {
