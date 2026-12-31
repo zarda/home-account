@@ -404,11 +404,11 @@ since the slider's (2,442,000 less 2,441,568), and 250 since the header's
 it, `26.11.186` read 2,427,920 bytes (JavaScript 2,396,227, stylesheet
 31,693, in 64 initial files) on 2026-11-20.
 
-The bundle has since passed the warning, and stands over it. Five later
+The bundle has since passed the warning, and stands over it. Six later
 readings, each the `Initial total` line over a production build. For the
 first two the script still looked for the stats file under its old name, so
 the file the builder wrote was copied to that name before the script read it;
-the last three are `npm run build:analyze` as it stands:
+the last four are `npm run build:analyze` as it stands:
 
 | Read | On | Initial total | JavaScript | Stylesheet | Over the 2,442,000 |
 |---|---|---|---|---|---|
@@ -417,15 +417,19 @@ the last three are `npm run build:analyze` as it stands:
 | 2026-12-26 | `cb954145` | 2,550,392 bytes | 2,514,999 | 35,393 | 108,392 |
 | 2026-12-30 | `0acee073`, `26.12.211` | 2,571,554 bytes | 2,535,502 | 36,052 | 129,554 |
 | 2026-12-30 | `c413600e`, `26.12.211` | 2,575,593 bytes | 2,539,541 | 36,052 | 133,593 |
+| 2026-12-31 | `96b8788a`, `26.12.213` | 2,587,702 bytes | 2,551,346 | 36,356 | 145,702 |
 
-The first three are in 57 initial files, the last two in 56. The move of the
+The first three are in 57 initial files, the next two in 56 and the last in
+55. The move of the
 grades added its 100 bytes, all JavaScript; the 2,358 after it are
 JavaScript too and were not read input by input. Between the third and the
 fourth the bundle took 21,162 more, 20,503 of JavaScript and 659 of
 stylesheet, not split from the rest of the growth below. The 4,039 between the
-fourth and the last are all JavaScript and were not read input by input
-either. At the last reading the build says `Budget 2.44 MB was not met by
-133.59 kB with a total of 2.58 MB` and completes, 124,407 bytes under the
+fourth and the fifth are all JavaScript and were not read input by input
+either. The 12,109 between the fifth and the last, 11,805 of JavaScript and
+304 of stylesheet, are the work of ADRs 0328 to 0338 and were not read input
+by input. At the last reading the build says `Budget 2.44 MB was not met by
+145.70 kB with a total of 2.59 MB` and completes, 112,298 bytes under the
 error.
 
 The growth up to `0acee073` was read input by input on 2026-12-30, against
@@ -1515,10 +1519,10 @@ The real run needs a production build, so it is local only
   the work of #542 to #546 and #555, and of #557, #554 and #558, did until
   the warning moved ([the budget](#the-budget)); only the 2.7 MB error fails
   one.
-- The initial bundle stands 108,392 bytes over the warning, and of the growth
-  that put it there only 100 bytes are attributed ([the budget](#the-budget)). While it does, the
-  build's warning is on every production build, so it cannot tell a new
-  overrun from the old one: only the exact total can.
+- The initial bundle stands 145,702 bytes over the warning, and the last
+  12,109 of them were not read input by input ([the budget](#the-budget)).
+  While it does, the build's warning is on every production build, so it
+  cannot tell a new overrun from the old one: only the exact total can.
 - `stylesheet:check` holds the global stylesheet, Tailwind's layer and
   `styles.scss`'s own rules, not everything the build ships: Material's
   own stylesheets and each component's are not read. The incidental
