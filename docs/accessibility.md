@@ -2065,7 +2065,9 @@ a household, so neither is a landing.
   focus last. Focus in a notice still up stays there: a failure lands late,
   when the notice up is the next row's, whose Undo the reader may be about
   to press. Focus the reader has put anywhere else stays there too, and a
-  later delete still waiting to hand focus on decides instead
+  later delete still waiting to hand focus on decides instead. With a dialog
+  open over the list the row comes back with no scroll and no focus: the
+  reader is in the dialog
   ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md)).
   Ctrl or Cmd+Z brings the row back the same way: the list scrolls to it,
   and focus stays where the chord was pressed, since nothing dropped it
@@ -2183,7 +2185,9 @@ whatever takes focus clear of it (`keepClear`,
   added outside Angular, and one look at the active element as it opens,
   since the list's own hand-off lands before that.
 - **What it moves.** A focused element outside the CDK overlay container,
-  so the notice's own Undo, a dialog and a menu are left alone, whose box
+  so the notice's own Undo, a menu and the palette are left alone, or inside
+  the content of a dialog the notice is lifted over (*A notice over a
+  dialog*, below), whose box
   meets the notice's on both axes or ends less than 8px above it
   (`NOTICE_CLEARANCE_PX`). 8px is the notice's own gap above the bottom
   nav, and it keeps an indicator drawn just outside a control off the
@@ -2206,6 +2210,27 @@ whatever takes focus clear of it (`keepClear`,
   a `body` selector there would match nothing. Desktop and tablet pages
   gained no room before, and the notice covered the last 32px of the last
   row there.
+
+**A notice over a dialog** is lifted 8px above the dialog's action row
+([layout.md](layout.md)), so it stands over the end of the dialog's content.
+While it does, the content box is given the notice's height and 16px as
+padding at its end and as `scroll-padding-bottom`, whether or not it
+scrolled before: the dialog grows toward its cap and then scrolls. A control
+in it that takes focus in the band under the notice is scrolled clear by the
+browser, and one that already held focus there as the notice came is
+scrolled clear by `keepClear`. This holds for every notice, one with *Close*
+too. Pinned in `notification.service.spec.ts`, describe *the dialog's last
+control, above the action row*.
+
+**A press on the notice's button over a dialog leaves focus in the dialog.**
+The press, on *Undo*, *View* or *Close*, takes focus to a button that leaves
+with the notice. `NotificationService` (`keepFocusIn`) gives it back, before
+the page hears of the press, to the control in the dialog that held it, else
+to the dialog's first tabbable control, else to the dialog itself. While a
+dialog is open the transactions list offers a returned row no focus and does
+not scroll to it (`topOpenDialog`, `src/app/shared/utils/open-dialog.ts`).
+Pinned there by *its button pressed over the dialog*, and in
+`transaction-list.component.spec.ts` by *with a dialog open over the list*.
 
 The clearing scroll is the page's own, so on a phone the header, which hides
 for a downward scroll past 64px, may slide out of view; focus that then
@@ -2922,8 +2947,9 @@ offers *10 seconds*, the default, *30 seconds*, *2 minutes* and *Until I
 leave the page*, read as each delete is asked for
 ([ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md);
 *Accessibility settings*). A timed window stands still while the notice is
-hovered or holds focus, and while any dialog is open, since a dialog covers
-the notice, and runs out what was left once the last dialog closes; nothing
+hovered or holds focus, and while any dialog is open, where the reader is
+busy and neither Tab nor the chord reaches Undo, and runs out what was left
+once the last dialog closes; nothing
 is shown or announced again then. Turned off, no timer runs: the notice,
 which has no close control, stays until Undo is pressed, or until another
 notice, another delete, or the page hidden or left makes the delete real.
@@ -5853,9 +5879,14 @@ did not describe
   A mouse parked where the notice opens holds it past that, until the
   mouse moves, something outside the notice is pressed, or a key is
   ([ADR 0270](ADR/0270-a-press-elsewhere-or-a-key-lets-go-a-notice-held-where-it-opened.md)).
-- **Undo is last in the Tab order**, and under a modal dialog neither a
-  pointer nor Tab reaches it; the hold keeps the delete waiting there, and
-  the chord stands down too. Safari's own Cmd+Z outside a field, which
+- **Undo is last in the Tab order**, and while a dialog is open Tab never
+  reaches it, since the dialog's focus trap keeps Tab inside, and the chord
+  stands down too. A pointer does reach it over a dialog with an action row,
+  which the notice is lifted above; a dialog with none, as the palette is,
+  covers it. A screen reader's own cursor is not kept out: Material hides
+  the page behind a dialog and not the other overlays, and its dialogs say
+  `aria-modal="false"`; no screen reader was driven there. The hold keeps the
+  delete waiting until the dialog closes. Safari's own Cmd+Z outside a field, which
   reopens a closed tab, is left to Safari when no delete waits. A real
   Ctrl+Z, an IME composition on a device and the search box's own undo from a
   real key were not driven; journey 129's steps are diagnostic-grade

@@ -94,7 +94,9 @@ interface Pending {
  *
  * The window is this service's own timer, not the notice's duration: it
  * stands still while the notice is hovered or focused, and while any dialog
- * is open (MatDialog), since a dialog covers the notice, and runs out what
+ * is open (MatDialog), since neither Tab nor Ctrl/Cmd+Z reaches Undo from
+ * one, though a pointer does where the notice is lifted over the dialog
+ * (NotificationService.standClearOfActions), and runs out what
  * was left once neither holds it. The notice has no duration of its own: it
  * stays up under a dialog, and is neither shown nor announced again once
  * the dialog has gone. Its length is the one the account chose

@@ -772,10 +772,14 @@ to the row, and it follows the row as the dialog or the notice changes
 size. A dialog already closing lifts nothing, and the notice goes back to
 its place as the dialog closes. A notice already up when the dialog opens is
 also stacked over it, whether or not it has to move, since it would stand
-hidden behind the dialog. Under a dialog that shows no `mat-dialog-actions`
-it stays underneath, in its own place, until the dialog closes or shows a
-row. While a notice is lifted, the dialog's `mat-dialog-content`, where it
-scrolls, is padded at its end by the notice's height and 16px. **Enforced
+hidden behind the dialog. Under a dialog that shows no `mat-dialog-actions`,
+or a row and no `mat-dialog-content` (no dialog of the app is so built), it
+stays underneath, in its own place, until the dialog closes or shows both.
+While a notice is lifted, the dialog's `mat-dialog-content` is padded at its
+end by the notice's height and 16px, whether or not it scrolled before: the
+dialog grows by that toward its panel's cap, past which its content scrolls,
+and it shrinks back as the notice goes or the dialog starts to close. The
+content carries the same length as `scroll-padding-bottom`. **Enforced
 by** `notification.service.spec.ts`, *NotificationService: a notice raised
 over an open dialog's action row*.
 

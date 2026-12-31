@@ -953,10 +953,17 @@ one. Where it stands is the same on every page:
   raised while the dialog was open does, and goes back to its own place as
   the dialog closes. It is not announced again. A dialog with no
   `mat-dialog-actions` leaves it underneath.
+- **Undo can be pressed over the dialog, by a pointer.** Tab stays in the
+  dialog, and Ctrl or Cmd+Z stands down while one is open. The row comes back
+  in the list behind, which does not scroll, and focus goes back to the
+  control in the dialog that held it
+  ([accessibility.md](accessibility.md#nothing-focused-stays-under-the-undo-notice)).
 - **The dialog's content gains room under it.** An Undo's window stands
-  still under a dialog, so its notice stays as long as the dialog does. A
-  content box that scrolls is padded at its end by the notice's height and
-  16px while the notice stands over it, so its last field scrolls clear.
+  still under a dialog, so its notice stays as long as the dialog does. The
+  content box is padded at its end by the notice's height and 16px while the
+  notice stands over it: the dialog grows, and past its cap scrolls, so its
+  last field can be read clear of the notice, and one that takes focus there
+  is scrolled clear.
 - **An Undo that comes too late says so.** Where the finish of a kept
   delete made the delete, or found the row already gone, an Undo pressed
   over the row restores nothing and an error notice says *Couldn't restore

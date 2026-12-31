@@ -1091,7 +1091,7 @@ A spec that builds the real one gives its doubles what the service reads:
 
 - **`MatDialog`**: `openDialogs`, `afterOpened` and `afterAllClosed`. The
   service subscribes to both streams as it is built, so the window stands
-  still while a dialog covers its notice, and reads `openDialogs.length` as
+  still while a dialog is open, and reads `openDialogs.length` as
   each window starts. `transactions.component.spec.ts` and
   `add-affordance.spec.ts` build it through `TransactionsComponent`, so their
   doubles carry all three; without them every case of `add-affordance.spec.ts`

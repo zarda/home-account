@@ -58,7 +58,7 @@ transaction referenced was invisible to it and still occupied storage.
 real.** A delete from the transactions list waits out its Undo window before
 `deleteTransaction` sweeps the row's receipt objects: ten seconds unless the
 account chose 30 seconds, 2 minutes or until the page is left, longer while
-its notice is hovered or holds focus or a dialog covers it
+its notice is hovered or holds focus or a dialog is open
 ([ADR 0197](ADR/0197-a-deleted-transaction-can-be-brought-back-for-ten-seconds-because-the-delete-waits.md),
 [ADR 0203](ADR/0203-a-confirmed-delete-outlives-its-page-the-reader-sets-how-long-undo-waits-and-the-count-knows-what-it-counted.md)).
 Until then the objects stand and the recount holds them, and
