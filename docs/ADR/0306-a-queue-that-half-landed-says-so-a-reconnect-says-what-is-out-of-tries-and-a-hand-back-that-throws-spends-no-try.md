@@ -299,6 +299,10 @@ only its own account's entry.
   and its owner is told nothing of a receipt that did fail.
 - **The real-queue spec holds five standings, not nine.** A queue closed
   for an upgrade and a sync still running are set on the stand-in only.
+  *Closed by
+  [0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md):
+  both are read over the real queue, the upgrade by the event the browser
+  sends its handle.*
 - **Nothing reads the receipts in the real-queue spec.** An entry handed
   over stays as marked until the case moves it; the drain over a real
   queue is in the emulator cases.

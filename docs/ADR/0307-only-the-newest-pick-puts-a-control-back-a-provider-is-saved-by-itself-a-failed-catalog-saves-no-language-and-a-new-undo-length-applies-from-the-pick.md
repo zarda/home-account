@@ -398,6 +398,9 @@ value read at the refusal is already the newer pick, and they pin that.
   opposite of its own pick, which is the stored value only when no other
   flip landed meanwhile. The usage, reminder and weekly recap switches are
   bound to the profile and follow it.
+  *Closed by
+  [0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md):
+  it takes one, and goes back to what the account holds.*
 - **The app lock's delay still applies once the profile write is
   acknowledged**, as 0203 noted beside the window. `AppLockService` reads
   the profile.

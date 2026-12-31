@@ -254,6 +254,10 @@ header leaving layout.
 - **A cancel caused by the header leaving layout mid-slide was not
   verified.** The case cancels the slide by taking the transition off the
   host.
+  *Closed by
+  [0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md):
+  a case takes the header out of layout half-way through its slide, and a
+  tooltip opens once it is drawn again.*
 - **The cancel's timing is Chrome's.** That the slide back is already
   among the host's animations when the cancel is dispatched was read in
   Chrome 159 and in no other engine.

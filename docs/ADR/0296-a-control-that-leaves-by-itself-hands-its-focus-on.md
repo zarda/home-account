@@ -438,3 +438,12 @@ household; and the set-up view.
 - **Not driven on a device, and no screen reader was heard.** The native
   sentence is an alert that also takes focus, and what is said of it, once or
   twice, is not known.
+
+*2026-12-31:* *A first load that fails moves nothing* no longer holds for a
+reader on the switcher
+([0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md)).
+The notice takes focus whatever view it replaced, so when the memberships read
+fails while a household is loading, the first one or one just chosen, focus
+that stood on the switcher goes to the notice's *Retry* and not to the
+document. Focus the change did not drop still stays, and the failure is still
+no swap.

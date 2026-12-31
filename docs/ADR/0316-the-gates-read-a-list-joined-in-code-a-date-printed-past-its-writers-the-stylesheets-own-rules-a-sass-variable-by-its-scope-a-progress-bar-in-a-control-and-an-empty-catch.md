@@ -556,6 +556,10 @@ before are the must-not-hit ones.
   only empty literals are read. An `aria-labelledby` that points inside
   the control lets the spinner through, and `bind-message` is not read as
   a message.
+  *Narrowed by
+  [0333](0333-a-read-that-replaces-a-retried-one-lands-in-its-place-a-refused-switch-shows-what-the-account-holds-a-memberships-read-that-fails-while-a-household-loads-lands-on-retry-and-a-wordless-spinner-keeps-a-name.md):
+  a control whose spinner has no message when drawn is named by the arc. The
+  gate reads what it read.*
 - No control in the tree holds a progress bar or names itself round a
   shared spinner, so each new shape is held by fixtures alone.
 
