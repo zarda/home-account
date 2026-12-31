@@ -163,6 +163,21 @@ adopts its scroller before its rows fill it, does not.
   render `aria-modal="false"`. No screen reader was driven over one.
 - **The page's room was measured under a stand-in row**, the page's full width
   in the real shell, not under a list's own last row.
+  *Closed by
+  [0338](0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md),
+  with no change: a full list's last row was read in a browser and ends above
+  the notice, 24px at 1440, 23.9px at 768 and 16.2px at 375.*
 - **Not read in a browser or on a device.** The stacking, the room and the
   focus are held in Karma's window.
 - **The finish in another tab still tells this page nothing**, as 0312 says.
+
+*2026-12-31:* two things were put right once a browser had read this
+([0338](0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md)).
+The notice was placed by the action row as Material draws it in the dialog's
+first frame, at four fifths of its size, and nothing placed it again: at 1440px
+it stood over *Add Transaction*. The row is now read as it will stand once the
+dialog has opened, which is where the 8px is measured to. The room in the
+dialog is written with priority over the padding of the dialog's own sheet,
+which the transaction form sets with `!important`, so that form gains it too.
+The gap on a browser is narrowed: the stacking, the room and the focus were
+read in one, in a window that stayed out of view, and on no device.

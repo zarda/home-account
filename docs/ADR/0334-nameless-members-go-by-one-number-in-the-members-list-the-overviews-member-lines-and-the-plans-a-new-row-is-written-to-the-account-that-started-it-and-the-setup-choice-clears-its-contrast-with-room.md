@@ -171,3 +171,14 @@ Two counters stay, since neither names an element:
   the account the add started with.
 - **No gate scores the setup choice.** The painted cases are its only guard.
 - **Not read in a browser by hand, and not heard on a screen reader.**
+
+*2026-12-31:* `.switcher-setup` also names its colour in the list's label, hover
+and focus tokens
+([0338](0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md)).
+The side navigation's list brings a stylesheet that colours the words of every
+list item, an option's among them, so beside it the choice read in the
+households' own colour, 14.80:1 in light and 12.65:1 in dark. It is now painted
+in `--mat-sys-on-primary-container` with that list on the page or without it,
+at the ratios above. The numbers of nameless members and the choice's colour
+were read in a browser, in a window that stayed out of view; the row written
+to the account that started it was not.
