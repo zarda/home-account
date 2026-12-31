@@ -151,7 +151,7 @@ too.
 - **Heard through no screen reader.** What the line says is read in the DOM
   and in what is handed to the announcer.
   [Journey 260](../e2e.md#260-a-search-that-says-how-far-it-read) reads the
-  line in a browser whose window stayed out of view, and no search round a
-  jump.
+  line in a browser whose window stayed out of view, one search round a jump
+  among its readings, and no finger's tap.
 - **The Japanese and Chinese sentences** have not been read by a native
   reader.
