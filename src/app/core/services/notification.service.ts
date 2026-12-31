@@ -691,13 +691,21 @@ export class NotificationService {
    * Places a notice just raised over the dialog open now, and has every
    * dialog that opens later look at it (bringOver), once that dialog has
    * rendered: MatDialog reports it open before its element carries the id it
-   * is found by, and the render comes before its first paint.
+   * is found by, and the render comes before its first paint. The first
+   * notice of a session starts that listening, so a dialog opened just ahead
+   * of it, in the same task, was reported to nobody and has yet to render:
+   * the notice looks again once the next render has settled.
    */
   private keepOverDialogs(ref: MatSnackBarRef<unknown>): void {
     this.standing = ref;
-    this.opening ??= this.dialogs.afterOpened.subscribe(() => {
+    const lookAgain = (): void => {
       afterNextRender(() => this.bringOver(), { injector: this.injector });
-    });
+    };
+    if (!this.opening) {
+      this.opening = this.dialogs.afterOpened.subscribe(lookAgain);
+      const dialog = topOpenDialog(this.dialogs);
+      if (dialog && !this.document.getElementById(dialog.id)) lookAgain();
+    }
     this.standClearOfActions(ref);
   }
 

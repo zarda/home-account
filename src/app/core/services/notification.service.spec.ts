@@ -1883,6 +1883,14 @@ describe("NotificationService: a notice raised over an open dialog's action row"
     expect(notice().style.marginBottom).withContext('the lift written on the notice').toBe('');
   });
 
+  it("the first of the session, raised in the task that opened the dialog, before its element carries the id it is found by, stands clear of its row", async () => {
+    dialog.open(NoticeTallDialogComponent, { data: { height: 2000 } });
+    service.error('Could not save');
+    await shown();
+
+    expectClearOfTheRow();
+  });
+
   it('follows the row when the dialog grows under it', async () => {
     const ref = await openDialog(20);
     service.error('Could not save');
