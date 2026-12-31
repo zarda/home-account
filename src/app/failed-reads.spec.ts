@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, NgZone, Type, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -2180,6 +2181,41 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(document.activeElement).withContext('focus, once the read answered').toBe(chosen);
       });
 
+      describe('with the retried read replaced by a horizon change before it answered', () => {
+        /** The first read failed, its Retry pressed with focus on it, and the horizon changed while that read is out. */
+        function replaced(): FailingListener<unknown> {
+          const first = line(RULES);
+          mount(ForecastOnItsPageComponent);
+          fail(first, 'unavailable');
+          line(RULES);
+          press('.load-failed-retry');
+          const replacing = line(RULES);
+          (fixture.debugElement.query(By.directive(ForecastComponent)).componentInstance as ForecastComponent).setHorizon(60);
+          settle();
+          expect(document.activeElement).withContext('focus, while the replacing read is out').toBe(host().querySelector('h1.page-title'));
+          return replacing;
+        }
+
+        it('hands focus on from the heading to the horizon chosen once that read answers', () => {
+          const replacing = replaced();
+
+          replacing.emit(rules());
+          settle();
+
+          const chosen = host().querySelector<HTMLElement>(HORIZON);
+          expect(chosen?.closest('mat-button-toggle')?.matches(':nth-of-type(2)')).withContext('the second horizon, chosen').toBeTrue();
+          expect(document.activeElement).withContext('focus').toBe(chosen);
+        });
+
+        it('hands focus from the heading to Retry when that read fails', () => {
+          fail(replaced(), 'unavailable');
+
+          const again = host().querySelector<HTMLElement>('.load-failed-retry');
+          expect(again).withContext('the Retry, shown again').not.toBeNull();
+          expect(document.activeElement).withContext('focus').toBe(again);
+        });
+      });
+
       it("leaves focus the reader put on the page's heading when, after a Retry that landed, a horizon change's read fails", () => {
         const first = line(RULES);
         mount(ForecastOnItsPageComponent);
@@ -2531,6 +2567,123 @@ describe("A period's read that fails at its listener (#564)", () => {
         farLanding: true,
         answer: lunch,
         landing: 'app-period-selector .mat-button-toggle-checked button',
+      });
+
+      const LAST_MONTH = 'app-period-selector mat-button-toggle[value="lastMonth"] button';
+      const CHOSEN = 'app-period-selector .mat-button-toggle-checked button';
+
+      /** Changes the period by a tap that takes no focus, as in a browser that focuses no tapped button. */
+      function tapLastMonth(): void {
+        found(LAST_MONTH).click();
+        settle();
+      }
+
+      /** The period's first read failed, its Retry pressed with focus on it, and the retried read left out. */
+      async function retriedAndOut(): Promise<FailingListener<unknown>> {
+        const retried = await failedThenHeld(thisMonth());
+        press('.period-load-failed .load-failed-retry');
+        expect(document.activeElement).withContext('focus, while the retried read is out').toBe(found('h1.page-title'));
+        return retried;
+      }
+
+      it('hands focus on from its heading once the read that replaced the retried one answers', async () => {
+        await retriedAndOut();
+        const replacing = line(lastMonth());
+
+        tapLastMonth();
+        expect(document.activeElement).withContext('focus, while the replacing read is out').toBe(found('h1.page-title'));
+        replacing.emit(lunch());
+        settle();
+
+        expect(document.activeElement).withContext('focus, once the replacing read answered').toBe(found(CHOSEN));
+        expect(found(CHOSEN)).withContext('the chosen period').toBe(found(LAST_MONTH));
+      });
+
+      it('hands focus from its heading to Retry when the read that replaced the retried one fails', async () => {
+        await retriedAndOut();
+        const replacing = line(lastMonth());
+
+        tapLastMonth();
+        fail(replacing, 'unavailable');
+
+        expect(document.activeElement).withContext('focus').toBe(found('.period-load-failed .load-failed-retry'));
+      });
+
+      it('leaves focus the reader put on its heading while the replacing read was out', async () => {
+        await retriedAndOut();
+        const replacing = line(lastMonth());
+        choosePeriod('lastMonth');
+        found('h1.page-title').focus();
+
+        replacing.emit(lunch());
+        settle();
+
+        expect(document.activeElement).withContext('focus').toBe(found('h1.page-title'));
+      });
+
+      it('owes no landing to a period change that follows a retried read which answered', async () => {
+        const retried = await retriedAndOut();
+        retried.emit(lunch());
+        settle();
+        (document.activeElement as HTMLElement | null)?.blur();
+        const replacing = line(lastMonth());
+
+        tapLastMonth();
+        replacing.emit(lunch());
+        settle();
+
+        expect(document.activeElement)
+          .withContext('focus, still on the document, where an owed landing would have taken it')
+          .toBe(document.body);
+      });
+
+      for (const ends of ['answers', 'fails'] as const) {
+        it(`takes over the comparison's landing when a period change replaces its retried read, and the new period's read ${ends}`, () => {
+          line(thisMonth(), failingListener<unknown>(lunch()));
+          const before = line(lastMonth());
+          mount(DashboardComponent);
+          fail(before, 'unavailable');
+          line(lastMonth());
+          press('.previous-period-failed .load-failed-retry');
+          expect(document.activeElement).withContext("focus, while the comparison's read is out").toBe(found('h1.page-title'));
+          const replacing = line(lastMonth());
+
+          tapLastMonth();
+          expect(document.activeElement).withContext('focus, while the replacing read is out').toBe(found('h1.page-title'));
+          if (ends === 'answers') {
+            replacing.emit(lunch());
+            settle();
+          } else {
+            fail(replacing, 'unavailable');
+          }
+
+          expect(document.activeElement)
+            .withContext('focus, once it landed')
+            .toBe(found(ends === 'answers' ? CHOSEN : '.period-load-failed .load-failed-retry'));
+        });
+      }
+
+      it("hands focus on from its own hold when it is pressed while the comparison's retried read is still out", () => {
+        const now = new Date();
+        const twoMonthsAgo = windowFrom(monthWindow({ year: now.getFullYear(), month: now.getMonth() - 2 }).start);
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        mount(DashboardComponent);
+        const changed = line(lastMonth());
+        const before = line(twoMonthsAgo);
+        choosePeriod('lastMonth');
+        fail(before, 'unavailable');
+        line(twoMonthsAgo);
+        press('.previous-period-failed .load-failed-retry');
+        expect(listeners(twoMonthsAgo)).withContext('reads of the period before, one out again').toBe(2);
+        fail(changed, 'unavailable');
+        const retried = line(lastMonth());
+
+        press('.period-load-failed .load-failed-retry');
+        expect(document.activeElement).withContext("focus, while the period's read is out").toBe(found('h1.page-title'));
+        retried.emit(lunch());
+        settle();
+
+        expect(document.activeElement).withContext("focus, once the period's read answered").toBe(found(CHOSEN));
       });
     });
 

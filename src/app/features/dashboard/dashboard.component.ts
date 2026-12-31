@@ -779,6 +779,15 @@ export class DashboardComponent implements OnInit {
    * abort is not, and a stop after an answer leaves the page as it stood.
    * `retried` marks the read a Retry opened, whose landing hands focus on.
    *
+   * A read that replaces a retried one before that answered, as a period
+   * change does, takes its landing over (landingOwed): the Retry's button is
+   * gone and its hold may still stand focus on the page's heading, and the
+   * read that answers in its place is the one that can hand it on. The
+   * comparison's own Retry is taken over the same way, its hold with it,
+   * since this opens the period before's read anew; what is owed then is the
+   * period's landing. The period's own Retry has made a hold of its own by
+   * then (retryPeriod), which stands in place of the comparison's.
+   *
    * `aside` marks a failed read that another control opened again: a card's
    * Retry, or the shell's Refresh. The failed state stays until that read
    * lands, under the thin bar a refetch draws, since the page's spinner would
@@ -789,6 +798,12 @@ export class DashboardComponent implements OnInit {
   private loadData({ retried = false, aside = false } = {}): void {
     let answered = false;
     const previousFailed = this.previousPeriodFailed();
+    const lands = retried || this.landingOwed !== null;
+    if (this.landingOwed === 'previous' && !retried) {
+      this.holds.period = this.holds.previous;
+      this.holds.previous = null;
+    }
+    this.landingOwed = lands ? 'period' : null;
     this.isLoading.set(true);
     if (!aside) this.periodReadFailed.set(false);
     const { start, end } = this.getPeriodDates();
@@ -809,7 +824,7 @@ export class DashboardComponent implements OnInit {
             this.thisMonthPaintStart = this.currentPeriod().start;
             this.thisMonthPaints.update(count => count + 1);
           }
-          if (first && retried) this.focusAfterRetry();
+          if (first && lands) this.focusAfterRetry();
         },
         error: (error: unknown) => {
           const failed = !answered && readFailed(error);
@@ -817,7 +832,7 @@ export class DashboardComponent implements OnInit {
           this.periodReadFailed.set(failed);
           this.isLoading.set(false);
           this.hasLoadedOnce.set(!failed);
-          if (!answered && retried) this.focusAfterRetry();
+          if (!answered && lands) this.focusAfterRetry();
         }
       });
 
@@ -842,6 +857,7 @@ export class DashboardComponent implements OnInit {
    * comparison is of. Focus the reader has put anywhere else stays there.
    */
   private focusAfterPreviousRetry(): void {
+    this.landingOwed = null;
     this.handFocusOnFrom('previous', [
       '.previous-period-failed .load-failed-landing',
       'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
@@ -1059,6 +1075,13 @@ export class DashboardComponent implements OnInit {
   private holds: Partial<Record<keyof typeof RETRY_HEADINGS, FocusHold | null>> = {};
 
   /**
+   * The landing a Retry of the period's or of the period before's is still
+   * owed: set as its read opens, kept across a read that replaces that one,
+   * and cleared as the landing is queued. Null when neither is out.
+   */
+  private landingOwed: 'period' | 'previous' | null = null;
+
+  /**
    * Hands focus to the first of `landings` once the read a Retry opened has
    * landed, from the heading it stood on meanwhile (holdFocusOn) or from the
    * document, should the heading have left the page. Focus the reader has put
@@ -1083,6 +1106,7 @@ export class DashboardComponent implements OnInit {
    * else stays there, on the page's heading itself too.
    */
   private focusAfterRetry(): void {
+    this.landingOwed = null;
     this.handFocusOnFrom('period', [
       'app-financial-summary :is(button, a[href], [tabindex="0"]):not([disabled])',
       '.period-load-failed .load-failed-landing',
@@ -1373,6 +1397,7 @@ export class DashboardComponent implements OnInit {
     }
 
     let answered = false;
+    if (retried) this.landingOwed = 'previous';
     this.prevPeriodSub = this.transactionService.getPeriodCategoryTotals(prevDates.start, prevDates.end)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
