@@ -223,3 +223,14 @@ The new one, `card-shape.forced-colors.spec.ts`, found the first boundary this
 lane read that the product had to change: six cards drew two lines, and draw
 one now
 ([0336](0336-a-landed-save-the-lock-screens-refused-states-and-a-failed-token-refresh-are-driven-on-the-emulators-a-card-draws-one-edge-in-forced-colours-and-no-unit-spec-reaches-the-network.md)).
+
+*2026-12-31:* the test page's `0s` hid a fault from this lane. A lifted notice
+was read back at its old margin under the app's 0.01ms and fell onto a
+dialog's buttons as the window changed height; it was found in a browser, and
+the lane could not have failed for it
+([0338](0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md)).
+Four cases of `notification.service.spec.ts` put the 0.01ms back, by a rule
+that outranks the test page's, and run in this lane as in `test:ci`. That
+narrows the gap on the one-frame hold: it is read where a notice is placed.
+Any other code that sets a property and reads it back in the same task is
+still unread under reduced motion.

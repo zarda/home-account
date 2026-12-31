@@ -171,7 +171,7 @@ adopts its scroller before its rows fill it, does not.
   focus are held in Karma's window.
 - **The finish in another tab still tells this page nothing**, as 0312 says.
 
-*2026-12-31:* two things were put right once a browser had read this
+*2026-12-31:* three things were put right once a browser had read this
 ([0338](0338-a-notice-is-placed-against-a-dialog-as-it-will-stand-once-opened-the-room-under-it-outranks-the-dialogs-own-padding-the-setup-choice-keeps-its-colour-beside-the-side-navigation-and-a-change-that-rounds-to-nothing-reads-no-change.md)).
 The notice was placed by the action row as Material draws it in the dialog's
 first frame, at four fifths of its size, and nothing placed it again: at 1440px
@@ -179,5 +179,8 @@ it stood over *Add Transaction*. The row is now read as it will stand once the
 dialog has opened, which is where the 8px is measured to. The room in the
 dialog is written with priority over the padding of the dialog's own sheet,
 which the transaction form sets with `!important`, so that form gains it too.
+And each look is taken with the transitions of the notice and of the content
+off: with motion reduced the notice's old margin was read back, and a lifted
+notice fell onto the row as the window changed height.
 The gap on a browser is narrowed: the stacking, the room and the focus were
 read in one, in a window that stayed out of view, and on no device.
