@@ -220,6 +220,9 @@ which this record states.
   house's 40px floor, and at 375 its right-hand point is still under the
   strip's tag indicator, which is 0273's. Nothing was read in view, and no
   screen reader has said the headers.
+  *Narrowed by
+  [0331](0331-the-more-tags-chip-stands-beside-its-strip-a-search-box-is-a-24px-target-a-fitted-figure-counts-the-icon-beside-it-and-the-recurring-forms-pair-tightens-at-large-text.md):
+  the tag indicator stands beside the strip and covers nothing in it.*
 - **The link's inset focus indicator was not measured for contrast**
   against the row's hover fill.
 

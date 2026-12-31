@@ -200,3 +200,8 @@ not a media query, so the spec can lay the bar out at the width it promises.
   [0248](0248-chosen-pinned-and-saved-carry-a-tick-or-a-filled-glyph.md),
   which keeps this record's narrow toggle rows on weight and Material's band
   and gives the other four states a tick or a filled glyph.
+
+*2026-12-31:* no group is left alone. The recurring form's pair needs
+more than its row at 320px at *Large* and *Extra large*, and takes the narrow
+rule under a bound of its own, `calc(10rem + 88px)`
+([0331](0331-the-more-tags-chip-stands-beside-its-strip-a-search-box-is-a-24px-target-a-fitted-figure-counts-the-icon-beside-it-and-the-recurring-forms-pair-tightens-at-large-text.md)).

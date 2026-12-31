@@ -359,6 +359,9 @@ what the paragraph above lists.
   the press. Older than this change, and not in the plan.
   Read in view on 2026-12-23: the same three at both widths, 26px tall at
   1.3, and a real click on the cell outside its button sorted the column.
+  *Closed by
+  [0331](0331-the-more-tags-chip-stands-beside-its-strip-a-search-box-is-a-24px-target-a-fitted-figure-counts-the-icon-beside-it-and-the-recurring-forms-pair-tightens-at-large-text.md):
+  P3 and P4 read a sort header by its cell, which takes the press.*
 - **P4 lists each phone row's first line with its menu button** on
   `/transactions`, the button standing over the line's corner. Older
   than this change; not read before.

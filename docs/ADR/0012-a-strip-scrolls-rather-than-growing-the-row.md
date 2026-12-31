@@ -122,3 +122,12 @@ than the guard it avoids.
 **Reduce the tag cap instead.** Fewer chips is less strip, but it trades a
 layout problem for an information one and does nothing for a long category name
 or a long location, which were half the width.
+
+*2026-12-31:* the `+N` chip is no longer pinned inside the scroller, and *The
+`+N` chip is pinned* under *Decision* no longer describes it. Pinned with
+`position: sticky`, it stayed in sight and lay over whatever scrolled beneath
+it, some 30px of the maps link at 375px. It now stands after the strip, in a
+flex line of its own with it (`.row-strip`): the strip gives up width, the
+chip does not, and it is in sight wherever the strip is scrolled
+([0331](0331-the-more-tags-chip-stands-beside-its-strip-a-search-box-is-a-24px-target-a-fitted-figure-counts-the-icon-beside-it-and-the-recurring-forms-pair-tightens-at-large-text.md)).
+The strip, its scroller and its scrollbar guard stand.
