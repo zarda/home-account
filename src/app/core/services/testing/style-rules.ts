@@ -119,28 +119,91 @@ export async function underRule(
 /** A selector's weight in the cascade, as ids, then classes, then types. */
 export type SelectorWeight = readonly [ids: number, classes: number, types: number];
 
+/** The functional pseudo-classes that weigh what the heaviest selector of their list weighs. */
+const WEIGHED_BY_THEIR_LIST = [':not', ':is', ':has'];
+
+/** The functional pseudo-classes whose argument is no selector: a class, whatever it holds. */
+const WEIGHED_AS_A_CLASS = [':dir', ':lang', ':nth-child', ':nth-last-child', ':nth-of-type', ':nth-last-of-type'];
+
+/** `selector` with each escape and each attribute selector written as plain names, so no bracket or comma left is part of either. */
+function flattened(selector: string): string {
+  return selector
+    .replace(/\\(?:[0-9a-f]{1,6}\s?|.)/gi, '_')
+    .replace(/\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]/g, '[x]');
+}
+
+/** The selectors of a flattened list, parted at the commas no bracket holds. */
+function partsOf(list: string): string[] {
+  const parts = [''];
+  let depth = 0;
+  for (const char of list) {
+    if (char === ',' && depth === 0) {
+      parts.push('');
+      continue;
+    }
+    if (char === '(') depth++;
+    if (char === ')') depth--;
+    parts[parts.length - 1] += char;
+  }
+  return parts;
+}
+
+/** Where the bracket opened at `open` closes. */
+function closeOf(text: string, open: number, selector: string): number {
+  let depth = 0;
+  for (let at = open; at < text.length; at++) {
+    if (text[at] === '(') depth++;
+    if (text[at] === ')' && --depth === 0) return at;
+  }
+  throw new Error(`specificityOf: ${selector} opens a bracket that never closes`);
+}
+
+/** The weight of one flattened selector; `selector` is the whole as it was given, named in a refusal. */
+function weightOf(flat: string, selector: string): SelectorWeight {
+  const weight = [0, 0, 0];
+  const add = (more: readonly number[]): void => more.forEach((count, place) => (weight[place] += count));
+  let plain = flat;
+  for (let call = /(::?[\w-]+)\(/.exec(plain); call; call = /(::?[\w-]+)\(/.exec(plain)) {
+    const open = call.index + call[0].length - 1;
+    const close = closeOf(plain, open, selector);
+    const name = call[1].toLowerCase();
+    const argument = plain.slice(open + 1, close);
+    if (WEIGHED_BY_THEIR_LIST.includes(name)) {
+      add(partsOf(argument).map(part => weightOf(part, selector)).reduce((most, next) => (outranks(next, most) ? next : most)));
+    } else if (WEIGHED_AS_A_CLASS.includes(name) && !/\sof\s/i.test(argument)) {
+      add([0, 1, 0]);
+    } else if (name !== ':where') {
+      throw new Error(`specificityOf: ${selector} holds ${name}(), which this count does not weigh`);
+    }
+    plain = plain.slice(0, call.index) + plain.slice(close + 1);
+  }
+  const pseudoElements = plain.match(/::[\w-]+/g) ?? [];
+  const rest = plain.replace(/::[\w-]+/g, '');
+  const ids = rest.match(/#[\w-]+/g) ?? [];
+  const classes = rest.match(/\.[\w-]+|\[x\]|:[\w-]+/g) ?? [];
+  const types = rest.replace(/#[\w-]+|\.[\w-]+|\[x\]|:[\w-]+/g, ' ').match(/[a-z][\w-]*/gi) ?? [];
+  add([ids.length, classes.length, types.length + pseudoElements.length]);
+  return [weight[0], weight[1], weight[2]];
+}
+
 /**
- * The weight of one plain selector (no selector list): each id; each class,
- * attribute selector and pseudo-class; each element name and pseudo-element.
- * Combinators weigh nothing. A functional pseudo-class (`:not()`, `:is()`,
- * `:has()`, `:where()`) takes its weight from its argument, which this count
- * does not read, so a selector that holds one is refused rather than weighed
- * wrongly.
+ * The weight of one selector: each id; each class, attribute selector and
+ * pseudo-class; each element name and pseudo-element. Combinators weigh
+ * nothing. `:not()`, `:is()` and `:has()` weigh what the heaviest selector
+ * of their list does, and `:where()` nothing. A functional pseudo-class
+ * whose argument is no selector (`:nth-child(2n)`, `:dir(rtl)`) is one
+ * class. Any other, `:host()`, `::slotted()` and `:nth-child(… of …)` among
+ * them, is refused rather than weighed wrongly, and so is a list of
+ * selectors, since each of them has a weight of its own.
  *
  * Use it with `outranks` where a case has to show that one of the app's
  * rules beats a rule of Material's by its selector and not by the order two
  * sheets happen to load in, which Karma and the built app do not share (#673).
  */
 export function specificityOf(selector: string): SelectorWeight {
-  if (selector.includes('(')) {
-    throw new Error(`specificityOf: ${selector} holds a functional pseudo-class, which this count does not weigh`);
-  }
-  const pseudoElements = selector.match(/::[\w-]+/g) ?? [];
-  const rest = selector.replace(/::[\w-]+/g, '');
-  const ids = rest.match(/#[\w-]+/g) ?? [];
-  const classes = rest.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g) ?? [];
-  const types = rest.replace(/#[\w-]+|\.[\w-]+|\[[^\]]*\]|:[\w-]+/g, ' ').match(/[a-z][\w-]*/gi) ?? [];
-  return [ids.length, classes.length, types.length + pseudoElements.length];
+  const flat = flattened(selector);
+  if (partsOf(flat).length > 1) throw new Error(`specificityOf: ${selector} is a list; weigh its selectors one at a time`);
+  return weightOf(flat, selector);
 }
 
 /** Whether weight `a` beats `b` outright: ids first, then classes, then types. Equal weights do not, since order decides those. */

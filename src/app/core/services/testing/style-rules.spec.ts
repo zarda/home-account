@@ -129,9 +129,42 @@ describe('style-rules', () => {
       expect(specificityOf('.chip[_ngcontent-abc-1]:focus-visible')).toEqual([0, 3, 0]);
     });
 
-    it('refuses a selector with a functional pseudo-class, whose weight is its argument\'s', () => {
-      expect(() => specificityOf('.a:not(.b)')).toThrowError(/functional pseudo-class/);
-      expect(() => specificityOf('.row:has(> button)')).toThrowError(/functional pseudo-class/);
+    it('weighs :not(), :is() and :has() by the heaviest selector of their list, and nothing for themselves', () => {
+      expect(specificityOf('.a:not(.b)')).toEqual([0, 2, 0]);
+      expect(specificityOf('.row:has(> button)')).toEqual([0, 1, 1]);
+      expect(specificityOf('.a:is(p, .b.c, .d span)')).toEqual([0, 3, 0]);
+      expect(specificityOf('.a:not(.b, #c)')).toEqual([1, 1, 0]);
+      expect(specificityOf('.a:hover:not(.b)::after')).toEqual([0, 3, 1]);
+    });
+
+    it('weighs :where() as nothing, whatever it holds', () => {
+      expect(specificityOf('.a:where(#b .c, p)')).toEqual([0, 1, 0]);
+      expect(specificityOf(':where(.a:not(#b)) span')).toEqual([0, 0, 1]);
+    });
+
+    it('reads one inside another', () => {
+      expect(specificityOf('.a:not(:is(.b, #c) p)')).toEqual([1, 1, 1]);
+      expect(specificityOf('.a:is(:where(#b), .c:has(p, .d))')).toEqual([0, 3, 0]);
+    });
+
+    it('takes a bracket or a comma inside a quoted attribute value for a part of the value', () => {
+      expect(specificityOf('.a[title="x (y), z]"]:not([aria-label="b, #c"])')).toEqual([0, 3, 0]);
+    });
+
+    it('weighs a pseudo-class whose argument is no selector as one class', () => {
+      expect(specificityOf('tr:nth-child(2n + 1)')).toEqual([0, 1, 1]);
+      expect(specificityOf('.a:dir(rtl)')).toEqual([0, 2, 0]);
+    });
+
+    it('refuses a functional pseudo-class it holds no rule for, and one that never closes', () => {
+      expect(() => specificityOf(':host(.a) p')).toThrowError(/:host\(\)/);
+      expect(() => specificityOf('tr:nth-child(2 of .a)')).toThrowError(/:nth-child\(\)/);
+      expect(() => specificityOf('::slotted(p)')).toThrowError(/::slotted\(\)/);
+      expect(() => specificityOf('.a:not(.b')).toThrowError(/never closes/);
+    });
+
+    it('refuses a list of selectors, each of which has a weight of its own', () => {
+      expect(() => specificityOf('.a, .b')).toThrowError(/a list/);
     });
   });
 

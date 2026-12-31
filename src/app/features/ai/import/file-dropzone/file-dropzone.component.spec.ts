@@ -2202,8 +2202,8 @@ describe('FileDropzoneComponent, through its own template', () => {
      * resting value, since Karma cannot put the pointer over an element, and
      * hoverValue reads the `:hover` rules alone, so neither weighs a rule
      * without `:hover` that wins over them. A rule for a pseudo-element
-     * styles no element and is passed by, and a selector with a functional
-     * pseudo-class is refused rather than weighed.
+     * styles no element and is passed by, and a functional
+     * pseudo-class is weighed by its list (`specificityOf`).
      */
     function valueUnderPointer(node: Element, prop: string): string {
       let best: { value: string; weight: readonly number[] } | null = null;
