@@ -21,6 +21,7 @@ import {
 } from './notification.service';
 import { TranslationService } from './translation.service';
 import { AuthService } from './auth.service';
+import { ClientGoneService } from './client-gone.service';
 import { ReceiptAttemptService } from './receipt-attempt.service';
 import { CategoryService } from './category.service';
 import { ProcessedTransaction } from './ai-types';
@@ -126,6 +127,7 @@ export class OfflineQueueProcessorService implements OnDestroy {
   private categoryService = inject(CategoryService);
   private router = inject(Router);
   private zone = inject(NgZone);
+  private client = inject(ClientGoneService);
 
   /** The pass a receipt handed over now joins, until it ends or its cap comes. */
   private openPass: DrainPass | null = null;
@@ -387,6 +389,14 @@ export class OfflineQueueProcessorService implements OnDestroy {
    * retire a receipt nobody had seen fail. Its attempt is not settled
    * either, since a failure record is filed under the account signed in,
    * which is no longer the receipt's.
+   *
+   * A Firestore client that has shut down ends the drain the same way (#675).
+   * No row can be written until the page is reloaded, so an entry is handed
+   * back before it is sent to be read, and one the shutdown caught later is
+   * handed back in place of its `failed` mark, with the rows that had landed
+   * and no try spent: three syncs on such a page would otherwise retire a
+   * receipt that never failed. Nothing is said, since nothing came of the
+   * receipt, and the shell's line already says to reload.
    */
   private async processQueuedImage(id: string, pass: DrainPass): Promise<void> {
     let owner: string | undefined;
@@ -402,14 +412,18 @@ export class OfflineQueueProcessorService implements OnDestroy {
       owner = queued.userId;
       triesBefore = queued.retryCount;
       landedBefore = queued.landed ?? 0;
-      if (queued.userId !== this.authService.userId()) {
+      if (queued.userId !== this.authService.userId() || this.client.gone()) {
         await this.handBack(id);
         return;
       }
 
       const file = queuedImageFile(queued);
 
-      if (!(await this.aiStrategy.cloudProvidersReady()) || queued.userId !== this.authService.userId()) {
+      if (
+        !(await this.aiStrategy.cloudProvidersReady())
+        || queued.userId !== this.authService.userId()
+        || this.client.gone()
+      ) {
         await this.handBack(id);
         return;
       }
@@ -444,11 +458,11 @@ export class OfflineQueueProcessorService implements OnDestroy {
         if (queued.userId !== this.authService.userId()) return;
         this.fileOutcome(pass, queued.userId, id, 'landed', progress, losses);
       } catch (error) {
-        if (queued.userId === this.authService.userId()) attempt.failed(error);
+        if (queued.userId === this.authService.userId() && !this.client.gone()) attempt.failed(error);
         throw error;
       }
     } catch (error) {
-      if (owner !== undefined && owner !== this.authService.userId()) {
+      if (owner !== undefined && (owner !== this.authService.userId() || this.client.gone())) {
         await this.handBack(id, progress.landed.size);
         return;
       }
@@ -459,13 +473,13 @@ export class OfflineQueueProcessorService implements OnDestroy {
   /**
    * Return the entry to `pending`, which spends no try. A queue write that
    * throws here is logged and goes no further: the entry was not read, or was
-   * read for an owner who has gone, so marking it `failed` in answer would
+   * read for an owner who has gone or on a client that has shut down, so marking it `failed` in answer would
    * charge a try on no failure of the receipt's, and letting the throw out
    * would leave a rejection nobody handles, since the drain is not awaited.
    * The entry then stands as `processing` until the next launch sweeps it back.
    *
    * `landed` is how many of the receipt's rows this try saw in the ledger
-   * before the owner left; above zero it is written to the entry with the
+   * before the owner left or the client went; above zero it is written to the entry with the
    * hand-back, so a later try whose read fails still knows of them.
    */
   private async handBack(id: string, landed = 0): Promise<void> {

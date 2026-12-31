@@ -4,6 +4,8 @@ import { Router } from '@angular/router';
 import { DRAIN_NOTICE_CAP_MS, OfflineQueueProcessorService } from './offline-queue-processor.service';
 import { MAX_RETRY_COUNT, OfflineQueueService, QueuedImage, queueRowTxId } from './offline-queue.service';
 import { AuthService } from './auth.service';
+import { ClientGoneService } from './client-gone.service';
+import { ClientShutDownError } from '../utils/firebase-error.utils';
 import { AIStrategyService } from './ai-strategy.service';
 import { INVALID_AMOUNT_ERROR, RECEIPT_ATTACH_FAILED, RECEIPT_IMAGE_LIMIT_ERROR, SaveLandedError, TransactionService } from './transaction.service';
 import { ActionNotice, NOTICE_MS_PER_EXTRA_SENTENCE, NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
@@ -832,6 +834,77 @@ describe('OfflineQueueProcessorService', () => {
       expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending']]);
       expect(attempts.service.begin).not.toHaveBeenCalled();
       expect(ai.processReceipt).not.toHaveBeenCalled();
+    });
+
+    describe('on a client known gone (#675)', () => {
+      const clientGoes = () => TestBed.inject(ClientGoneService).mark();
+      const said = (): string[] => [
+        ...notifications.error.calls.allArgs(),
+        ...notifications.info.calls.allArgs(),
+        ...notifications.success.calls.allArgs(),
+        ...notifications.withAction.calls.allArgs()
+      ].map(([message]) => message);
+
+      it('hands every entry back unread, no try spent and nothing said', async () => {
+        clientGoes();
+
+        dispatchImage('img_1');
+        dispatchImage('img_2');
+        await waitFor(() => queue.updateImageStatus.calls.count() === 2);
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending'], ['img_2', 'pending']]);
+        expect(ai.processReceipt).not.toHaveBeenCalled();
+        expect(attempts.service.begin).not.toHaveBeenCalled();
+        expect(said()).toEqual([]);
+      });
+
+      it('hands back an entry whose client went while its providers were awaited', async () => {
+        ai.cloudProvidersReady.and.callFake(async () => {
+          clientGoes();
+          return true;
+        });
+
+        dispatchImage('img_1');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+
+        expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending']]);
+        expect(ai.processReceipt).not.toHaveBeenCalled();
+      });
+
+      it('hands back an entry whose client went while it was read, no row sent, and settles its attempt with nothing', async () => {
+        ai.processReceipt.and.callFake(async () => {
+          clientGoes();
+          return processingResult([extracted()]);
+        });
+        transactions.hasTransaction.and.rejectWith(new ClientShutDownError());
+
+        dispatchImage('img_1');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending']]);
+        expect(transactions.addTransaction).not.toHaveBeenCalled();
+        expect(attempts.handle.failed).not.toHaveBeenCalled();
+        expect(attempts.handle.succeeded).not.toHaveBeenCalled();
+        expect(said()).toEqual([]);
+      });
+
+      it('hands back an entry whose client went between two rows, with the count of the row that landed', async () => {
+        ai.processReceipt.and.resolveTo(processingResult([extracted(), extracted({ description: 'Kiosk' })]));
+        transactions.addTransaction.and.callFake(async () => {
+          clientGoes();
+          transactions.hasTransaction.and.rejectWith(new ClientShutDownError());
+          return 'new-id';
+        });
+
+        dispatchImage('img_1');
+        await waitFor(() => queue.updateImageStatus.calls.any());
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending', undefined, 1]]);
+        expect(said()).toEqual([]);
+      });
     });
 
     it('carries location, tags, period and recurring through the one mapper', async () => {
