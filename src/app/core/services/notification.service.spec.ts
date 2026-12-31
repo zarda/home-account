@@ -2218,6 +2218,21 @@ describe("NotificationService: a notice raised over an open dialog's action row"
 
       expect(leaving.style.marginBottom).toBe('');
     });
+
+    it('is written no lift, not even one taken back, once it is on its way out as the dialog opens', async () => {
+      const undo = service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+      const leaving = notice();
+      const written: string[] = [];
+      const watch = new MutationObserver(records => written.push(...records.map(({ oldValue }) => oldValue ?? '')));
+      watch.observe(leaving, { attributeFilter: ['style'], attributeOldValue: true });
+      undo.dismiss();
+
+      await openDialog(2000);
+      watch.disconnect();
+
+      expect(written.filter(style => style.includes('margin-bottom'))).toEqual([]);
+    });
   });
 
   describe('already up when a dialog opens drawn at less than its size, as Material draws one while it opens', () => {
@@ -2437,18 +2452,51 @@ describe("NotificationService: a notice raised over an open dialog's action row"
       expect(errors.calls.allArgs().map(([event]) => (event as ErrorEvent).message)).toEqual([]);
     });
 
-    it('is clear with no scroll where the dialog has the space to grow by the whole room', async () => {
-      await openShortOfCap(2);
-      const ref = dialog.openDialogs[0] as MatDialogRef<NoticeTallDialogComponent>;
+    /** A dialog so far short of its cap that its row's foot barely reaches where a notice stands. */
+    async function openBarelyReached(): Promise<MatDialogRef<NoticeTallDialogComponent>> {
+      const ref = await openShortOfCap(2);
       let height = ref.componentInstance.height();
       const reach = (): number => {
         const resting = window.innerHeight - 8 - 48;
         return row().getBoundingClientRect().bottom - resting;
       };
-      while (reach() > 4) {
+      while (reach() > 4 && height > 20) {
         ref.componentInstance.height.set((height -= 4));
         await shown();
       }
+      return ref;
+    }
+
+    it('is followed through a second growth of the dialog, once the first has been answered', async () => {
+      const page = window.frameElement as HTMLElement;
+      const own = page.style.height;
+      page.style.height = '320px';
+      try {
+        const ref = await openBarelyReached();
+        const height = ref.componentInstance.height();
+        ref.componentInstance.height.set(20);
+        service.error('Could not save');
+        await shown();
+        expect(notice().style.marginBottom).withContext('the premise: the short dialog lifts nothing').toBe('');
+
+        ref.componentInstance.height.set(height);
+        await shown();
+        expectClearOfTheRow();
+        const first = row().getBoundingClientRect().top;
+
+        ref.componentInstance.height.set(2000);
+        await shown();
+        expect(row().getBoundingClientRect().top - first)
+          .withContext("the premise: how far the second growth moved the row, which a window this short leaves room for, px")
+          .toBeGreaterThan(2);
+        expectClearOfTheRow();
+      } finally {
+        page.style.height = own;
+      }
+    });
+
+    it('is clear with no scroll where the dialog has the space to grow by the whole room', async () => {
+      await openBarelyReached();
 
       service.error('Could not save');
       await shown();
