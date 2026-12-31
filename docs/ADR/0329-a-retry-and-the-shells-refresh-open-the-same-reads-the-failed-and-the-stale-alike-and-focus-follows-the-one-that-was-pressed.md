@@ -162,4 +162,9 @@ would trim the other end and take away the ones being read.
   the totals with the count of rows.
 - **Only a page on screen has failed reads to open.** The set empties with
   each page that leaves.
-- **Not read in a browser by hand, and no screen reader was run.**
+- **Read in a browser in part, with no screen reader.**
+  [Journey 262](../e2e.md#262-one-control-for-the-reads-that-stopped) reads
+  both controls and where focus lands on the dashboard, Reports, Forecast and
+  the transaction list, in a window that stayed out of view. Reports and the
+  list in dark or at a phone's width, a failed page at an edge of the list,
+  and the other pages' controls are unread there.
