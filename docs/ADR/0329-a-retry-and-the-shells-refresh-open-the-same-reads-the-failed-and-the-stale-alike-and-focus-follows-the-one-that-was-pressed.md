@@ -156,7 +156,10 @@ would trim the other end and take away the ones being read.
   control is out; the dashboard draws its thin bar.
 - **A period opened aside and then refused clears its failed state** and draws
   the totals from the rows already shared, as the period's own *Retry* does.
-- **Totals recounted by *Refresh* are not announced.**
+- **Totals recounted by *Refresh*, or by another *Retry*, are not announced
+  by themselves.** Where that press also opened the list's failed first load,
+  the page's one announcement of the result waits for the recount, and speaks
+  the totals with the count of rows.
 - **Only a page on screen has failed reads to open.** The set empties with
   each page that leaves.
 - **Not read in a browser by hand, and no screen reader was run.**
