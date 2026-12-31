@@ -25,6 +25,12 @@
  * server and the control goes back. The other fails the Japanese catalog's
  * request under the page and reads that no profile write was sent.
  *
+ * The case of two picks has both saves out at once and the older one
+ * refused first (ADR 0307). One client answers its writes in the order they
+ * were sent, so a refusal under a newer save still out is staged on the same
+ * seam: the older write is sent to a profile the rules refuse this account,
+ * and the newer one is held until the refusal has been said.
+ *
  * Runs only under the emulators: `npm run smoke`.
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -363,6 +369,76 @@ describe('Theme, Language and Reduce motion against their services (emulator smo
         .toEqual(jasmine.objectContaining({
           mapValue: { fields: jasmine.objectContaining({ dateFormat: { stringValue: stored } }) },
         }));
+    },
+    60000
+  );
+
+  it(
+    "leaves Date Format on the newer of two picks when the emulator's rules refuse the older one's save while the newer one's is out, and on it once that lands",
+    async () => {
+      const { uid, notifications, account } = await signedInOverTheEmulators('settings-two-picks-smoke');
+      const seam = account as unknown as {
+        writeUserFields: (uid: string, fields: Record<string, unknown>) => Promise<void>;
+      };
+      const ownWrite = seam.writeUserFields.bind(account);
+      const refusals: unknown[] = [];
+      let release: () => void = () => undefined;
+      const held = new Promise<void>(resolve => (release = resolve));
+      const writes = spyOn(seam, 'writeUserFields').and.callFake(async (id, fields) => {
+        if (fields['preferences.dateFormat'] === 'YYYY-MM-DD') {
+          await ownWrite('another-account', fields).catch((error: { code?: string }) => {
+            refusals.push(error.code);
+            throw error;
+          });
+          return;
+        }
+        await held;
+        await ownWrite(id, fields);
+      });
+      fixture = TestBed.createComponent(ProfileSettingsComponent);
+      const view = fixture;
+      const page = view.nativeElement as HTMLElement;
+      const dateFormat = (): MatSelect =>
+        view.debugElement
+          .queryAll(By.directive(MatSelect))
+          .find(select => (select.componentInstance as MatSelect).options.some(option => option.value === 'YYYY-MM-DD'))!
+          .componentInstance as MatSelect;
+      const pick = (value: string): void => {
+        dateFormat().options.find(option => option.value === value)!._selectViaInteraction();
+        view.detectChanges();
+      };
+      const onServer = async (): Promise<unknown> => (await getDocumentAsOwner(`users/${uid}`))?.['preferences'];
+      const holding = (value: string): unknown =>
+        jasmine.objectContaining({
+          mapValue: { fields: jasmine.objectContaining({ dateFormat: { stringValue: value } }) },
+        });
+      await settled('the page, drawn', () => !!page.querySelector('.theme-toggle') && dateFormat().options.length > 0);
+      const stored = dateFormat().value as string;
+      expect(['YYYY-MM-DD', 'DD/MM/YYYY']).withContext('the two picks, neither the stored format').not.toContain(stored);
+
+      pick('YYYY-MM-DD');
+      pick('DD/MM/YYYY');
+      await settled('the notice of the older pick', () => notifications.error.calls.any());
+      await view.whenStable();
+      view.detectChanges();
+
+      expect(refusals).withContext("the older save's answer, the server's own code").toEqual(['permission-denied']);
+      expect(writes.calls.allArgs().map(([, fields]) => fields))
+        .withContext('the two saves, both out before the first answered')
+        .toEqual([{ 'preferences.dateFormat': 'YYYY-MM-DD' }, { 'preferences.dateFormat': 'DD/MM/YYYY' }]);
+      expect(dateFormat().value).withContext("the select under the older pick's refusal").toBe('DD/MM/YYYY');
+      expect(await onServer()).withContext('the account, neither save in it yet').toEqual(holding(stored));
+
+      release();
+      await settled('the newer save, landed', () => account.currentUser()?.preferences?.dateFormat === 'DD/MM/YYYY');
+      await view.whenStable();
+      view.detectChanges();
+
+      expect(dateFormat().value).withContext('the select once the newer save landed').toBe('DD/MM/YYYY');
+      expect(await onServer()).withContext('the account, the newer pick in it').toEqual(holding('DD/MM/YYYY'));
+      expect(notifications.error.calls.allArgs())
+        .withContext('the error notices, the older pick alone')
+        .toEqual([['settings.saveFailed']]);
     },
     60000
   );
