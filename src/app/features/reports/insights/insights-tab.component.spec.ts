@@ -15,6 +15,7 @@ import { StaleReadsService } from '../../../core/services/stale-reads.service';
 import { TransactionService } from '../../../core/services/transaction.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../core/services/translation.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import { RecurringService } from '../../../core/services/recurring.service';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -406,6 +407,16 @@ describe('InsightsTabComponent', () => {
       await Promise.resolve();
 
       expect(notifications.error).toHaveBeenCalled();
+    });
+
+    it('says to reload when a shut-down client refuses the regeneration (#675)', async () => {
+      snapshotService.regenerate.and.rejectWith(new ClientShutDownError());
+      await build(history());
+      component.onRegenerate('2026-03');
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
     });
   });
 });

@@ -10,6 +10,7 @@ import { CurrencyService } from '../../../../core/services/currency.service';
 import { INTL_LOCALES, SupportedLocale, TranslationService } from '../../../../core/services/translation.service';
 import { RecurringService } from '../../../../core/services/recurring.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../../core/utils/firebase-error.utils';
 import {
   CreateRecurringDTO,
   RecurringFrequency,
@@ -184,6 +185,17 @@ describe('RecurringListComponent', () => {
 
       expect(mockRecurringService.createRecurring).toHaveBeenCalledWith(dto);
       expect(notifications.success).toHaveBeenCalled();
+    }));
+
+    it('says to reload when a shut-down client refuses the rule (#675)', fakeAsync(() => {
+      mockDialog.open.and.returnValue({ afterClosed: () => of({ name: 'Netflix' } as CreateRecurringDTO) } as never);
+      mockRecurringService.createRecurring.and.rejectWith(new ClientShutDownError());
+
+      component.convert(group());
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
     }));
 
     it('does not create anything when the dialog is dismissed', fakeAsync(() => {
