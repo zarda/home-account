@@ -940,6 +940,17 @@ describe('AuthService', () => {
       expect(service.isLoading()).toBeFalse();
     });
 
+    it('says to reload beside the fallback profile when the read was refused by a shut-down client', async () => {
+      signedInAs(UID);
+
+      const pending = listenerCallback()({ uid: UID } as FirebaseUser);
+      rejectRead(new ClientShutDownError());
+      await pending;
+
+      expect(service.profileDegraded()).toBeTrue();
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+    });
+
     it('seeds the degraded fallback profile from the language on screen once its catalog has landed', async () => {
       translation.currentLocale.set('ja');
       translation.requestedLocale.set('ja');
