@@ -1764,7 +1764,7 @@ runs `**/*.forced-colors.spec.ts` under `karma.forced-colors.conf.cjs`, the
 builder's Karma configuration with a ChromeHeadless launcher started with
 `--force-high-contrast`, which forces colours on macOS, and without the
 HTML reporter, as every run is; `test:ci` leaves the
-pattern out, so CI never runs it. The lane holds three files and eighteen
+pattern out, so CI never runs it. The lane holds four files and twenty-four
 cases. `focus-indicator.forced-colors.spec.ts` holds nine: *runs in forced
 colours*, red where the launcher forces nothing; *a focused Material button
 keeps an outline*, for the text, flat, stroked, raised and icon buttons,
@@ -1785,7 +1785,9 @@ colour*, the saved row once in the phone list and once in the table, each
 mark read against the surface painted under it. `shell-lines.forced-colors.spec.ts`
 holds three: its own *runs in forced colours*, and the shell's stale line
 and offline line, each a box with a solid edge on four sides where its
-fill is not painted ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+fill is not painted. `card-shape.forced-colors.spec.ts` holds six: its own
+*runs in forced colours*, and a card's edge and corner, elevated, filled,
+outlined, a stat card's and one inside another card ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 ## The category dot says where its grade came from
 

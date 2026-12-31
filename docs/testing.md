@@ -3009,7 +3009,7 @@ That flag turns `(forced-colors: active)` on in ChromeHeadless on macOS, and
 so does `--blink-settings=inForcedColors=true`; `--force-prefers-contrast`
 and `--enable-features=ForcedColors` turn nothing on. `test:ci` leaves these
 specs out with its second `--exclude`, and CI never runs them: the lane is
-local, like `test:ios`. Three files, eighteen cases.
+local, like `test:ios`. Four files, twenty-four cases.
 `focus-indicator.forced-colors.spec.ts` first reads that it *runs in forced
 colours*, so a run in a browser that renders none fails rather than passes,
 then that *a focused Material button keeps an outline*, every kind the app
@@ -3036,7 +3036,15 @@ then the shell's stale line and offline line: each box stands on the very
 colour painted under its host, the warning fill unpainted, and draws a
 solid edge of a pixel or more on all four sides in one opaque colour that
 is not that surface, with its words off it too; the stale line's *Refresh*
-keeps an outline on four sides. At rest each box reads an edge `0px` wide
+keeps an outline on four sides. At rest each box reads an edge `0px` wide.
+`card-shape.forced-colors.spec.ts` reads its own *runs in forced colours*,
+then five cards under `withAppCascade`: an elevated, a filled and a stat card
+paint no fill and no shadow of their own, and are marked off by the
+transparent 1px border Material lays on `::after`, which forced colours
+paint on four sides, over the card's whole box and round its own 16px
+corner; an outlined card, and the 12px one inside another card, draw their
+own border and nothing on `::after`. The sign-in card is not among them: it
+draws its 24px border and, inside it, that `::after` line at 16px
 ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
 
 **Reduced motion, in a lane of its own.** `npm run test:reduced-motion`
