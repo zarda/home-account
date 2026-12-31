@@ -1026,7 +1026,15 @@ the figure and takes no side: it reads `common.noChange` (*No change*,
 ja *変化なし*, tc *沒有變化*) in `--text-secondary`, over the same *vs
 previous period*, and a screen reader hears the same words. It was drawn as
 a rise, *↑ 0.0%*, green for income and red for expenses. Every stat card with
-a chip takes it; `stat-card.component.spec.ts` holds it.
+a chip takes it; `stat-card.component.spec.ts` holds it. Reports' *Monthly
+Details* takes the same rule, from the same `roundsToNoChange`
+(`percent-change.utils.ts`): the change beside a month's income and its
+expenses, the *Trend* cell and the change on the year before each read *No
+change* in `--text-secondary`, with no arrow, no percent and no side taken.
+A month that matched the one before drew a rise beside both figures and a
+trend going up, the expenses' and the trend in red.
+`monthly-comparison.component.spec.ts`, *a month that did not change*, holds
+it.
 
 **The two View All links name their card.** Each shows *View All* and is
 named `dashboard.viewAllNamed` with the card's title: *View All Recent

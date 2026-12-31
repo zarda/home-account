@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { MatCardAppearance, MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { pinLeadingMinus } from '../../../core/utils/money-display.utils';
+import { roundsToNoChange } from '../../../core/utils/percent-change.utils';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
 import { TranslatePipe } from '../../pipes/translate.pipe';
@@ -72,7 +73,7 @@ export class StatCardComponent {
    * states. The chip then says so in words, in place of a figure of nothing,
    * with no arrow and in neither the good colour nor the bad.
    */
-  unchanged = computed(() => Math.round(this.deltaMagnitude() * 10) === 0);
+  unchanged = computed(() => roundsToNoChange(this.deltaMagnitude()));
 
   deltaIsPositive = computed(() => {
     const delta = this.delta();

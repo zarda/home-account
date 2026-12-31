@@ -74,6 +74,11 @@
   .negative {
     color: var(--color-expense-text);
   }
+
+  .unchanged {
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
 }
 
 .change-indicator {
