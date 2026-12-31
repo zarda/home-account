@@ -1256,6 +1256,20 @@ describe('HouseholdPlansComponent', () => {
       expect(made.querySelector('.contributions-title')).toBeNull();
     });
 
+    it("gives a held goal's nameless contributor the number the members list gives them now", () => {
+      const contributors = () => all('.plans-goals li.contribution app-member-chip').map(chip => readAs(chip));
+      members.set([member('me', 'Alex'), member('lee', ''), member('kai', ''), member('sam', '')]);
+      plans.goals.set([goalFigures()]);
+      render();
+      expect(contributors()[0]).toBe('household.unnamedMemberNumbered:{"n":2}');
+
+      plans.goals.set([goalFigures({}, { contributions: [], counting: true })]);
+      members.set([member('me', 'Alex'), member('kai', ''), member('sam', '')]);
+      render();
+
+      expect(contributors()).toEqual(['household.unnamedMemberNumbered:{"n":1}', 'Alex']);
+    });
+
     it('says a budget made since is counting, not that it has spent nothing', () => {
       plans.loading.set(true);
       plans.budgets.set([budgetFigures(), budgetFigures({ id: 'b2', name: 'Fuel' }, { spent: 0, counting: true })]);
