@@ -159,6 +159,9 @@ counted seven: the pin's `right` went with it.
   value's text or its parent's width changes.
 - **Japanese and Traditional Chinese lose the recurring pair's glyphs** in the
   five narrow rows, though they need 221.5px at the most and would fit.
-- **Read in Karma's faces, not in a browser.** Neither the chip on a real
-  phone's width nor the pair at 320px has been read in the app's own face, and
-  the probes were not run again over the pages after the change.
+- **Read in the app's own face in part, and on no phone.**
+  [Journey 263](../e2e.md#263-the-transaction-row-an-amount-and-a-toggle-at-phone-width)
+  reads the chip, the search boxes, the flagged amounts and the recurring
+  pair at a phone's width, in a browser whose window stayed out of view. A
+  finger's tap and a strip scrolled by a finger are unread, and the probes
+  were not run again over the pages after the change.
