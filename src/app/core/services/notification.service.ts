@@ -710,14 +710,16 @@ export class NotificationService {
   }
 
   /**
-   * Gives focus back to `surface`, the dialog a notice stands over, when the notice's
-   * button is pressed there, Undo, View or Close. A mouse press puts focus on
-   * the button, which leaves with the notice, and dropped to the document it
-   * would be behind the dialog, where a page's own hand-off could take it to
-   * a control the dialog hides (`aria-modal`). It goes to the control in
-   * the dialog that held it as the press began, without scrolling
-   * the dialog; to the dialog's first tabbable control where that one has
-   * gone, or none held it; and to the dialog itself where it holds none.
+   * Gives focus back to `surface`, the dialog a notice stands over, when the
+   * notice's button is pressed there, Undo, View or Close. A mouse press puts
+   * focus on the button, which leaves with the notice, and dropped to the
+   * document it would be behind the dialog, where a page's own hand-off could
+   * take it to a control the dialog hides (`aria-hidden`). It goes to the
+   * control in the dialog that held it as the press began, or, with no
+   * pointer, as a screen reader moves it, as focus came to the button, and
+   * the dialog is not scrolled; to the dialog's first tabbable control where
+   * that one has gone, or none held it; and to the dialog itself where it
+   * holds none.
    * Focus a press left in the dialog, as a tap can, stays. The click is heard
    * on its way down, ahead of every handler the notice's caller gave it, so a
    * page finds focus in the dialog and a dialog the press opens takes it from
@@ -729,6 +731,10 @@ export class NotificationService {
     const onPress = (): void => {
       if (!notice.contains(doc.activeElement)) before = doc.activeElement;
     };
+    const onFocus = (event: FocusEvent): void => {
+      const from = event.relatedTarget as Element | null;
+      if (from && !notice.contains(from)) before = from;
+    };
     const onClick = (event: Event): void => {
       if (!(event.target as Element).closest('button') || surface.contains(doc.activeElement)) return;
       if (before instanceof HTMLElement && surface.contains(before)) before.focus({ preventScroll: true });
@@ -739,10 +745,12 @@ export class NotificationService {
     };
     this.zone.runOutsideAngular(() => {
       notice.addEventListener('pointerdown', onPress, true);
+      notice.addEventListener('focusin', onFocus);
       notice.addEventListener('click', onClick, true);
     });
     return () => {
       notice.removeEventListener('pointerdown', onPress, true);
+      notice.removeEventListener('focusin', onFocus);
       notice.removeEventListener('click', onClick, true);
     };
   }

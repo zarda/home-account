@@ -2188,8 +2188,6 @@ describe("NotificationService: a notice raised over an open dialog's action row"
     ] as const) {
       for (const short of [4, 30]) {
         it(`is not left under a notice ${when}, in a content box ${short}px short of its cap, which scrolls once it is given the room, and the room goes with the notice`, async () => {
-          const errors = jasmine.createSpy('error');
-          window.addEventListener('error', errors);
           await openShortOfCap(short);
           const before = content().getBoundingClientRect().height;
 
@@ -2201,14 +2199,31 @@ describe("NotificationService: a notice raised over an open dialog's action row"
 
           snackBar.dismiss();
           await shown();
-          window.removeEventListener('error', errors);
           expect(content().style.paddingBottom).withContext('the room written on the content').toBe('');
           expect(content().style.scrollPaddingBottom).withContext('the scroll margin written on the content').toBe('');
           expect(content().getBoundingClientRect().height).toBeCloseTo(before, 0);
-          expect(errors).withContext('a size observer that could not deliver').not.toHaveBeenCalled();
         });
       }
     }
+
+    it('is not left under a notice when the dialog grows to just short of its cap, and no size observer is refused its report', async () => {
+      const ref = await openShortOfCap(30);
+      const height = ref.componentInstance.height();
+      ref.componentInstance.height.set(20);
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+      expect(notice().style.marginBottom).withContext('the premise: the short dialog lifts nothing').toBe('');
+      const errors = jasmine.createSpy('error');
+      window.addEventListener('error', errors);
+
+      ref.componentInstance.height.set(height);
+      await shown();
+      window.removeEventListener('error', errors);
+
+      content().scrollTop = content().scrollHeight;
+      expect(clear()).withContext("from the last control to the notice's top, px").toBeGreaterThanOrEqual(7.5);
+      expect(errors.calls.allArgs().map(([event]) => (event as ErrorEvent).message)).toEqual([]);
+    });
 
     it('is clear with no scroll where the dialog has the space to grow by the whole room', async () => {
       await openShortOfCap(2);
@@ -2298,6 +2313,19 @@ describe("NotificationService: a notice raised over an open dialog's action row"
       expect(heard).withContext('focus, as the caller hears of the press').toEqual([save]);
       await shown();
       expect(document.activeElement).withContext('focus, once the notice has gone').toBe(save);
+    });
+
+    it('gives focus back to the control it came from when a screen reader focuses the button and clicks it, with no pointer', async () => {
+      service.withAction('Deleted Coffee', 'Undo');
+      await openDialog(2000);
+      const save = row().querySelector<HTMLElement>('.save')!;
+      save.focus();
+      const button = notice().querySelector<HTMLElement>('button')!;
+
+      button.focus();
+      button.click();
+
+      expect(document.activeElement).toBe(save);
     });
 
     it('gives focus back from Close too', async () => {
