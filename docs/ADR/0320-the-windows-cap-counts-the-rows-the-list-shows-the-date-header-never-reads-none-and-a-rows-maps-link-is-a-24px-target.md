@@ -182,18 +182,29 @@ which this record states.
   owed below, its header ending in `+`, and nothing on screen asks for
   more: older matches are reached by setting dates. The cap on fetches
   is the list's own bound on what one search may read, and is as it was.
+  *Closed by
+  [0330](0330-a-search-stops-after-ten-pages-and-says-how-far-it-read-reads-on-when-asked-and-holds-1050-rows-at-the-most.md):
+  the line at the foot says how far the search read, and its button reads ten
+  pages more.*
 - **A search that lists no row is not stopped by that cap.** It reads
   every page to the end of the account, sixteen on 400 rows, and the
   same search stops at 300 rows the moment one match is listed. Holding
   the cap with nothing listed would leave a blank list, so it wants a
   line that says how far the search read and offers to read on. For a
   follow-up.
+  *Closed by
+  [0330](0330-a-search-stops-after-ten-pages-and-says-how-far-it-read-reads-on-when-asked-and-holds-1050-rows-at-the-most.md):
+  it stops at the same ten pages, under the same line, and the empty state
+  waits for a whole read.*
 - **The rows held under a client-only filter have no bound of their
   own.** The window holds every fetched row between the first and the
   last it shows, and under a search that lists nothing, every row of the
   account, each page filtered again with all before it. A refresh no
   longer adds to them. A ceiling on raw rows held, with the line above
   for what lies past it, is the same follow-up.
+  *Closed by
+  [0330](0330-a-search-stops-after-ten-pages-and-says-how-far-it-read-reads-on-when-asked-and-holds-1050-rows-at-the-most.md):
+  a search holds 1,050 rows at the most, and drops none of them.*
 - **A browser without the `lh` unit or without `:has()`** drops the
   margin that takes the growth back: the link is still 24px, and its row
   3px taller in a phone's list, its line up to 4px taller in the table.
@@ -211,3 +222,12 @@ which this record states.
   screen reader has said the headers.
 - **The link's inset focus indicator was not measured for contrast**
   against the row's hover fill.
+
+*2026-12-31:* the list's fetch loop is no longer as this record left it
+([0330](0330-a-search-stops-after-ten-pages-and-says-how-far-it-read-reads-on-when-asked-and-holds-1050-rows-at-the-most.md)).
+A search under a client-only filter stops after ten pages past its first fifty
+rows, with a row listed or with none, and says so at the list's foot with a
+button that reads on. So a search that lists nothing does not read on to the
+end by itself, the case over 400 rows that held that it did is replaced, and
+*however many* under *Consequences* is now 1,050 at the most. The cap on rows
+shown and what a refresh keeps stand.
