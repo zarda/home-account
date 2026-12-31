@@ -330,6 +330,16 @@ describe('RecurringTransactionsComponent', () => {
       expect(notifications.error).toHaveBeenCalledWith('Failed to resume recurring transaction');
       expect(notifications.success).not.toHaveBeenCalled();
     }));
+
+    it('says to reload when a shut-down client refuses the resume (#675)', fakeAsync(() => {
+      mockRecurringService.resumeRecurring.and.rejectWith(new ClientShutDownError());
+
+      component.toggleActive({ ...mockRecurring[0], isActive: false });
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+    }));
   });
 
   describe('deleteRecurring', () => {
@@ -360,6 +370,17 @@ describe('RecurringTransactionsComponent', () => {
       tick();
 
       expect(notifications.error).toHaveBeenCalled();
+      expect(notifications.success).not.toHaveBeenCalled();
+    }));
+
+    it('says to reload when a shut-down client refuses the delete (#675)', fakeAsync(() => {
+      mockDialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+      mockRecurringService.deleteRecurring.and.rejectWith(new ClientShutDownError());
+
+      component.deleteRecurring(mockRecurring[0]);
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
       expect(notifications.success).not.toHaveBeenCalled();
     }));
 
@@ -488,6 +509,17 @@ describe('RecurringTransactionsComponent', () => {
       tick();
 
       expect(notifications.error).toHaveBeenCalledWith('Failed to update recurring transaction');
+    }));
+
+    it('says to reload when a shut-down client refuses the update (#675)', fakeAsync(() => {
+      mockDialog.open.and.returnValue({ afterClosed: () => of(editResult) } as never);
+      mockRecurringService.updateRecurring.and.rejectWith(new ClientShutDownError());
+
+      component.openEditDialog(mockRecurring[0]);
+      tick();
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
     }));
   });
 
