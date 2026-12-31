@@ -511,6 +511,7 @@ export class TransactionService {
     try {
       const userId = this.authService.userId();
       if (!userId) throw new Error('User not authenticated');
+      const rowsPath = `users/${userId}/transactions`;
 
       if (!Number.isFinite(data.amount) || data.amount <= 0) {
         throw new Error(INVALID_AMOUNT_ERROR);
@@ -566,35 +567,32 @@ export class TransactionService {
         if (!(await this.receiptQuota.canAddImages(receiptFiles.length))) {
           throw new Error(RECEIPT_IMAGE_LIMIT_ERROR);
         }
-        id = options?.id ?? this.firestoreService.generateId(this.userTransactionsPath);
+        id = options?.id ?? this.firestoreService.generateId(rowsPath);
         const urls = await this.uploadReceiptBatch(userId, id, receiptFiles, 0);
         transaction.receiptUrl = urls[0];
         transaction.receiptUrls = urls;
         transaction.receiptCount = urls.length;
         if (data.goalId) {
-          await this.createWithGoalLink(id, transaction, data.goalId);
+          await this.createWithGoalLink(userId, id, transaction, data.goalId);
         } else {
-          await this.writeNewRow(id, transaction, false, options?.onIssued);
+          await this.writeNewRow(userId, id, transaction, false, options?.onIssued);
         }
         this.receiptQuota.noteImagesAdded(urls.length);
       } else if (options?.id) {
         id = options.id;
         if (data.goalId) {
-          await this.createWithGoalLink(id, transaction, data.goalId);
+          await this.createWithGoalLink(userId, id, transaction, data.goalId);
         } else {
-          await this.writeNewRow(id, transaction, options.merge ?? false, options.onIssued);
+          await this.writeNewRow(userId, id, transaction, options.merge ?? false, options.onIssued);
         }
       } else if (data.goalId) {
-        id = this.firestoreService.generateId(this.userTransactionsPath);
-        await this.createWithGoalLink(id, transaction, data.goalId);
+        id = this.firestoreService.generateId(rowsPath);
+        await this.createWithGoalLink(userId, id, transaction, data.goalId);
       } else if (isShared(transaction)) {
-        id = this.firestoreService.generateId(this.userTransactionsPath);
-        await this.writeNewRow(id, transaction, false, options?.onIssued);
+        id = this.firestoreService.generateId(rowsPath);
+        await this.writeNewRow(userId, id, transaction, false, options?.onIssued);
       } else {
-        const write = this.firestoreService.addDocument(
-          this.userTransactionsPath,
-          transaction
-        );
+        const write = this.firestoreService.addDocument(rowsPath, transaction);
         options?.onIssued?.();
         id = await write;
       }
@@ -649,19 +647,21 @@ export class TransactionService {
   }
 
   /**
-   * A new row written at a known id. A shared row's copies follow it: with
-   * the sharing code at hand, the write is issued, then followed, then
-   * awaited (sharingOrNull). `onIssued` is called between the follow and the
-   * wait, in the step that issued the write.
+   * A new row written at a known id, to the account the add started with: the
+   * signed-in one can change while the sharing code loads. A shared row's
+   * copies follow it: with the sharing code at hand, the write is issued,
+   * then followed, then awaited (sharingOrNull). `onIssued` is called between
+   * the follow and the wait, in the step that issued the write.
    */
   private async writeNewRow(
+    userId: string,
     id: string,
     row: Omit<Transaction, 'id'>,
     merge = false,
     onIssued?: () => void
   ): Promise<void> {
     const ledger = isShared(row) ? await this.sharingOrNull() : null;
-    const write = this.firestoreService.setDocument(`${this.userTransactionsPath}/${id}`, row, merge);
+    const write = this.firestoreService.setDocument(`users/${userId}/transactions/${id}`, row, merge);
     ledger?.follow(id, null, row);
     onIssued?.();
     await write;
@@ -673,15 +673,17 @@ export class TransactionService {
    * the counter moving, and two devices linking rows to the same goal both
    * land because the loser retries against the winner's counter. The
    * converted figure snapshots here, at write time, against loaded rates.
+   * Both paths are the account's the add started with, as writeNewRow's is.
    */
   private async createWithGoalLink(
+    userId: string,
     id: string,
     transaction: Omit<Transaction, 'id'>,
     goalId: string
   ): Promise<void> {
     await this.currencyService.ensureRatesLoaded();
-    const rowRef = this.firestoreService.getDocRef(`${this.userTransactionsPath}/${id}`);
-    const goalRef = this.firestoreService.getDocRef(`${this.userGoalsPath}/${goalId}`);
+    const rowRef = this.firestoreService.getDocRef(`users/${userId}/transactions/${id}`);
+    const goalRef = this.firestoreService.getDocRef(`users/${userId}/goals/${goalId}`);
     const ledger = await this.journalShared([[id, null, transaction]]);
     let linked!: Omit<Transaction, 'id'>;
 

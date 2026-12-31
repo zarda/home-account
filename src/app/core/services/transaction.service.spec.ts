@@ -705,6 +705,107 @@ describe('TransactionService', () => {
       expect(budgetUpdate).toBeUndefined();
     });
 
+    describe('an account that changes between its awaits', () => {
+      const STARTED = 'users/test-user-123';
+      const chosen = { id: 'chosen-1' };
+      const receipt = () => new File(['receipt'], 'receipt.jpg', { type: 'image/jpeg' });
+      const dto = (overrides: Partial<CreateTransactionDTO> = {}): CreateTransactionDTO => ({
+        type: 'expense',
+        amount: 100,
+        currency: 'USD',
+        categoryId: 'food',
+        description: 'Groceries',
+        date: new Date(),
+        ...overrides
+      });
+      const seedGoals = () => {
+        for (const uid of ['test-user-123', 'other-user']) {
+          mockFirestore.setMockDocument(`users/${uid}/goals/g1`, {
+            id: 'g1',
+            userId: uid,
+            kind: 'saving',
+            name: 'Emergency fund',
+            targetAmount: 1000,
+            contributedAmount: 0,
+            linkedAmount: 0,
+            currency: 'USD',
+            isActive: true,
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now()
+          });
+        }
+      };
+      const otherSignsIn = () => mockAuth.setAuthenticated(true, 'other-user');
+
+      /** Every path a row or a goal was written at, whichever way it went. */
+      const written = (): string[] => [
+        ...mockFirestore.addDocumentSpy.calls,
+        ...mockFirestore.setDocumentSpy.calls,
+        ...mockFirestore.txSetSpy.calls,
+        ...mockFirestore.txUpdateSpy.calls
+      ].map(call => call.args[0] as string);
+
+      /** The other account signs in while the exchange rates load. */
+      const duringTheRates = () =>
+        (currencyService.ensureRatesLoaded as jasmine.Spy).and.callFake(async () => otherSignsIn());
+
+      it('writes a plain row to the account that started it', async () => {
+        duringTheRates();
+
+        await service.addTransaction(dto());
+
+        expect(written()).toEqual([`${STARTED}/transactions`]);
+      });
+
+      it('writes a row at an id its caller chose to the account that started it', async () => {
+        duringTheRates();
+
+        await service.addTransaction(dto(), chosen);
+
+        expect(written()).toEqual([`${STARTED}/transactions/chosen-1`]);
+      });
+
+      it('writes a shared row to the account that started it, its id drawn from that account too, when the sharing code is what it waited for', async () => {
+        const generateId = spyOn(mockFirestore, 'generateId').and.returnValue('new-1');
+        spyOn(service as unknown as { ledgerShare: () => Promise<unknown> }, 'ledgerShare').and.callFake(async () => {
+          otherSignsIn();
+          return { follow: () => undefined };
+        });
+
+        await service.addTransaction(dto({ sharedWith: [shareKey('h1')] }));
+
+        expect(generateId.calls.allArgs()).toEqual([[`${STARTED}/transactions`]]);
+        expect(written()).toEqual([`${STARTED}/transactions/new-1`]);
+      });
+
+      it('writes a row with a receipt to the account whose folder the photo went to', async () => {
+        const generateId = spyOn(mockFirestore, 'generateId').and.returnValue('new-1');
+        mockQuota.canAddImages.and.callFake(async () => {
+          otherSignsIn();
+          return true;
+        });
+
+        await service.addTransaction(dto({ receiptFiles: [receipt()] }));
+
+        expect(generateId.calls.allArgs()).toEqual([[`${STARTED}/transactions`]]);
+        expect(written()).toEqual([`${STARTED}/transactions/new-1`]);
+      });
+
+      it("writes a goal-linked row, and counts it on the goal, of the account that started it, when the link's own rates load is what it waited for", async () => {
+        seedGoals();
+        spyOn(mockFirestore, 'generateId').and.returnValue('new-1');
+        let loads = 0;
+        (currencyService.ensureRatesLoaded as jasmine.Spy).and.callFake(async () => {
+          if (++loads === 2) otherSignsIn();
+        });
+
+        await service.addTransaction(dto({ goalId: 'g1' }));
+
+        expect(loads).withContext('the row, then its link').toBe(2);
+        expect(written()).toEqual([`${STARTED}/transactions/new-1`, `${STARTED}/goals/g1`]);
+      });
+    });
+
     describe('its issued point', () => {
       const plain = () => ({
         type: 'expense' as const,
