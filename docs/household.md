@@ -270,10 +270,11 @@ the invitee's index to refuse an account that already holds ten
   membership by name, *Owner* beside those the account owns, then *Start or
   join another household*. Arrow keys and typing on the closed switcher open
   its list rather than stepping through the households one by one. The setup
-  choice is painted in `--color-primary-text`, 7.39:1 on the open panel's
-  active layer and 10.14:1 at rest in dark, where `--color-primary` read
-  3.46:1 active; light, where the two tokens share #3F51B5, is unchanged
-  (`17c76c63`). The field is as wide as the column under the header, up to
+  choice is painted in `--mat-sys-on-primary-container`, on the open panel's
+  active layer and at rest 6.36:1 and 8.06:1 in light, 9.21:1 and 12.64:1 in
+  dark
+  ([ADR 0334](ADR/0334-nameless-members-go-by-one-number-in-the-members-list-the-overviews-member-lines-and-the-plans-a-new-row-is-written-to-the-account-that-started-it-and-the-setup-choice-clears-its-contrast-with-room.md)).
+  The field is as wide as the column under the header, up to
   its own 28rem (448px at text size 1), in en, ja and tc and in both
   views, and its value ends clear of its arrow. The page header's text
   block takes the header row's free width and the switcher asks for all of
@@ -1507,8 +1508,7 @@ the first sign.
   household to leave focus a render hook moved in the same tick. A
   memberships read that fails by itself is held to hand focus to the notice
   from the member view, the setup and the switcher, while a household loads
-too, and to leave it on the
-  page's heading (*leaves focus on the page heading, which stays, when the
+  too, and to leave it on the page's heading (*leaves focus on the page heading, which stays, when the
   read fails by itself*). Each of
   the six per-item buttons is held to its name in en, ja and tc, and the
   switcher's open panel paints every choice's name and the owner's role at
