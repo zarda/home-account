@@ -3,13 +3,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatCardModule } from '@angular/material/card';
 import { StatCardComponent } from './stat-card.component';
+import { TranslationService } from '../../../core/services/translation.service';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { FitTextRegistry } from '../../directives/fit-text.registry';
 import {
   PALETTES,
   atExtraLarge,
+  catalogTranslationStub,
   expectGlyphSquare,
   expectIconHeld,
+  expectPainted,
   inPalette,
   overflowOf,
   tokenValue,
@@ -182,12 +185,55 @@ describe('StatCardComponent delta chip', () => {
     expect(el('.delta-sr')!.textContent).toContain('12.3%');
   });
 
-  it('shows zero as zero', () => {
+  for (const [locale, words] of [['en', 'No change'], ['ja', '変化なし'], ['tc', '沒有變化']] as const) {
+    it(`says a figure that did not change has not, with no arrow, no figure and no verdict, in ${locale}`, () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [HostComponent],
+        providers: [{ provide: TranslationService, useValue: catalogTranslationStub(locale) }],
+      });
+      fixture = TestBed.createComponent(HostComponent);
+      host = fixture.componentInstance;
+
+      for (const [invert, delta] of [[false, 0], [true, 0], [false, 0.04], [true, -0.04]] as const) {
+        host.invert.set(invert);
+        host.delta.set(delta);
+        fixture.detectChanges();
+
+        const where = `${delta}%, ${invert ? 'where a rise is bad' : 'where a rise is good'}`;
+        const chip = el('.delta-chip')!;
+        expect(chip.textContent?.trim()).withContext(`${where}: the chip, read and shown`).toBe(words);
+        expect(chip.querySelector('mat-icon, [aria-hidden]')).withContext(`${where}: an arrow, or words hidden from a reader`).toBeNull();
+        expect(chip.classList).withContext(where).not.toContain('positive');
+        expect(chip.classList).withContext(where).not.toContain('negative');
+        expect(el('.delta-caption')!.textContent).withContext(where).toContain('vs previous period');
+      }
+    });
+  }
+
+  it('still draws the smallest change it can state, a tenth of a percent, as the rise or the fall it is', () => {
+    host.delta.set(0.1);
+    fixture.detectChanges();
+    expect(el('.delta-chip')!.textContent).toContain('arrow_upward');
+    expect(el('.delta-figure')!.textContent).toContain('0.1%');
+
+    host.delta.set(-0.1);
+    fixture.detectChanges();
+    expect(el('.delta-chip')!.textContent).toContain('arrow_downward');
+    expect(el('.delta-chip')!.classList).toContain('negative');
+  });
+
+  it('paints no change in --text-secondary, at AA, in the four palettes', () => {
     host.delta.set(0);
     fixture.detectChanges();
-
-    expect(el('.delta-figure')!.textContent).toContain('0.0%');
-    expect(el('.delta-chip')!.textContent).toContain('arrow_upward');
+    document.body.appendChild(fixture.nativeElement);
+    try {
+      for (const { name, classes } of PALETTES) {
+        inPalette(classes, () => expectPainted(el('.delta-chip'), '--text-secondary', name));
+      }
+    } finally {
+      fixture.nativeElement.remove();
+    }
   });
 
   for (const [delta, arrow] of [

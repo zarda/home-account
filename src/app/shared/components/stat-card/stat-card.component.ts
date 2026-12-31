@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { pinLeadingMinus } from '../../../core/utils/money-display.utils';
 import { FitTextDirective } from '../../directives/fit-text.directive';
 import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
+import { TranslatePipe } from '../../pipes/translate.pipe';
 
 export type StatTone = 'neutral' | 'income' | 'expense' | 'positive' | 'negative';
 
@@ -23,7 +24,7 @@ export type StatTone = 'neutral' | 'income' | 'expense' | 'positive' | 'negative
 @Component({
   selector: 'app-stat-card',
   standalone: true,
-  imports: [MatCardModule, MatIconModule, LocaleNumberPipe, FitTextDirective],
+  imports: [MatCardModule, MatIconModule, LocaleNumberPipe, TranslatePipe, FitTextDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './stat-card.component.html',
   styleUrl: './stat-card.component.scss',
@@ -66,11 +67,18 @@ export class StatCardComponent {
    */
   deltaMagnitude = computed(() => Math.abs(this.delta() ?? 0));
 
+  /**
+   * Whether the figure did not move, to the tenth of a percent the chip
+   * states. The chip then says so in words, in place of a figure of nothing,
+   * with no arrow and in neither the good colour nor the bad.
+   */
+  unchanged = computed(() => Math.round(this.deltaMagnitude() * 10) === 0);
+
   deltaIsPositive = computed(() => {
     const delta = this.delta();
     if (delta === null) return false;
     const risingIsGood = !this.invertDelta();
-    return delta >= 0 ? risingIsGood : !risingIsGood;
+    return delta > 0 ? risingIsGood : !risingIsGood;
   });
 
   /**

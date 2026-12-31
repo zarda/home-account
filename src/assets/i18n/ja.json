@@ -95,6 +95,7 @@
     "unknownCategory": "不明",
     "fileSizeBytes": "{{size}} バイト",
     "shareUnderOne": "1%未満",
+    "noChange": "変化なし",
     "quotedName": "{{name}}",
     "sentenceSeparator": "。",
     "dateRange": "{{start}}〜{{end}}",

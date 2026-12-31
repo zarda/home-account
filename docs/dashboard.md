@@ -1016,6 +1016,15 @@ content cards*, holds the root to a `mat-card` and its fill, border, shadow
 and radius to a bare card's beside it, in the four palettes and in both
 sheet orders.
 
+**A figure that did not move says *No change*.** The chip beside a total
+draws an arrow and the change's size, in the good colour or the bad. For a
+change of 0.0%, to the tenth the chip states, it draws neither the arrow nor
+the figure and takes no side: it reads `common.noChange` (*No change*,
+ja *変化なし*, tc *沒有變化*) in `--text-secondary`, over the same *vs
+previous period*, and a screen reader hears the same words. It was drawn as
+a rise, *↑ 0.0%*, green for income and red for expenses. Every stat card with
+a chip takes it; `stat-card.component.spec.ts` holds it.
+
 **The two View All links name their card.** Each shows *View All* and is
 named `dashboard.viewAllNamed` with the card's title: *View All Recent
 Transactions* and *View All Upcoming Bills*, ja *{{name}}をすべて表示*, tc

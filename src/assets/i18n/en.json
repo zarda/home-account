@@ -95,6 +95,7 @@
     "unknownCategory": "Unknown",
     "fileSizeBytes": "{{size}} B",
     "shareUnderOne": "<1%",
+    "noChange": "No change",
     "quotedName": "{{name}}",
     "sentenceSeparator": ". ",
     "dateRange": "{{start}} – {{end}}",
