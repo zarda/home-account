@@ -854,6 +854,7 @@ describe('OfflineQueueProcessorService', () => {
         await new Promise(resolve => setTimeout(resolve));
 
         expect(queue.updateImageStatus.calls.allArgs()).toEqual([['img_1', 'pending'], ['img_2', 'pending']]);
+        expect(ai.cloudProvidersReady).not.toHaveBeenCalled();
         expect(ai.processReceipt).not.toHaveBeenCalled();
         expect(attempts.service.begin).not.toHaveBeenCalled();
         expect(said()).toEqual([]);

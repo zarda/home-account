@@ -608,6 +608,15 @@ describe('OfflineQueueService', () => {
         expect(entry?.retryCount).toBe(0);
       });
 
+      it('says so with nothing queued, and records no sync', async () => {
+        const synced = service.lastSyncTime();
+        TestBed.inject(ClientGoneService).mark();
+
+        expect(await service.syncQueue()).toEqual({ sent: 0, failed: 0, brokeOff: false, clientGone: true });
+
+        expect(service.lastSyncTime()).withContext('the last sync time').toBe(synced);
+      });
+
       it('marks no further receipt when the client goes partway, hands over the one it had marked so it is given back, and counts none as sent', async () => {
         const marked = await service.queueImage(imageFile('a.jpg'));
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -618,6 +627,7 @@ describe('OfflineQueueService', () => {
           TestBed.inject(ClientGoneService).mark();
           return recorded;
         });
+        const synced = service.lastSyncTime();
         const handed: string[] = [];
         const listener = (e: Event) => handed.push((e as CustomEvent<{ id: string }>).detail.id);
         window.addEventListener('process-queued-image', listener);
@@ -627,6 +637,7 @@ describe('OfflineQueueService', () => {
           window.removeEventListener('process-queued-image', listener);
         }
 
+        expect(service.lastSyncTime()).withContext('the last sync time').toBe(synced);
         expect(handed).toEqual([marked]);
         expect((await service.peekQueuedImage(left))?.status).toBe('pending');
       });
