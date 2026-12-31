@@ -11,8 +11,9 @@ One that answered and then stopped keeps its rows, and the shell says they may
 be old, beside *Refresh*. Each control opened its own kind, so a page with one
 of each needed both presses. Now a press of either opens both. The controls
 keep their two names, their two places and their two sentences, and focus
-follows the read whose own *Retry* was pressed. The transaction list is the
-exception, in both directions, and is written under *Known gaps*.
+follows the read whose own *Retry* was pressed. The transaction list's own
+*Retry* does the same. One read is not opened by the others: a page of that
+list that failed at an edge, which is written under *Known gaps*.
 
 Closes a gap of
 [0309](0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md):
@@ -63,6 +64,12 @@ then every other registered read that stands failed, with `retried` false; then
 the marked reads, through `refresh()`. *Refresh* names no read, and neither
 does the *Retry* in the AI card's note, which speaks for two.
 
+The transaction list's *Retry* makes the same call, whether it stands in place
+of the rows or in a row at either edge, and names the list's own failed page,
+which it hands in without registering it. That page is opened once, and focus
+follows its landing alone; the totals and the marked reads open beside it and
+move nothing.
+
 A read that another opens along with itself no longer stands failed by its
 turn: the dashboard's period opens the period before, Reports' the year
 before. The list of reads is taken before any is opened, so one that fails
@@ -107,6 +114,10 @@ would trim the other end and take away the ones being read.
   household's and the totals' specs do the same.
 - `transactions.component.spec.ts`: the list's failed first page opened by the
   totals' *Retry* and by *Refresh*, and a failed page at either edge left.
+- `transaction-list.component.spec.ts`: *opens every read that stopped on its
+  Retry in place of the rows*, *above the rows* and *below the rows*, the
+  list's own once, another's failed one with no focus of its own, and the ones
+  held stale.
 - `failed-reads.smoke.spec.ts`, on the emulators: a goals tab that failed
   beside a budgets read held stale, cleared by one *Retry* and by one
   *Refresh*.
@@ -139,8 +150,6 @@ would trim the other end and take away the ones being read.
 
 ## Known gaps
 
-- **The transaction list's own *Retry* opens the list's read alone.** The
-  totals and the marked reads are left to their controls.
 - **A failed page at an edge of the list is opened by its own *Retry* only.**
 - **A reopened read that fails again says nothing new.** Its failed state is
   already drawn. On Reports nothing shows that a period opened by another

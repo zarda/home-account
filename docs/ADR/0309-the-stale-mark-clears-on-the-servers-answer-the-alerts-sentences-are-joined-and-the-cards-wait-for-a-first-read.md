@@ -487,8 +487,7 @@ a reading of it, not a finding.
   *Closed by
   [0329](0329-a-retry-and-the-shells-refresh-open-the-same-reads-the-failed-and-the-stale-alike-and-focus-follows-the-one-that-was-pressed.md):
   the one control for both is taken. A press of either opens the failed reads
-  and the marked ones, save the transaction list's own *Retry*; the two
-  buttons keep their names.*
+  and the marked ones; the two buttons keep their names.*
 - **What a held read costs in metadata callbacks was not measured.** Each
   pending write and each move between the cache and the server is one more
   callback that maps no rows.
