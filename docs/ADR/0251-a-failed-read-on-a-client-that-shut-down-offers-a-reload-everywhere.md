@@ -290,3 +290,9 @@ that mends nothing.
   page already does.*
 - **Not driven on a device.** The native words and the missing button are
   the specs'; no simulator run was made.
+
+*2026-12-31:* One button with two names is still rejected.
+[0329](0329-a-retry-and-the-shells-refresh-open-the-same-reads-the-failed-and-the-stale-alike-and-focus-follows-the-one-that-was-pressed.md)
+joins what the page's *Retry* and the shell's *Refresh* do, not the buttons:
+each keeps its word and its place. On a client that has shut down the page's
+still reads *Reload page*, as here.
