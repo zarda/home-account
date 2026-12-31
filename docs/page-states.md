@@ -1088,7 +1088,9 @@ one. Where it stands is the same on every page:
 - **A dialog opened under a standing notice does not bury it.** The notice
   is stacked over the dialog and ends 8px above its action row, as one
   raised while the dialog was open does, and goes back to its own place as
-  the dialog closes. It is not announced again. A dialog with no
+  the dialog closes. It is placed from the first by where the row stands
+  once the dialog has opened, not by the smaller box an opening dialog is
+  drawn in ([layout.md](layout.md)). It is not announced again. A dialog with no
   `mat-dialog-actions` leaves it underneath.
 - **Undo can be pressed over the dialog, by a pointer.** Tab stays in the
   dialog, and Ctrl or Cmd+Z stands down while one is open. The row comes back

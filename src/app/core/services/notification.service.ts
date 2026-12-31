@@ -132,6 +132,27 @@ export interface ActionNotice {
 }
 
 /**
+ * The box of `element`, in a dialog, as it stands once the dialog has opened.
+ * Material draws an opening dialog's surface at four fifths of its size, about
+ * its centre, and grows it by a transform, which changes no element's size, so
+ * no size observer hears it end; the end of the opening is no sure sign of it
+ * either, since Material times the two apart. So the transform in force is
+ * read and taken back out of the box, which answers the same at every frame of
+ * the opening, and with no motion at all.
+ */
+function settledBox(element: Element): DOMRect {
+  const box = element.getBoundingClientRect();
+  const surface = element.closest('.mat-mdc-dialog-surface');
+  if (!surface) return box;
+  const { a: across, d: down } = new DOMMatrixReadOnly(getComputedStyle(surface).transform);
+  if (!across || !down) return box;
+  const drawn = surface.getBoundingClientRect();
+  const x = drawn.left + drawn.width / 2;
+  const y = drawn.top + drawn.height / 2;
+  return new DOMRect(x + (box.left - x) / across, y + (box.top - y) / down, box.width / across, box.height / down);
+}
+
+/**
  * One place for transient user feedback. Wraps the single snackbar call
  * shape (message + a Close action + a tone-appropriate duration) and pairs
  * every snackbar with a matching screen-reader announcement, so callers no
@@ -560,7 +581,10 @@ export class NotificationService {
    * It is placed as the notice and the dialog are first laid out and each
    * time either changes size, by one observer outside Angular, so before the
    * frame it is first painted in; and once more when it has opened, for a
-   * page that draws no frames. It goes back to its own place as the dialog
+   * page that draws no frames. A dialog that is opening is drawn at less than
+   * its size, and nothing changes size as it reaches it, so the row is read
+   * where it stands once the dialog has opened (settledBox), whether or not
+   * the opening moves. The notice goes back to its own place as the dialog
    * starts to close, and stops being watched as it leaves or the app goes.
    *
    * A dialog can close over another still open, as a confirmation does over
@@ -611,7 +635,7 @@ export class NotificationService {
     const lift = (row: HTMLElement, content: HTMLElement | undefined): boolean => {
       const pane = element.parentElement;
       if (!pane) return false;
-      const actions = row.getBoundingClientRect();
+      const actions = settledBox(row);
       const box = element.getBoundingClientRect();
       const foot = pane.getBoundingClientRect().bottom;
       const bottom = foot - parseFloat(getComputedStyle(element).marginBottom);
@@ -626,7 +650,7 @@ export class NotificationService {
       if (content && this.standing === ref) {
         this.giveRoom(content, element.offsetHeight + 2 * NOTICE_CLEARANCE_PX);
       }
-      element.style.marginBottom = `${foot - row.getBoundingClientRect().top + NOTICE_CLEARANCE_PX}px`;
+      element.style.marginBottom = `${foot - settledBox(row).top + NOTICE_CLEARANCE_PX}px`;
       element.classList.add(CLEAR_OF_ACTIONS);
       return true;
     };

@@ -837,7 +837,10 @@ topmost open dialog's `mat-dialog-actions`, or end less than 8px above it,
 the notice's bottom margin is written so that it ends 8px above the row, it
 carries `notice-clear-of-actions`, by which its pane lets a press through
 to the row, and it follows the row as the dialog or the notice changes
-size. A dialog already closing lifts nothing, and the notice goes back to
+size. An opening dialog is drawn at four fifths of its size and grown by a
+transform, which no size observer hears end, so the row is read where it
+will stand once the dialog has opened, at any frame of the opening and with
+motion reduced alike. A dialog already closing lifts nothing, and the notice goes back to
 its place as the dialog closes. A notice already up when the dialog opens is
 also stacked over it, whether or not it has to move, since it would stand
 hidden behind the dialog. Under a dialog that shows no `mat-dialog-actions`,

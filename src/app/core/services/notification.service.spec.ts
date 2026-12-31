@@ -2159,6 +2159,82 @@ describe("NotificationService: a notice raised over an open dialog's action row"
     });
   });
 
+  describe('already up when a dialog opens drawn at less than its size, as Material draws one while it opens', () => {
+    const SCALED = '.mat-mdc-dialog-surface.mat-mdc-dialog-surface { transform: scale(0.8) !important; transition: none !important; }';
+    const content = (): HTMLElement => document.querySelector<HTMLElement>('.mat-mdc-dialog-content')!;
+    let held: HTMLStyleElement;
+
+    beforeEach(() => {
+      held = document.createElement('style');
+      held.textContent = SCALED;
+    });
+
+    afterEach(() => held.remove());
+
+    /** Opens the dialog held at four fifths of its size, looks at the notice there, and lets it reach its size with no size observer told. */
+    async function openScaled(height: number): Promise<HTMLElement> {
+      document.head.append(held);
+      const opening = dialog.open(NoticeTallDialogComponent, { data: { height }, autoFocus: '.last' });
+      await shown();
+      const surface = document.getElementById(opening.id)!.querySelector<HTMLElement>('.mat-mdc-dialog-surface')!;
+      expect(surface.getBoundingClientRect().height)
+        .withContext('the premise: the dialog, drawn at four fifths of its height')
+        .toBeCloseTo(surface.offsetHeight * 0.8, 0);
+      held.remove();
+      return surface;
+    }
+
+    it('stands 8px above the action row of a dialog as tall as its cap, where the row stands once the dialog has its size', async () => {
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+
+      await openScaled(2000);
+      expect(row().getBoundingClientRect().top - notice().getBoundingClientRect().bottom)
+        .withContext("from the notice's bottom to the row's top as the dialog reaches its size, px")
+        .toBeCloseTo(8, 0);
+      await shown();
+
+      expectClearOfTheRow();
+    });
+
+    it("stands 8px above a row whose foot alone reaches the notice, by less than 6px, and only once the dialog has its size", async () => {
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+      const resting = notice().getBoundingClientRect().top;
+      const measured = await openDialog(2000);
+      let height = measured.componentInstance.height() - (content().scrollHeight - content().clientHeight);
+      const room = (): number => parseFloat(content().style.scrollPaddingBottom) || 0;
+      const foot = (): number => row().getBoundingClientRect().bottom - room() / 2;
+      do {
+        measured.componentInstance.height.set((height -= 4));
+        await shown();
+      } while (foot() - resting > 6);
+      expect(foot() - resting).withContext("the premise: the row's foot past the notice's top, px").toBeGreaterThan(0);
+      measured.close();
+      await shown();
+      expect(notice().style.marginBottom).withContext('the premise: the notice, back in its own place').toBe('');
+
+      await openScaled(height);
+      await shown();
+
+      expect(notice().style.marginBottom).withContext('the lift written on the notice').not.toBe('');
+      expectClearOfTheRow();
+    });
+
+    it('scrolls a control focused while the dialog is still short of its size to where it ends clear of the notice', async () => {
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+
+      await openScaled(2000);
+
+      const last = content().querySelector<HTMLElement>('.last')!;
+      expect(document.activeElement).withContext('the premise: focus, on the last control').toBe(last);
+      expect(notice().getBoundingClientRect().top - last.getBoundingClientRect().bottom)
+        .withContext("from the focused control to the notice's top, px")
+        .toBeGreaterThanOrEqual(7.5);
+    });
+  });
+
   describe("the dialog's last control, above the action row", () => {
     const content = (): HTMLElement => document.querySelector<HTMLElement>('.mat-mdc-dialog-content')!;
     const last = (): HTMLElement => content().querySelector<HTMLElement>('.last')!;
@@ -2383,5 +2459,41 @@ describe("NotificationService: a notice raised over an open dialog's action row"
 
     expect(notice().style.marginBottom).withContext('the lift written on the notice').toBe('');
     expect(notice().classList.contains('notice-clear-of-actions')).toBeFalse();
+  });
+});
+
+describe('NotificationService: a notice standing as a dialog opens with its motion', () => {
+  it('stands 8px above the action row once the dialog has opened', async () => {
+    const translation = jasmine.createSpyObj('TranslationService', ['t']);
+    translation.t.and.callFake((key: string) => `t:${key}`);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AnnouncerService, useValue: jasmine.createSpyObj('AnnouncerService', ['announce']) },
+        { provide: TranslationService, useValue: translation },
+      ],
+    });
+    const service = TestBed.inject(NotificationService);
+    const fixture = TestBed.createComponent(NoticeHostComponent);
+    const render = async (): Promise<void> => {
+      fixture.detectChanges();
+      TestBed.tick();
+      await afterTwoFrames();
+    };
+    const undo = service.withAction('Deleted Coffee', 'Undo');
+    await render();
+    const ref = TestBed.inject(MatDialog).open(NoticeTallDialogComponent, { data: { height: 2000 } });
+    let opened = false;
+    ref.afterOpened().subscribe(() => (opened = true));
+    const surface = (): HTMLElement => document.getElementById(ref.id)!.querySelector<HTMLElement>('.mat-mdc-dialog-surface')!;
+    do await render();
+    while (!opened || surface().getAnimations().length > 0);
+
+    const row = surface().querySelector('.mat-mdc-dialog-actions')!.getBoundingClientRect();
+    const notice = document.querySelector('.mat-mdc-snack-bar-container')!.getBoundingClientRect();
+    expect(row.top - notice.bottom).withContext("from the notice's bottom to the action row's top, px").toBeCloseTo(8, 0);
+
+    undo.dismiss();
+    ref.close();
+    await render();
   });
 });
