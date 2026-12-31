@@ -255,8 +255,9 @@ period's read stops on a failure before its first answer,
 compare with*, and a *Retry*. The totals stay, drawn without their *vs
 previous period* figures. A refusal or an abort of a first read sets
 nothing, as for every other read here, and neither does a stop after an
-answer. *Retry* (`retryPreviousPeriod()`) opens that read alone, and the
-period's own *Retry* opens it with the rest; a read reopened over a failure
+answer. *Retry* (`retryPreviousPeriod()`) opens that read, and with it
+every other read that stopped, as each *Retry* here does (below); the
+period's own *Retry* opens it with the period's. A read reopened over a failure
 that stops unanswered, a refusal included, stands failed again
 (`stoppedFailed`). Each opening clears the flag, a period change's
 included, so the line never outlives the period it was of. The line is
@@ -391,11 +392,12 @@ and `(retryLeftOut)`. It still writes its summary, over what was read, and
 heads it with a note, an `app-load-failed` with the class `left-out-note`:
 `ai.goalsLeftOut`, *Goals couldn't be loaded, so these insights leave them
 out.*, `ai.budgetsLeftOut` or `ai.goalsAndBudgetsLeftOut`. The note's
-*Retry* (`retryInsights()`) opens again only the goals and the budgets
-reads that stand failed; while they are out the sentence stays and the
-button does not. Nothing is said for an account that simply has no goals,
-where another page had filled the list, or under three rows. The page has
-no goal card, so the note is where a failed goals read shows.
+*Retry* (`retryInsights()`) opens again every read that stopped, the goals
+and the budgets the summary leaves out among them; while those are out the
+sentence stays and the button does not. Nothing is said for an account that
+simply has no goals, where another page had filled the list, or under three
+rows. The page has no goal card, so the note is where a failed goals read
+shows.
 
 The summary's cache key carries what it leaves out (`leaves-nothing`,
 `leaves-goals`, `leaves-budgets`, `leaves-goalsAndBudgets`) and a
@@ -435,12 +437,23 @@ a failure, a held *Retry* and a refusal alike. A hidden card is left out
 of the snapshot whatever its read did, so it holds nothing back and leaves
 the home screen at once ([widget.md](widget.md#when-it-is-written-and-deduplicated)).
 
-**The Retry buttons.** The period's *Retry* (`retryPeriod()`) runs the
-period's reads again on new listeners and opens again each of the recent
-rows', the bills', the budgets' and the goals' reads that stands failed,
-so one press mends everything the page failed to read; a read that
-answered is left alone. A card's own *Retry* (`retryRecent()`,
-`retryBills()`, `retryBudgets()`) opens its read alone.
+**The Retry buttons.** Whichever is pressed, the period's
+(`retryPeriod()`), the comparison's (`retryPreviousPeriod()`), a card's
+(`retryRecent()`, `retryBills()`, `retryBudgets()`) or the AI note's
+(`retryInsights()`), it opens, on new listeners, every one of the page's
+reads that stands failed, the pressed button's own first; the AI note's
+names no read as its own. Those reads are the period's, the period before's
+with it, the recent rows', the bills', the budgets' and the goals'. Reads held stale, on this page or another, are
+opened by the same press. One press so mends everything the app failed to
+read, a read that is live is left alone, and the shell's *Refresh* does the
+same
+([page-states.md](page-states.md#retry-and-refresh-open-the-same-reads)).
+Focus follows the pressed button's own read. A period reopened by another
+control keeps its failed state until it lands, and a reader who is on its
+*Retry* by then is handed to the chosen period: the page stays where it is
+while that *Retry* is in view, and scrolls to the period where the reader had
+scrolled away from it. A period change made while the period's or the
+comparison's retried read is out takes that landing over.
 
 **Focus.** *Retry* leaves the page as its read opens. While the read is
 out, focus stands on the heading of what is read again; once it lands,
