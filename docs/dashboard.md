@@ -262,7 +262,10 @@ that stops unanswered, a refusal included, stands failed again
 (`stoppedFailed`). Each opening clears the flag, a period change's
 included, so the line never outlives the period it was of. The line is
 drawn with the totals, so it is absent while the period's own failed state
-stands in their place ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). The period's own window read touches no figure
+stands in their place. Where the comparison fails first and the period's own
+read fails after it, focus on the line's *Retry* goes to the period's *Retry*
+as the line leaves (`handOnFromPreviousRetry`), without a scroll away from
+where the reader is, and focus anywhere else stays ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)). The period's own window read touches no figure
 when it fails and lowers the spinner whatever the code; a failure before
 its first answer is owned up to, as the next section says. The insight
 chips above the transactions list and Spending Patterns' window read take
