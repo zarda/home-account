@@ -1,9 +1,21 @@
 /**
  * Seed the Firestore emulator with realistic demo data for screenshots.
- * Usage: node seed.mjs <uid>
+ * Usage: node seed.mjs <uid> [--rules-ahead]
+ *
+ * The four recurring rules are due from August 2026, so the first page of the
+ * app that opens on this seed posts every month since. With `--rules-ahead`,
+ * wherever it stands on the command line, each rule's next occurrence is its
+ * next day of the month after today, and opening the app posts nothing until
+ * that day comes. Without it the dates are the fixed ones, which the figures
+ * a journey pins rest on.
  */
-const uid = process.argv[2];
-if (!uid) { console.error('usage: node seed.mjs <uid>'); process.exit(1); }
+const RULES_AHEAD = '--rules-ahead';
+const args = process.argv.slice(2);
+const unknown = args.filter((arg) => arg.startsWith('--') && arg !== RULES_AHEAD);
+if (unknown.length > 0) { console.error(`unknown flag ${unknown.join(', ')}: the flag is ${RULES_AHEAD}`); process.exit(1); }
+const rulesAhead = args.includes(RULES_AHEAD);
+const uid = args.find((arg) => arg !== RULES_AHEAD);
+if (!uid) { console.error(`usage: node seed.mjs <uid> [${RULES_AHEAD}]`); process.exit(1); }
 
 const BASE = `http://127.0.0.1:8080/v1/projects/demo-home-account/databases/(default)/documents`;
 const HDRS = { 'Authorization': 'Bearer owner', 'Content-Type': 'application/json' };
@@ -99,6 +111,19 @@ const recurring = [
   { id: 'r-gym', name: 'Gym', type: 'expense', amount: 35, cat: 'health', desc: 'Gym membership', day: 2 },
 ];
 
+/**
+ * When a rule falls due next and when it last did, on `day` of a month. Under
+ * `--rules-ahead` the next is the first such day after today, at noon UTC, so
+ * it is still to come in every time zone a browser stands in.
+ */
+function occurrences(day) {
+  if (!rulesAhead) return { next: '2026-08-01T00:00:00Z', last: '2026-07-01T00:00:00Z' };
+  const today = new Date();
+  const months = today.getMonth() + (today.getDate() < day ? 0 : 1);
+  const on = (month) => new Date(Date.UTC(today.getFullYear(), month, day, 12)).toISOString();
+  return { next: on(months), last: on(months - 1) };
+}
+
 await put(`users/${uid}`, {
   email: str('alex.chen@example.com'),
   displayName: str('Alex Chen'),
@@ -126,13 +151,14 @@ for (const b of budgets) {
   });
 }
 for (const r of recurring) {
+  const due = occurrences(r.day);
   await put(`users/${uid}/recurring/${r.id}`, {
     userId: str(uid), name: str(r.name), type: str(r.type), amount: num(r.amount),
     currency: str('USD'), categoryId: str(r.cat), description: str(r.desc),
     frequency: { mapValue: { fields: { type: str('monthly'), interval: num(1), dayOfMonth: num(r.day) } } },
-    startDate: ts('2026-01-01T00:00:00Z'), nextOccurrence: ts('2026-08-01T00:00:00Z'),
-    lastProcessed: ts('2026-07-01T00:00:00Z'), isActive: bool(true),
+    startDate: ts('2026-01-01T00:00:00Z'), nextOccurrence: ts(due.next),
+    lastProcessed: ts(due.last), isActive: bool(true),
     createdAt: ts(now), updatedAt: ts(now),
   });
 }
-console.log(`Seeded ${txs.length} transactions, ${budgets.length} budgets, ${recurring.length} recurring for ${uid}`);
+console.log(`Seeded ${txs.length} transactions, ${budgets.length} budgets, ${recurring.length} recurring for ${uid}${rulesAhead ? ', each rule next due after today' : ''}`);

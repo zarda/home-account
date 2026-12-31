@@ -197,7 +197,13 @@ three signed in at the same time, and each tier has its own shape for that.
   app's committed `emulators` configuration on port 4300 against the local
   emulators, and `node docs/ui-audit/tools/seed-household.mjs <file outside the
   repo>` seeds three accounts in two households and writes their three
-  session records. The driven journeys that need them are [e2e.md](e2e.md)'s
+  session records. The seeders take opt-in flags, each writing nothing
+  without it, so the figures the journeys pin on the plain seed stand:
+  `--rules-ahead`, on `seed.mjs` and `seed-household.mjs`, dates the four
+  recurring rules after today, where the plain seed's first `/dashboard`
+  posts every month since August 2026; and `seed-audit.mjs`'s five, the
+  newest `--two-countries`, four purchases in two countries for Reports' By
+  Country ([the tools' README](ui-audit/tools/README.md)). The driven journeys that need them are [e2e.md](e2e.md)'s
   68 to 77, 79 and 80; 58 to 66 drove the design of ADRs 0152 to 0156 (PRs
   #462 and #463) and are superseded
   ([ADR 0155](ADR/0155-journeys-that-need-two-accounts-run-against-the-emulators.md)).

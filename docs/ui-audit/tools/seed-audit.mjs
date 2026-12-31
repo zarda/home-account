@@ -2,7 +2,7 @@
  * Seeds what the whole-app audit reads and no other seed writes, into the
  * Auth, Firestore and Storage emulators of the demo project, after
  * seed-household.mjs and from the sessions file it wrote:
- * `node seed-audit.mjs <sessions.json outside the repo> [--detected-recurring] [--maps-link] [--split] [--more-months]`.
+ * `node seed-audit.mjs <sessions.json outside the repo> [--detected-recurring] [--maps-link] [--split] [--more-months] [--two-countries]`.
  *
  * For Alex: per-user goals, one custom category with two rows this month, a
  * budget on it that the rows exceed and a paused rule on it, a year of rows
@@ -25,14 +25,17 @@
  * Without the flag none of them is written, and every figure a journey pins
  * on this seed stands.
  *
- * Three more flags, each alone or with any other, and each writing nothing
+ * Four more flags, each alone or with any other, and each writing nothing
  * without it: `--maps-link` gives the hostile row *Airport transfer* the
  * coordinates of the place it names, so the row carries a maps link beside
  * its place on every list it heads (#690); `--split` gives Alex one
  * purchase of this month split over three categories, the rows an existing
- * split's edit form opens on; and `--more-months` gives him three rows in
+ * split's edit form opens on; `--more-months` gives him three rows in
  * each of the five whole months before this one, which no other seed
- * reaches once seed.mjs's own July 2026 is behind (#621).
+ * reaches once seed.mjs's own July 2026 is behind (#621); and
+ * `--two-countries` gives him four purchases of this month, two in the
+ * United States and two in Japan, since no other seeded row names a country
+ * and Reports' By Country has nothing to rank without them (#664).
  *
  * Every date is computed from the moment the script runs. Everything is
  * written past the rules, with the owner bypass, to the loopback emulator
@@ -151,8 +154,27 @@ const EARLIER = {
   ],
 };
 
+/**
+ * The purchases `--two-countries` writes, each with the country its location
+ * holds (TransactionLocation in src/app/models/transaction.model.ts): two
+ * with a place's name beside it, and one in each country as a scanned receipt
+ * with no printed address leaves it, the country alone. The yen rows carry
+ * the rate they were entered at, as every row of another currency does.
+ * groupExpensesByCountry (src/app/core/utils/transaction-aggregation.utils.ts)
+ * reads them.
+ */
+const COUNTRIES = {
+  flag: '--two-countries',
+  rows: [
+    { id: 'audit-country-us-1', cat: 'food_groceries', desc: 'Corner market', amount: 41.3, country: 'US', location: 'Corner market, Valencia St' },
+    { id: 'audit-country-us-2', cat: 'shopping_homeAndGarden', desc: 'Garden centre', amount: 58, country: 'US' },
+    { id: 'audit-country-jp-1', cat: 'food_restaurants', desc: 'Ramen in Kyoto', amount: 2400, currency: 'JPY', rate: 0.0067, country: 'JP', location: 'Kyoto Station' },
+    { id: 'audit-country-jp-2', cat: 'transport_publicTransit', desc: 'Rail day ticket', amount: 3000, currency: 'JPY', rate: 0.0067, country: 'JP' },
+  ],
+};
+
 /** Every flag the script takes. */
-const FLAGS = [DETECTED.flag, MAPPED.flag, SPLIT.flag, EARLIER.flag];
+const FLAGS = [DETECTED.flag, MAPPED.flag, SPLIT.flag, EARLIER.flag, COUNTRIES.flag];
 
 /**
  * The real path of `p`, or of its nearest existing ancestor with the rest
@@ -191,7 +213,7 @@ function repoRoots() {
  */
 function sessionsPath(arg) {
   if (!arg) {
-    console.error(`usage: node seed-audit.mjs <the sessions.json seed-household.mjs wrote, outside the repo> [${DETECTED.flag}]`);
+    console.error(`usage: node seed-audit.mjs <the sessions.json seed-household.mjs wrote, outside the repo> ${FLAGS.map((flag) => `[${flag}]`).join(' ')}`);
     process.exit(1);
   }
   const resolved = realish(arg);
@@ -223,6 +245,7 @@ const withDetected = args.includes(DETECTED.flag);
 const withMapsLink = args.includes(MAPPED.flag);
 const withSplit = args.includes(SPLIT.flag);
 const withEarlier = args.includes(EARLIER.flag);
+const withCountries = args.includes(COUNTRIES.flag);
 const outPath = sessionsPath(args.find((arg) => !FLAGS.includes(arg)));
 const sessions = JSON.parse(fs.readFileSync(outPath, 'utf8'));
 for (const key of ['alex', 'sam', 'kai']) {
@@ -361,8 +384,8 @@ const BASE = profile.preferences?.mapValue?.fields?.baseCurrency?.stringValue ??
  * it, stamped with the base as the app writes a row today, the shape of
  * src/app/models/transaction.model.ts. A row with photos carries receiptUrl,
  * receiptUrls and receiptCount as the service's upload writes them, a row
- * with `coordinates` the `lat` and `lng` beside its place's name
- * (TransactionLocation), and a part of a split its `splitGroupId`.
+ * with `coordinates` the `lat` and `lng` beside its place's name and one with
+ * a `country` its code, with a name or alone (TransactionLocation), and a part of a split its `splitGroupId`.
  */
 function rowFields(row) {
   const stamp = row.createdAt ?? row.date;
@@ -375,9 +398,10 @@ function rowFields(row) {
   };
   if (row.note) fields.note = str(row.note);
   if (row.tags) fields.tags = list(row.tags.map(str));
-  if (row.location) {
+  if (row.location || row.country) {
     fields.location = map({
-      name: str(row.location),
+      ...(row.location ? { name: str(row.location) } : {}),
+      ...(row.country ? { country: str(row.country) } : {}),
       ...(row.coordinates ? { lat: num(row.coordinates.lat), lng: num(row.coordinates.lng) } : {}),
     });
   }
@@ -825,6 +849,18 @@ async function seedEarlierMonths() {
 }
 
 /**
+ * Only under `--two-countries`: COUNTRIES' purchases, between a third and a half of
+ * the way into this month so far, so the hostile rows still head every list.
+ */
+async function seedCountries() {
+  const rows = COUNTRIES.rows.map((row, i) => ({
+    ...row, base: cents(row.amount * (row.rate ?? 1)), date: thisMonth(0.35 + 0.05 * i),
+  }));
+  for (const row of rows) await put(`users/${alex.uid}/transactions/${row.id}`, rowFields(row));
+  return rows;
+}
+
+/**
  * Only under `--detected-recurring`: DETECTED's payments, entered by hand as
  * the custom category's rows are, in Alex's base and the built-in
  * Subscriptions category seed.mjs's rows use. None carries a `recurringId`
@@ -896,6 +932,7 @@ await seedHostileRows();
 const detected = withDetected ? await seedDetectedRecurring() : [];
 const split = withSplit ? await seedSplit() : [];
 const earlier = withEarlier ? await seedEarlierMonths() : [];
+const abroad = withCountries ? await seedCountries() : [];
 const invites = await seedInvites();
 
 const emptyIdp = await signIn(EMPTY);
@@ -922,6 +959,9 @@ if (split.length > 0) {
 if (earlier.length > 0) {
   const oldest = earlier[earlier.length - 1];
   console.log(`alex: ${earlier.length} rows in the ${EARLIER.months} months before this one, ${monthKey(oldest.date)} to ${monthKey(earlier[0].date)}, ${EARLIER.rows.length} a month`);
+}
+if (abroad.length > 0) {
+  console.log(`alex: ${abroad.length} purchases this month that name a country, ${[...new Set(abroad.map((row) => row.country))].join(' and ')}`);
 }
 console.log(`sam, kai: one sign-in each, audit-signin-session`);
 for (const i of invites) {
