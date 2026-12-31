@@ -829,6 +829,7 @@ export class DashboardComponent implements OnInit {
         error: (error: unknown) => {
           const failed = !answered && readFailed(error);
           if (aside && !failed) this.handOnFromPeriodRetry();
+          if (failed) this.handOnFromPreviousRetry();
           this.periodReadFailed.set(failed);
           this.isLoading.set(false);
           this.hasLoadedOnce.set(!failed);
@@ -1129,7 +1130,24 @@ export class DashboardComponent implements OnInit {
    * button and the focus on it. Focus anywhere else stays there.
    */
   private handOnFromPeriodRetry(): void {
-    if (!holdsFocus(this.focus.host.querySelector('.period-load-failed'))) return;
+    this.handOnFromRetryIn('.period-load-failed');
+  }
+
+  /**
+   * Hands focus on from the comparison's Retry as the period's own read fails
+   * over it: the totals leave for the period's failed state and take the
+   * comparison's line with them, by itself, under a reader who stands on its
+   * Retry. Focus goes to the period's Retry, drawn in their place. Called
+   * before the render that takes the line away. Focus anywhere else stays
+   * there.
+   */
+  private handOnFromPreviousRetry(): void {
+    this.handOnFromRetryIn('.previous-period-failed');
+  }
+
+  /** Lands focus held in `state`, a failed state about to leave, where the period's Retry lands it. */
+  private handOnFromRetryIn(state: string): void {
+    if (!holdsFocus(this.focus.host.querySelector(state))) return;
     this.holdFocusOn('period');
     this.focusAfterRetry();
   }

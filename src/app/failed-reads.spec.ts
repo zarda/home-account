@@ -2810,6 +2810,57 @@ describe("A period's read that fails at its listener (#564)", () => {
         expect(host().querySelector(LINE)).toBeNull();
       });
 
+      describe("as the chosen period's own read fails under it", () => {
+        const PERIOD_RETRY = '.period-load-failed .load-failed-retry';
+        const monthBeforeLast = (): string => {
+          const now = new Date();
+          return windowFrom(monthWindow({ year: now.getFullYear(), month: now.getMonth() - 2 }).start);
+        };
+
+        /** Another period chosen, its comparison failed first, and the period's own read still out. */
+        function comparisonFailedFirst(): FailingListener<unknown> {
+          mount(DashboardComponent);
+          const period = line(lastMonth());
+          const before = line(monthBeforeLast());
+          choosePeriod('lastMonth');
+          fail(before, 'unavailable');
+          expect(host().querySelector(PERIOD_RETRY)).withContext("the period's Retry, its read still out").toBeNull();
+          return period;
+        }
+
+        it("hands focus from the comparison's Retry, tabbed to, to the period's", () => {
+          const period = comparisonFailedFirst();
+          found(RETRY).focus();
+
+          fail(period, 'unavailable');
+
+          expect(host().querySelector(LINE)).withContext("the comparison's line, with the totals gone").toBeNull();
+          expect(document.activeElement).withContext('focus').toBe(found(PERIOD_RETRY));
+        });
+
+        it("hands focus from the comparison's Retry, landed on by a retried read that failed again, to the period's", () => {
+          const period = comparisonFailedFirst();
+          const again = line(monthBeforeLast());
+          press(RETRY);
+          fail(again, 'unavailable');
+          expect(document.activeElement).withContext('focus, once the comparison failed again').toBe(found(RETRY));
+
+          fail(period, 'unavailable');
+
+          expect(document.activeElement).withContext('focus').toBe(found(PERIOD_RETRY));
+        });
+
+        it('leaves focus the reader holds anywhere else', () => {
+          const period = comparisonFailedFirst();
+          const chosen = found('app-period-selector .mat-button-toggle-checked button');
+          chosen.focus();
+
+          fail(period, 'unavailable');
+
+          expect(document.activeElement).withContext('focus').toBe(chosen);
+        });
+      });
+
       it("reads the period before again on the period's own Retry, and stands failed again if that is refused", () => {
         const period = line(thisMonth());
         queued.set(thisMonth(), [period as LinedUp]);
