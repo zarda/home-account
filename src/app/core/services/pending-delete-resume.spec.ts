@@ -14,6 +14,7 @@ import { DeleteLandedError, TransactionService } from './transaction.service';
 import { TranslationService } from './translation.service';
 import { FakeNotice, createTransaction } from './testing';
 import { Transaction } from '../../models';
+import { ClientShutDownError } from '../utils/firebase-error.utils';
 
 /** Lets every settled promise run its callbacks without moving the clock. */
 async function settle(): Promise<void> {
@@ -490,6 +491,22 @@ describe('PendingDeleteResume', () => {
     expect(readKeptDeletes(OTHER)).withContext('the account signed in now, its record as it was').toEqual([
       { id: theirs.id, slots: [], type: 'expense', categoryId: 'transport' }
     ]);
+  });
+
+  it('keeps the record on a client known gone, and makes the delete at the start after the reload (#675)', async () => {
+    spyOn(console, 'warn');
+    keepDelete(UID, groceries);
+    getDocument.and.rejectWith(new ClientShutDownError());
+
+    await resume.finishKeptDeletes(UID);
+    expect(readKeptDeletes(UID)).toEqual([{ id: groceries.id, slots: [0, 2], type: 'expense', categoryId: 'food' }]);
+    expect(deleteTransaction).not.toHaveBeenCalled();
+
+    build(locks);
+    getDocument.and.resolveTo(groceries);
+    await resume.finishKeptDeletes(UID);
+    expect(deleteTransaction).toHaveBeenCalledOnceWith(groceries.id);
+    expect(kept()).toEqual([]);
   });
 
   it('leaves a record unmarked when its own delete is refused before the commit', async () => {

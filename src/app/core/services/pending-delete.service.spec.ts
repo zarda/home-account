@@ -3,13 +3,16 @@ import { Component, EnvironmentInjector, NgZone, createEnvironmentInjector, sign
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { PendingDeleteOutcome, PendingDeleteService, SIGN_OUT_WAIT_MS, UNDO_WINDOW_MS } from './pending-delete.service';
-import { NotificationService } from './notification.service';
+import { ClientGoneService } from './client-gone.service';
+import { NOTIFICATION_DURATION_MS, NotificationService } from './notification.service';
+import { PAGE_RELOAD } from './page-reload';
 import { DeleteLandedError, TransactionService } from './transaction.service';
 import { AuthService } from './auth.service';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
 import { UndoWindowService } from './undo-window.service';
 import { FakeNotice, catalogTranslator, createTransaction, provideNoMotion } from './testing';
+import { ClientShutDownError } from '../utils/firebase-error.utils';
 import { quotedTransactionName } from '../utils/transaction-display.utils';
 import { KeptDelete, LOCK_MANAGER, keptDeletesKey, readKeptDeletes } from './pending-delete-store';
 import { User } from '../../models';
@@ -121,6 +124,7 @@ describe('PendingDeleteService', () => {
   let notices: FakeNotice[];
   let withAction: jasmine.Spy;
   let notificationError: jasmine.Spy;
+  let notificationInfo: jasmine.Spy;
   let deleteTransaction: jasmine.Spy<(id: string) => Promise<void>>;
   let announce: jasmine.Spy;
   let userId: ReturnType<typeof signal<string | null>>;
@@ -149,6 +153,7 @@ describe('PendingDeleteService', () => {
       return notice;
     });
     notificationError = jasmine.createSpy('error');
+    notificationInfo = jasmine.createSpy('info');
     deleteTransaction = jasmine.createSpy('deleteTransaction').and.resolveTo();
     announce = jasmine.createSpy('announce');
     userId = signal<string | null>('user-1');
@@ -159,11 +164,12 @@ describe('PendingDeleteService', () => {
   });
 
   /** Builds the service over this describe's doubles and the lock manager given, in place of any built before. */
-  function build(lockManager: FakeLocks | LockManager | null): void {
+  function build(lockManager: FakeLocks | LockManager | null, reload: (() => void) | null = () => undefined): void {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: NotificationService, useValue: { withAction, error: notificationError } },
+        { provide: NotificationService, useValue: { withAction, error: notificationError, info: notificationInfo } },
+        { provide: PAGE_RELOAD, useValue: reload },
         { provide: TransactionService, useValue: { deleteTransaction } },
         { provide: AuthService, useValue: { userId, stillSignedInAs, currentUser } },
         { provide: AnnouncerService, useValue: { announce } },
@@ -930,6 +936,91 @@ describe('PendingDeleteService', () => {
     await settle();
     expect(notificationError).toHaveBeenCalledOnceWith(t('transactions.deleteFailed', { description: '「Coffee」' }));
     await expectAsync(service.flush()).toBeResolved();
+  });
+
+  describe('refused by a client known gone (#675)', () => {
+    beforeEach(() => spyOn(console, 'warn'));
+
+    /** The client shuts down, and refuses the delete as FirestoreService does from then on. */
+    function clientGoes(): void {
+      TestBed.inject(ClientGoneService).mark();
+      deleteTransaction.and.rejectWith(new ClientShutDownError());
+    }
+
+    for (const [where, reload, sentence] of [
+      ['on the web', () => undefined, 'transactions.deleteKeptReload'],
+      ['on a device', null, 'transactions.deleteKeptReopen']
+    ] as const) {
+      it(`ends kept, its record and lock left for the next start, and says when it finishes and not that it failed, ${where}`, async () => {
+        const consoleError = spyOn(console, 'error');
+        build(locks, reload);
+        clientGoes();
+        const { outcome } = deferred();
+        await settle();
+
+        jasmine.clock().tick(UNDO_WINDOW_MS);
+
+        await expectAsync(outcome).toBeResolvedTo('kept');
+        await settle();
+        expect(readKeptDeletes('user-1').map(record => [record.id, record.landed])).toEqual([['txn-coffee', undefined]]);
+        expect(locks.held()).withContext("the row's lock").toEqual([]);
+        expect(notificationInfo).toHaveBeenCalledOnceWith(
+          t(sentence, { description: '「Coffee」' }),
+          { durationMs: NOTIFICATION_DURATION_MS.error }
+        );
+        expect(notificationError).not.toHaveBeenCalled();
+        expect(consoleError).not.toHaveBeenCalled();
+      });
+    }
+
+    it('waits for the next row\'s Undo to go before it says so', async () => {
+      clientGoes();
+      deferred(coffee);
+      deferred(rent);
+      await settle();
+      expect(notificationInfo).withContext('while the second notice is up').not.toHaveBeenCalled();
+
+      notices[1].press();
+      await settle();
+
+      expect(notificationInfo).toHaveBeenCalledTimes(1);
+      expect(readKeptDeletes('user-1').map(record => record.id)).withContext('the second, taken back').toEqual(['txn-coffee']);
+    });
+
+    it('keeps a delete the shutdown cut off with an error of the SDK\'s own', async () => {
+      const { outcome } = deferred();
+      TestBed.inject(ClientGoneService).mark();
+      deleteTransaction.and.rejectWith(Object.assign(new Error('terminated'), { code: 'aborted' }));
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+
+      await expectAsync(outcome).toBeResolvedTo('kept');
+    });
+
+    it('still ends deleted, marked landed, when the shutdown cut off only the budget step', async () => {
+      const { outcome } = deferred();
+      TestBed.inject(ClientGoneService).mark();
+      deleteTransaction.and.rejectWith(new DeleteLandedError('txn-coffee', { cause: new ClientShutDownError() }));
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+
+      await expectAsync(outcome).toBeResolvedTo('deleted');
+      expect(readKeptDeletes('user-1').map(record => record.landed)).toEqual([true]);
+    });
+
+    it('ends failed where the device kept no record, since no later start would finish it', async () => {
+      spyOn(console, 'error');
+      clientGoes();
+      const { outcome } = deferred();
+      forgetKept();
+
+      jasmine.clock().tick(UNDO_WINDOW_MS);
+
+      await expectAsync(outcome).toBeResolvedTo('failed');
+      await settle();
+      expect(notificationError).toHaveBeenCalledOnceWith(t('transactions.deleteFailed', { description: '「Coffee」' }));
+      expect(notificationInfo).not.toHaveBeenCalled();
+    });
   });
 
   it('settles a delete whose commit landed as deleted when its budget step fails, keeps its record marked landed, tells nobody and logs why', async () => {

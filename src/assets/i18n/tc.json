@@ -312,6 +312,8 @@
     "deletedWithUndoFor": "已刪除{{description}}。{{length}}內仍可按「{{action}}」取消刪除；若關閉此頁面或頁面不再顯示在螢幕上、刪除另一筆交易，或有其他通知取代此通知，則會提前結束。",
     "deletedWithUndoUntilLeft": "已刪除{{description}}。此頁面保持開啟並顯示在螢幕上時，仍可按「{{action}}」取消刪除。",
     "deleteFailed": "無法刪除{{description}}。",
+    "deleteKeptReload": "重新載入頁面後，就會完成刪除{{description}}。",
+    "deleteKeptReopen": "關閉應用程式後再重新開啟，就會完成刪除{{description}}。",
     "restored": "已還原{{description}}。",
     "undoTooLate": "無法還原{{description}}，該筆交易已刪除。",
     "deleteSplitPartMessage": "要刪除「{{description}}」的這個部分嗎？其他部分會保留。",

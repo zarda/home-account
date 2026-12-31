@@ -65,6 +65,8 @@ import { CategoryHelperService } from '../../core/services/category-helper.servi
 import { ClientGoneService } from '../../core/services/client-gone.service';
 import { FirestoreService } from '../../core/services/firestore.service';
 import { PAGE_RELOAD } from '../../core/services/page-reload';
+import { ClientShutDownError } from '../../core/utils/firebase-error.utils';
+import { keptDeletesKey } from '../../core/services/pending-delete-store';
 import { provideAppDialogs } from '../../core/config/dialog.config';
 
 function createMockWindowSource() {
@@ -2312,6 +2314,24 @@ describe('TransactionsComponent', () => {
       expect(transactionService.deleteTransaction).toHaveBeenCalledTimes(1);
       expect(list.deleteUndone).not.toHaveBeenCalled();
       expect(list.deleteFailed).not.toHaveBeenCalled();
+    }));
+
+    it('stays hidden, and moves no focus, when a client known gone keeps its delete for after the reload', fakeAsync(() => {
+      spyOn(console, 'warn');
+      TestBed.inject(ClientGoneService).mark();
+      transactionService.deleteTransaction.and.rejectWith(new ClientShutDownError());
+      void component.onDeleteTransaction(rent, list);
+
+      tick(UNDO_WINDOW_MS);
+      flushMicrotasks();
+
+      expect(listed()).toEqual(['coffee', 'tea']);
+      expect(component.transactionCount()).toBe('2');
+      expect(list.deleteFailed).not.toHaveBeenCalled();
+      expect(list.deleteUndone).not.toHaveBeenCalled();
+      expect(list.deleteTooLate).not.toHaveBeenCalled();
+      expect(windowSource.refresh).withContext('no read of a client that is gone').not.toHaveBeenCalled();
+      localStorage.removeItem(keptDeletesKey('user-1'));
     }));
 
     it('leaves the count while its delete waits, even once the window has let it go', fakeAsync(() => {

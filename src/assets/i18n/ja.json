@@ -312,6 +312,8 @@
     "deletedWithUndoFor": "{{description}}を削除しました。{{length}}間は「{{action}}」で削除を取り消せます。このページを閉じるか画面に表示されなくなったとき、別の取引を削除したとき、別の通知に置き換わったときは、その前に終わります。",
     "deletedWithUndoUntilLeft": "{{description}}を削除しました。このページを開いて画面に表示している間は「{{action}}」で削除を取り消せます。",
     "deleteFailed": "{{description}}を削除できませんでした。",
+    "deleteKeptReload": "{{description}}の削除は、ページを再読み込みすると完了します。",
+    "deleteKeptReopen": "{{description}}の削除は、アプリを閉じてもう一度開くと完了します。",
     "restored": "{{description}}を元に戻しました。",
     "undoTooLate": "{{description}}を元に戻せませんでした。すでに削除されています。",
     "deleteSplitPartMessage": "「{{description}}」のこの部分を削除しますか？他の部分はそのまま残ります。",

@@ -1002,6 +1002,10 @@ export class TransactionsComponent implements OnInit, OnDestroy {
    * no delete, so no mutation follows, and the window is refreshed for the
    * same count read. No notice is opened and the list is told nothing, the
    * Undo notice having left on its own.
+   *
+   * A delete a client that has shut down refused ('kept') leaves the row
+   * hidden: the device makes the delete at the start after the reload, which
+   * PendingDeleteService says, and no read on this page can answer until then.
    */
   async onDeleteTransaction(
     transaction: Transaction,
@@ -1017,6 +1021,8 @@ export class TransactionsComponent implements OnInit, OnDestroy {
       if (outcome === 'too-late') list.deleteTooLate(transaction.id);
       return;
     }
+
+    if (outcome === 'kept') return;
 
     this.unhide(transaction.id);
     if (outcome === 'signed-out' || this.destroyRef.destroyed) return;
