@@ -448,6 +448,58 @@ the strip's own width (real stat cards)*, at 280, 552, 711, 712, 720 and
 `stylesheet:check`'s record no longer holds `grid-cols-1`, `sm:grid-cols-2`
 or `lg:grid-cols-3`.
 
+## A transaction row's second line
+
+Line 2 of `app-transaction-row` is a flex line, `.row-strip`, of two boxes:
+the strip that scrolls sideways (`.row-category`: the category, the place
+and at most three tags) and, for a row with more tags than that, the *+N*
+chip (`.tag-overflow`) after it, 6px off. The strip gives up width and the
+chip does not, so at rest and wherever the strip is scrolled the chip is in
+sight and stands over nothing in it. A maps link too long for the strip is
+cut at the strip's own edge, and all that shows of it takes a press. Inside
+the strip, pinned to its edge, the chip covered some 30px of the link at
+375px.
+
+- Where every chip fits, the *+N* follows the last tag, as it reads.
+- The room a projected menu takes (44px) is the line's margin, so the chip
+  ends short of the menu.
+- The line is as tall as the strip: 24px where it scrolls, its text's line
+  where it does not, a maps link in it or not.
+
+**Enforced by** `transaction-row.component.spec.ts`, *beside the +N chip of
+a row with more tags than it shows, at 375px*, with a short place and a long
+one at text sizes 1 and 1.3, and `overflow-guard.spec.ts`, *keeps the +N tag
+indicator, which is what says tags were hidden*.
+
+## The search box on Transactions
+
+The search pill is 40px tall and a press anywhere on it goes to its box. The
+box itself (`.search-input`) is 24px or more (`min-block-size`), where its
+one line is 21px at text size 1; the pill's 8px of padding above and below
+make 40 with it, so the pill is no taller. Held in
+`transaction-filters.component.spec.ts`, *stands the search box itself 24px
+tall or more, and its pill no taller for it*.
+
+## What a fitted figure is measured against
+
+`appFitText` shrinks a value until it fits, and takes the room it has from
+its parent: the parent's content box, less every icon standing beside the
+value on its line. An icon counts with its margins and, in a flex parent,
+the gap. So a flagged amount in the import review ends inside its cell with
+the flag beside it, where it stood up to 20px past the cell.
+
+Only a `mat-icon` that is a direct child of the same parent is counted. Text
+beside the value is not, since it can wrap or be fitted itself: a budget's
+spent and limit share a line that way. An icon on another line, one placed
+out of the flow and one not shown take nothing. An icon that appears beside
+a value already fitted, with neither the parent's width nor the value's text
+changing, is not seen until one of them does
+([ui-overflow.md](ui-overflow.md#using-appfittext)).
+
+**Enforced by** `fit-text.directive.spec.ts`, *appFitText, beside an icon*,
+and `transaction-preview-table.overflow.spec.ts`, *ends a flagged amount of
+… digits inside its cell, the flag beside it counted*.
+
 ## A toggle group in a narrow row
 
 A `mat-button-toggle-group` sizes its segments by their words, with
@@ -491,7 +543,7 @@ its `::ng-deep` rules carry the component's scope, which is what lets them
 beat Material's own stylesheet, and a global rule loses that cascade. It
 works wherever the row is narrow, a dialog on a wide window included.
 
-It is on five groups. Four take it in a row of 420px or less: Reports'
+It is on six groups. Four take it in a row of 420px or less: Reports'
 *Expense* / *Income* pair (`breakdown-type`), the Forecast horizon
 (`forecast-horizon`), the goal form's kind (`goal-kind`) and the category
 manager's pair (`category-type`). The fifth, the goal contribution's *Add /
@@ -516,8 +568,20 @@ large, so of the phones the app is held at only a 320px phone at that text
 size, whose row is 288px, is under it; there the group needed 303px of
 286px once its glyphs grew
 ([ADR 0266](ADR/0266-an-unsized-glyph-takes-its-size-from-the-root.md)).
-The recurring form's group has no narrow rule; nothing was read failing
-there.
+The sixth is the recurring form's *Expense* / *Income* pair
+(`recurring-type`), under
+`@container recurring-type (max-width: calc(10rem + 88px))`. The full group
+in English needs 247.5px at text size 1, 270.5px at Large and 294.5px at
+Extra large in the pinned face: its words, glyphs and tick grow with the
+root and its padding does not, which is why the bound, 248, 272 and 296px,
+is a sum. No bound in `rem` alone keeps the words whole and the glyphs in
+every row. The row is the window less a root and a half a side, and less
+8px where the form scrolls under a scrollbar that takes room. So in English
+a 320px phone at Large (256.8 or 264.8px) and at Extra large (249.6 or
+257.6px), and a 360px phone at Extra large whose form scrolls (289.6px),
+show the narrow group, and every wider row keeps the glyphs and the tick.
+Japanese and Traditional Chinese need 221.5px at most, so in those rows
+they lose glyphs that would have fitted: the bound is one for all three.
 
 **To adopt it:** name the row a container, include `tr.narrow` under
 `@container <name> (max-width: 420px)` on the group, and add a describe that
@@ -538,6 +602,10 @@ rows wider than `15rem` and the narrow one in the two under it;
 and by `focus-indicator.forced-colors.spec.ts`, *a toggle group in a narrow
 row, in forced colours*, which holds the band Material draws on a checked
 segment once the tick is gone (`npm run test:forced-colors`, local only).
+`recurring-form-dialog.component.spec.ts` lays its pair at the nine rows
+a 320px, a 360px and a 375px phone leave it over the three text sizes, in
+en, ja and tc, and holds the full group in the four wider than its bound
+and the narrow one in the five under it.
 On the emulators `phone-rows.smoke.spec.ts` lays Reports' pair and the
 Forecast horizon in a 280px page and the goal form's kind in a 320px pane,
 each label inside its segment whichever segment is checked.
