@@ -10,12 +10,21 @@
  * forced colours paint, and it is drawn round the corner Material's shape
  * token gives, not round the card's own `border-radius`. The two are one
  * figure where the card takes `--radius-card` by the token (ADR 0264). An
- * outlined card has no such layer: its own border is its edge.
+ * outlined card has no such layer: its own border is its edge. Six cards
+ * draw a border of their own and give up Material's line by
+ * `--high-contrast-card-edge: transparent`; each is laid as Material's card
+ * under its component's compiled stylesheet and read for one edge.
  */
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatCardModule } from '@angular/material/card';
-import { channels, paintedBackground, provideNoMotion, tokenValue, withAppCascade } from './core/services/testing';
+import { channels, computedAs, inPalette, mountUnderSheet, paintedBackground, provideNoMotion, tokenValue, withAppCascade } from './core/services/testing';
+import { AboutComponent } from './features/about/about.component';
+import { ImportHistoryComponent } from './features/ai/import/import-history/import-history.component';
+import { LoginComponent } from './features/auth/login/login.component';
+import { BudgetProgressCardComponent } from './features/budgets/budget-progress-card/budget-progress-card.component';
+import { AiSummaryComponent } from './features/dashboard/ai-summary/ai-summary.component';
+import { InsightNarrativeComponent } from './features/reports/insights/insight-narrative/insight-narrative.component';
 import { StatCardComponent } from './shared/components/stat-card/stat-card.component';
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
@@ -23,6 +32,21 @@ const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as cons
 
 /** A colour as `rgb(r, g, b)`, for the text of an expectation. */
 const css = (rgb: readonly number[]): string => `rgb(${rgb.join(', ')})`;
+
+/** Every card that sets `--high-contrast-card-edge: transparent`, by its class, with the corner it draws. */
+const OWN_BORDER: readonly (readonly [Type<unknown>, string, string, string])[] = [
+  [LoginComponent, 'login-card', '24px', 'the sign-in card'],
+  [AboutComponent, 'donate-card', '16px', "/about's donate card"],
+  [ImportHistoryComponent, 'history-item', '16px', "import history's card"],
+  [BudgetProgressCardComponent, 'budget-card', '16px', 'a budget progress card'],
+  [AiSummaryComponent, 'ai-summary-card', '16px', 'the AI summary'],
+  [InsightNarrativeComponent, 'narrative-card', '16px', 'the insight narrative'],
+];
+
+const LOOKS = [
+  ['', []],
+  [' with high contrast on', ['high-contrast']],
+] as const;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -117,4 +141,41 @@ describe('a card in forced colours', () => {
       });
     });
   }
+
+  for (const [component, name, corner, what] of OWN_BORDER) {
+    it(`draws ${what} one edge, its own border round its ${corner} corner, and Material's line on its ::after transparent, with the app's high contrast on or off`, () => {
+      const mount = mountUnderSheet(component, `<div class="mat-mdc-card mdc-card ${name}">Words</div>`);
+      try {
+        withAppCascade(() => {
+          for (const [look, classes] of LOOKS) {
+            inPalette([...classes], () => {
+              const node = mount.host.querySelector<HTMLElement>(`.${name}`)!;
+              const layer = getComputedStyle(node, '::after');
+              expect(layer.content).withContext(`${what}${look}: Material's card sheet is on the page`).toBe('""');
+              for (const side of SIDES) {
+                expect(channels(layer.getPropertyValue(`border-${side}-color`)).alpha)
+                  .withContext(`${what}${look}: a second line on its ${side}, alpha`)
+                  .toBe(0);
+              }
+              expectEdge(getComputedStyle(node), css(paintedBackground(document.body)), corner, `${what}${look}`);
+            });
+          }
+        });
+      } finally {
+        mount.remove();
+      }
+    });
+  }
+
+  it("draws an elevated card's edge in the system's text colour, with the app's high contrast on or off", () => {
+    withAppCascade(() => {
+      for (const [look, classes] of LOOKS) {
+        inPalette([...classes], () => {
+          expect(getComputedStyle(card('.elevated'), '::after').borderTopColor)
+            .withContext(`an elevated card${look}`)
+            .toBe(computedAs('CanvasText', 'border-top-color'));
+        });
+      }
+    });
+  });
 });

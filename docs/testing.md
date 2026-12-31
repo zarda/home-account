@@ -3049,9 +3049,14 @@ paint no fill and no shadow of their own, and are marked off by the
 transparent 1px border Material lays on `::after`, which forced colours
 paint on four sides, over the card's whole box and round its own 16px
 corner; an outlined card, and the 12px one inside another card, draw their
-own border and nothing on `::after`. The sign-in card is not among them: it
-draws its 24px border and, inside it, that `::after` line at 16px
-([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+own border and nothing on `::after`. The six cards that set
+`--high-contrast-card-edge: transparent` are laid as Material's card under
+their component's compiled stylesheet (`mountUnderSheet`), a case each, and
+held to one edge: their own border round their own corner, 24px on the
+sign-in card and 16px on the others, with the `::after` line transparent. A
+last case reads an elevated card's line in the system's text colour. The six
+cases and that one are read with the app's own high contrast off and on,
+since its rule sets the same `::after`.
 
 **Reduced motion, in a lane of its own.** `npm run test:reduced-motion`
 runs the whole unit suite, `test:ci`'s two excludes kept and no coverage

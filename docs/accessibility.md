@@ -1764,7 +1764,7 @@ runs `**/*.forced-colors.spec.ts` under `karma.forced-colors.conf.cjs`, the
 builder's Karma configuration with a ChromeHeadless launcher started with
 `--force-high-contrast`, which forces colours on macOS, and without the
 HTML reporter, as every run is; `test:ci` leaves the
-pattern out, so CI never runs it. The lane holds four files and twenty-four
+pattern out, so CI never runs it. The lane holds four files and thirty-one
 cases. `focus-indicator.forced-colors.spec.ts` holds nine: *runs in forced
 colours*, red where the launcher forces nothing; *a focused Material button
 keeps an outline*, for the text, flat, stroked, raised and icon buttons,
@@ -1785,9 +1785,24 @@ colour*, the saved row once in the phone list and once in the table, each
 mark read against the surface painted under it. `shell-lines.forced-colors.spec.ts`
 holds three: its own *runs in forced colours*, and the shell's stale line
 and offline line, each a box with a solid edge on four sides where its
-fill is not painted. `card-shape.forced-colors.spec.ts` holds six: its own
-*runs in forced colours*, and a card's edge and corner, elevated, filled,
-outlined, a stat card's and one inside another card ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)).
+fill is not painted. `card-shape.forced-colors.spec.ts` holds thirteen: its own
+*runs in forced colours*, a card's edge and corner, elevated, filled,
+outlined, a stat card's and one inside another card ([ADR 0309](ADR/0309-the-stale-mark-clears-on-the-servers-answer-the-alerts-sentences-are-joined-and-the-cards-wait-for-a-first-read.md)),
+the one edge of each of the six cards that draw a border of their own, and
+the colour of an elevated card's line.
+
+**A card draws one edge in forced colours, at its own corner.** Forced
+colours paint the transparent 1px border Material lays over an elevated or a
+filled card on `::after`, which is that card's edge there. The six cards that
+draw a border of their own drew both, two lines on one corner, and on the
+sign-in card one at 24px with the other inside it at 16px. Under
+`@media (forced-colors: active)` a rule in `src/styles.scss` takes that
+`::after` out of the forcing (`forced-color-adjust: none`) and colours it
+itself: transparent where the card sets `--high-contrast-card-edge:
+transparent`, the opt-out high contrast reads (*High contrast is not a second
+theme*), and `CanvasText`, round the card's own corner, where it does not. A
+card that draws a border of its own sets that property once and shows one
+edge in both modes.
 
 ## The category dot says where its grade came from
 

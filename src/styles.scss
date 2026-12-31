@@ -343,6 +343,16 @@ button.mdc-button {
   border-radius: inherit;
 }
 
+@media (forced-colors: active) {
+  :root .mat-mdc-card:not(.mat-mdc-card-outlined)::after {
+    --high-contrast-card-edge: inherit;
+    forced-color-adjust: none;
+    color: CanvasText;
+    border-color: var(--high-contrast-card-edge, currentColor);
+    border-radius: inherit;
+  }
+}
+
 .mat-mdc-button-base,
 .mat-mdc-chip,
 .mat-mdc-menu-item,
