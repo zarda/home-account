@@ -1683,7 +1683,7 @@ describe('App routes (emulator smoke test)', () => {
                 choice.classList.contains('mdc-list-item--selected') && !choice.classList.contains('mat-mdc-option-active');
               const where = `the /household switcher's ${name?.textContent?.trim() ?? 'setup'} choice in the ${scheme} scheme, axe leaving its words undecided on the panel's layers`;
               if (choice.classList.contains('switcher-setup')) {
-                expectPainted(words, chosenFill ? '--mat-sys-on-secondary-container' : '--color-primary-text', where);
+                expectPainted(words, chosenFill ? '--mat-sys-on-secondary-container' : '--mat-sys-on-primary-container', where);
                 continue;
               }
               expectPainted(name ?? null, chosenFill ? '--mat-sys-on-secondary-container' : '--mat-sys-on-surface', `${where}: its name`);

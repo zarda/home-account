@@ -1590,15 +1590,16 @@ describe('HouseholdComponent', () => {
       }
     }
 
-    it("paints the setup choice in --color-primary-text at AA on the open panel, at rest and active, and in the chosen fill's own words once the setup shows, in the four palettes", async () => {
+    it("paints the setup choice in --mat-sys-on-primary-container at 6:1 or better on the open panel, at rest and active, and in the chosen fill's own words at AA once the setup shows, in the four palettes", async () => {
       const read: string[] = [];
       await eachChoicePainted((choice, state, where) => {
         if (!choice.classList.contains('switcher-setup')) return;
         read.push(where);
         expectPainted(
           choice.querySelector(':scope > .mdc-list-item__primary-text'),
-          state === 'selected' ? '--mat-sys-on-secondary-container' : '--color-primary-text',
-          `${where}: the setup choice`
+          state === 'selected' ? '--mat-sys-on-secondary-container' : '--mat-sys-on-primary-container',
+          `${where}: the setup choice`,
+          state === 'selected' ? 4.5 : 6
         );
       });
       expect(read.length).withContext(`the setup choice read at rest and active in each palette, then chosen: ${read.join('; ')}`).toBe(12);
