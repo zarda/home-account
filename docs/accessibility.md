@@ -5368,9 +5368,12 @@ did not describe
   view (the next gap). On `/login` axe scores only the sign-in button's
   words; the title, subtitle, lead line and footer stand on a gradient and
   are left `incomplete`, held by the sign-in spec's reads at each stop of
-  the gradient. The walkthrough never visits `/lock`; the pass and the
-  heading run over it are `app-lock.smoke.spec.ts`'s own, in the PIN state,
-  and its component spec's through four states
+  the gradient. The walkthrough never visits `/lock`:
+  `app-lock.smoke.spec.ts` runs the pass and the heading run over it in the
+  PIN state, and the pass alone after a wrong PIN, during the wait and past
+  a Face ID prompt that failed or was locked out; its component spec runs
+  the pass through four states and the heading run in the last of them, the
+  wait
   ([ADR 0312](ADR/0312-undo-over-a-row-the-resume-took-says-it-came-too-late-a-settled-delete-takes-its-lock-request-back-the-lock-screen-keeps-clear-of-the-insets-and-a-stored-scopes-category-id-is-bounded.md)). It opens `/import/history` and `/search-history` only in their empty
   states, and `/ai` only with no provider set up.
   `/import/file` is opened with nothing picked; the import wizard's upload
@@ -5585,10 +5588,13 @@ did not describe
   class="markdown-code">`, and no heading; inline code is not read, so `**`
   between single backticks is still bold
   ([ADR 0311](ADR/0311-two-alike-are-told-apart-by-name-a-flag-and-a-dot-speak-through-their-button-a-photo-moves-by-one-menu-at-both-doors-and-a-record-counts-its-images.md)).
-- **The walkthrough reads Insights only in its getting-started state**, and
-  no browser has read a model's held headings or the insights titles' new
-  look: neither card draws without a configured provider, and no key is
-  typed into a run. Their unit outline and look cases hold them
+- **The walkthrough reads Insights only in its getting-started state.** A
+  case of its own in `app.smoke.spec.ts` draws an insight card and the
+  narrative on the routed page, over four months of rows and with a
+  stand-in for the provider, and holds the page's outline and axe there. No
+  browser has read a real model's held headings or the insights titles' new
+  look, since no key is typed into a run: their unit outline and look cases
+  hold them
   ([ADR 0202](ADR/0202-a-models-headings-sit-under-the-cards-title-every-card-title-and-settings-section-is-a-heading-a-page-opens-at-h1-and-a-title-or-a-link-looks-like-the-others-of-its-kind.md)).
 - **What the card-part rule of `material:check` cannot see**: a class bound
   in code, a class of the global sheet's own that Tailwind does not make, or
