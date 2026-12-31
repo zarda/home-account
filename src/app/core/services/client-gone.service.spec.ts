@@ -1,8 +1,10 @@
 import {
+  ApplicationRef,
   ChangeDetectionStrategy,
   Component,
   ComponentRef,
   EnvironmentInjector,
+  NgZone,
   createComponent,
   inject,
   signal,
@@ -78,6 +80,19 @@ describe('ClientGoneService', () => {
       state.instance.shown = shown;
       return state;
     }
+
+    it('looks at the page after no render until a first failed state asks to be counted', () => {
+      const service = serviceOver(reload);
+      const outside = spyOn(TestBed.inject(NgZone), 'runOutsideAngular').and.callThrough();
+
+      TestBed.inject(ApplicationRef).tick();
+      expect(outside).withContext('a render with nothing to look for').not.toHaveBeenCalled();
+
+      stand(page).destroy();
+      stand(page);
+      TestBed.tick();
+      expect(service.wayOutOffered()).withContext('one that came after the first had gone').toBeTrue();
+    });
 
     it('says so while any one failed state in sight stands', () => {
       const service = serviceOver(reload);

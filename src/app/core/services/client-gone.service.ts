@@ -1,4 +1,4 @@
-import { DestroyRef, ElementRef, Injectable, afterEveryRender, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, ElementRef, Injectable, Injector, afterEveryRender, inject, signal, untracked } from '@angular/core';
 import { ClientShutDownError } from '../utils/firebase-error.utils';
 import { PAGE_RELOAD } from './page-reload';
 
@@ -29,14 +29,12 @@ function isDrawn(host: HTMLElement): boolean {
  */
 @Injectable({ providedIn: 'root' })
 export class ClientGoneService {
+  private injector = inject(Injector);
   private reloadPage = inject(PAGE_RELOAD);
   private known = signal(false);
   private waysOut = new Set<WayOut>();
   private offered = signal(false);
-
-  constructor() {
-    afterEveryRender({ read: () => this.lookForWayOut() });
-  }
+  private looking = false;
 
   /** True once the client has shut down. It never turns false again: only a reload brings a new client. */
   readonly gone = this.known.asReadonly();
@@ -62,11 +60,13 @@ export class ClientGoneService {
    * Counts the caller among the failed states that carry the way out while
    * `shown` answers true and the caller's element is drawn. Called in the
    * injection context of the component whose element that is, whose going
-   * takes it off the count.
+   * takes it off the count. The first caller starts the look after each
+   * render, so a page with nothing that can fail pays for none.
    */
   offersWayOut(shown: () => boolean): void {
     const wayOut: WayOut = { host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement, shown };
     this.waysOut.add(wayOut);
+    this.lookAfterEachRender();
     inject(DestroyRef).onDestroy(() => this.waysOut.delete(wayOut));
   }
 
@@ -87,6 +87,12 @@ export class ClientGoneService {
   /** Reloads the page, which starts a new client. Does nothing on a device. */
   reload(): void {
     this.reloadPage?.();
+  }
+
+  private lookAfterEachRender(): void {
+    if (this.looking) return;
+    this.looking = true;
+    afterEveryRender({ read: () => this.lookForWayOut() }, { injector: this.injector });
   }
 
   private lookForWayOut(): void {
