@@ -6298,6 +6298,7 @@ describe('TransactionFormComponent, through its own template, its note lens and 
         try {
           for (const theme of THEMES) {
             withTheme(theme, () => {
+              settleAnimations(document);
               const drawn = getComputedStyle(actions);
               expect(drawn.minHeight)
                 .withContext("Material's dialog stylesheet applies, from a container made off the page: a second TestBed fixture would take the form's root off it")

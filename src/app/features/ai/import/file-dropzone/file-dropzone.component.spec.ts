@@ -2812,6 +2812,7 @@ describe('FileDropzoneComponent, through its own template', () => {
 
       for (const theme of THEMES) {
         withTheme(theme, () => {
+          settleAnimations(document);
           const stops = getComputedStyle(bubble).backgroundImage.match(/(?:rgba?|color)\([^()]*\)/g) ?? [];
           expect(stops.length)
             .withContext(`${theme} the bubble's two ends, each laid on the glyph's container in turn at full strength: the bubble is a sibling's gradient under the glyph, which a walk up its parents never reads`)

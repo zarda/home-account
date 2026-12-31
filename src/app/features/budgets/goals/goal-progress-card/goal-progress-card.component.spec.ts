@@ -524,10 +524,7 @@ describe('GoalProgressCardComponent, through its own template', () => {
           note: 'Three months of expenses',
         });
         for (const [selector, token] of lines) {
-          const node = el().querySelector(selector);
-          expect(node ? getComputedStyle(node).fontSize : null)
-            .withContext(`${selector} at scale ${scale}`)
-            .toBe(tokenValue(token, 'font-size'));
+          expectToken(el().querySelector(selector), token, `${selector} at scale ${scale}`, 'font-size');
         }
         expectSquare(el().querySelector('.goal-date mat-icon'), '--text-sm', `the date's glyph at scale ${scale}`);
 

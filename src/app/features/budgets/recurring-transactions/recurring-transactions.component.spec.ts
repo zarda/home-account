@@ -32,6 +32,7 @@ import {
   closeEveryDialog,
   createTranslationStub,
   expectPainted,
+  expectToken,
   headingOutline,
   hoverValue,
   paintedBackground,
@@ -582,9 +583,9 @@ describe('RecurringTransactionsComponent', () => {
     it("keeps the name's look as a heading: the base size at weight 500, with no margin of its own", () => {
       const name = renderRules(mockRecurring).querySelector('.recurring-name') as HTMLElement;
       expect(name).withContext("the rule's name").toBeTruthy();
+      expectToken(name, '--text-base', 'size', 'font-size');
       const style = getComputedStyle(name);
 
-      expect(style.fontSize).withContext('size').toBe(tokenValue('--text-base', 'font-size'));
       expect(style.fontWeight).withContext('weight').toBe('500');
       expect([style.marginTop, style.marginBottom]).withContext('margins').toEqual(['0px', '0px']);
     });

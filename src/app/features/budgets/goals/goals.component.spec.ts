@@ -20,13 +20,13 @@ import {
   createLocaleFormatStub,
   createTranslationStub,
   expectPainted,
+  expectToken,
   headingOutline,
   inPalette,
   PALETTES,
   provideNoMotion,
   standOnThePage,
   textLines,
-  tokenValue,
 } from '../../../core/services/testing';
 
 describe('GoalsComponent', () => {
@@ -273,9 +273,7 @@ describe('GoalsComponent empty state CTA', () => {
     try {
       for (const scale of ['1', '1.3']) {
         root.style.setProperty('--app-font-scale', scale);
-        expect(hint ? getComputedStyle(hint).fontSize : null)
-          .withContext(`the hint at scale ${scale}`)
-          .toBe(tokenValue('--text-sm', 'font-size'));
+        expectToken(hint, '--text-sm', `the hint at scale ${scale}`, 'font-size');
       }
     } finally {
       if (before) root.style.setProperty('--app-font-scale', before);
