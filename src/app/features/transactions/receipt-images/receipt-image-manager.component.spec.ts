@@ -14,6 +14,7 @@ import {
 } from '../../../core/services/receipt-to-note.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ClientShutDownError } from '../../../core/utils/firebase-error.utils';
 import {
   accessibleDescription,
   accessibleName,
@@ -228,6 +229,19 @@ describe('ReceiptImageManagerComponent', () => {
     expect(component.isBusy('t1', 1)).withContext('the image, still held').toBeFalse();
   });
 
+  it('says to reload when a shut-down client refuses to remove an image (#675)', async () => {
+    transactionService.removeReceiptAt.and.rejectWith(new ClientShutDownError());
+    const component = build();
+    await component.ngOnInit();
+    const group = component.groups()[0];
+
+    await component.removeImage(group, group.images[1]);
+
+    expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(component.groups()[0].images.length).withContext("the group's images").toBe(2);
+  });
+
   it('says how many images could not be removed when removing a whole group fails, and keeps the group', async () => {
     transactionService.removeAllReceipts.and.rejectWith(new Error('permission-denied'));
     const translation = TestBed.inject(TranslationService) as jasmine.SpyObj<TranslationService>;
@@ -240,6 +254,19 @@ describe('ReceiptImageManagerComponent', () => {
     expect(notifications.error.calls.allArgs()).toEqual([[echoTranslation('receiptImages.removeAllFailed', { count: 2 })]]);
     expect(notifications.success).not.toHaveBeenCalled();
     expect(component.groups().map(g => g.transaction.id)).toEqual(['t1', 't2']);
+  });
+
+  it('says to reload when a shut-down client refuses to remove a whole group (#675)', async () => {
+    transactionService.removeAllReceipts.and.rejectWith(new ClientShutDownError());
+    const component = build();
+    await component.ngOnInit();
+    const group = component.groups()[0];
+
+    await component.removeAllImages(group);
+
+    expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(component.groups()[0].images.length).withContext("the group's images").toBe(2);
   });
 
   for (const [locale, words] of [
@@ -306,6 +333,19 @@ describe('ReceiptImageManagerComponent', () => {
 
     expect(component.groups()[0].images.length).toBe(2);
     expect(notifications.error).toHaveBeenCalledWith('receiptImages.convertFailedNoAi');
+  });
+
+  it('says to reload when a shut-down client refuses the write of a conversion (#675)', async () => {
+    receiptToNote.convertReceiptToNote.and.rejectWith(new ClientShutDownError());
+    const component = build();
+    await component.ngOnInit();
+    const group = component.groups()[0];
+
+    await component.convertToNote(group, group.images[0]);
+
+    expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(component.groups()[0].images.length).withContext("the group's images").toBe(2);
   });
 
   it('busy state is per image, not per transaction', async () => {

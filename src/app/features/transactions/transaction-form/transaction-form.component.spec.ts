@@ -2246,6 +2246,17 @@ describe('TransactionFormComponent', () => {
       expect(component.busyStoredSlot()).withContext('the slot held').toBeNull();
     });
 
+    it('says to reload when a shut-down client refuses to remove a stored image (#675)', async () => {
+      transactionService.removeReceiptAt.and.rejectWith(new ClientShutDownError());
+      const component = build({ mode: 'edit', transaction: multiImageTxn() }).componentInstance;
+
+      await component.removeStoredReceipt({ url: 'https://storage.example.com/r1.jpg', slot: 1 });
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(component.storedReceipts().length).withContext('the stored images').toBe(2);
+    });
+
     it('keeps the image when the confirmation is declined', async () => {
       dialog.open.and.returnValue({ afterClosed: () => of(false) } as never);
       const component = build({ mode: 'edit', transaction: txnWithReceipt() }).componentInstance;
@@ -2278,6 +2289,17 @@ describe('TransactionFormComponent', () => {
 
       expect(component.storedReceipts().length).toBe(1);
       expect(notifications.error).toHaveBeenCalledWith('receiptImages.convertFailedNoDetails');
+    });
+
+    it('says to reload when a shut-down client refuses the write of a conversion (#675)', async () => {
+      receiptToNote.convertReceiptToNote.and.rejectWith(new ClientShutDownError());
+      const component = build({ mode: 'edit', transaction: multiImageTxn() }).componentInstance;
+
+      await component.convertStoredReceiptToNote({ url: 'https://storage.example.com/r1.jpg', slot: 1 });
+
+      expect(notifications.error.calls.allArgs()).toEqual([['insights.clientGoneTitle']]);
+      expect(notifications.success).not.toHaveBeenCalled();
+      expect(component.storedReceipts().length).withContext('the stored images').toBe(2);
     });
 
     it('opens the receipt viewer on the image the thumbnail belongs to', () => {
