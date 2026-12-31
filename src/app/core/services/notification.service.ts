@@ -153,6 +153,22 @@ function settledBox(element: Element): DOMRect {
 }
 
 /**
+ * Runs `work`, which writes on `boxes` and reads the page back, with their
+ * transitions off. Reduced motion gives every property of every element a
+ * 0.01ms transition (styles.scss), and a property in one is read, in the task
+ * that set it, at the value it had before. What `work` leaves is laid out
+ * before the transitions come back, so none starts from it. Written with
+ * priority, since the rule that shortens them is.
+ */
+function withoutTransitions(boxes: Iterable<HTMLElement>, work: () => void): void {
+  const still = [...boxes];
+  for (const box of still) box.style.setProperty('transition', 'none', 'important');
+  work();
+  for (const box of still) void box.offsetHeight;
+  for (const box of still) box.style.removeProperty('transition');
+}
+
+/**
  * One place for transient user feedback. Wraps the single snackbar call
  * shape (message + a Close action + a tone-appropriate duration) and pairs
  * every snackbar with a matching screen-reader announcement, so callers no
@@ -584,8 +600,13 @@ export class NotificationService {
    * page that draws no frames. A dialog that is opening is drawn at less than
    * its size, and nothing changes size as it reaches it, so the row is read
    * where it stands once the dialog has opened (settledBox), whether or not
-   * the opening moves. The notice goes back to its own place as the dialog
-   * starts to close, and stops being watched as it leaves or the app goes.
+   * the opening moves. Each look takes the lift and the room off, reads where
+   * the notice and the row stand without them, and writes them again, in one
+   * task; so it runs with the transitions of the boxes it writes on off
+   * (withoutTransitions), or under reduced motion it would read the lift it
+   * had just taken off, find the notice clear and leave it on the row. The
+   * notice goes back to its own place as the dialog starts to close, and stops
+   * being watched as it leaves or the app goes.
    *
    * A dialog can close over another still open, as a confirmation does over
    * the form that asked it. The notice is then placed for that one, the
@@ -658,7 +679,7 @@ export class NotificationService {
       const active = this.document.activeElement;
       if (this.roomed?.contains(active)) this.keepClear(element, active);
     };
-    const place = (): void => {
+    const look = (): void => {
       const wasLifted = element.classList.contains(CLEAR_OF_ACTIONS);
       const at = this.roomed?.scrollTop ?? 0;
       const held = this.roomed;
@@ -673,6 +694,10 @@ export class NotificationService {
       const lifted = lift(row, content);
       if (held) held.scrollTop = at;
       if (lifted && !wasLifted) clearFocus();
+    };
+    const place = (): void => {
+      const contents = surface.querySelectorAll<HTMLElement>('.mat-mdc-dialog-content');
+      withoutTransitions([element, ...contents, ...(this.roomed ? [this.roomed] : [])], look);
     };
     const resized = (): void => {
       const before = surface.offsetHeight;

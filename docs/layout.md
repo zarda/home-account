@@ -840,7 +840,11 @@ to the row, and it follows the row as the dialog or the notice changes
 size. An opening dialog is drawn at four fifths of its size and grown by a
 transform, which no size observer hears end, so the row is read where it
 will stand once the dialog has opened, at any frame of the opening and with
-motion reduced alike. A dialog already closing lifts nothing, and the notice goes back to
+motion reduced alike. Each look takes the margin and the content's padding off
+and reads the boxes back in the same task, so it switches the transitions of
+the notice and of the dialog's content off while it measures: reduced motion
+gives every property a 0.01ms transition, under which the old margin was read
+back, and a lifted notice fell onto the row as the window changed height. A dialog already closing lifts nothing, and the notice goes back to
 its place as the dialog closes. A notice already up when the dialog opens is
 also stacked over it, whether or not it has to move, since it would stand
 hidden behind the dialog. Under a dialog that shows no `mat-dialog-actions`,
@@ -854,7 +858,9 @@ padding is added to the content's own and written inline with
 `!important`, since the transaction form's stylesheet pads its content with
 `!important` over Material's. The content carries the same length as `scroll-padding-bottom`. **Enforced
 by** `notification.service.spec.ts`, *NotificationService: a notice raised
-over an open dialog's action row*.
+over an open dialog's action row*. Its cases *with motion reduced* put back
+the 0.01ms transition the test page takes away, and make the window shorter
+and taller.
 
 **Enforced by** `main-layout.component.spec.ts`, *MainLayoutComponent, its
 real bottom nav under a notice on a phone*: a tap on each of the bar's tabs

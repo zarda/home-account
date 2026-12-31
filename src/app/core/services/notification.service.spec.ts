@@ -1737,6 +1737,42 @@ class NoticeContentlessDialogComponent {}
 })
 class NoticeRowlessDialogComponent {}
 
+/** The window's height in the cases on reduced motion, px: a twentieth of it, what a dialog at its cap leaves under it, is a whole number. */
+const REDUCED_MOTION_WINDOW = 600;
+
+/**
+ * Puts the page under the app's reduced motion, in a window REDUCED_MOTION_WINDOW tall, and
+ * answers what makes the window another height and what puts the page back. The rule is the app's
+ * own, written to outrank the one `test-page.scss` ends every transition with, so a property is
+ * still in its 0.01ms transition in the task that set it, on a page of either answer to
+ * `(prefers-reduced-motion: reduce)`. A dialog's action row is given a whole number of px: a lift
+ * with a part of a pixel in it is read back rounded, which can hide that it was read back at all.
+ */
+function reduceMotion(): { resizeTo: (height: number) => void; restore: () => void } {
+  const page = window.frameElement as HTMLElement;
+  const own = page.style.height;
+  const sheet = document.createElement('style');
+  sheet.textContent = `
+    :root.reduced-motion * { transition-duration: 0.01ms !important; }
+    .mat-mdc-dialog-actions.mat-mdc-dialog-actions { box-sizing: border-box; height: 72px; flex: none; }
+  `;
+  document.head.append(sheet);
+  document.documentElement.classList.add('reduced-motion');
+  const resizeTo = (height: number): void => {
+    page.style.height = `${height}px`;
+    expect(window.innerHeight).withContext("the premise: the window's height, px").toBe(height);
+  };
+  resizeTo(REDUCED_MOTION_WINDOW);
+  return {
+    resizeTo,
+    restore: () => {
+      page.style.height = own;
+      document.documentElement.classList.remove('reduced-motion');
+      sheet.remove();
+    },
+  };
+}
+
 describe("NotificationService: a notice raised over an open dialog's action row", () => {
   let service: NotificationService;
   let snackBar: MatSnackBar;
@@ -2260,6 +2296,81 @@ describe("NotificationService: a notice raised over an open dialog's action row"
     });
   });
 
+  describe('with motion reduced, where every property set is read back at its old value in the task that set it', () => {
+    const content = (): HTMLElement => document.querySelector<HTMLElement>('.mat-mdc-dialog-content')!;
+    let reduced: ReturnType<typeof reduceMotion>;
+
+    beforeEach(() => {
+      reduced = reduceMotion();
+      const probe = document.body.appendChild(document.createElement('div'));
+      probe.style.marginBottom = '10px';
+      expect(getComputedStyle(probe).marginBottom).toBe('10px');
+      probe.style.marginBottom = '90px';
+      expect(getComputedStyle(probe).marginBottom).withContext('the premise: a margin, read in the task that set it').toBe('10px');
+      probe.remove();
+    });
+
+    afterEach(() => reduced.restore());
+
+    /** The notice stands clear of the row, and the content is padded once for it, over the `padding` px its own sheet gives. */
+    function expectLifted(padding: number, when: string): void {
+      expect(notice().style.marginBottom).withContext(`the lift written on the notice, ${when}`).not.toBe('');
+      expectClearOfTheRow();
+      expect(getComputedStyle(content()).paddingBottom)
+        .withContext(`the content's own padding, the notice's height and 8px on either side of it, ${when}`)
+        .toBe(`${padding + notice().offsetHeight + 16}px`);
+    }
+
+    it('keeps a lifted notice 8px above the action row as the window grows shorter, then taller', async () => {
+      await openDialog(2000);
+      const padding = parseFloat(getComputedStyle(content()).paddingBottom);
+      service.error('Could not save');
+      await shown();
+      expectLifted(padding, 'as it is raised');
+
+      reduced.resizeTo(REDUCED_MOTION_WINDOW - 40);
+      await shown();
+      expectLifted(padding, 'in the shorter window');
+
+      reduced.resizeTo(REDUCED_MOTION_WINDOW);
+      await shown();
+      expectLifted(padding, 'back at the first height');
+    });
+
+    it('lifts a standing notice over a dialog that opens, looked at again and again, and gives it its own place back as the dialog closes', async () => {
+      const resting = await restingGap();
+      const measured = await openDialog(2000);
+      const padding = parseFloat(getComputedStyle(content()).paddingBottom);
+      measured.close();
+      await shown();
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+
+      const ref = await openDialog(2000);
+      expectLifted(padding, 'once the dialog has opened');
+      ref.componentInstance.height.set(20);
+      await shown();
+      expect(notice().style.marginBottom).withContext('the lift, over a dialog too short to reach the notice').toBe('');
+      ref.componentInstance.height.set(2000);
+      await shown();
+      expectLifted(padding, 'once the dialog has grown back');
+
+      ref.close();
+      await shown();
+      expect(window.innerHeight - notice().getBoundingClientRect().bottom)
+        .withContext("the notice's bottom, px from the window's")
+        .toBeCloseTo(resting, 0);
+    });
+
+    it("leaves the notice and the dialog's content their own transitions", async () => {
+      await openDialog(2000);
+      service.error('Could not save');
+      await shown();
+
+      expect([notice(), content()].map(box => box.style.transition)).toEqual(['', '']);
+    });
+  });
+
   describe("the dialog's last control, above the action row", () => {
     const content = (): HTMLElement => document.querySelector<HTMLElement>('.mat-mdc-dialog-content')!;
     const last = (): HTMLElement => content().querySelector<HTMLElement>('.last')!;
@@ -2488,7 +2599,10 @@ describe("NotificationService: a notice raised over an open dialog's action row"
 });
 
 describe('NotificationService: a notice standing as a dialog opens with its motion', () => {
-  it('stands 8px above the action row once the dialog has opened', async () => {
+  let service: NotificationService;
+  let fixture: ComponentFixture<NoticeHostComponent>;
+
+  beforeEach(() => {
     const translation = jasmine.createSpyObj('TranslationService', ['t']);
     translation.t.and.callFake((key: string) => `t:${key}`);
     TestBed.configureTestingModule({
@@ -2497,28 +2611,65 @@ describe('NotificationService: a notice standing as a dialog opens with its moti
         { provide: TranslationService, useValue: translation },
       ],
     });
-    const service = TestBed.inject(NotificationService);
-    const fixture = TestBed.createComponent(NoticeHostComponent);
-    const render = async (): Promise<void> => {
-      fixture.detectChanges();
-      TestBed.tick();
-      await afterTwoFrames();
-    };
-    const undo = service.withAction('Deleted Coffee', 'Undo');
-    await render();
+    service = TestBed.inject(NotificationService);
+    fixture = TestBed.createComponent(NoticeHostComponent);
+  });
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    TestBed.tick();
+    await afterTwoFrames();
+  }
+
+  /** Opens a dialog at its panel's cap, and reads from the notice's bottom to its action row's top once `settled` too. */
+  async function gapOnceOpened(settled: () => boolean = () => true): Promise<number> {
     const ref = TestBed.inject(MatDialog).open(NoticeTallDialogComponent, { data: { height: 2000 } });
     let opened = false;
     ref.afterOpened().subscribe(() => (opened = true));
     const surface = (): HTMLElement => document.getElementById(ref.id)!.querySelector<HTMLElement>('.mat-mdc-dialog-surface')!;
     do await render();
-    while (!opened || surface().getAnimations().length > 0);
+    while (!opened || !settled() || surface().getAnimations().length > 0);
+    await render();
 
     const row = surface().querySelector('.mat-mdc-dialog-actions')!.getBoundingClientRect();
-    const notice = document.querySelector('.mat-mdc-snack-bar-container')!.getBoundingClientRect();
-    expect(row.top - notice.bottom).withContext("from the notice's bottom to the action row's top, px").toBeCloseTo(8, 0);
+    const notices = Array.from(document.querySelectorAll('.mat-mdc-snack-bar-container'));
+    const notice = notices[notices.length - 1].getBoundingClientRect();
+    ref.close();
+    return row.top - notice.bottom;
+  }
+
+  it('stands 8px above the action row once the dialog has opened', async () => {
+    const undo = service.withAction('Deleted Coffee', 'Undo');
+    await render();
+
+    expect(await gapOnceOpened()).withContext("from the notice's bottom to the action row's top, px").toBeCloseTo(8, 0);
 
     undo.dismiss();
-    ref.close();
     await render();
+  });
+
+  it('stands there with motion reduced too, the notice reported open frames after the dialog, once the one it replaced has left', async () => {
+    const reduced = reduceMotion();
+    const slow = document.createElement('style');
+    slow.textContent = ':root.reduced-motion .mat-snack-bar-container-exit { animation-duration: 100ms !important; }';
+    document.head.append(slow);
+    try {
+      service.error('Could not save');
+      await render();
+      const undo = service.withAction('Deleted Coffee', 'Undo');
+      const ref = TestBed.inject(MatSnackBar)._openedSnackBarRef!;
+      let noticeOpened = false;
+      ref.afterOpened().subscribe(() => (noticeOpened = true));
+
+      expect(await gapOnceOpened(() => noticeOpened))
+        .withContext("from the notice's bottom to the action row's top, px")
+        .toBeCloseTo(8, 0);
+
+      undo.dismiss();
+      await render();
+    } finally {
+      slow.remove();
+      reduced.restore();
+    }
   });
 });
