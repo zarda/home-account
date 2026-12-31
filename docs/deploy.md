@@ -483,8 +483,8 @@ was the first, and is the record of why.
    `deploy-web` finds a rules file that was deployed by hand already live,
    and its log reads *latest version of firestore.rules already up to
    date*: what was live all along is what was merged. A rules file the
-   branch changed and nobody deployed by hand, a comment in `storage.rules`
-   for one, is released there as usual. `deploy-functions` deploys the
+   branch changed and nobody deployed by hand, a condition of `storage.rules`
+   written another way with the same answers for one, is released there as usual. `deploy-functions` deploys the
    merged tree's functions; one already released by hand from the same
    files can read *Skipped (No changes detected)*, and either line is a
    pass.
