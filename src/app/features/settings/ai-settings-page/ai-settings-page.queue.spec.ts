@@ -2,11 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { IDBPDatabase, openDB } from 'idb';
 
 import { AiSettingsPageComponent } from './ai-settings-page.component';
 import { AIStrategyService } from '../../../core/services/ai-strategy.service';
 import { PwaService } from '../../../core/services/pwa.service';
-import { OfflineQueueService } from '../../../core/services/offline-queue.service';
+import { DB_NAME, OfflineQueueService } from '../../../core/services/offline-queue.service';
 import { OfflineQueueProcessorService } from '../../../core/services/offline-queue-processor.service';
 import { TransactionService } from '../../../core/services/transaction.service';
 import { ReceiptAttempt, ReceiptAttemptService } from '../../../core/services/receipt-attempt.service';
@@ -22,6 +23,7 @@ import { catalogTranslationStub, provideNoMotion } from '../../../core/services/
 
 describe('AiSettingsPageComponent over the real offline queue, on the browser\'s own IndexedDB with nothing reading the receipts unless a case starts the reader', () => {
   const ACCOUNT = 'queue-card-account';
+  const CLOSED = 'The queue was closed so another tab could update it. Reload this page to see it again.';
   let fixture: ComponentFixture<AiSettingsPageComponent>;
   let queue: OfflineQueueService;
   let online: WritableSignal<boolean>;
@@ -128,10 +130,54 @@ describe('AiSettingsPageComponent over the real offline queue, on the browser\'s
     fixture.detectChanges();
   });
 
+  /** Clears what a closed queue held, which it cannot clear itself, over a handle of the case's own. */
+  async function clearOverOwnHandle(): Promise<void> {
+    const own = await openDB(DB_NAME);
+    await own.clear('pending-images');
+    await own.clear('sync-log');
+    own.close();
+  }
+
   afterEach(async () => {
-    await queue.clearAll();
+    await (queue.closedForUpgrade() ? clearOverOwnHandle() : queue.clearAll());
     queue.ngOnDestroy();
   });
+
+  /**
+   * Holds every write and read of the queue's two stores until the function
+   * answered is called, by a transaction of a second connection kept alive
+   * request after request: IndexedDB runs transactions over one store in turn,
+   * whichever connection they are of. Lets the transaction end and closes its
+   * connection, so no handle is left open.
+   */
+  async function lockQueue(): Promise<() => Promise<void>> {
+    const other = await openDB(DB_NAME);
+    const lock = other.transaction(['pending-images', 'sync-log'], 'readwrite');
+    let held = true;
+    const kept = (async () => {
+      while (held) await lock.objectStore('sync-log').get('none');
+    })();
+    return async () => {
+      held = false;
+      await kept;
+      await lock.done;
+      other.close();
+    };
+  }
+
+  /**
+   * Tells the queue's own handle that another tab asks for a newer version,
+   * the event the browser sends every open handle then. No newer version is
+   * asked for: that request waits for every handle on the database, one that
+   * another spec left open included, and holds up each open after it.
+   */
+  function newerVersionAsked(): IDBPDatabase {
+    const { db } = queue as unknown as { db: IDBPDatabase };
+    (db as unknown as EventTarget).dispatchEvent(
+      new IDBVersionChangeEvent('versionchange', { oldVersion: db.version, newVersion: db.version + 1 })
+    );
+    return db;
+  }
 
   it('holds and describes Sync Now and Clear Queue by what the queue itself holds, through a queue, a sync, a failure and a loss of connection', async () => {
     const COUNT = (figure: number): string[] => [String(figure), 'pending items'];
@@ -166,6 +212,46 @@ describe('AiSettingsPageComponent over the real offline queue, on the browser\'s
       .toEqual([...COUNT(0), '1 couldn\'t be imported']);
     expect(offline.describedBy?.length).withContext('the count, its label, the failed line and the offline line').toBe(4);
     expect(standing('Clear Queue')).withContext('offline').toEqual({ held: false, describedBy: null });
+  });
+
+  it('holds and describes Sync Now by its own sync while the queue is still running it, the receipt that could not be imported left out', async () => {
+    await queue.queueImage(receipt('a.jpg'));
+    const failed = await queue.queueImage(receipt('b.jpg'));
+    await queue.updateImageStatus(failed, 'failed', 'Firestore down');
+    expect(standing('Sync Now')).withContext('one waiting, one that could not be imported').toEqual({ held: false, describedBy: null });
+    const unlock = await lockQueue();
+
+    try {
+      button('Sync Now').click();
+      await waitFor(() => queue.isSyncing());
+
+      expect(standing('Sync Now')).withContext('its sync running').toEqual({ held: true, describedBy: ['1', 'pending items'] });
+      expect(standing('Clear Queue')).withContext('a sync running').toEqual({ held: false, describedBy: null });
+      expect((fixture.nativeElement as HTMLElement).textContent)
+        .withContext('the line drawn, and not named').toContain('1 couldn\'t be imported');
+      expect(queue.isSyncing()).withContext('the sync, still running').toBeTrue();
+    } finally {
+      await unlock();
+    }
+
+    await waitFor(() => !queue.isSyncing());
+    expect(standing('Sync Now')).withContext('both being read')
+      .toEqual({ held: true, describedBy: ['0', 'pending items', '2 being read'] });
+  });
+
+  it('holds both buttons, and says to reload, once another tab\'s newer version has closed the queue', async () => {
+    const warned = spyOn(console, 'warn');
+    await queue.queueImage(receipt('a.jpg'));
+    expect(standing('Sync Now')).withContext('one waiting').toEqual({ held: false, describedBy: null });
+
+    const handle = newerVersionAsked();
+
+    expect(() => handle.transaction('sync-log')).withContext('a read on the handle the queue let go').toThrowError(/clos/);
+    expect(queue.closedForUpgrade()).withContext('the queue, closed').toBeTrue();
+    expect(warned).toHaveBeenCalledWith('[OfflineQueue] Closing so a newer version can open');
+    const lines = ['1', 'pending items', CLOSED];
+    expect(standing('Sync Now')).withContext('closed for an upgrade').toEqual({ held: true, describedBy: lines });
+    expect(standing('Clear Queue')).withContext('closed for an upgrade').toEqual({ held: true, describedBy: lines });
   });
 
   it('says a receipt already out of tries in the singular, from the queue\'s own answer', async () => {
