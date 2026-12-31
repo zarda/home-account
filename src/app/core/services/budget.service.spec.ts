@@ -72,6 +72,8 @@ describe('BudgetService', () => {
   ];
 
   beforeEach(() => {
+    spyOn(window, 'fetch').and.rejectWith(new Error('network disabled in specs'));
+
     mockFirestoreService = jasmine.createSpyObj('FirestoreService', [
       'subscribeToCollectionAnswers',
       'subscribeToDocument',

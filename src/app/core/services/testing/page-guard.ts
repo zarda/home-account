@@ -31,6 +31,12 @@
  * spec starts from and is put back to; ThemeService finds it as it is built
  * and puts it back as its injector goes.
  *
+ * It also refuses `fetch` to any host but this machine (`refusingFetch`),
+ * so a service a spec leaves real cannot bring an answer in after its spec
+ * ended. A run that holds a smoke file is left the network
+ * (`runsOnEmulators`). A spec that spies on `fetch` replaces the refusal for
+ * that spec.
+ *
  * Hook order: this module imports `@angular/core/testing`, whose own
  * top-level hooks therefore register first. Jasmine runs a suite's
  * `beforeEach` hooks in the order they were registered and its `afterEach`
@@ -75,6 +81,8 @@ import {
   leftBehindFailure,
   leftBehindNotice,
   pageSnapshot,
+  refusingFetch,
+  runsOnEmulators,
   seedReporter,
   settlePage,
   stampHostScheme,
@@ -94,6 +102,12 @@ const storage = new StorageWatch();
 
 /** Each spec that left the page changed, with what it left, in the order the run met them. */
 const left: LeftBehind[] = [];
+
+/** The files Karma serves this run, as its context page lists them. */
+function servedFiles(): string[] {
+  const karma = (window as unknown as { __karma__?: { files?: Record<string, string> } }).__karma__;
+  return Object.keys(karma?.files ?? {});
+}
 
 /**
  * Compares the page with what the spec before started from; on a change,
@@ -118,6 +132,8 @@ function settle(): PageSnapshot {
 }
 
 stampHostScheme();
+
+if (!runsOnEmulators(servedFiles())) window.fetch = refusingFetch(window.fetch.bind(window));
 
 jasmine.getEnv().addReporter({
   suiteStarted: () => storage.close(),

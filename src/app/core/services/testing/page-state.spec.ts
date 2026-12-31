@@ -11,6 +11,8 @@ import {
   pageSnapshot,
   putPageBack,
   putWholePageBack,
+  refusingFetch,
+  runsOnEmulators,
   seedReporter,
   settlePage,
   stampHostScheme,
@@ -621,6 +623,41 @@ describe('page state', () => {
           '  a case that left a host: 1 node left on <body>: <div>; focus left on <button>; action-notice-shown left on <body>; 1 key left in localStorage: a-key\n' +
           '  a case that left the rest: 1 overlay node left open: <div>; <html dir> rtl, was unset; title "Budgets", was ""; theme-color #101010, was unset'
       );
+    });
+  });
+
+  describe('its refusal of the network', () => {
+    const answer = new Response('kept');
+
+    it('rejects a request to another host with its address, given as text, a URL or a Request, and never sends it', async () => {
+      const send = jasmine.createSpy('fetch').and.resolveTo(answer);
+      const guarded = refusingFetch(send);
+      const address = 'https://rates.example/v6/latest/USD';
+
+      for (const input of [address, new URL(address), new Request(address)]) {
+        await expectAsync(guarded(input)).toBeRejectedWithError(`[page guard] a unit spec asked the network for ${address}`);
+      }
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("sends a request to this machine, to the page's own host or for what the page holds, with its options", async () => {
+      const send = jasmine.createSpy('fetch').and.resolveTo(answer);
+      const guarded = refusingFetch(send);
+      const options = { method: 'POST' };
+
+      for (const input of ['/assets/a.json', 'http://localhost:1/a', 'http://127.0.0.1:1/a', 'data:text/plain,a', 'blob:http://localhost/a']) {
+        expect(await guarded(input, options)).withContext(input).toBe(answer);
+        expect(send.calls.mostRecent().args).withContext(input).toEqual([input, options]);
+      }
+    });
+
+    it('knows an emulator run by a smoke file among the files Karma serves', () => {
+      expect(runsOnEmulators(['/base/spec-app-a.service.spec.js', '/base/spec-app-a.service.smoke.spec.js'])).toBeTrue();
+      expect(runsOnEmulators(['/base/spec-app-a.service.spec.js', '/base/spec-app-smoke-line.spec.js'])).toBeFalse();
+    });
+
+    it('stands on the page a unit spec runs in', async () => {
+      await expectAsync(window.fetch('https://rates.invalid/')).toBeRejectedWithError(/^\[page guard\] a unit spec asked the network for/);
     });
   });
 

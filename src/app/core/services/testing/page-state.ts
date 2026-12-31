@@ -424,6 +424,29 @@ export function leftBehindNotice(left: readonly LeftBehind[], log: (line: string
   );
 }
 
+/** The hosts a unit spec may ask: this machine, by either name. */
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+
+/**
+ * `send` with every request to another host refused: it rejects with the
+ * address, as a machine with no network would, and is never sent. An answer
+ * from the network lands when it likes, and one that lands after its spec
+ * stores what it brought in another spec's page. A request to this machine,
+ * and one for a `data:` or a `blob:` the page holds, is sent as given.
+ */
+export function refusingFetch(send: typeof fetch): typeof fetch {
+  return (input, init) => {
+    const { href, protocol, hostname } = new URL(input instanceof Request ? input.url : String(input), document.baseURI);
+    if (!/^https?:$/.test(protocol) || LOCAL_HOSTS.includes(hostname)) return send(input, init);
+    return Promise.reject(new Error(`[page guard] a unit spec asked the network for ${href}`));
+  };
+}
+
+/** Whether the files Karma serves hold a smoke file, whose cases run on the emulators and may use the network. */
+export function runsOnEmulators(files: readonly string[]): boolean {
+  return files.some(file => /\.smoke\.spec\.js$/.test(file));
+}
+
 /**
  * A jasmine reporter that prints the run's seed once, through `log`, at the
  * first failure it hears of: a spec or a suite that failed, or a run that

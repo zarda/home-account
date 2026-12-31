@@ -2360,11 +2360,19 @@ changed in, and names the spec that left one of eight other things
   period describe of `failed-reads.spec.ts` call the helper, and so do the
   eight emulator files whose 57 cases the first smoke run named;
   `category.service.spec.ts` waits for the work its writes left running
-  before it clears. No case of the unit lane left a class on `<body>`. One
-  line can still come and go there: `home-account.exchangeRates`, stored when
-  a spec whose `CurrencyService` is the real one has its rates answered by
-  the network after it ended. It is laid to whichever spec runs then, one
-  that never asked for rates.
+  before it clears. No case of the unit lane left a class on `<body>`.
+- **A unit spec asks no other host for anything.** As the guard's module
+  loads it puts `refusingFetch` over the page's `fetch`: a request to any
+  host but this machine rejects, naming the address, and is never sent. One
+  spec did reach the network before it: `budget.service.spec.ts`, whose real
+  `CurrencyService` asked for the exchange rates in 80 of its cases, and an
+  answer that came after its case stored `home-account.exchangeRates`, a key
+  the guard then laid to whichever spec was running. That spec stubs `fetch`
+  itself now, as `transaction.service.spec.ts` does, and a case that wants
+  an answer spies on `fetch` and gives it one. A run that holds a smoke file
+  is left the network (`runsOnEmulators`, read from the files Karma serves).
+  What it does not refuse is a picture: an `<img>` whose address is on
+  another host still asks for it, and stores nothing.
 - **What the page starts with.** As the guard's module loads, before
   jasmine runs a spec, `stampHostScheme` gives `<html>` the theme class
   `ThemeService` resolves to with no saved preference: `dark-theme` on a
