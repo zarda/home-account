@@ -1717,6 +1717,13 @@ class NoticeTallDialogComponent {
   height = signal(inject<{ height: number }>(MAT_DIALOG_DATA).height);
 }
 
+@Component({
+  selector: 'app-notice-rowless-dialog',
+  imports: [MatDialogModule],
+  template: '<mat-dialog-content><div style="height: 2000px">photos</div></mat-dialog-content>',
+})
+class NoticeRowlessDialogComponent {}
+
 describe("NotificationService: a notice raised over an open dialog's action row", () => {
   let service: NotificationService;
   let snackBar: MatSnackBar;
@@ -1886,6 +1893,133 @@ describe("NotificationService: a notice raised over an open dialog's action row"
     expect(window.innerHeight - notice().getBoundingClientRect().bottom)
       .withContext("the notice's bottom, px from the window's")
       .toBeCloseTo(resting, 0);
+  });
+
+  describe('already up when the dialog opens', () => {
+    /** The dialog's own content box, which its form scrolls in. */
+    const content = (): HTMLElement => document.querySelector<HTMLElement>('.mat-mdc-dialog-content')!;
+
+    it('comes over the dialog and stands 8px above its action row, its own button and the row\'s left to a press', async () => {
+      service.error('Could not save');
+      await shown();
+
+      await openDialog(2000);
+
+      expectClearOfTheRow();
+    });
+
+    it('comes over the dialog where the browser has no popover, its overlay stacked by the document\'s order', async () => {
+      service.error('Could not save');
+      await shown();
+      const host = notice().parentElement!.parentElement!;
+      host.hidePopover();
+      host.removeAttribute('popover');
+      const opened = dialog.open(NoticeTallDialogComponent, { data: { height: 2000 } });
+      const over = document.querySelector('.mat-mdc-dialog-container')!.parentElement!.parentElement!;
+      over.hidePopover();
+      over.removeAttribute('popover');
+      await shown();
+
+      expect(host.nextElementSibling).withContext('what is stacked over the notice').toBeNull();
+      opened.close();
+    });
+
+    it('plays its entrance once, not again as it comes over the dialog, and keeps its words and its one announcement', async () => {
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+      const entered = jasmine.createSpy('animationstart');
+      notice().addEventListener('animationstart', entered);
+      const [entrance] = notice().getAnimations();
+      const sheet = document.createElement('style');
+      sheet.textContent = '@keyframes notice-entrance { from { opacity: 0.5; } }';
+      document.head.append(sheet);
+      notice().style.animation = 'notice-entrance 1ms';
+      await shown();
+      expect(entrance).withContext('the premise: Material plays none of its own here').toBeUndefined();
+      expect(entered).withContext('the entrance, played as the notice opened').toHaveBeenCalledTimes(1);
+      const words = notice().textContent;
+
+      await openDialog(2000);
+      sheet.remove();
+
+      expectClearOfTheRow();
+      expect(entered).withContext('the entrance, with the dialog open').toHaveBeenCalledTimes(1);
+      expect(notice().textContent).toBe(words);
+      expect(TestBed.inject(AnnouncerService).announce).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes back to its own place as the dialog closes', async () => {
+      const resting = await restingGap();
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+      const ref = await openDialog(2000);
+      expectClearOfTheRow();
+
+      ref.close();
+      await shown();
+
+      expect(window.innerHeight - notice().getBoundingClientRect().bottom)
+        .withContext("the notice's bottom, px from the window's")
+        .toBeCloseTo(resting, 0);
+      expect(notice().style.marginBottom).withContext('the lift written on the notice').toBe('');
+    });
+
+    it('comes over a second dialog opened over the first, and back over the first once the second has closed', async () => {
+      await openDialog(2000);
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+
+      const second = await openDialog(2000);
+      const rows = document.querySelectorAll<HTMLElement>('.mat-mdc-dialog-actions');
+      const save = rows[rows.length - 1].querySelector<HTMLElement>('.save')!;
+      const undo = notice().querySelector<HTMLElement>('button')!;
+      expect(rows.length).withContext('the action rows open').toBe(2);
+      expect(save.contains(pressedAt(save))).withContext("a press on the second dialog's submit lands on it").toBeTrue();
+      expect(undo.contains(pressedAt(undo))).withContext("a press on the notice's own button lands on it").toBeTrue();
+
+      second.close();
+      await shown();
+      expectClearOfTheRow();
+    });
+
+    it("gives the dialog's content room at its end, so its last line scrolls clear of a notice that stays as long as the dialog does, and takes the room away with the notice", async () => {
+      const undo = service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+      await openDialog(2000);
+      const full = content().scrollHeight;
+
+      content().scrollTop = full;
+      const last = content().querySelector('.tall')!;
+      expect(notice().getBoundingClientRect().top - last.getBoundingClientRect().bottom)
+        .withContext("from the content's last line, at the end of its scroll, to the notice's top, px")
+        .toBeGreaterThan(7);
+
+      undo.dismiss();
+      await shown();
+      expect(full - content().scrollHeight).withContext('the room, gone with the notice, px').toBe(64);
+    });
+
+    it('stays under a dialog with no action row, whose content it would cover with nothing to stand clear of', async () => {
+      service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+      dialog.open(NoticeRowlessDialogComponent);
+      await shown();
+
+      const undo = notice().querySelector<HTMLElement>('button')!;
+      expect(undo.contains(pressedAt(undo))).withContext('a press at the middle of Undo lands on it').toBeFalse();
+      expect(notice().style.marginBottom).withContext('the lift written on the notice').toBe('');
+    });
+
+    it('is not looked at once it is on its way out as the dialog opens', async () => {
+      const undo = service.withAction('Deleted Coffee', 'Undo');
+      await shown();
+      const leaving = notice();
+      undo.dismiss();
+
+      await openDialog(2000);
+
+      expect(leaving.style.marginBottom).toBe('');
+    });
   });
 
   it('stands where it always did with no dialog open', async () => {

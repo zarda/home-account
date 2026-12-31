@@ -1,8 +1,9 @@
-import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
+import { DestroyRef, Injectable, Injector, NgZone, afterNextRender, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
+import { Subscription } from 'rxjs';
 import { AnnouncerService } from './announcer.service';
 import { TranslationService } from './translation.service';
 
@@ -154,6 +155,16 @@ export class NotificationService {
   private document = inject(DOCUMENT);
   private overlay = inject(OverlayContainer);
   private dialogs = inject(MatDialog);
+  private injector = inject(Injector);
+
+  /** The notice raised last, which a dialog opening later finds up or gone (bringOver). */
+  private standing: MatSnackBarRef<unknown> | null = null;
+
+  /** The dialogs opening, listened to from the first notice raised (keepOverDialogs). */
+  private opening: Subscription | null = null;
+
+  /** Ends the watch that keeps the notice raised last clear of a dialog's action row, if it has one. */
+  private unwatch: (() => void) | null = null;
 
   /** The notice with an action opened last, whose mark the body carries until it goes. */
   private marking: object | null = null;
@@ -172,6 +183,7 @@ export class NotificationService {
    */
   constructor() {
     inject(DestroyRef).onDestroy(() => {
+      this.opening?.unsubscribe();
       for (const end of [...this.ends]) end();
     });
   }
@@ -274,7 +286,7 @@ export class NotificationService {
       panelClass: 'snackbar-info',
       politeness: 'off',
     });
-    this.standClearOfActions(ref);
+    this.keepOverDialogs(ref);
     this.announcer.announce(options?.announcement || message, 'polite');
 
     const element = ref.containerInstance._elementRef.nativeElement;
@@ -556,8 +568,24 @@ export class NotificationService {
    * the form that asked it. The notice is then placed for that one, the
    * topmost left open that is not one of `closing`, at once and from then
    * on: back in its own place it stood over the form's row.
+   *
+   * A notice `under` the dialog, one already up as the dialog opened, is
+   * brought over it first (raise), as soon as the dialog has an action row:
+   * lifted where it was, it would stand hidden behind the dialog. Under a
+   * dialog with no action row it stays, since it would cover that dialog's
+   * end with nothing to stand clear of.
+   *
+   * A lifted notice covers the end of the dialog's content, and an Undo's,
+   * whose window stands still under a dialog, does for as long as the dialog
+   * is open. So a content box that scrolls is given room at its end, the
+   * notice's height and its gap on either side, while the notice is lifted. One that does
+   * not scroll is given none, since it would grow the dialog.
    */
-  private standClearOfActions(ref: MatSnackBarRef<unknown>, closing: MatDialogRef<unknown>[] = []): void {
+  private standClearOfActions(
+    ref: MatSnackBarRef<unknown>,
+    { closing = [], under = false }: { closing?: MatDialogRef<unknown>[]; under?: boolean } = {}
+  ): void {
+    if (this.standing === ref) this.unwatch = null;
     const dialog = this.dialogs.openDialogs
       .filter(open => open.getState() === MatDialogState.OPEN && !closing.includes(open))
       .pop();
@@ -565,6 +593,7 @@ export class NotificationService {
     if (!dialog || !surface) return;
     const element: HTMLElement = ref.containerInstance._elementRef.nativeElement;
     let watched = true;
+    let buried = under;
     const place = (): void => {
       element.classList.remove(CLEAR_OF_ACTIONS);
       element.style.removeProperty('margin-bottom');
@@ -572,21 +601,29 @@ export class NotificationService {
       const row = Array.from(surface.querySelectorAll<HTMLElement>('.mat-mdc-dialog-actions'))
         .filter(actions => actions.offsetHeight > 0)
         .pop();
-      if (!watched || !pane || !row || element.offsetHeight === 0) return;
-      const under = row.getBoundingClientRect();
+      const content = Array.from(surface.querySelectorAll<HTMLElement>('.mat-mdc-dialog-content')).pop();
+      if (!watched || !pane || !row || element.offsetHeight === 0) {
+        this.makeRoom(content, 0);
+        return;
+      }
+      if (buried) this.raise(pane);
+      buried = false;
+      const actions = row.getBoundingClientRect();
       const box = element.getBoundingClientRect();
       const foot = pane.getBoundingClientRect().bottom;
       const bottom = foot - parseFloat(getComputedStyle(element).marginBottom);
       if (
-        bottom + NOTICE_CLEARANCE_PX <= under.top ||
-        bottom - element.offsetHeight >= under.bottom ||
-        box.right <= under.left ||
-        box.left >= under.right
+        bottom + NOTICE_CLEARANCE_PX <= actions.top ||
+        bottom - element.offsetHeight >= actions.bottom ||
+        box.right <= actions.left ||
+        box.left >= actions.right
       ) {
+        this.makeRoom(content, 0);
         return;
       }
-      element.style.marginBottom = `${foot - under.top + NOTICE_CLEARANCE_PX}px`;
+      element.style.marginBottom = `${foot - actions.top + NOTICE_CLEARANCE_PX}px`;
       element.classList.add(CLEAR_OF_ACTIONS);
+      this.makeRoom(content, element.offsetHeight + 2 * NOTICE_CLEARANCE_PX);
     };
     const sizing = this.zone.runOutsideAngular(() => new ResizeObserver(place));
     sizing.observe(element);
@@ -599,16 +636,78 @@ export class NotificationService {
       place();
     };
     this.ends.add(end);
+    if (this.standing === ref) this.unwatch = end;
     ref.afterOpened().subscribe(() => {
       if (watched) place();
     });
     dialog.beforeClosed().subscribe(() => {
       if (!watched) return;
       end();
-      this.standClearOfActions(ref, [...closing, dialog]);
+      this.standClearOfActions(ref, { closing: [...closing, dialog], under: buried });
     });
     ref.afterDismissed().subscribe(end);
-    if (closing.length > 0) place();
+    if (closing.length > 0 || under) place();
+  }
+
+  /**
+   * Places a notice just raised over the dialog open now, and has every
+   * dialog that opens later look at it (bringOver), once that dialog has
+   * rendered: MatDialog reports it open before its element carries the id it
+   * is found by, and the render comes before its first paint.
+   */
+  private keepOverDialogs(ref: MatSnackBarRef<unknown>): void {
+    this.standing = ref;
+    this.opening ??= this.dialogs.afterOpened.subscribe(() => {
+      afterNextRender(() => this.bringOver(), { injector: this.injector });
+    });
+    this.standClearOfActions(ref);
+  }
+
+  /**
+   * Looks again at the notice raised last as a dialog opens over it: it stops
+   * following the dialog it stood over, if any, and stands clear of the one
+   * now topmost. One gone, or on its way out, is left alone.
+   */
+  private bringOver(): void {
+    const ref = this.standing;
+    const element: HTMLElement | undefined = ref?.containerInstance._elementRef.nativeElement;
+    if (!ref || !element?.isConnected || element.hasAttribute('mat-exit')) return;
+    this.unwatch?.();
+    this.standClearOfActions(ref, { under: true });
+  }
+
+  /**
+   * Stacks the notice's overlay over every other. The CDK draws an overlay as
+   * a popover, stacked by the order they were shown in, so it is hidden and
+   * shown again in one task: nothing is painted between, its entrance does
+   * not play again and focus inside it stays. Where the browser has no
+   * popover the CDK stacks by the document's order, and the overlay goes last.
+   */
+  private raise(pane: HTMLElement): void {
+    const host = pane.parentElement;
+    if (!host) return;
+    if (host.hasAttribute('popover')) {
+      host.hidePopover();
+      host.showPopover();
+    } else {
+      host.parentElement?.append(host);
+    }
+  }
+
+  /**
+   * Gives `content` `room` px more padding at the end of its scroll while a
+   * notice stands over it, and takes it away for 0. A content box with
+   * nothing to scroll without it is given none. It keeps the place it was
+   * scrolled to, which reading it without its room could pull back.
+   */
+  private makeRoom(content: HTMLElement | undefined, room: number): void {
+    if (!content) return;
+    const at = content.scrollTop;
+    content.style.removeProperty('padding-bottom');
+    if (room > 0 && content.scrollHeight > content.clientHeight) {
+      content.style.paddingBottom = `${parseFloat(getComputedStyle(content).paddingBottom) + room}px`;
+    }
+    content.scrollTop = at;
   }
 
   private show(message: string, tone: NotificationTone, options?: NotificationOptions): void {
@@ -617,7 +716,7 @@ export class NotificationService {
       duration: options?.durationMs ?? NOTIFICATION_DURATION_MS[tone],
       panelClass: `snackbar-${tone}`,
     });
-    this.standClearOfActions(ref);
+    this.keepOverDialogs(ref);
     this.announcer.announce(message, tone === 'error' ? 'assertive' : 'polite');
   }
 }
