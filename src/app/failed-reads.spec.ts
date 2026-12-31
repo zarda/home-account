@@ -1664,6 +1664,27 @@ describe("A period's read that fails at its listener (#564)", () => {
       expect(document.activeElement).withContext('focus').toBe(retry);
     });
 
+    it("hands focus from the period's Retry to the empty state's button when the read the shell's Refresh reopened is refused, which takes the failed state away", async () => {
+      const first = line(thisMonth());
+      mount(ReportsComponent);
+      fail(first, 'unavailable');
+      await landed();
+      const second = line(thisMonth());
+      pressRefresh();
+      await landed();
+      const retry = body().querySelector<HTMLElement>('.load-failed-retry')!;
+      retry.focus();
+      expect(document.activeElement).withContext("focus, on the period's Retry").toBe(retry);
+
+      fail(second, 'permission-denied');
+      await landed();
+
+      expect(retry.isConnected).withContext("the period's Retry, still drawn").toBeFalse();
+      const landing = body().querySelector<HTMLElement>('app-empty-state button');
+      expect(landing).withContext("the empty state's button").not.toBeNull();
+      expect(document.activeElement).withContext('focus').toBe(landing);
+    });
+
     it("opens the failed comparison alone on the shell's Refresh, and moves no focus once it answers", async () => {
       const lastYear = windowFrom(addMonths(defaultPeriodSelection().start, -12));
       line(thisMonth(), failingListener<unknown>(lunch()));
@@ -2627,6 +2648,25 @@ describe("A period's read that fails at its listener (#564)", () => {
         retried.emit(lunch());
         settle();
         (document.activeElement as HTMLElement | null)?.blur();
+        const replacing = line(lastMonth());
+
+        tapLastMonth();
+        replacing.emit(lunch());
+        settle();
+
+        expect(document.activeElement)
+          .withContext('focus, still on the document, where an owed landing would have taken it')
+          .toBe(document.body);
+      });
+
+      it("owes no landing to a period change that follows the comparison's Retry, once its read answered", async () => {
+        line(thisMonth(), failingListener<unknown>(lunch()));
+        const compared = await failedThenHeld(lastMonth());
+        press('.previous-period-failed .load-failed-retry');
+        compared.emit(lunch());
+        settle();
+        expect(document.activeElement).withContext("focus, once the comparison's read answered").toBe(found(CHOSEN));
+        (document.activeElement as HTMLElement).blur();
         const replacing = line(lastMonth());
 
         tapLastMonth();
