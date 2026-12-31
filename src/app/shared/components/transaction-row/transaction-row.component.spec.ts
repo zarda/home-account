@@ -733,7 +733,7 @@ describe('TransactionRowComponent, shared into households', () => {
   imports: [TransactionRowComponent],
   template: `
     <app-transaction-row
-      [transaction]="transaction"
+      [transaction]="transaction()"
       [categories]="categories"
       [swipeActions]="true"
       (activate)="activated.push($event)"
@@ -745,7 +745,7 @@ describe('TransactionRowComponent, shared into households', () => {
   `,
 })
 class SwipeRowProbeComponent {
-  transaction = createTransaction({ categoryId: 'food', description: 'Weekly shop' });
+  transaction = signal(createTransaction({ categoryId: 'food', description: 'Weekly shop' }));
   categories = new Map<string, Category>([
     ['food', createCategory({ id: 'food', name: 'Groceries', icon: 'shopping_cart', color: '#ff5722' })],
   ]);
@@ -827,12 +827,30 @@ describe('TransactionRowComponent with swipe actions', () => {
     expect(getComputedStyle(head).paddingRight).toBe('44px');
   });
 
+  it('ends a strip whose chips run past it clear of the projected menu, and leaves an up or down drag on it to the page', () => {
+    host.style.cssText = "display: block; width: 343px; font-family: Verdana, 'DejaVu Sans', sans-serif";
+    component.transaction.set(createTransaction({
+      categoryId: 'food',
+      description: 'Weekly shop',
+      tags: ['weekly-grocery-run', 'organic-produce', 'household-supplies', 'travel'],
+    }));
+    fixture.detectChanges();
+    const strip = host.querySelector<HTMLElement>('.row-strip')!;
+    const chips = host.querySelector<HTMLElement>('.row-category')!;
+    expect(chips.scrollWidth).withContext('the premise: chips wider than what shows them').toBeGreaterThan(chips.clientWidth);
+
+    expect(strip.getBoundingClientRect().right)
+      .withContext("the strip's right edge against the menu's left, px")
+      .toBeLessThanOrEqual(host.querySelector<HTMLElement>('.row-actions')!.getBoundingClientRect().left);
+    expect(getComputedStyle(strip).touchAction).toBe('pan-y');
+  });
+
   it('emits edit and delete from the drawer without activating the row', () => {
     (host.querySelector('.swipe-action-edit') as HTMLElement).click();
-    expect(component.edited).withContext('edit reached the parent').toEqual([component.transaction]);
+    expect(component.edited).withContext('edit reached the parent').toEqual([component.transaction()]);
 
     (host.querySelector('.swipe-action-delete') as HTMLElement).click();
-    expect(component.deleted).withContext('delete reached the parent').toEqual([component.transaction]);
+    expect(component.deleted).withContext('delete reached the parent').toEqual([component.transaction()]);
 
     expect(component.activated)
       .withContext('an action tap must never double as opening the editor')
@@ -889,7 +907,7 @@ describe('TransactionRowComponent with swipe actions', () => {
     expect(component.activated).withContext('and did not open the row').toEqual([]);
 
     enter();
-    expect(component.activated).withContext('the second Enter opens it').toEqual([component.transaction]);
+    expect(component.activated).withContext('the second Enter opens it').toEqual([component.transaction()]);
   });
 
   it('paints each swipe label at AA or better on its fill at a phone width, in both themes', () => {
