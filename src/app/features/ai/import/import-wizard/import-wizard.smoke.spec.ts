@@ -4870,6 +4870,29 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     }
   };
 
+  /**
+   * Waits for the drain the second arrival asks for to end. The wizard keeps
+   * Process disabled while any drain reads the share source, and this one
+   * reads a stash the first has emptied for as long as the machine takes, so
+   * a button read at the first row may be read under it.
+   */
+  const secondDrainRead = async (
+    harness: RouterTestingHarness,
+    wizard: ImportWizardComponent,
+    consumeAll: jasmine.Spy
+  ): Promise<void> => {
+    const deadline = Date.now() + 10000;
+    while (consumeAll.calls.count() < 2 || wizard.shareDraining()) {
+      if (Date.now() > deadline) {
+        throw new Error(
+          `the second drain never ended: ${consumeAll.calls.count()} asked, draining ${wizard.shareDraining()}`
+        );
+      }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    harness.detectChanges();
+  };
+
   const openOnShares = async () => {
     stubReceiptSeams();
     history.replaceState({}, '');
@@ -4907,6 +4930,7 @@ describe('ImportWizardComponent camera handoff (emulator smoke test)', () => {
     'puts a stashed share on the dropzone and in the selection, and names the ones the gate refused',
     async () => {
       const { stash, consumeAll, harness, wizard } = await openOnShares();
+      await secondDrainRead(harness, wizard, consumeAll);
       const translation = TestBed.inject(TranslationService);
       const host = harness.fixture.nativeElement as HTMLElement;
 
